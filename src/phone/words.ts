@@ -1,0 +1,48 @@
+/** Тексты страницы на телефоне. Своя маленькая таблица: общий словарь программы здесь весил бы больше самой страницы. */
+const RU = {
+  brand: 'Оттиск',
+  title: 'Отправить на компьютер',
+  lead: 'Снимайте лист за листом: фото сразу появятся на экране компьютера.',
+  shoot: 'Снять документ',
+  choose: 'Выбрать файлы',
+  fromHere: 'С компьютера',
+  save: 'Скачать',
+  saving: 'Скачиваю',
+  saved: 'Скачано',
+  sent: 'Отправлено',
+  there: 'На компьютере',
+  wait: 'В очереди',
+  failed: 'Не отправлено',
+  retry: 'Повторить',
+  page: (n: number) => `Лист ${n}.jpg`,
+  lost: 'Компьютер не отвечает. Проверьте, что телефон в той же сети Wi-Fi, а окно с кодом на компьютере открыто. Если его закрыли, откройте снова и наведите камеру на новый код.',
+  big: 'Файл больше 300 МБ. По сети он не пройдёт, перенесите его кабелем или через флешку.',
+  noKey: 'В адресе нет ключа. Наведите камеру на код в программе ещё раз, адрес вручную не подойдёт.',
+  units: ['Б', 'КБ', 'МБ'],
+  locale: 'ru-RU',
+};
+
+const EN: typeof RU = {
+  brand: 'Ottisk',
+  title: 'Send to your computer',
+  lead: 'Shoot page after page. The photos appear on your computer right away.',
+  shoot: 'Take a photo',
+  choose: 'Choose files',
+  fromHere: 'From the computer',
+  save: 'Download',
+  saving: 'Downloading',
+  saved: 'Downloaded',
+  sent: 'Sent',
+  there: 'On the computer',
+  wait: 'Waiting',
+  failed: 'Not sent',
+  retry: 'Try again',
+  page: (n) => `Page ${n}.jpg`,
+  lost: "The computer doesn't answer. Check that the phone is on the same Wi-Fi and that the code window is open on the computer. If it was closed, open it again and scan the new code.",
+  big: 'This file is over 300 MB. That is too much for this transfer, so use a cable or a flash drive.',
+  noKey: 'The address has no key. Scan the code in the app again. Typing the address by hand won’t work.',
+  units: ['B', 'KB', 'MB'],
+  locale: 'en-US',
+};
+
+export const words = (lang: string) => (lang === 'ru' ? RU : EN);

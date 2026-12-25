@@ -1,0 +1,62 @@
+name: Сайт
+
+# Выкладывает сайт и программу на GitHub Pages.
+# Включается один раз: Settings, Pages, Source: GitHub Actions.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  ready:
+    name: Включены ли страницы
+    runs-on: ubuntu-latest
+    outputs:
+      pages: ${{ steps.look.outputs.pages }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent; then
+            echo "pages=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Сайт пока не выложен. Откройте Settings, Pages и выберите Source: GitHub Actions, затем запустите эту проверку ещё раз."
+          fi
+
+  deploy:
+    name: Выложить
+    needs: ready
+    if: needs.ready.outputs.pages == 'yes'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - id: pages
+        uses: actions/configure-pages@v6
+      - run: npm ci
+      - run: npm run build
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v5

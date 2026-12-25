@@ -1,0 +1,188 @@
+# How Ottisk works
+
+[Русский](ARCHITECTURE.ru.md)
+
+Ottisk runs entirely on the user's computer. There is no server: the hosting only serves ready files, and engines compiled to WebAssembly process the documents. The Windows app shows the same program in its own window and adds access to the disk.
+
+Comments in the code are in Russian. Names of files and functions are in English.
+
+## Folders
+
+| Folder | What's inside |
+| --- | --- |
+| `src/core` | The engine: reads and writes PDF, knows nothing about the interface or the browser |
+| `src/core/ops` | Operations on files: compress, sign, overlay, find tables |
+| `src/worker` | The queue of background threads where the engines run |
+| `src/services` | Everything that needs a browser: text recognition, LibreOffice, the translator, HTML layout, files from links |
+| `src/tools` | The list of tools with their settings |
+| `src/app` | The desk with files, screens, workflows, library, settings |
+| `src/editor` | The page editor |
+| `src/ui` | Buttons, fields, icons, colors of both themes |
+| `src/i18n` | Russian and English |
+| `src/landing`, `index.html`, `ru/index.html` | The page about the app in two languages |
+| `src/phone`, `phone.html` | The page a phone opens to exchange files |
+| `src/offline` | Work without the internet |
+| `desktop` | The Windows app |
+| `scripts` | Engines from `node_modules`, licenses, icons, pictures for the site, lists of features, translation check |
+| `tests` | Tests of the engine, the browser app, the built site and the Windows app |
+
+## The path of a file
+
+1. A file lands on the desk, in `src/app/desk.ts`. It is kept in the browser's IndexedDB and survives a reload if it is smaller than 150 MB.
+2. A tool from `src/tools/registry.ts` receives files and settings. An error in one file does not stop the others: `src/app/run.ts` takes care of that.
+3. The operation goes to a background thread through `call('compress', [file, settings])`. There are several threads, so files are processed at the same time. When a job is canceled, its thread is closed and a new one starts instead.
+4. The result is shown as sheets. It can be downloaded, put on the desk or passed to the next tool.
+
+## Engines
+
+| Task | Made with | Where |
+| --- | --- | --- |
+| Show a page, find, read and erase text | PDFium | `src/core/pdfium.ts` |
+| Assemble pages, insert objects and fields | pdf-lib | `src/core/doc.ts`, `src/core/painter.ts` |
+| Repair, compress the structure, add and remove a password | qpdf | `src/core/qpdf.ts` |
+| Recognize text | Tesseract | `src/services/ocr.ts` |
+| Translate into another language | Bergamot, the translator from Firefox | `src/services/translate.ts`, `src/core/bergamot.ts` |
+| Open Word, Excel and PowerPoint files | LibreOffice | `src/services/office.ts` |
+| Sign and verify signatures | Forge, PKI.js | `src/core/ops/security.ts` |
+
+The core does not know where it runs. Everything external, from files to image decoding, comes through `setEnv` in `src/core/env.ts`. That is why the engine tests run in plain Node, without a browser.
+
+LibreOffice and shared memory between threads work only if the page is opened with the COOP and COEP headers. The server sends them, and if it can't, `src/offline/sw.js` adds them.
+
+LibreOffice takes documents one at a time. Its build keeps four threads ready, and a new one can't start while the main one is busy, so without spare threads it hangs. `public/office-worker.js` prepares the spares. If LibreOffice hangs anyway, `src/services/office.ts` closes it and tries again. `src/core/ops/office-lock.ts` decrypts documents with a password: LibreOffice itself does not accept passwords in this build.
+
+## Links inside a document
+
+A PDF page is more than letters and pictures. Links and bookmarks lead to it, parts of it sit in layers, attachments and screen reader tags are stored next to it. Merging and splitting easily break all this, so the program follows these rules:
+
+- **Saving.** `savePdf()` in `src/core/doc.ts` drops every object that can't be reached from the root of the document. A deleted page does not stay in the file, and a piece of a large document weighs little.
+- **Links and bookmarks.** Some lead to a page, others to a named place, and the names coincide in different files. Before merging and splitting, `inlineNames()` in `src/core/outline.ts` replaces the names with pages.
+- **Layers and attachments.** qpdf takes shared properties only from the first file. Layers and attachments of the rest travel inside a page under the service key `OttiskBag`, and `unload()` in `src/core/carry.ts` moves them into place. Attachments with the same name get a number.
+- **A piece of a document.** When pages are extracted or a document is split, attachments do not go into the new files: the recipient should not find anything extra there. When pages are deleted or moved, attachments stay.
+- **Screen reader tags.** `src/core/tags.ts` keeps the tags of the pages that remain. When a file is split or several files are merged, the tags are removed completely.
+- **A page from another file.** Shared fonts and pictures are copied once for the whole document.
+- **Shared by many pages.** Page size, fonts and content may be written once for the whole document. Before an edit, `ownPage()` in `src/core/doc.ts` gives the page its own copy. Otherwise a drawing would appear on the neighboring pages too.
+- **Fields and annotations.** `press()` in `src/core/press.ts` flattens what is visible on the screen into the page. Hidden things do not come through, and links stay links.
+- **Redaction.** `redact()` in `src/core/ops/decorate.ts` erases letters and pixels under the mark, and with them the hints for screen readers, drafts of other programs and thumbnails of the page. If a word is searched for in the whole document, it is also replaced in bookmarks, properties, fields and link addresses, and attachments are removed. Fields and links the mark does not touch keep working.
+
+`src/core/content.ts` parses page commands, `src/core/layers.ts` shows, hides and deletes layers.
+
+## Many files and heavy files
+
+Two separate threads from `src/worker/views.ts` draw the pages. Each keeps up to 16 documents and up to 300 MB open. It unloads the rest and opens them again when they are needed. One file is opened once, even if the desk, the editor and the page view all show it: `viewOf()` in `src/app/desk.ts` does that.
+
+Threads from `src/worker/client.ts` run the operations. Together they take up to 400 MB of files, so light documents go at the same time and heavy ones in turn. The memory of an engine only grows, so a thread that took more than 128 MB is closed as soon as its job is done.
+
+When PDFium writes a page, it goes through the whole document every time, and on a thousand pages that takes minutes. So it erases letters and pictures in a small copy. `rework()` in `src/core/rework.ts` assembles the copy from 32 pages, gives it to the engine and puts the result back. The rest of the document does not change.
+
+The length of a picture or a font may be stored separately from the data. In such a file pdf-lib looks for the end of the data by a word and can lose the last byte, so `src/core/parser.ts` finds the lengths in advance.
+
+qpdf reads its arguments from a file: the list of pages of a long document does not fit into its stack. After 200 runs `src/core/qpdf.ts` loads it again, otherwise the stack runs out.
+
+## Damaged files
+
+**PDF.** The desk repairs a file that does not open for viewing: `heal()` in `src/app/desk.ts` calls the `repair` operation. The file on the disk does not change. The other tools accept an unrepaired file too:
+
+- `src/core/parser.ts` helps pdf-lib read a document without a beginning, without an end or with torn data inside.
+- `mend()` in `src/core/mend.ts` corrects the meaning: values of the wrong kind, lost branches of the page list, a page written twice. A lost page is replaced with a blank one so that the numbers of the others do not shift.
+- `flawed()` and `sound()` in `src/core/doc.ts` are needed when a file goes to another engine. qpdf silently drops lost pages, so it only gets corrected bytes.
+- `roomy()` in `src/core/qpdf.ts` pads small files with large object numbers: otherwise qpdf does not read such objects and says nothing about it.
+
+**Word, Excel, EPUB, CBZ, ZIP.** These are archives inside. `openZip()` in `src/core/zip.ts` checks the checksum of every part and takes everything readable out of a damaged archive. `mendOffice()` in `src/core/mend-office.ts` builds a new document from that and closes torn markup: LibreOffice does not complain about such a file, it hangs for good. For old DOC, XLS and PPT files it adds the missing end: `src/core/ole.ts` knows how they are built.
+
+**Images.** `mendImage()` in `src/core/picture.ts` adds the end marker to a torn JPEG and empty rows to a torn PNG, and the part that survived opens.
+
+If some of the content is lost, the operation says so in the `warn` field of the result. The warning passes through merging and workflows to the very end, so it must not get lost: copy `warn` together with the file.
+
+## Translation and summary
+
+Translation takes three steps:
+
+1. `translatePlan()` in `src/core/ops/translate.ts` finds paragraphs, cells and labels on the pages and remembers how much free space each of them has around it.
+2. `src/services/translate.ts` translates them in several background threads (`src/worker/mt.ts`). Language packs exist only in pairs with English, so other pairs go through it. `src/core/phrases.ts` prepares the text and corrects the result: short labels, abbreviations and numbers are what the model spoils most often.
+3. `applyTranslation()` erases the original text and lays the translation out in the same place at the same size. A long translation first takes the free space nearby, and only then do the letters get smaller.
+
+Mozilla made the language packs for Firefox. Their list with checksums is in `src/services/mt-models.json`, and `node scripts/mt-models.mjs` updates it.
+
+The summary makes nothing up: `src/core/ops/digest.ts` picks the most important sentences, dates and amounts from the document, so each of them has a place on a page. Questions are answered by a language model on the user's computer, through Ollama. `src/services/ollama.ts` only talks to the address `127.0.0.1`, does not show the models that Ollama runs on other people's servers, and checks every reference in an answer against the document.
+
+## Signatures from other people
+
+There is no server, so a signature request is written into the PDF itself: who signs, where and what to put there. `src/core/ops/request.ts` is responsible for this. The places are ordinary fields and can be filled in with any program. `src/app/letter.ts` prepares an email draft with the file attached, and `gatherSignatures()` collects the returned copies into one document. If the document itself was changed in one of the copies, it stops and names the page.
+
+The file arrives by email, so `readRequest()` only trusts what looks like a real request.
+
+## Where else files come from
+
+**A link.** `src/services/links.ts` turns a sharing link from Google Drive, Dropbox, Yandex Disk or SharePoint into the address of the file itself. In the browser, the site has to allow such requests. The Windows app does not have this limit.
+
+**A phone.** The Windows app shows a QR code, and the phone opens the page `phone.html` with it. The key is in the address after the hash sign, and the browser never sends that part over the network. The content is encrypted both ways with AES-256-GCM. The server in `desktop/phone.mjs` lives only while the window with the code is open and answers one phone.
+
+**File Explorer.** The user turns on the right-click menu in Settings. `desktop/explorer.mjs` writes it to this user's part of the registry, administrator rights are not needed. The same setting and the uninstaller remove it.
+
+## PDF/A check
+
+`src/core/archive.ts` checks the main requirements of ISO 19005 parts 1, 2 and 3. A violation it finds is real, but "no violations" is not a verdict yet: only veraPDF checks glyph widths and the contents of fonts. The tool's screen says so too, and this promise must not be stretched.
+
+## Two languages
+
+The Russian text itself is the key of a translation. The English strings are in `src/i18n/en.ts`.
+
+| In the code | When to use it |
+| --- | --- |
+| `t('Скачать')` | an ordinary string |
+| `` t`Выбрано ${a} из ${b}` `` | a string with values |
+| `texts([['auto', 'Сама'], …])` | a table at the module level |
+| `plural(n, 'файл', 'файла', 'файлов')` | numbers |
+| `t('Поля\|\|на странице')` | one word that needs different translations in different places |
+
+`npm run i18n -- --check` finds strings without a translation, unused strings in the dictionary and Russian text that nobody wrapped. If a string is Russian on purpose, put `/* ru */` before it. The texts of the Windows app's own dialogs are in `desktop/words.mjs`, the texts of the phone page in `src/phone/words.ts`.
+
+The page about the app is built from one `index.html`: `[[English||Русский]]` becomes the language you need, and `src/landing/static.ts` fills in `{{…}}`.
+
+## Themes
+
+All colors are in `src/ui/tokens.css`, separately for the light and the dark theme. The `data-theme` attribute of `<html>` sets the theme before the first paint. `tests/unit/contrast.test.ts` makes sure that every text is readable on every background: at least 4.5:1 in both themes.
+
+## Editor
+
+Edits are kept apart from the pages: `Doc` in `src/editor/state.ts` holds the original file, the list of objects, erased text and form answers. One such set is one undo step.
+
+Edits get into the file in `settle()` in `src/editor/files.ts`. It calls the `bake` operation in `src/core/ops/bake.ts`, which writes the objects into the pages. The other tools wait for it to finish, so they always take the file with the edits.
+
+What is erased is really gone: the letters and the pieces of pictures leave the page, not just their appearance.
+
+## Add a tool
+
+1. Write an operation in `src/core/ops`. It receives a file, settings and `ctx` with the progress of the job, and returns a list of files. Throw errors meant for people through `UserError` and explain in them what to do.
+2. Add an entry to `TOOLS` in `src/tools/registry.ts`: a title, one sentence about the result, the settings fields and their defaults. The screen, the search, workflows and the page about the app pick it up by themselves.
+3. Draw an icon in `src/ui/pictograms.tsx`.
+4. Translate the new strings in `src/i18n/en.ts`. `npm run i18n -- --todo` lists them.
+5. Add a test to `tests/unit`. The test `tests/e2e/options.spec.ts` turns on every setting by itself and makes sure that the result changes.
+6. Run `npm run features` to update the lists of features.
+
+## The Windows app
+
+`desktop/main.mjs` opens the program at the internal address `app://ottisk/`, so headers and security rules work the same way as on the site. The page sees neither Node nor the disk. Everything it may do is listed in `desktop/preload.cjs`.
+
+The program can only read or write what the user chose: in a dialog, by dragging or by a double click in File Explorer. `desktop/access.mjs` keeps the list.
+
+Web pages for "Web page to PDF" open in a separate window without access to the program and its data: `desktop/web.mjs`.
+
+| Variable | What for |
+| --- | --- |
+| `OTTISK_DATA` | your own folder for data |
+| `OTTISK_HIDDEN=1` | do not show the window, for tests |
+| `OTTISK_TEST=1` | do not open the print dialog, do not write to recent files or the registry |
+| `OTTISK_URL` | open the program from this address instead of `dist`: this is how `npm run desktop:dev` works |
+| `SITE_REPO`, `SITE_URL` | at build time: the addresses of the repository and the site, if the hosting did not report them |
+
+## Work without the internet
+
+During a build `vite.config.ts` writes a list of all files with their fingerprints into `dist/sw.js`. When a new version comes out, the browser downloads only what has changed. LibreOffice downloads separately, on the first conversion from Word, Excel or PowerPoint. Language packs for recognition and translation have caches of their own and are not affected by updates.
+
+## Licenses
+
+Only projects with open licenses that can be used together with MIT get into the program. MuPDF and Ghostscript do not fit: their AGPL would extend to all the code. LibreOffice, Bergamot and libheif are separate files, as MPL and LGPL require.
+
+`scripts/licenses.mjs` gathers the license texts on every install and build.

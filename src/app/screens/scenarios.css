@@ -1,0 +1,90 @@
+.scn { max-width: 1180px; margin: 0 auto; padding: 34px 24px 72px; display: grid; align-content: start; gap: 22px; }
+.scn-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.scn-head > div { flex: 1 1 320px; display: grid; gap: 7px; }
+.scn-head h1 { font-size: 2.125rem; font-weight: 700; letter-spacing: -0.028em; }
+.scn-head p { color: var(--ink-2); max-width: 62ch; font-size: 1.0625rem; }
+.scn > h2 { font-size: 1.25rem; margin-top: 14px; }
+
+/* Сценарий: цепочка плиток, сверху вниз, как её и выполняют */
+.slips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; align-items: start; }
+.slip { position: relative; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--card-shadow); }
+.slip h3 { font-size: 1.125rem; padding-right: 26px; line-height: 1.25; }
+.slip-hit { display: grid; gap: 12px; padding: 20px; border-radius: inherit; color: inherit; text-decoration: none; }
+.slip-hit li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 40px; font-size: 0.9375rem; line-height: 1.25; }
+.slip-hit li .tile { --size: 28px; }
+.slip-hit li + li::before { content: ''; position: absolute; left: 13px; top: -7px; width: 2px; height: 14px; background: var(--line-2); }
+.slips .slip { transition: scale 0.35s var(--ease), box-shadow 0.35s; }
+.slips .slip:hover { scale: 1.012; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.05), 0 14px 34px -12px rgb(0 0 0 / 0.2); }
+.slip-menu.ibtn { position: absolute; right: 12px; top: 16px; }
+.slip-watch { display: flex; align-items: center; gap: 7px; padding: 0 20px 18px; color: var(--accent-ink); font-size: 0.875rem; }
+
+/* ---------- Сценарий в работе ---------- */
+.bench-mat.scn-mat { --view: calc(100dvh - var(--top) - var(--dock) - 32px); display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 26px; align-items: start; align-content: start; }
+.scn-mat > .results { grid-column: 1 / -1; }
+.scn-files { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: var(--view); }
+/* Лист с превью меряется по высоте колонки, поэтому она здесь задана точно */
+.scn-files:has(> .pv, > .pv-wait) { position: sticky; top: 0; height: var(--view); }
+.scn-files > .sheets:not(.strip) { padding: 10px 0; }
+.scn-files > .strip { flex: none; }
+.slip.route { display: grid; grid-template-columns: minmax(0, 1fr); padding: 14px 10px; }
+.slip-back { justify-self: start; display: inline-flex; align-items: center; gap: 3px; margin: 0 8px 4px 6px; padding: 4px 8px 4px 0; color: var(--accent-ink); font-size: 0.875rem; text-decoration: none; }
+.slip-title { display: flex; align-items: center; gap: 4px; padding: 0 6px 10px 10px; }
+.slip-title input { flex: 1; min-width: 0; padding: 5px 8px; margin-left: -8px; border: 0; border-radius: 9px; background: none; color: var(--ink); font-weight: 650; font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.022em; text-overflow: ellipsis; }
+.slip-title input:hover { background: var(--fill); }
+.slip-title input:focus { background: var(--fill); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-ink) 40%, transparent); }
+
+.leg { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; border-radius: var(--r-m); background: var(--surface); }
+.leg + .leg::before { content: ''; position: absolute; left: 40px; top: -8px; width: 2px; height: 16px; background: var(--line-2); }
+.leg.on { background: var(--accent-wash); }
+.leg.held { z-index: 1; box-shadow: var(--float); }
+.leg-grip { align-self: stretch; display: grid; place-items: center; color: var(--ink-3); opacity: 0; cursor: grab; touch-action: none; border-radius: 8px; }
+.leg:hover .leg-grip, .leg-grip:focus-visible, .leg.held .leg-grip { opacity: 1; }
+.leg.held .leg-grip { cursor: grabbing; }
+.leg-hit { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 13px; min-height: 58px; padding: 9px 4px 9px 0; text-align: left; color: inherit; border-radius: 10px; }
+.leg-hit .tile { --size: 38px; position: relative; }
+.leg-hit .tile + i { position: absolute; left: 50px; bottom: 5px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--good); color: var(--surface); box-shadow: 0 0 0 2px var(--surface); animation: menu-in 0.3s var(--ease); }
+.leg-hit b { display: block; font-weight: 550; line-height: 1.25; }
+.leg-hit small { display: block; margin-top: 2px; color: var(--ink-3); font-size: 0.8125rem; line-height: 1.35; overflow-wrap: anywhere; }
+.leg-hit small.wrong { color: var(--bad); }
+.leg-hit small.live { color: var(--accent-ink); }
+.leg-x.ibtn { margin-right: 8px; color: var(--ink-3); opacity: 0; }
+.leg:hover .leg-x, .leg:focus-within .leg-x, .leg.on .leg-x { opacity: 1; }
+@media (hover: none) { .leg-x.ibtn, .leg-grip { opacity: 1; } }
+.leg-bar { position: absolute; inset: auto 12px 1px 73px; height: 3px; border-radius: 2px; background: var(--accent); transform-origin: 0 0; transition: scale 0.25s linear; }
+.leg-add { display: flex; align-items: center; gap: 13px; margin: 4px 8px 4px 22px; padding: 3px 12px 3px 5px; min-height: 44px; border-radius: 99px; color: var(--accent-ink); font-weight: 550; justify-self: start; }
+.leg-add .icon { box-sizing: content-box; padding: 5px; border-radius: 50%; background: var(--accent-wash); }
+.leg-add:hover { background: var(--accent-wash); }
+.leg-add.on { background: var(--accent-wash); }
+.slip-empty { padding: 4px 12px 8px; color: var(--ink-2); }
+
+.picker-head { display: grid; gap: 14px; padding: 22px 22px 12px; }
+.picker-head h2 { font-size: 1.375rem; }
+.picker-head .find { height: 40px; padding: 0 14px; }
+.picker-head .find input { font-size: 1rem; }
+.picker-list section { display: grid; margin: 0 -9px; }
+.picker-list h3 { margin: 4px 0 5px 9px; font-size: 0.875rem; }
+.watching { display: flex; gap: 8px; align-items: flex-start; }
+.watching .icon { flex: none; margin-top: 2px; }
+
+@media (max-width: 1240px) {
+  .bench-mat.scn-mat { --view: 74dvh; grid-template-columns: minmax(0, 1fr); }
+  .slip.route { width: min(520px, 100%); }
+  .scn-files { min-height: 0; }
+  .scn-files:has(> .pv, > .pv-wait) { position: static; }
+}
+@media (max-width: 900px) {
+  /* На телефоне настройки шага идут сразу под маршрутом, файлы ниже */
+  .bench:has(> .scn-mat) { background: var(--canvas); }
+  .bench-mat.scn-mat { display: contents; }
+  .slip.route { margin: 14px 14px 18px; width: auto; max-width: 520px; }
+  .scn-files { order: 3; padding: 16px 14px 24px; }
+  .scn-files:has(> .pv, > .pv-wait) { height: auto; }
+  .scn-files .pv { height: 74dvh; }
+  .scn-mat > .results { padding: 16px 14px 24px; }
+}
+@media (max-width: 760px) {
+  .scn { padding: 24px 16px 40px; }
+  .scn-head h1 { font-size: 1.75rem; }
+  .scn-head .btn { flex: 1 1 auto; white-space: nowrap; }
+  .to-folder { display: none; }
+}

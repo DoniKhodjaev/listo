@@ -1,0 +1,120 @@
+import { expect, test, type Page } from '@playwright/test';
+import { host } from './static';
+
+const isolated = (page: Page) => expect.poll(() => page.evaluate(() => crossOriginIsolated).catch(() => false), { timeout: 15_000 }).toBe(true);
+const filled = async (page: Page, url: string) => {
+  await page.goto(`${url}app.html#/settings`);
+  await expect(page.getByText('уже работают без интернета')).toBeVisible({ timeout: 40_000 });
+};
+
+test('программа открывается, работает и распознаёт текст, когда сервера больше нет', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const site = await host();
+  await page.goto(`${site.url}app.html`);
+  await isolated(page);
+  await filled(page, site.url);
+  await site.stop();
+  await page.goto(`${site.url}app.html#/sample`);
+  await page.reload();
+  await expect(page.locator('.fsheet')).toContainText('Договор поставки № 18.pdf');
+  await page.goto(`${site.url}app.html#/t/scan-effect`);
+  await page.locator('.run .btn.main, .btn.main').last().click();
+  await expect(page.locator('.results h2')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'На стол' }).click();
+  await expect(page.locator('.fsheet')).toHaveCount(2);
+  await page.goto(`${site.url}app.html#/t/ocr`);
+  await page.locator('.btn.main').last().click();
+  await expect(page.locator('.results h2')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.results')).toContainText('Распознано: 2 страницы');
+  expect(errors).toEqual([]);
+});
+
+test('с сайта программа открывается сразу с общей памятью, а присланный файл попадает на стол', async ({ page }) => {
+  const site = await host();
+  await page.goto(site.url);
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await page.getByRole('link', { name: 'Открыть Оттиск' }).first().click();
+  await expect(page).toHaveURL(/app\.html/);
+  expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
+  // Так телефон передаёт файл через «Поделиться»
+  await page.evaluate(() => {
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.enctype = 'multipart/form-data';
+    form.action = './share';
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.name = 'files';
+    const box = new DataTransfer();
+    box.items.add(new File(['Привет'], 'Записка с телефона.txt', { type: 'text/plain' }));
+    input.files = box.files;
+    form.append(input);
+    document.body.append(form);
+    form.submit();
+  });
+  await expect(page.locator('.fsheet')).toContainText('Записка с телефона.txt');
+  await site.stop();
+});
+
+test('LibreOffice загружается один раз и дальше переводит Word без сервера', async ({ page }) => {
+  const site = await host();
+  await page.goto(`${site.url}app.html`);
+  await isolated(page);
+  await filled(page, site.url);
+  await page.getByRole('button', { name: 'Загрузить LibreOffice' }).click();
+  await expect(page.getByText('Загружено всё')).toBeVisible({ timeout: 60_000 });
+  await site.stop();
+  await page.goto(`${site.url}app.html#/t/office-to-pdf`);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: /Выбрать|Добавить/ }).first().click();
+  await (await chooser).setFiles([{ name: 'Письмо.rtf', mimeType: 'application/rtf', buffer: Buffer.from('{\\rtf1\\ansi Hello from the office}') }]);
+  await page.locator('.btn.main').last().click();
+  await expect(page.locator('.results h2')).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator('.results')).toContainText('Письмо.pdf');
+});
+
+test('сайт из подпапки: язык по браузеру и по выбору, все ссылки и файлы на месте', async ({ browser }) => {
+  const site = await host();
+  const visit = async (locale: string) => {
+    const context = await browser.newContext({ locale });
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(site.url);
+    return { context, page, errors };
+  };
+  const en = await visit('en-US');
+  await expect(en.page).toHaveURL(site.url);
+  await expect(en.page.locator('html')).toHaveAttribute('lang', 'en');
+  await en.page.getByRole('link', { name: 'Русский' }).first().click();
+  await expect(en.page).toHaveURL(`${site.url}ru/`);
+  await expect(en.page.locator('h1')).toContainText('инструментов для PDF');
+  // Выбор запомнен: с русской страницы программа открывается по-русски, хотя браузер английский
+  await en.page.getByRole('link', { name: /^Открыть/ }).first().click();
+  await expect(en.page).toHaveURL(/\/ottisk\/app\.html/);
+  await expect(en.page.getByRole('link', { name: 'Инструменты' }).first()).toBeVisible();
+
+  const ru = await visit('ru-RU');
+  await expect(ru.page).toHaveURL(`${site.url}ru/`);
+  await ru.page.getByRole('link', { name: 'English' }).first().click();
+  await expect(ru.page).toHaveURL(site.url);
+  await expect(ru.page.locator('h1')).toContainText('tools for PDF');
+  await ru.page.evaluate(async () => { for (const y of [0.25, 0.5, 0.75, 1]) { scrollTo(0, document.body.scrollHeight * y); await new Promise((r) => setTimeout(r, 300)); } });
+  await ru.page.waitForLoadState('networkidle');
+  expect(site.missed).toEqual([]);
+  expect([...en.errors, ...ru.errors]).toEqual([]);
+  await en.context.close();
+  await ru.context.close();
+  await site.stop();
+});
+
+test('русская страница открывается и без сервера', async ({ page }) => {
+  const site = await host();
+  await page.goto(`${site.url}app.html`);
+  await isolated(page);
+  await filled(page, site.url);
+  await site.stop();
+  await page.goto(`${site.url}ru/`);
+  await expect(page.locator('h1')).toContainText('инструментов для PDF');
+});

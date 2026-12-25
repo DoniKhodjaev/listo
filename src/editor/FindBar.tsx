@@ -1,0 +1,61 @@
+import { useEffect, useRef, useState } from 'react';
+import type { View } from '@/worker/views';
+import { Icon } from '@/ui/icons';
+import { IconButton } from '@/ui/kit';
+import { go } from '@/app/router';
+import { t } from '@/i18n';
+import { settle } from './files';
+import { showPage, useEditor } from './state';
+
+/** Поиск по документу: Ctrl+F */
+export function FindBar({ doc, view }: { doc: string; view: View }) {
+  const found = useEditor((s) => (s.found?.doc === doc ? s.found : null));
+  const [q, setQ] = useState(found?.query ?? '');
+  const [exact, setExact] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { input.current?.focus(); input.current?.select(); }, []);
+  useEffect(() => {
+    if (!q.trim()) return useEditor.setState({ found: null });
+    let live = true;
+    const t = setTimeout(async () => {
+      setBusy(true);
+      const list = await view.find(q, { matchCase: exact }).catch(() => []);
+      if (!live) return;
+      setBusy(false);
+      const from = useEditor.getState().at[doc] ?? 0;
+      const at = Math.max(0, list.findIndex((h) => h.page >= from));
+      useEditor.setState({ found: { doc, query: q, list, at } });
+      if (list[at]) showPage(doc, list[at].page, list[at].boxes[0]?.y);
+    }, 220);
+    return () => { live = false; clearTimeout(t); };
+  }, [q, exact, view, doc]);
+
+  const step = (d: number) => {
+    if (!found?.list.length) return;
+    const at = (found.at + d + found.list.length) % found.list.length;
+    useEditor.setState({ found: { ...found, at } });
+    showPage(doc, found.list[at].page, found.list[at].boxes[0]?.y);
+  };
+  const close = () => useEditor.setState({ find: false, found: null });
+  const n = found?.list.length ?? 0;
+  return (
+    <div className="findbar" role="search">
+      <Icon name={busy ? 'spinner' : 'magnifier'} className={busy ? 'spin' : undefined} />
+      <input
+        ref={input} value={q} placeholder={t('Найти в документе')} aria-label={t('Найти в документе')} onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
+          if (e.key === 'Escape') { e.stopPropagation(); close(); }
+        }}
+      />
+      {found && <span className="num">{n ? t`${found.at + 1} из ${n}` : t('Нет')}</span>}
+      <IconButton small icon="textT" label={t('Различать большие и маленькие буквы')} pressed={exact} onClick={() => setExact(!exact)} />
+      <IconButton small icon="caretUp" label={t('Предыдущее')} keys="Shift Enter" disabled={!n} onClick={() => step(-1)} />
+      <IconButton small icon="caretDown" label={t('Следующее')} keys="Enter" disabled={!n} onClick={() => step(1)} />
+      <IconButton small icon="pencil" label={t('Заменить во всём документе')} onClick={() => void settle([doc]).then(() => go('/t/find-replace'))} />
+      <IconButton small icon="x" label={t('Закрыть поиск')} onClick={close} />
+    </div>
+  );
+}

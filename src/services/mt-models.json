@@ -1,0 +1,422 @@
+{
+ "ar-en": {
+  "v": "2026.1211.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.aren.s2t.bin", 4627200, "4b45f14dbea40d368093a13563fc1ca48457ee70c1291c82b206f3baff210081"]
+   ],
+   "model": [
+    ["model.aren.intgemm.alphas.bin.1", 8388608, "f3c8552133b25de0ba9b26a05ea9e0cd02926be5a334f6560a85df60f81264b3"],
+    ["model.aren.intgemm.alphas.bin.2", 8388608, "1d8ed41c232045ad33072aca2ca06a32c35b7d840bac55056fe191e085cfc05c"],
+    ["model.aren.intgemm.alphas.bin.3", 8388608, "b6d6e8eda2c378553ba67cb5e40cf21c1486e626c76836832f5d49feb98b86f3"],
+    ["model.aren.intgemm.alphas.bin.4", 6395963, "7fda2d71e0e093245ec12ba97383aa25099d272c51abeebea5c2a6a56fa76223"]
+   ],
+   "vocab": [
+    ["vocab.aren.spm", 860035, "51b4ee3f828d10015464523d0b4f5a6c086b0b2a9bde716a581001cf6c260366"]
+   ]
+  }
+ },
+ "de-en": {
+  "v": "2026.1125.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.deen.s2t.bin", 4945796, "113b98460468360cca68c042e1cddf49c4e1931cbb975ed04349c9a3bd607010"]
+   ],
+   "model": [
+    ["model.deen.intgemm.alphas.bin.1", 8388608, "ba6946ddbe10dd5783bad617bfc8da4652a96f34ff6f35cf2cdb1f0fcd4200cf"],
+    ["model.deen.intgemm.alphas.bin.2", 8388608, "aab3c774b985ee45da1e776d4b00773e535aa95e2f6933e8bce126292dc113ad"],
+    ["model.deen.intgemm.alphas.bin.3", 8388608, "997ae118829bd30da4f0cd0879e918a9b5cae622a6fb741c3e79099518d1e418"],
+    ["model.deen.intgemm.alphas.bin.4", 6395963, "e4a59957582e794e13d9df818cc3092bd8bea69512dcc0b5a9ece8be729d1a07"]
+   ],
+   "vocab": [
+    ["vocab.deen.spm", 810073, "69f730becafa48e3bb2c244eab66456877c08959a02f2bd5519b5a3088b62f9c"]
+   ]
+  }
+ },
+ "en-de": {
+  "v": "2026.1125.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.ende.s2t.bin", 4347672, "7ed39f1cffbd68a27ddf05bbfe068de2060f1d7e69f1a20e27ae923551dd7393"]
+   ],
+   "model": [
+    ["model.ende.intgemm.alphas.bin.1", 8388608, "dac3128b4a79cf59488a9464e4076495b27b8dac95d5902b2807fa11b0d1e6ad"],
+    ["model.ende.intgemm.alphas.bin.2", 8388608, "421161b931a1a3404a3dff94594564a2a0ecf95a7d375b89e04da4aeb68c728a"],
+    ["model.ende.intgemm.alphas.bin.3", 8388608, "2f4e143fa4f7afedde90eeec7335565303cb09129c897d5b1d66940c8da4338b"],
+    ["model.ende.intgemm.alphas.bin.4", 6395963, "8b039d52fbe8066d99c37c090c3433a3646c02a767c1ce9dcf77e0647036b802"]
+   ],
+   "vocab": [
+    ["vocab.ende.spm", 810073, "69f730becafa48e3bb2c244eab66456877c08959a02f2bd5519b5a3088b62f9c"]
+   ]
+  }
+ },
+ "en-es": {
+  "v": "2026.1125.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.enes.s2t.bin", 4198436, "7d51237c0a07027dcd61643cfbbb0f8c48597d19907ef53d2cae9d6bec2cf25c"]
+   ],
+   "model": [
+    ["model.enes.intgemm.alphas.bin.1", 8388608, "cad71efbbfc313a259118223866016dde54a8800713a886329110ab1fae9c930"],
+    ["model.enes.intgemm.alphas.bin.2", 8388608, "b8664a26d079204d9058698aa7080f5a570f4bc2169a5626c4793f8fa0383e74"],
+    ["model.enes.intgemm.alphas.bin.3", 8388608, "59d0357c077afc5fc91f53966de02102c1cabe7454661eedb8e504397dbbe8c1"],
+    ["model.enes.intgemm.alphas.bin.4", 6395963, "b2972cfa174fca6b2dbd8e136cbab3d449bd9fde6726dd7a1191751a0adbd04f"]
+   ],
+   "vocab": [
+    ["vocab.enes.spm", 816054, "5ae254fa9b15aa182e70fd2a6186b1333c63a29a48043a9224c6aa4fcac058ad"]
+   ]
+  }
+ },
+ "en-fr": {
+  "v": "2026.1125.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.enfr.s2t.bin", 4372936, "2585ed98d3af0bc949865aedeb390493d591f56870814376e73e4144c41ed059"]
+   ],
+   "model": [
+    ["model.enfr.intgemm.alphas.bin.1", 8388608, "5bc1be2506dc0b367ce8d099d83d78f75e15f1e33fc1a8f86016571c04e660bf"],
+    ["model.enfr.intgemm.alphas.bin.2", 8388608, "7b876789ef084f2f9fd0f7f1daecf171a09b995ecb549ed8d29159a091850913"],
+    ["model.enfr.intgemm.alphas.bin.3", 8388608, "50c89665e44b35a4a51c86df6c1c223cd4d3ba0f7ccc01691f038ca0ea15c64c"],
+    ["model.enfr.intgemm.alphas.bin.4", 6395963, "a2c64a79ce3e281a8fbc6cfa18e8173210660695a58c42b1c1bc06d8dc0f425a"]
+   ],
+   "vocab": [
+    ["vocab.enfr.spm", 814404, "783abf3abe075afdf8d85d233994bef2c3a064e935ab1bed946820aff6ac002a"]
+   ]
+  }
+ },
+ "en-id": {
+  "v": "2026.1125.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.enid.s2t.bin", 3515428, "d37f72bcab6e7bc52fd223350f95521b5810bb2486a97275f86077988fced3f4"]
+   ],
+   "model": [
+    ["model.enid.intgemm.alphas.bin.1", 8388608, "167359fee59db515f006d11a45c1d13b8ddf925633d775ec9147f82bdc3c5e67"],
+    ["model.enid.intgemm.alphas.bin.2", 8388608, "b99aa10946d7214434ffb2a41788dc5ac04f2845f7f4db40735c19994481cc29"],
+    ["model.enid.intgemm.alphas.bin.3", 363835, "5a3200040c7adae2feb14cd4f127b9223ec171e712d2d5bacc87a58e5cc035ad"]
+   ],
+   "vocab": [
+    ["vocab.enid.spm", 773211, "61bc7db24d3b6de638a02a280580a273fe0c942ecbe8a8204b2f81978211db22"]
+   ]
+  }
+ },
+ "en-it": {
+  "v": "2026.1125.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.enit.s2t.bin", 4133192, "8b21914804625b2777dae7fdb636eb78f02a3eb8b7bceaa50f29ac740961da93"]
+   ],
+   "model": [
+    ["model.enit.intgemm.alphas.bin.1", 8388608, "14df69c941e9032203e6c0eaa30b74e2dafe94ca62c86618c4b32177397f2b44"],
+    ["model.enit.intgemm.alphas.bin.2", 8388608, "a11b07ea7badd13af718275096ee8d58a4c64bfe71ec323cbbd5d066cf84fbe9"],
+    ["model.enit.intgemm.alphas.bin.3", 8388608, "abd0bca86c6a8b648dfb83fc8c0a75a9e27bb39c70600516583b72e6af795786"],
+    ["model.enit.intgemm.alphas.bin.4", 6395963, "df02f513aac2d18abad22098b4fbdf67be155b9aba00f8ee48410bf54e708abf"]
+   ],
+   "vocab": [
+    ["vocab.enit.spm", 812724, "3ef0211d4ae6db21440892f180f2019fe2bfc110a330ffa9d2eca9665e4f2bc5"]
+   ]
+  }
+ },
+ "en-nl": {
+  "v": "2026.1212.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.ennl.s2t.bin", 4030624, "bb4922718f8ca6d746ad090c0a88110a664dc050ee3f311bce33698b4e1679e9"]
+   ],
+   "model": [
+    ["model.ennl.intgemm.alphas.bin.1", 8388608, "4672f8148f133cc69a27a43f63551eb19fe0e5326ef75c1c03488a41a1c0edee"],
+    ["model.ennl.intgemm.alphas.bin.2", 8388608, "3dc3f282ad6cf09156d3b21c78cd9ab03eb86beb1edf150209e17f5e6b2982a6"],
+    ["model.ennl.intgemm.alphas.bin.3", 8388608, "634995f8dac2e85710f460bd91bfe819df14fd78ac2c93cd7af124fbf2f1b345"],
+    ["model.ennl.intgemm.alphas.bin.4", 6395963, "f693c5ade4d457408b252223fe735649e27a6a0def553270eb974a789ef93c57"]
+   ],
+   "vocab": [
+    ["vocab.ennl.spm", 807708, "c09588ca5662b230ed65bd39a07f58d9f7dd21c3a19e4aeb1bff39bf3b297c56"]
+   ]
+  }
+ },
+ "en-pl": {
+  "v": "2026.1125.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.enpl.s2t.bin", 3540052, "d7d7b364673f633763c9f8f2e8ee9c7a184e92f4086e8b84abe870a2a8dbe5d5"]
+   ],
+   "model": [
+    ["model.enpl.intgemm.alphas.bin.1", 8388608, "2adc35eaf9d8122f3a9f0bcb25e4d8334b2f613360bfc436b713bca452982b02"],
+    ["model.enpl.intgemm.alphas.bin.2", 8388608, "7ab7749830c68e44aecf5885b55da7ca387ec856eaef18192b549eba07405a46"],
+    ["model.enpl.intgemm.alphas.bin.3", 8388608, "feaa981ced972dc1ea2caefb26f35724919992d0bd86f56f48624a3b06ff43b0"],
+    ["model.enpl.intgemm.alphas.bin.4", 6395963, "2cda83622ce0259085267a8b218f59fecb876577b4839e85556de2dc8665fd50"]
+   ],
+   "vocab": [
+    ["vocab.enpl.spm", 821612, "2000f182efa8ce5f69bc3f9e574666b5bc2c0af684eedd32f69d15aa9021ea85"]
+   ]
+  }
+ },
+ "en-pt": {
+  "v": "2026.1125.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.enpt.s2t.bin", 3970340, "ccb4c31c9e1899d77a200e71a86958e6ef6c8649627d0bbf3f873b57d9f236bd"]
+   ],
+   "model": [
+    ["model.enpt.intgemm.alphas.bin.1", 8388608, "4685e20f13c2b12d53d7d27d560612c8fb496d81d6467f97d788fe7242e4c744"],
+    ["model.enpt.intgemm.alphas.bin.2", 8388608, "a91f15cc93b1367c5130f43ff04851b200bd9715aa2b11172b3014af49c746c6"],
+    ["model.enpt.intgemm.alphas.bin.3", 8388608, "3c0795c9e13cae8f2392d42bfae54234cc9e85988e59060df2e7afd403b983fa"],
+    ["model.enpt.intgemm.alphas.bin.4", 6395963, "305beda948c1df9fa0f34f893faa79e91e04473e98591390a3ee6c0ba146a1eb"]
+   ],
+   "vocab": [
+    ["vocab.enpt.spm", 816726, "d9f46182823d5bbc84201252b2dfcac28f63e561f0ec827ed858f241864c9def"]
+   ]
+  }
+ },
+ "en-ro": {
+  "v": "2026.1212.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.enro.s2t.bin", 3739880, "508bce64a8bc906a99043ad2f4855b4662e06f8827c1c6a75ab83181b4f17f81"]
+   ],
+   "model": [
+    ["model.enro.intgemm.alphas.bin.1", 8388608, "1729bce75bb6110e226aae755ed9c11f9aa29178d6c9041ca9b336426160d53f"],
+    ["model.enro.intgemm.alphas.bin.2", 8388608, "abc78a11db9d1230e0798aed7f49fdbcbe578bc08f770f55be92b278e6efc8e4"],
+    ["model.enro.intgemm.alphas.bin.3", 363835, "d1fac3fe8e30eef8106dccd315055140473ebcbf8ed922eb52ead7ba683b2145"]
+   ],
+   "vocab": [
+    ["vocab.enro.spm", 801522, "d89eedf6cbbcb30d7ed4b0b092189196ac2b010ec0c3ede33a6676b17ea1c95e"]
+   ]
+  }
+ },
+ "en-ru": {
+  "v": "2026.1125.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.enru.s2t.bin", 2774540, "4d91839726b960e70b6d05c53d0cffd16262832b1c0e1ea99d66f412dcc6a239"]
+   ],
+   "model": [
+    ["model.enru.intgemm.alphas.bin.1", 8388608, "4a88e33ad4b329fa35e5556147a232fa93f7c5c946facac7f6d19d602f3ce0d3"],
+    ["model.enru.intgemm.alphas.bin.2", 8388608, "ea7bfa618bbd3f85c97e4cfe58a3c8538e86d873a1dcb61c05576d8a7b30a8a1"],
+    ["model.enru.intgemm.alphas.bin.3", 8388608, "0df6184eea7466a29211e6d6d27d7b96a07e165f614d08eeab93e4b815e90fb7"],
+    ["model.enru.intgemm.alphas.bin.4", 6395963, "f132109649abbacb12649a44417e3aa79dc4b6d1ee565a02ab260c441d0abb9e"]
+   ],
+   "vocab": [
+    ["vocab.enru.spm", 904455, "56ee63e14e8cb926c394242adc3ed7cc602644c3d33058cff2ce2959d52a6258"]
+   ]
+  }
+ },
+ "en-tr": {
+  "v": "2026.1125.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.entr.s2t.bin", 3261300, "3aba0be842bd4c192659c781e6fdce8eb9b2b1fff29a40d22f75da369d59f46f"]
+   ],
+   "model": [
+    ["model.entr.intgemm.alphas.bin.1", 8388608, "efbac230b222dbbc10ff5f191e799935a5b37891f938e3f5143e6b723253ca53"],
+    ["model.entr.intgemm.alphas.bin.2", 8388608, "05269dba7434d3b2679e42b8db7ea89e39070abb6330ffdb52adb35646d34511"],
+    ["model.entr.intgemm.alphas.bin.3", 363835, "92ac27a8519cc282476aa45a1b738f618a935cb7c5c39f416f4f34fd54a6d04c"]
+   ],
+   "vocab": [
+    ["vocab.entr.spm", 798793, "a220363d60391f7ce3df8ec9785424dbc00c24d5786d1a4308cf8ca3ed3385c2"]
+   ]
+  }
+ },
+ "en-uk": {
+  "v": "2026.1206.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.enuk.s2t.bin", 3054364, "dbfd4f8dc95da9c575164f7fc95ef00a2fb5f7d9f51b656559f99eeebdb57c87"]
+   ],
+   "model": [
+    ["model.enuk.intgemm.alphas.bin.1", 8388608, "2e98e4929a6b1a44091c43e22310c663ff278616d97f013c273f9cd76bcb4bfc"],
+    ["model.enuk.intgemm.alphas.bin.2", 8388608, "b234241696cd9ce22a421e1abf58c17dfb5c5401cac6a06e04e4437cb0f82afb"],
+    ["model.enuk.intgemm.alphas.bin.3", 8388608, "10ba95d97ea90b34fa645aa6abe99091d1a019a9f6ac47db6e0e845d15043e57"],
+    ["model.enuk.intgemm.alphas.bin.4", 6395963, "8224e5782af4f8eded83ac099e1779bb8047782eed46c0ac3eb6dba504ed0f04"]
+   ],
+   "vocab": [
+    ["vocab.enuk.spm", 922077, "4dd6a91feff71e745395dcc0d52f885848ca0d843d5f70628ca51b3be1b70b45"]
+   ]
+  }
+ },
+ "en-vi": {
+  "v": "2026.1206.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.envi.s2t.bin", 4597684, "18116817fcd3d24dcdfd97cb57e9e60472800dae3b8a007f6f36d61d645f699c"]
+   ],
+   "model": [
+    ["model.envi.intgemm.alphas.bin.1", 8388608, "0da08ea4db143d7dd4c52a15860a44241281ac31b86f96d5e743bbbfe7155262"],
+    ["model.envi.intgemm.alphas.bin.2", 8388608, "297498a6e7acf359b9b4decc23d611965d3d950e4885b6deae6c89cc349384f0"],
+    ["model.envi.intgemm.alphas.bin.3", 8388608, "18c8406d29b61ed2c2b228f36591e20c4898ca2d48415193addc6aa7a53e7168"],
+    ["model.envi.intgemm.alphas.bin.4", 6395963, "b161d13c7e91637ad1f3a67d1f331c9dd937e9d7b61fc979fc1fb2ceaff1228a"]
+   ],
+   "vocab": [
+    ["vocab.envi.spm", 785200, "76daa9a49e393e50c865c889290e4dc36e9453e5e1ec9df7b9f3bc39ea782537"]
+   ]
+  }
+ },
+ "es-en": {
+  "v": "2026.1125.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.esen.s2t.bin", 4636248, "e2610211d3b9577d012638fe7e7e74ed7b4b708ce96b9e792e67c282a6492daa"]
+   ],
+   "model": [
+    ["model.esen.intgemm.alphas.bin.1", 8388608, "0fb93b64c1d50013e4560a174ef94596ed131c0595c6d12a65affd3d709c1f32"],
+    ["model.esen.intgemm.alphas.bin.2", 8388608, "7fafc3110337afa58d73508b4093d0a0d99134bd4f53d35ab5cc45097acfc246"],
+    ["model.esen.intgemm.alphas.bin.3", 8388608, "f76728892a3949ff0bcd020f30a0af94934cbb62672fe163dd4ab622528f97b6"],
+    ["model.esen.intgemm.alphas.bin.4", 6395963, "80cf0ce83944a35d0dc21db06f86c4d1722f325eecdd11aee181e323a181c697"]
+   ],
+   "vocab": [
+    ["vocab.esen.spm", 816054, "5ae254fa9b15aa182e70fd2a6186b1333c63a29a48043a9224c6aa4fcac058ad"]
+   ]
+  }
+ },
+ "fr-en": {
+  "v": "2026.1125.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.fren.s2t.bin", 4824120, "87c6752ea908f5f0347c10ac0cf7d80d9c2f4f20c81c90168f3e8230b56d4440"]
+   ],
+   "model": [
+    ["model.fren.intgemm.alphas.bin.1", 8388608, "20bdb5cdbf3e20414f0012483cd10aa65ba28be406c2cb501abc86e40340a2e9"],
+    ["model.fren.intgemm.alphas.bin.2", 8388608, "4c04963fc36093fe59866b0e9bbff51c34daff0863d8377190a50122449d97b7"],
+    ["model.fren.intgemm.alphas.bin.3", 8388608, "c4498a75d654b12a1a0a4fbc2ca251e15b3df4c31e520834d79bb96b9e0a4ba7"],
+    ["model.fren.intgemm.alphas.bin.4", 6395963, "e9b524bc9be00f3a3a94a0e7dbada32559946874ca418bfb0b213304289b83fe"]
+   ],
+   "vocab": [
+    ["vocab.fren.spm", 814404, "783abf3abe075afdf8d85d233994bef2c3a064e935ab1bed946820aff6ac002a"]
+   ]
+  }
+ },
+ "it-en": {
+  "v": "2026.1206.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.iten.s2t.bin", 4713616, "0700d6d70b30490e68ff9deca0b45b80310745b491855bde3a13e1692d0cbce1"]
+   ],
+   "model": [
+    ["model.iten.intgemm.alphas.bin.1", 8388608, "30bcc00089d4611071e952a5f78cc82ae4c809091a0d8a0aa9f2653f00304f7a"],
+    ["model.iten.intgemm.alphas.bin.2", 8388608, "9690f7858397699b814e2a9ca89550941a186f762957abcadabe33075a7f9c72"],
+    ["model.iten.intgemm.alphas.bin.3", 8388608, "aa59a7b84649ae42dcaa59cd5271fbcb2d99091f29db908462e4026ca62275dc"],
+    ["model.iten.intgemm.alphas.bin.4", 6395963, "254bc362976c6647c14450ea1ef277059667d9e655a65c9cff678e3974acf681"]
+   ],
+   "vocab": [
+    ["vocab.iten.spm", 812724, "3ef0211d4ae6db21440892f180f2019fe2bfc110a330ffa9d2eca9665e4f2bc5"]
+   ]
+  }
+ },
+ "ja-en": {
+  "v": "2026.1207.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.jaen.s2t.bin.1", 8388608, "1fae5112ac23471d33bf25b48cec6004a763f602a2b02e7fd2471a7f38fc0cd1"],
+    ["lex.50.50.jaen.s2t.bin.2", 959564, "c69d1e2fdedf5f7b5b3ca32f687ac9de387ebe984928cd86a237e9b63439c7c6"]
+   ],
+   "model": [
+    ["model.jaen.intgemm.alphas.bin.1", 8388608, "21db24f8cc97e79c1ca9481ed5b37883c55913581022077d70f0af59d3fe1f6f"],
+    ["model.jaen.intgemm.alphas.bin.2", 8388608, "b3ad1923ab2066e9aabc6f56fa116d115a5c6f40b303cc3dde1353d28194757a"],
+    ["model.jaen.intgemm.alphas.bin.3", 8388608, "a3753b7c2df00328960ad2086ac9e9c171b7c61dcff7c2f49837b4183756ec07"],
+    ["model.jaen.intgemm.alphas.bin.4", 8388608, "e82d5ef8a71214e2e719db1c330712add0b6661a91db4bf6936969ec54466e45"],
+    ["model.jaen.intgemm.alphas.bin.5", 8388608, "4a5c7f8f47baf889a337af48de275182d1d1e97beb1304f04f6591a5deae8828"],
+    ["model.jaen.intgemm.alphas.bin.6", 2034747, "4329883fbd42896cb12b2ae4f570012da0fc8531c472ced304d0e2831daae0c4"]
+   ],
+   "vocab": [
+    ["vocab.jaen.spm", 1443222, "5cb217758bae05877bb3f0c2f612e4e7c1e4cb03c10db11f4a47098d7ae62919"]
+   ]
+  }
+ },
+ "ko-en": {
+  "v": "2026.1210.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.koen.s2t.bin.1", 8388608, "5f1f94d23106d0bbdec72f2a3598c7e1def1ece7efd5f2ce95a3e02af4f68a19"],
+    ["lex.50.50.koen.s2t.bin.2", 228908, "bf8e13ee9c49e366cb8d943bfd52263582e8c63374206ba3599a8c55ab9d1023"]
+   ],
+   "model": [
+    ["model.koen.intgemm.alphas.bin.1", 8388608, "416cfff5790545e41728f62fb027d39a4beda49d374eaa18d648956644130c43"],
+    ["model.koen.intgemm.alphas.bin.2", 8388608, "2ab4a4767d4cee094255e6903692d8b7485a7adb6adcb02e4c31c0e9749299b5"],
+    ["model.koen.intgemm.alphas.bin.3", 8388608, "09519950a54e0ee27d633bf051e15714fb370d65fe4fe1438f2eb668fce726de"],
+    ["model.koen.intgemm.alphas.bin.4", 8388608, "0a6992a7e2175754c2db1b48eb488551558c9a39068cd46bd025ef3112fac0d1"],
+    ["model.koen.intgemm.alphas.bin.5", 8388608, "7a7132cdce9566af50cc9ec2621bd24ad5162f4cb1341838de60d722e8bf8c60"],
+    ["model.koen.intgemm.alphas.bin.6", 2034747, "5f5e4d06248cd28e71ac71ca278ef483d9cd043f4cb93c7f055768c655819d2c"]
+   ],
+   "vocab": [
+    ["vocab.koen.spm", 1410063, "1c72b740ab793cdc3a8f16913dd6b4e806c77421077dd2d85edeb7be38418598"]
+   ]
+  }
+ },
+ "pt-en": {
+  "v": "2026.1206.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.pten.s2t.bin", 4634492, "2685d8b6530be92a4db4cc61f15a097eb114552be15cb6c1699e9d2d99d24470"]
+   ],
+   "model": [
+    ["model.pten.intgemm.alphas.bin.1", 8388608, "64857f7ffe2c4409d34cfc4717a561165f2e576c46bf8f9a230fb868fdae1f03"],
+    ["model.pten.intgemm.alphas.bin.2", 8388608, "3bd3af3fc94d215bb7b1a36d6f25e91a8dce23fe72ae874eade0366c3f27309b"],
+    ["model.pten.intgemm.alphas.bin.3", 8388608, "629579e65cc1dc8066e602ec74d2eb481d2f5d5ea834a171def6aa1b7b14e885"],
+    ["model.pten.intgemm.alphas.bin.4", 6395963, "60fc231e348e834b141fc0d97bbf3bf632036db1dd5d71517ee8e603b8d698ef"]
+   ],
+   "vocab": [
+    ["vocab.pten.spm", 816726, "d9f46182823d5bbc84201252b2dfcac28f63e561f0ec827ed858f241864c9def"]
+   ]
+  }
+ },
+ "ru-en": {
+  "v": "2026.1207.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.ruen.s2t.bin", 4397908, "c944e753f298bbdf6506388de7257fb48cbd12c83e2807e2c284fc323771895b"]
+   ],
+   "model": [
+    ["model.ruen.intgemm.alphas.bin.1", 8388608, "74805f4adfac4abc4999e79b987d05aa8d8ebc6da676e0f5f7a875596860bb7c"],
+    ["model.ruen.intgemm.alphas.bin.2", 8388608, "1fdf6751c0d4012a9d6d1b3fa27c4530decc53ef10f50ba42dde3250df40878c"],
+    ["model.ruen.intgemm.alphas.bin.3", 8388608, "034b12a1858d6ec68dcc910acedf858f80012ab6925c67089e191dcf97ab0a70"],
+    ["model.ruen.intgemm.alphas.bin.4", 6395963, "52a27de253be187fcc6c3c75da0d23065c9b3111edb55e9e1dd38dccaa556025"]
+   ],
+   "vocab": [
+    ["vocab.ruen.spm", 952371, "de8af5f87e231ee4016cec4bb482e6b584cb1ca34dcb624fc7b8398f25bb35df"]
+   ]
+  }
+ },
+ "zh-en": {
+  "v": "2026.1207.0",
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "lex": [
+    ["lex.50.50.zhen.s2t.bin.1", 8388608, "1596ac9cc2990fc74767e2e9e658270d4b218514daf109bae3d00678b551e6c4"],
+    ["lex.50.50.zhen.s2t.bin.2", 830584, "82bbf6f5dcd81cba2119dcd90c8f8e959d10da519a6ea3819b5103824867ead7"]
+   ],
+   "model": [
+    ["model.zhen.intgemm.alphas.bin.1", 8388608, "8d5959eed2a0f46443a399a3559b18325b99e0d1fb666107dbee38194d2f796d"],
+    ["model.zhen.intgemm.alphas.bin.2", 8388608, "48bdadb4ad79bdc0171116dd30ca6aab23b9e491f2dd9c63a65addcc13177155"],
+    ["model.zhen.intgemm.alphas.bin.3", 8388608, "1908c974ba51b3d6b3c85cdd7492e1dd7a6934571edc5be1083b42aaf733e587"],
+    ["model.zhen.intgemm.alphas.bin.4", 8388608, "6da4ab3d0f857798f68e23fda29f49868fe284f62b99db41fbb1947eeb77d802"],
+    ["model.zhen.intgemm.alphas.bin.5", 8388608, "1aee93cfd5bcc878006a0d141c13b77341ee3ec75244f1e77f3ab78ab5f5a360"],
+    ["model.zhen.intgemm.alphas.bin.6", 2034747, "6cf0562f45b4e27a6939ccdc93ee7951da30f973dc6f8e35621de41338e995bc"]
+   ],
+   "vocab": [
+    ["vocab.zhen.spm", 1359697, "dff594318ab7d8b7b60b844ab98ebe6b932ae8045fab15235404c787715965b3"]
+   ]
+  }
+ }
+}

@@ -1,0 +1,59 @@
+/** Мост к приложению для Windows. В браузере его нет, и всё работает без него. */
+export interface DiskFile {
+  name: string;
+  path: string;
+  bytes: Uint8Array;
+}
+
+/** Пункты меню Проводника по видам файлов. id: инструмент, который откроется. */
+export type ExplorerMenu = Record<'pdf' | 'image' | 'office', { id: string; title: string }[]>;
+
+/** Что происходит на той стороне: код открыли, файл идёт (доля от 0 до 1), файл пришёл, файл забрали */
+export type PhoneEvent = { kind: 'seen' } | { kind: 'load'; share: number } | { kind: 'file'; name: string; bytes: Uint8Array } | { kind: 'sent'; name: string };
+
+export interface DesktopApi {
+  version: string;
+  /** Язык Windows, если человек не выбрал свой */
+  lang: 'ru' | 'en';
+  pathOf(file: File): string;
+  openFiles(): Promise<DiskFile[]>;
+  readFile(path: string): Promise<Uint8Array>;
+  /** Спросить место и сохранить. null — человек передумал */
+  saveAs(name: string, bytes: Uint8Array): Promise<string | null>;
+  writeFile(path: string, bytes: Uint8Array): Promise<void>;
+  chooseFolder(): Promise<string | null>;
+  /** Записать в папку, не затирая одноимённые файлы. Возвращает итоговые пути */
+  saveMany(folder: string, files: { name: string; bytes: Uint8Array }[]): Promise<string[]>;
+  reveal(path: string): void;
+  /** act: инструмент, который выбрали в меню Проводника */
+  onOpen(cb: (files: DiskFile[], act?: string) => void): void;
+  /** Размеры в миллиметрах */
+  urlToPdf(url: string, o: { width: number; height: number; landscape: boolean; background: boolean; margin: number }): Promise<Uint8Array>;
+  print(name: string, bytes: Uint8Array): Promise<void>;
+  listFolder(folder: string): Promise<{ name: string; size: number; time: number }[]>;
+  fonts(): Promise<{ family: string; file: string }[]>;
+  /** Начать обмен с телефоном: адрес для QR-кода и сети, в которых телефон может найти компьютер. Работает, пока не закроют. */
+  phoneOpen(o: { address?: string; files?: { name: string; bytes: Uint8Array }[] }): Promise<{ url: string; address: string; networks: { name: string; address: string }[] }>;
+  phoneClose(): Promise<void>;
+  /** Действия в меню Проводника: можно ли их включить, включены ли, не устарели ли (сменили язык или папку программы) */
+  explorer(): Promise<{ can: boolean; on: boolean; stale: boolean }>;
+  setExplorer(menu: ExplorerMenu | null): Promise<void>;
+  /** Файл из интернета: программе ответит и сайт, который не пускает к себе чужие страницы */
+  fetchFile(url: string, on: (share: number) => void): Promise<{ url: string; disposition: string | null; type: string; bytes: Uint8Array }>;
+  stopFetch(): Promise<void>;
+  onPhone(cb: (e: PhoneEvent) => void): () => void;
+  /** Ход работы на кнопке в панели задач: от 0 до 1, null убирает */
+  progress(value: number | null): void;
+  /** Тема и язык: их повторяют рамка окна, меню правой кнопки и окна выбора файлов */
+  look(o: { theme: 'system' | 'light' | 'dark'; lang: 'ru' | 'en'; chosen: boolean }): void;
+  /** Окно закрывают: последний шанс дописать черновики */
+  onClose(cb: () => Promise<void>): void;
+}
+
+declare global {
+  interface Window {
+    ottisk?: DesktopApi;
+  }
+}
+
+export const desktop: DesktopApi | undefined = typeof window === 'undefined' ? undefined : window.ottisk;

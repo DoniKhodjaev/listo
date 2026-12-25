@@ -1,0 +1,360 @@
+<!doctype html>
+<!--
+  Одна страница на двух языках. Двойные квадратные скобки: [[English||Русский]].
+  Слова в фигурных скобках подставляет src/landing/static.ts, русскую версию по этому же файлу собирает ru/index.html.
+-->
+<html lang="{{lang}}">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>[[Ottisk: {{countTools}} for PDF on your own computer||Оттиск: {{countTools}} для PDF на вашем компьютере]]</title>
+    <meta name="description" content="[[A free, open source PDF app: edit, sign, stamp, recognize scans, translate, convert to Word and Excel. Your files stay with you.||Бесплатная программа для PDF с открытым кодом: правка, подписи и печати, распознавание сканов, перевод на другие языки, преобразование в Word и Excel. Файлы остаются у вас.]]" />
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="[[en_US||ru_RU]]" />
+    <meta property="og:title" content="[[Ottisk: {{countTools}} for PDF||Оттиск: {{countTools}} для PDF]]" />
+    <meta property="og:description" content="[[Free, open source, and your files stay with you.||Бесплатно, с открытым кодом, файлы остаются у вас.]]" />
+    <meta property="og:image" content="{{url}}og.{{lang}}.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!--url--><link rel="canonical" href="{{url}}[[||ru/]]" />
+    <link rel="alternate" hreflang="en" href="{{url}}" />
+    <link rel="alternate" hreflang="ru" href="{{url}}ru/" />
+    <link rel="alternate" hreflang="x-default" href="{{url}}" /><!--/url-->
+    <link rel="icon" href="{{root}}favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="{{root}}apple-touch-icon.png" />
+    <link rel="manifest" href="{{root}}manifest[[||.ru]].webmanifest" />
+    <link rel="preload" href="{{root}}fonts/ui/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <!--ru--><link rel="preload" href="{{root}}fonts/ui/inter-cyrillic.woff2" as="font" type="font/woff2" crossorigin /><!--/ru-->
+    <link rel="stylesheet" href="/src/landing/landing.css" />
+    <script>
+      // Язык и тема общие с программой. Решаем до первой отрисовки, чтобы экран не мигал
+      (function (d) {
+        d.classList.add('js');
+        var s = {};
+        try { s = JSON.parse(localStorage.getItem('ottisk.settings') || '{}'); } catch (e) {}
+        var reads = (navigator.languages || [navigator.language]).some(function (l) { return /^(ru|be|kk|ky)\b/i.test(l); });
+        // На русскую страницу переводим только с английской и только если человек не выбирал сам
+        if (d.lang === 'en' && (s.lang ? s.lang === 'ru' : reads)) location.replace('{{root}}ru/' + location.hash);
+        else if (d.lang === 'ru' && s.lang === 'en') location.replace('{{root}}' + location.hash);
+        var t = s.theme || 'system';
+        d.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
+      })(document.documentElement);
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">[[Skip to content||К содержанию]]</a>
+    <header class="bar">
+      <div class="bar-in">
+        <a class="logo" href="./" aria-label="[[Ottisk, home||Оттиск, главная]]">{{logo}}<span>[[Ottisk||Оттиск]]</span></a>
+        <nav id="menu" popover aria-label="[[Sections of the page||Разделы страницы]]">
+          <a href="#app">[[Documents||Документы]]</a>
+          <a href="#stamp">[[Stamps||Печати]]</a>
+          <a href="#scan">[[Scans||Сканы]]</a>
+          <a href="#translate">[[Translation||Перевод]]</a>
+          <a href="#tools">[[Tools||Инструменты]]</a>
+          <a href="#windows">Windows</a>
+          <!--repo--><a href="{{repo}}">GitHub</a><!--/repo-->
+          <a class="narrow" href="{{other}}" lang="[[ru||en]]" hreflang="[[ru||en]]" data-lang="[[ru||en]]">[[Русский||English]]</a>
+        </nav>
+        <div class="bar-side">
+          <a class="tongue" href="{{other}}" lang="[[ru||en]]" hreflang="[[ru||en]]" data-lang="[[ru||en]]">[[Русский||English]]</a>
+          <button type="button" class="round" id="theme" aria-label="[[Dark theme||Тёмная тема]]" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.250" /><path d="M12 3.750a8.250 8.250 0 0 1 0 16.500z" /></svg>
+          </button>
+          <button type="button" class="round menu" popovertarget="menu" aria-label="[[Menu||Меню]]">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.500h16M4 15.500h16" /></svg>
+          </button>
+          <a class="go small" href="{{app}}">[[Open<span>&nbsp;Ottisk</span>||Открыть<span>&nbsp;Оттиск</span>]]</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- Первый экран: последний лист договора и печать, которой можно пользоваться -->
+      <section class="hero">
+        <h1>[[{{countTools}} for&nbsp;PDF.<br />Your files stay with&nbsp;you.||{{countTools}} для&nbsp;PDF.<br />Файлы остаются у&nbsp;вас.]]</h1>
+        <p class="lead">[[Edit, sign, stamp, recognize and translate. Word and Excel both ways. Free and open source, no account needed.||Правка, подписи, печати, распознавание и перевод. Word и Excel туда и обратно. Бесплатно, с открытым кодом и без регистрации.]]</p>
+        <div class="do">
+          <a class="go" href="{{app}}">[[Open Ottisk||Открыть Оттиск]]</a>
+          <a class="ghost" href="#windows">[[Windows app||Программа для Windows]]</a>
+        </div>
+        <div class="hero-work">
+          <p class="sr">[[The last page of a sample agreement with both signatures and a round blue stamp.||Последний лист договора-образца с подписями сторон и синей круглой печатью.]]</p>
+          <div class="contract sheet" id="contract" aria-hidden="true">{{contract}}</div>
+          <button class="stamper" id="stamper" type="button" aria-label="[[Stamp the agreement||Поставить печать на договор]]">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <defs>
+                <linearGradient id="st-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdfdfe" /><stop offset="1" stop-color="#c9ccd3" /></linearGradient>
+                <linearGradient id="st-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9bdc6" /><stop offset="1" stop-color="#f4f5f7" /></linearGradient>
+                <linearGradient id="st-c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4ba4ff" /><stop offset="1" stop-color="#005fdb" /></linearGradient>
+              </defs>
+              <circle cx="100" cy="100" r="98" fill="url(#st-a)" />
+              <circle cx="100" cy="100" r="97" fill="none" stroke="#fff" stroke-width="2" />
+              <circle cx="100" cy="100" r="72" fill="url(#st-b)" />
+              <circle cx="100" cy="100" r="66" fill="url(#st-c)" />
+              <path fill="#fff" fill-opacity=".96" fill-rule="evenodd" d="M100 72h12l16 16v12a28 28 0 1 1-28-28zm0 15a13 13 0 1 0 0 26 13 13 0 0 0 0-26z" />
+              <path fill="#a9d1ff" d="M112 72l16 16h-11a5 5 0 0 1-5-5z" />
+            </svg>
+          </button>
+          <p class="hint"><span data-hint>[[<span class="mouse">Click</span><span class="touch">Tap</span> the agreement to stamp it||Нажмите на договор, чтобы поставить печать]]</span><button type="button" id="wipe" hidden>[[Clear extra stamps||Стереть лишние]]</button></p>
+        </div>
+      </section>
+
+      <!-- Настоящие снимки программы. Каждый в двух темах: лишние браузер не скачивает -->
+      <section class="show" id="app">
+        <div class="head">
+          <h2>[[Several documents open at&nbsp;once||Несколько документов открыты сразу]]</h2>
+          <p class="lead">[[Cut a piece out of one page and place it in another file. It stays text and lines, not a picture.||Вырежьте кусок страницы и поставьте в соседний файл. Он останется текстом и линиями, а не снимком.]]</p>
+        </div>
+        <fieldset class="seg" id="screens">
+          <legend class="sr">[[Screen||Экран программы]]</legend>
+          <label><input type="radio" name="screen" value="editor" checked /><span>[[Editor||Редактор]]</span></label>
+          <label><input type="radio" name="screen" value="pages" /><span>[[Pages||Страницы]]</span></label>
+          <label><input type="radio" name="screen" value="home" /><span>[[Desk||Стол]]</span></label>
+          <label><input type="radio" name="screen" value="workflow" /><span>[[Workflow||Сценарий]]</span></label>
+        </fieldset>
+        {{screens}}
+      </section>
+
+      <!-- Живой конструктор: название, чернила, наложение -->
+      <section class="try" id="stamp">
+        <div class="head">
+          <h2>[[A stamp that lies on text like&nbsp;ink||Печать ложится на&nbsp;текст, как&nbsp;краска]]</h2>
+          <p class="lead">[[Type a name, pick an ink and a blend mode, then drag the stamp across the invoice.||Напишите название, выберите чернила и наложение, а потом подвигайте печать по счёту.]]</p>
+        </div>
+        <div class="tile-box try-box">
+          <div class="try-work">
+            <div class="bill sheet" id="bill">
+              <table aria-hidden="true">
+                <tr><th>[[Item||Наименование]]</th><th>[[Quantity||Кол-во]]</th><th>[[Amount, $||Сумма, ₽]]</th></tr>
+                <tr><td>[[A4 paper, 80 g/m²||Бумага А4, 80 г/м²]]</td><td>120</td><td>[[588.00||46 800,00]]</td></tr>
+                <tr><td>[[Cover board||Картон для обложек]]</td><td>40</td><td>[[50.00||2 100,00]]</td></tr>
+                <tr><td>[[Blue stamp ink||Краска штемпельная синяя]]</td><td>6</td><td>[[45.00||1 860,00]]</td></tr>
+              </table>
+              <p class="total" aria-hidden="true"><mark>[[Total: $683.00||Итого: 50 760,00 ₽]]</mark></p>
+              <p aria-hidden="true">[[Goods are released once the payment has arrived.||Товар отпускается после поступления денег на счёт поставщика.]]</p>
+              <p class="signer" aria-hidden="true">[[Director ______________ / Grace Linden||Директор ______________ / А. С. Петрова]]</p>
+              <button type="button" class="stuck" id="stuck" aria-label="[[Stamp on the invoice. Drag it or use the arrow keys||Оттиск печати. Двигайте мышью или стрелками]]"><img data-imprint src="{{stamp}}" width="720" height="720" alt="" draggable="false" /></button>
+            </div>
+          </div>
+          <form class="try-panel" id="stamp-form" onsubmit="return false">
+            <label class="field">[[Around the edge||По кругу]] <textarea name="ring" rows="2" maxlength="64" autocomplete="off" spellcheck="false">[[Linden Paper Workshop Limited||Общество с ограниченной ответственностью]]</textarea></label>
+            <label class="field">[[In the center||В середине]] <input name="center" value="[[Linden||«Лист»]]" maxlength="22" autocomplete="off" /></label>
+            <fieldset class="inks">
+              <legend>[[Ink||Чернила]]</legend>
+              <label><input type="radio" name="ink" value="#2b3fa8" checked /><span style="--ink-dot: #2b3fa8"></span>[[Blue||Синие]]</label>
+              <label><input type="radio" name="ink" value="#4b2f96" /><span style="--ink-dot: #4b2f96"></span>[[Purple||Фиолетовые]]</label>
+              <label><input type="radio" name="ink" value="#bf3420" /><span style="--ink-dot: #bf3420"></span>[[Red||Красные]]</label>
+              <label><input type="radio" name="ink" value="#1d1d1f" /><span style="--ink-dot: #1d1d1f"></span>[[Black||Чёрные]]</label>
+            </fieldset>
+            <fieldset class="modes" id="modes">
+              <legend>[[Blend mode||Наложение]]</legend>
+              {{modes}}
+            </fieldset>
+            <a class="more" href="{{app}}#/t/stamp">[[Stamp your own PDF||Поставить печать на свой PDF]]</a>
+          </form>
+        </div>
+      </section>
+
+      <!-- Запрос подписей: щёлкните отмеченное место, и подпись встанет -->
+      <section class="ask" id="signatures">
+        <div class="tile-box ask-box">
+          <div class="ask-work"><div class="note sheet" id="note">{{note}}</div></div>
+          <div class="ask-text">
+            <h2>[[Ask others to&nbsp;sign||Попросите других&nbsp;подписать]]</h2>
+            <p class="lead">[[Mark the places, add the names and email the file. Nobody needs an account: the other person opens it in Ottisk, signs and sends it back.||Отметьте места, впишите имена и отправьте файл письмом. Регистрация не нужна никому: получатель откроет его в Оттиске, подпишет и пришлёт обратно.]]</p>
+            <ul class="signers" id="signers" role="status" aria-label="[[Who has signed||Кто подписал]]">{{signers}}</ul>
+            <p class="aside">[[Ottisk gathers the returned copies into one file and adds a page: who signed and when.||Вернувшиеся копии Оттиск соберёт в один файл и добавит лист: кто и когда подписал.]]</p>
+            <a class="more" href="{{app}}#/t/ask-signatures">[[Request signatures||Запросить подписи]]</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Распознанный скан с работающим поиском -->
+      <section class="scan" id="scan">
+        <div class="tile-box scan-box">
+          <div class="scan-text">
+            <h2>[[A scan you can&nbsp;search||Скан, в&nbsp;котором работает поиск]]</h2>
+            <p class="lead">[[Ottisk straightened this sheet and read {{words}} on it. Search for any of them, or select a line.||Оттиск выровнял этот лист и прочитал на нём {{words}}. Найдите любое или выделите строку.]]</p>
+            <form id="scan-form" role="search" onsubmit="return false">
+              <label class="field">[[Find on the scan||Найти на скане]] <input type="search" name="q" value="[[paper||бумаг]]" autocomplete="off" /></label>
+              <p class="scan-count" id="scan-count" role="status"></p>
+              <p class="tries">[[Try <button type="button">Hayes</button> <button type="button">120 reams</button> <button type="button">31 January</button>||Попробуйте <button type="button">Соколов</button> <button type="button">120 пачек</button> <button type="button">31 января</button>]]</p>
+            </form>
+            <p class="scan-langs">[[English and Russian work right away. The other {{langs}} languages download one at a time.||Русский и английский работают сразу. Ещё {{langs}} языков скачиваются по одному.]]</p>
+            <a class="more" href="{{app}}#/t/ocr">[[Recognize your scan||Распознать свой скан]]</a>
+          </div>
+          <div class="scan-sheet sheet" id="scan-sheet">
+            <img src="/src/landing/img/{{lang}}/scan.webp" width="1310" height="1852" alt="[[Scan of Letter of Authority No. 7 after straightening||Скан доверенности № 7 после выравнивания]]" loading="lazy" />
+            <div class="scan-words" id="scan-words"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Перевод: листок до и после, без правки -->
+      <section class="tongues" id="translate">
+        <div class="head">
+          <h2>[[Translate the page, layout&nbsp;included||Перевод, который не&nbsp;ломает&nbsp;вёрстку]]</h2>
+          <p class="lead">[[Columns, tables and colors stay in place. The translator runs on your computer, so the text goes nowhere.||Колонки, таблицы и цвета остаются на своих местах. Переводчик работает на вашем компьютере, текст никуда не уходит.]]</p>
+        </div>
+        <div class="tile-box pair" tabindex="0" role="group" aria-label="[[A leaflet before and after translation||Листок до перевода и после]]">
+          <figure><figcaption>[[Original in Russian||Оригинал на английском]]</figcaption><img src="/src/landing/img/{{lang}}/leaflet-from.webp" width="1190" height="1684" alt="[[Leaflet about an open day in Russian: a blue header, two columns of text and a timetable||Листок о дне открытых дверей на английском: синяя шапка, две колонки текста и расписание]]" loading="lazy" /></figure>
+          <figure><figcaption>[[Unedited translation||Перевод без правки]]</figcaption><img src="/src/landing/img/{{lang}}/leaflet-to.webp" width="1190" height="1684" alt="[[The same leaflet in English with the same header, columns and timetable||Тот же листок на русском с теми же шапкой, колонками и расписанием]]" loading="lazy" /></figure>
+        </div>
+        <dl class="langs">
+          <div><dt>[[Both ways||В обе стороны]]</dt><dd>{{mtBoth}}</dd></div>
+          <div><dt>[[Only from||Только с этих языков]]</dt><dd>{{mtFrom}}</dd></div>
+          <div><dt>[[Only into||Только на эти]]</dt><dd>{{mtInto}}</dd></div>
+        </dl>
+        <a class="more" href="{{app}}#/t/translate">[[Translate your PDF||Перевести свой PDF]]</a>
+      </section>
+
+      <!-- Полный указатель -->
+      <section class="tools" id="tools">
+        <div class="tools-head">
+          <h2>[[What Ottisk can&nbsp;do||Что умеет Оттиск]]</h2>
+          <form id="tools-form" role="search" onsubmit="return false"><label><span class="sr">[[What do you need to do?||Что нужно сделать?]]</span><input type="search" name="q" placeholder="[[What do you need to do? Merge, password, table…||Что нужно сделать? Склеить, пароль, таблица…]]" autocomplete="off" /></label></form>
+        </div>
+        <ol class="tools-found" id="tools-found" hidden></ol>
+        <p class="tools-none" id="tools-none" role="status" hidden>[[Nothing found. Try one word: “rotate”, “table”, “password”.||Ничего не нашлось. Попробуйте одно слово: «повернуть», «таблица», «пароль».]]</p>
+        <div class="tools-all" id="tools-all">{{tools}}</div>
+      </section>
+
+      <!-- Сценарий с настоящими цифрами -->
+      <section class="flow" id="flow">
+        <div class="tile-box flow-box">
+          <div class="flow-text">
+            <h2>[[One workflow for the whole&nbsp;stack||Один сценарий на&nbsp;всю пачку]]</h2>
+            <p class="lead">[[Set up the steps once and run them on any number of files. If one file fails, the rest still finish.||Соберите шаги один раз и запускайте их на любом числе файлов. Если с одним не получится, остальные всё равно дойдут до конца.]]</p>
+            <a class="more" href="{{app}}#/scenarios">[[Build your own workflow||Собрать свой сценарий]]</a>
+          </div>
+          <ol class="steps" aria-label="[[Steps of the “Clean up a scan” workflow||Шаги сценария «Привести скан в порядок»]]">{{steps}}</ol>
+          <table>
+            <caption>[[Our three sample scans after the “Clean up a scan” workflow||Три наших образца после сценария «Привести скан в порядок»]]</caption>
+            <thead><tr><th scope="col">[[Scan||Скан]]</th><th scope="col">[[Before||Был]]</th><th scope="col">[[After||Стал]]</th><th scope="col">[[Words||Слов]]</th></tr></thead>
+            <tbody>{{chain}}</tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Где лежат документы -->
+      <section class="home" id="privacy">
+        <div class="head">
+          <h2>[[Your documents are never&nbsp;uploaded||Документы никуда не&nbsp;отправляются]]</h2>
+          <p class="lead">[[Ottisk has no server that accepts files: your own processor does the work. It is easy to check. Open the app, turn off the internet and keep working.||У Оттиска нет сервера, который принимал бы файлы: всё считает ваш процессор. Проверить легко. Откройте программу, отключите интернет и работайте дальше.]]</p>
+        </div>
+        <table>
+          <caption>[[When you still need the internet||Когда интернет всё же нужен]]</caption>
+          <tbody>
+            <tr><th scope="row">[[Opening Ottisk for the first time||Первое открытие]]</th><td>[[the app itself downloads||загрузится сама программа]]</td></tr>
+            <tr><th scope="row">[[Converting from Word, Excel or PowerPoint for the first time||Первое преобразование из Word, Excel или PowerPoint]]</th><td>[[LibreOffice downloads, 74 MB||загрузится LibreOffice, 74 МБ]]</td></tr>
+            <tr><th scope="row">[[A new recognition language||Новый язык распознавания]]</th><td>[[its dictionary downloads||загрузится его словарь]]</td></tr>
+            <tr><th scope="row">[[A new pair of languages for translation||Новая пара языков для перевода]]</th><td>[[its language pack downloads, 20 to 55 MB||загрузится её словарь, от 20 до 55 МБ]]</td></tr>
+            <tr><th scope="row">[[Opening a file from a link||Файл по ссылке]]</th><td>[[your computer gets it straight from that site||ваш компьютер возьмёт его прямо с того сайта]]</td></tr>
+            <tr><th scope="row">[[Turning a web page into PDF by its address||Сайт в PDF по адресу]]</th><td>[[the Windows app opens that address||программа для Windows откроет этот адрес]]</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- Браузер или приложение -->
+      <section class="two-ways" id="windows">
+        <div class="head">
+          <h2>[[In the browser or on&nbsp;Windows||В браузере или на&nbsp;Windows]]</h2>
+          <p class="lead">[[The tools are the same. The app adds what a browser does not allow.||Инструменты одни и те же. Программа добавляет то, чего браузер не разрешает.]]</p>
+        </div>
+        <table class="ways">
+          <thead>
+            <tr><td></td><th scope="col">[[Browser||Браузер]]</th><th scope="col">Windows</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">[[Get started||Начать]]</th><td>[[open the page||открыть страницу]]</td><td>[[install, or run from a zip||установить или запустить из архива]]</td></tr>
+            <tr><th scope="row">[[Open a PDF||Открыть PDF]]</th><td>[[drop it on the desk||перетащить на стол]]</td><td>[[also straight from Explorer||ещё и прямо из Проводника]]</td></tr>
+            <tr><th scope="row">[[Take a file from a phone||Взять файл с телефона]]</th><td>[[the scanner opens on the phone itself||сканер открывается прямо на телефоне]]</td><td>[[over your Wi-Fi, straight to the desk||по вашему Wi-Fi, сразу на стол]]</td></tr>
+            <tr><th scope="row">[[Right-click a file in Explorer||Правая кнопка в Проводнике]]</th><td>[[no||нет]]</td><td>[[merge, compress and more, once you turn it on in Settings||склеить, сжать и другое, если включить это в настройках]]</td></tr>
+            <tr><th scope="row">[[Save||Сохранить]]</th><td>[[to downloads or a folder you choose||в загрузки или выбранную папку]]</td><td>[[also over the original file||ещё и поверх исходного файла]]</td></tr>
+            <tr><th scope="row">[[Watch a folder||Следить за папкой]]</th><td>[[in Chrome and Edge while the tab is open||в Chrome и Edge, пока открыта вкладка]]</td><td>[[while the app is running||пока запущена программа]]</td></tr>
+            <tr><th scope="row">[[Print||Напечатать]]</th><td>[[pictures of the pages||снимки листов]]</td><td>[[the document itself||сам документ]]</td></tr>
+            <tr><th scope="row">[[Web page to PDF||Сайт в PDF]]</th><td>[[from a saved page||из сохранённой страницы]]</td><td>[[also by address||ещё и по адресу]]</td></tr>
+            <tr><th scope="row">[[Fonts||Шрифты]]</th><td>[[built-in ones and your files||встроенные и ваши файлы]]</td><td>[[also everything installed in Windows||ещё и все, что стоят в системе]]</td></tr>
+            <tr><th scope="row">[[LibreOffice for Word and Excel||LibreOffice для Word и Excel]]</th><td>[[downloads on the first conversion||загрузится при первом преобразовании]]</td><td>[[already inside||лежит внутри]]</td></tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td></td>
+              <td><a class="ghost" href="{{app}}">[[Open in the browser||Открыть в браузере]]</a></td>
+              <td>
+                <!--repo--><a class="go" href="{{repo}}/releases/latest">[[Download for Windows||Скачать для Windows]]</a><!--/repo-->
+                <!--no-repo-->[[Build the installer with||Установщик собирается командой]] <code>npm run desktop:build</code><!--/no-repo-->
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </section>
+
+      <!-- Из чего собран -->
+      <section class="engines" id="engines">
+        <div class="tile-box engines-box">
+          <div>
+            <h2>[[Built from open&nbsp;projects||Собран из&nbsp;открытых проектов]]</h2>
+            <p class="lead">[[Ottisk itself is open too, under the MIT license: use it, change it, host it on your own server.||Код самого Оттиска тоже открыт, лицензия MIT: пользуйтесь, меняйте, ставьте на свой сервер.]]</p>
+            <!--repo--><a class="more" href="{{repo}}">[[See the source code||Посмотреть исходный код]]</a><!--/repo-->
+          </div>
+          <table>
+            <thead class="sr"><tr><th scope="col">[[Project||Проект]]</th><th scope="col">[[What it does||Что делает]]</th><th scope="col">[[License||Лицензия]]</th></tr></thead>
+            <tbody>{{engines}}</tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Честные границы -->
+      <section class="limits" id="limits">
+        <h2>[[What Ottisk can’t&nbsp;do||Чего Оттиск не&nbsp;умеет]]</h2>
+        <dl>
+          <div><dt>[[Sign with a token or a smart card||Подписывать по ГОСТ]]</dt><dd>[[Digital signatures use a certificate file and RSA. A qualified signature on a device needs its own software.||Электронные подписи здесь RSA. Для подписи через КриптоПро нужна отдельная программа.]]</dd></div>
+          <div><dt>[[Repeat the layout in Word exactly||Повторять вёрстку в Word точь-в-точь]]</dt><dd>[[Text, tables, pictures and links carry over. Complex columns need fixing by hand.||Текст, таблицы, картинки и ссылки перейдут. Сложные колонки придётся поправить руками.]]</dd></div>
+          <div><dt>[[Translate like a person||Переводить как человек]]</dt><dd>[[The translator gets the meaning across but may miss a term. Check important papers against the original.||Переводчик передаёт смысл, но в терминах ошибается. Важные бумаги сверьте с оригиналом.]]</dd></div>
+          <div><dt>[[Give a drawn signature legal force||Придать нарисованной подписи силу закона]]</dt><dd>[[Whether it is enough depends on your law and on what you agreed with the other side.||Достаточно ли её, зависит от закона и от вашей договорённости со второй стороной.]]</dd></div>
+          <div><dt>[[Read handwriting||Читать почерк]]</dt><dd>[[Text recognition is made for printed letters.||Распознавание рассчитано на печатные буквы.]]</dd></div>
+          <div><dt>[[Guess passwords||Подбирать пароли]]</dt><dd>[[An encrypted file opens only with its password.||Зашифрованный файл откроется только с паролем.]]</dd></div>
+          <div><dt>[[Vouch for someone else’s signature||Ручаться за чужую подпись]]</dt><dd>[[You can see whether the document changed after signing. Whether to trust the issuer of the certificate is up to you.||Видно, менялся ли документ после подписи. Доверять ли тому, кто выдал сертификат, решаете вы.]]</dd></div>
+        </dl>
+      </section>
+
+      <!-- Файл уходит прямо в программу -->
+      <section class="last" id="open">
+        <div class="drop" id="drop">
+          <h2>[[Drop your first file&nbsp;here||Положите сюда первый&nbsp;файл]]</h2>
+          <p class="lead">[[It opens on the Ottisk desk in this same browser. PDFs, pictures, Word, Excel, emails and e-books all work.||Он откроется на столе Оттиска в этом же браузере. Подойдут PDF, картинки, Word, Excel, письма и книги.]]</p>
+          <div class="do">
+            <button type="button" class="go" id="pick">[[Choose files||Выбрать файлы]]</button>
+            <a class="ghost" href="{{app}}#/sample">[[Open the sample agreement||Открыть образец договора]]</a>
+          </div>
+          <p class="drop-state" id="drop-state" role="status"></p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="foot-in">
+        <p>[[Ottisk {{version}}, MIT license||Оттиск {{version}}, лицензия MIT]]</p>
+        <nav aria-label="[[Links at the bottom of the page||Ссылки внизу страницы]]">
+          <a href="{{app}}">[[Open Ottisk||Открыть Оттиск]]</a>
+          <a href="{{root}}licenses.txt">[[Licenses of the projects inside||Лицензии проектов внутри]]</a>
+          <!--repo--><a href="{{repo}}">[[Source code||Исходный код]]</a>
+          <a href="{{repo}}/issues">[[Report a problem||Сообщить об ошибке]]</a><!--/repo-->
+          <a href="{{other}}" lang="[[ru||en]]" hreflang="[[ru||en]]" data-lang="[[ru||en]]">[[Русский||English]]</a>
+        </nav>
+        <fieldset class="seg" id="themes">
+          <legend class="sr">[[Theme||Тема]]</legend>
+          <label><input type="radio" name="theme" value="system" checked /><span>[[System||Как в системе]]</span></label>
+          <label><input type="radio" name="theme" value="light" /><span>[[Light||Светлая]]</span></label>
+          <label><input type="radio" name="theme" value="dark" /><span>[[Dark||Тёмная]]</span></label>
+        </fieldset>
+      </div>
+    </footer>
+    <script type="module" src="/src/landing/main.ts"></script>
+  </body>
+</html>

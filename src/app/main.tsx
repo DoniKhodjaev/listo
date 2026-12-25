@@ -1,0 +1,39 @@
+import { useEffect, useSyncExternalStore } from 'react';
+import { createRoot } from 'react-dom/client';
+import { lang, onLang } from '@/i18n';
+import '@/ui/tokens.css';
+import '@/ui/kit.css';
+import './app.css';
+import { App } from './App';
+import { restoreDesk } from './desk';
+import { desktop } from './desktop';
+import { freshenMenu, fromExplorer } from './explorer';
+import { takeIncoming } from './incoming';
+import { restoreLibrary } from './library';
+import { startOffline } from './offline';
+import { restoreScenarios } from './scenarios';
+import { restoreWatch } from './watch';
+import { applyLang, startSettings } from './settings';
+
+startSettings();
+const onDesk = restoreDesk().then(takeIncoming);
+void restoreLibrary();
+void restoreScenarios().then(restoreWatch);
+// Сначала стол, потом файл из Проводника: так он ляжет поверх вчерашних
+void onDesk.finally(() => desktop?.onOpen(fromExplorer));
+
+// Файл, открытый «с помощью» установленного веб-приложения
+type Launch = { files: FileSystemFileHandle[] };
+(window as unknown as { launchQueue?: { setConsumer(cb: (p: Launch) => void): void } }).launchQueue?.setConsumer((p) => {
+  void import('./desk').then(async (d) => d.addFiles(await Promise.all(p.files.map((h) => h.getFile()))));
+});
+
+void startOffline();
+
+/** При смене языка экран собирается заново: всё, что на столе и в редакторе, живёт не в нём */
+function Root() {
+  const now = useSyncExternalStore(onLang, lang);
+  useEffect(() => void freshenMenu().catch(console.error), [now]);
+  return <App key={now} />;
+}
+void applyLang().then(() => createRoot(document.getElementById('root')!).render(<Root />));

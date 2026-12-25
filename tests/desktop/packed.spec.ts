@@ -1,0 +1,72 @@
+import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
+import { chromium, expect, test, type Browser } from '@playwright/test';
+import { spawn } from 'node:child_process';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createServer, type AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import type {} from '../../src/app/desktop';
+import { packs } from '../e2e/packs';
+
+const EXE = process.env.OTTISK_EXE;
+const freePort = () => new Promise<number>((ok) => {
+  const s = createServer().listen(0, '127.0.0.1', () => {
+    const { port } = s.address() as AddressInfo;
+    s.close(() => ok(port));
+  });
+});
+
+test.skip(!EXE, 'OTTISK_EXE не указан: проверять нечего');
+
+/** Собранная программа закрыта для отладчика Node, поэтому смотрим на неё снаружи, как на браузер */
+test('собранная программа открывает файл, работает с LibreOffice и запоминает стол', async () => {
+  test.setTimeout(120_000);
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'оттиск сборка '));
+  const data = path.join(dir, 'данные');
+  const env = { ...process.env, OTTISK_DATA: data, OTTISK_HIDDEN: '1', OTTISK_TEST: '1' };
+  await mkdir(data);
+  await writeFile(path.join(data, 'window.json'), '{"lang":"ru"}');
+  const run = async (...files: string[]) => {
+    const port = await freePort();
+    const p = spawn(EXE!, [`--remote-debugging-port=${port}`, ...files], { env, stdio: 'ignore' });
+    const over = new Promise((ok) => p.on('exit', ok));
+    const at = `http://127.0.0.1:${port}`;
+    await expect.poll(() => fetch(`${at}/json/list`).then((r) => r.text(), () => ''), { timeout: 30_000 }).toContain('app://ottisk/app.html');
+    // Подключение посреди загрузки окна иногда повисает: пробуем ещё раз
+    let browser!: Browser;
+    await expect(async () => { browser = await chromium.connectOverCDP(at, { timeout: 4000 }); }).toPass({ timeout: 30_000 });
+    const page = browser.contexts()[0].pages()[0] ?? (await browser.contexts()[0].waitForEvent('page'));
+    await page.waitForSelector('main');
+    return { page, async close() { await page.evaluate(() => window.close()).catch(() => {}); await over; await browser.close().catch(() => {}); } };
+  };
+  try {
+    const doc = await PDFDocument.create();
+    doc.addPage([595, 842]).drawText('The supplier shall deliver the goods', { x: 60, y: 760, size: 20, font: await doc.embedFont(StandardFonts.Helvetica) });
+    await writeFile(path.join(dir, 'Акт.pdf'), await doc.save());
+    await writeFile(path.join(dir, 'Письмо.rtf'), '{\\rtf1\\ansi Hello}');
+    const a = await run(path.join(dir, 'Акт.pdf'), path.join(dir, 'Письмо.rtf'));
+    await expect(a.page.locator('.fsheet')).toHaveCount(2);
+    expect(await a.page.evaluate(() => crossOriginIsolated && !!window.ottisk?.version)).toBe(true);
+    await a.page.evaluate(() => { location.hash = '#/t/office-to-pdf'; });
+    await a.page.locator('.btn.main').last().click();
+    await expect(a.page.locator('.results')).toContainText('Письмо.pdf', { timeout: 60_000 });
+    // Переводчик и страница для телефона тоже лежат внутри сборки
+    await packs(a.page);
+    await a.page.evaluate(() => { location.hash = '#/t/translate'; });
+    await a.page.getByLabel('На какой язык').selectOption('ru');
+    await a.page.locator('.btn.main').last().click();
+    await expect(a.page.locator('.results')).toContainText('Акт ru.pdf', { timeout: 60_000 });
+    await a.page.evaluate(() => { location.hash = '#/t/scan'; });
+    await a.page.getByRole('button', { name: 'Снять телефоном' }).click();
+    const link = await a.page.getByRole('dialog').locator('.qr[data-url]').getAttribute('data-url');
+    const answer = await fetch(link!.split('#')[0]);
+    expect(answer.status).toBe(200);
+    expect(await answer.text()).toContain('/assets/phone-');
+    await a.close();
+    const b = await run();
+    await expect(b.page.locator('.fsheet')).toHaveCount(2);
+    await b.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 });
+  }
+});

@@ -1,0 +1,351 @@
+import { uniqueNames } from './names';
+import { create } from 'zustand';
+import { PasswordError, type OutFile, type PdfFile } from '@/core/env';
+import { extOf, kindOf, type FileKind } from '@/core/kinds';
+import { sniffImage } from '@/core/light';
+import { hasRequest } from '@/core/marks';
+import { waiting } from '@/core/signing';
+import { lang, quoted, t } from '@/i18n';
+import { View, type Haste } from '@/worker/views';
+import { call, rasterizeSvg } from '@/worker/client';
+import { quietly, uid } from './db';
+import { desktop, type DiskFile } from './desktop';
+import { go } from './router';
+import { useSettings } from './settings';
+import { explain, toast, toastError } from './toast';
+
+export { extOf, kindOf, type FileKind };
+
+/**
+ * Рабочий стол: все открытые файлы. Один и тот же набор видят инструменты,
+ * редактор и сборка страниц, поэтому файл не приходится открывать дважды.
+ */
+
+export interface DeskFile {
+  id: string;
+  name: string;
+  bytes: Uint8Array;
+  kind: FileKind;
+  added: number;
+  pages?: number;
+  /** Ширина к высоте первой страницы */
+  ratio?: number;
+  thumb?: string;
+  /** Первая страница не нарисовалась, хотя сам файл открылся */
+  bare?: boolean;
+  password?: string;
+  locked?: boolean;
+  broken?: string;
+  /** Файл был повреждён, и на столе лежит починенная копия */
+  healed?: boolean;
+  path?: string;
+}
+
+interface Desk {
+  files: DeskFile[];
+  /** Выбранные файлы. Пусто — считаем, что выбраны все подходящие */
+  picked: string[];
+  loading: number;
+  ready: boolean;
+}
+
+export const useDesk = create<Desk>()(() => ({ files: [], picked: [], loading: 0, ready: false }));
+
+export const toPdfFile = (f: DeskFile): PdfFile => ({ name: f.name, bytes: f.bytes, password: f.password });
+
+const patch = (id: string, p: Partial<DeskFile>) => useDesk.setState((s) => ({ files: s.files.map((f) => (f.id === id ? { ...f, ...p } : f)) }));
+export const fileById = (id: string) => useDesk.getState().files.find((f) => f.id === id);
+
+/* ---------- Просмотр ---------- */
+
+interface Shown {
+  bytes: Uint8Array;
+  password?: string;
+  view: Promise<View>;
+  haste: Haste;
+  /** Номера файлов, которым он нужен: стол, редактор и раскладка страниц открывают одно и то же */
+  users: Set<string>;
+}
+
+const views = new Map<string, Shown>();
+
+/** Открытый для показа документ. Пока байты те же, он один на все экраны: тяжёлый файл не лежит в памяти трижды. */
+export function viewOf(f: DeskFile, rank = 5): Promise<View> {
+  const fits = (s: Shown | undefined): s is Shown => !!s && s.bytes === f.bytes && s.password === f.password;
+  const mine = views.get(f.id);
+  let s = fits(mine) ? mine : [...views.values()].find(fits);
+  // Файл ждал картинки для стола, а понадобился на экране: пропускаем вперёд
+  if (s) s.haste.rank = Math.max(s.haste.rank, rank);
+  if (s && s === mine) return s.view;
+  if (!s) {
+    const haste = { rank };
+    s = { bytes: f.bytes, password: f.password, view: View.open(toPdfFile(f), haste), haste, users: new Set() };
+    s.view.catch(() => views.forEach((x, id) => x === s && views.delete(id)));
+  }
+  dropView(f.id);
+  s.users.add(f.id);
+  views.set(f.id, s);
+  return s.view;
+}
+
+export function dropView(id: string): void {
+  const s = views.get(id);
+  if (!s) return;
+  views.delete(id);
+  s.users.delete(id);
+  if (!s.users.size) void s.view.then((v) => v.close(), () => {});
+}
+
+const THUMB = 360;
+
+/** Осмотреть файл: сколько страниц, нужен ли пароль, как выглядит. Из пачки первыми идут верхние. */
+async function examine(f: DeskFile, place = 0): Promise<void> {
+  const rank = -1 - place / 1e6;
+  try {
+    if (f.kind === 'pdf') {
+      const view = await viewOf(f, rank).catch((e) => heal(f, e));
+      if (!view) return;
+      const p = view.pages[0];
+      if (!p) return patch(f.id, { broken: t('В файле нет страниц') });
+      patch(f.id, { pages: view.pages.length, ratio: p.width / p.height, locked: false, broken: undefined });
+      await view.render(0, Math.min(THUMB / p.width, THUMB / p.height, 4), {}, rank).then(async (bmp) => setThumb(f.id, await bitmapUrl(bmp)), () => patch(f.id, { bare: true }));
+    } else if (f.kind === 'image') await imageThumb(f);
+    else if (f.kind === 'office') {
+      // Под паролем DOCX и XLSX лежат в контейнере старого образца, а без пароля это обычный архив
+      if (f.bytes[0] === 0xd0) await call('unlockOffice', [toPdfFile(f)]);
+      patch(f.id, { locked: false });
+    }
+  } catch (e) {
+    if (e instanceof PasswordError) patch(f.id, { locked: true });
+    else patch(f.id, { broken: explain(e) });
+  }
+}
+
+/** Повреждённый файл чиним сразу: дальше всё работает с исправной копией, а на диске ничего не меняется */
+async function heal(f: DeskFile, e: Error & { code?: string }): Promise<null> {
+  if (e.code !== 'broken' || f.healed) throw e;
+  const [out] = await call('repair', [toPdfFile(f)]).catch(() => { throw e; });
+  // Пока чинили, файл могли убрать или заменить
+  if (fileById(f.id)?.bytes !== f.bytes) return null;
+  patch(f.id, { healed: true });
+  updateFile(f.id, { bytes: out.bytes, password: undefined });
+  const now = out.note === t('повреждений нет, файл переписан начисто') ? t('починен') : out.note;
+  toast(t`«${f.name}» был повреждён, теперь ${now}.${out.warn ? ` ${out.warn[0].toUpperCase()}${out.warn.slice(1)}.` : ''} Файл на диске не изменился.`, { ms: 15_000 });
+  return null;
+}
+
+async function imageThumb(f: DeskFile): Promise<void> {
+  const kind = sniffImage(f.bytes);
+  if (kind === 'svg') {
+    const r = await rasterizeSvg(f.bytes, THUMB);
+    const bmp = await createImageBitmap(new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, r.width, r.height));
+    patch(f.id, { ratio: r.width / r.height });
+    return setThumb(f.id, await bitmapUrl(bmp));
+  }
+  const open = (b: Uint8Array) => createImageBitmap(new Blob([b as BlobPart]));
+  try {
+    // Оборванный снимок браузер не покажет, пока не допишешь ему конец
+    const full = await open(f.bytes).catch(async () => open((await import('@/core/picture')).mendImage(f.bytes)));
+    const k = Math.min(1, THUMB / Math.max(full.width, full.height));
+    patch(f.id, { ratio: full.width / full.height });
+    // Уменьшаем рисованием: у готовой картинки Chrome при уменьшении забывает, что снимок с телефона лежит на боку
+    setThumb(f.id, await bitmapUrl(full, Math.max(1, Math.round(full.width * k)), Math.max(1, Math.round(full.height * k))));
+  } catch {
+    // TIFF и HEIC браузер сам не покажет: просим движок. Архив с картинками останется листом с названием формата.
+    if (extOf(f.name) === 'cbz') return;
+    const v = await call('viewImage', [toPdfFile(f), { side: THUMB }]).catch(() => null);
+    if (!v) return;
+    patch(f.id, { ratio: v.width / v.height });
+    setThumb(f.id, URL.createObjectURL(new Blob([v.bytes as BlobPart], { type: v.mime })));
+  }
+}
+
+export async function bitmapUrl(bmp: ImageBitmap, width?: number, height?: number): Promise<string> {
+  const c = document.createElement('canvas');
+  [c.width, c.height] = [width ?? bmp.width, height ?? bmp.height];
+  if (width) {
+    const g = c.getContext('2d')!;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close();
+  } else c.getContext('bitmaprenderer')!.transferFromImageBitmap(bmp);
+  const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/webp', 0.86));
+  return URL.createObjectURL(blob ?? new Blob());
+}
+
+function setThumb(id: string, url: string): void {
+  const old = fileById(id);
+  if (!old) return URL.revokeObjectURL(url);
+  if (old.thumb) URL.revokeObjectURL(old.thumb);
+  patch(id, { thumb: url });
+}
+
+/* ---------- Правки, которые редактор ещё не дописал в файл ---------- */
+
+let pending: Promise<unknown> = Promise.resolve();
+export const settling = (work: Promise<unknown>) => void (pending = work.catch(() => {}));
+/** Дождаться, пока правки из редактора окажутся в файлах на столе */
+export const whenSettled = () => pending;
+
+/* ---------- Изменение набора ---------- */
+
+const store = (f: DeskFile) =>
+  useSettings.getState().remember && f.bytes.length < 150e6
+    ? quietly((d) => d.put('files', { id: f.id, name: f.name, bytes: f.bytes, added: f.added, path: f.path }))
+    : undefined;
+
+/** Положить на стол. Возвращает новые файлы в том же порядке. */
+export function addBytes(list: { name: string; bytes: Uint8Array; path?: string; password?: string }[], pick = true): DeskFile[] {
+  const now = Date.now();
+  const added = list.map((x, i): DeskFile => ({ id: uid(), name: x.name, bytes: x.bytes, kind: kindOf(x.name, x.bytes), added: now + i, path: x.path, password: x.password }));
+  useDesk.setState((s) => ({ files: [...s.files, ...added], picked: pick && s.picked.length ? [...s.picked, ...added.map((f) => f.id)] : s.picked }));
+  added.forEach((f, i) => {
+    void examine(f, i);
+    void store(f);
+  });
+  void noticeRequests(added);
+  const zips = added.filter((f) => extOf(f.name) === 'zip');
+  if (zips.length) {
+    toast(zips.length === 1 ? t`«${zips[0].name}» это архив. Инструменты работают с файлами, которые лежат внутри.` : t`Архивов: ${zips.length}. Инструменты работают с файлами, которые лежат внутри.`, {
+      action: { label: t('Распаковать'), run: () => zips.forEach((f) => void unpack(f.id)) },
+    });
+  }
+  return added;
+}
+
+/** Прислали файл, в котором ждут подписи, или вернулись подписанные копии: подсказываем, что делать дальше */
+async function noticeRequests(added: DeskFile[]): Promise<void> {
+  const asks = (f: DeskFile) => f.kind === 'pdf' && hasRequest(f.bytes);
+  if (!added.some(asks) || /^#\/?t\/(ask|sign|gather)-/.test(location.hash)) return;
+  const all = await Promise.all(useDesk.getState().files.filter(asks).map(async (f) => ({ f, req: await call('readRequest', [toPdfFile(f)]).catch(() => null) })));
+  const { f, req } = all.findLast((x) => x.req && added.includes(x.f)) ?? {};
+  if (!f || !req) return;
+  const left = waiting(req);
+  const copies = all.filter((x) => x.req?.id === req.id && x.req.answers.length);
+  const next = (ids: string[], tool: string) => () => { pickOnly(ids); go(`/t/${tool}`); };
+  if (!left.length) return;
+  if (copies.length > 1) toast(t`Подписанных копий «${req.title}»: ${copies.length}. Подписи из них можно собрать в один файл.`, { ms: 15_000, action: { label: t('Собрать подписи'), run: next(copies.map((x) => x.f.id), 'gather-signatures') } });
+  else toast(t`В «${f.name}» ждут подписи: ${left.map((p) => p.name).join(', ')}.`, { ms: 15_000, action: { label: t('Подписать'), run: next([f.id], 'sign-request') } });
+}
+
+/** Содержимое архива ложится на стол отдельными файлами, сам он остаётся на месте */
+export async function unpack(id: string): Promise<void> {
+  const f = fileById(id);
+  if (!f) return;
+  try {
+    const got = await call('unpack', [toPdfFile(f)]);
+    addOutputs(got);
+    const bad = got.filter((x) => x.warn);
+    toast(t`Из «${f.name}» достали файлов: ${got.length}.${bad.length ? t` Повреждены: ${bad.slice(0, 3).map((x) => `${quoted(x.name)} (${x.warn})`).join(', ')}${bad.length > 3 ? t` и ещё ${bad.length - 3}` : ''}.` : ''}`, { ms: bad.length ? 15_000 : undefined });
+  } catch (e) {
+    toastError(e);
+  }
+}
+
+export async function addFiles(files: Iterable<File>, pick = true): Promise<DeskFile[]> {
+  const list = [...files].filter((f) => f.size > 0);
+  if (!list.length) return [];
+  useDesk.setState((s) => ({ loading: s.loading + list.length }));
+  try {
+    const read = await Promise.all(
+      list.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()), path: desktop?.pathOf(f) || undefined })),
+    );
+    return addBytes(read, pick);
+  } catch (e) {
+    toast(t`Не удалось прочитать файл. ${(e as Error).message}`, { kind: 'bad' });
+    return [];
+  } finally {
+    useDesk.setState((s) => ({ loading: s.loading - list.length }));
+  }
+}
+
+export const addDisk = (list: DiskFile[]) => addBytes(list.map((f) => ({ name: f.name, bytes: new Uint8Array(f.bytes), path: f.path })));
+/** Готовое кладём рядом с исходным: если имя занято, новый файл получает номер */
+export const addOutputs = (list: OutFile[]) => addBytes(uniqueNames(list.map((f) => ({ name: f.name, bytes: f.bytes })), useDesk.getState().files.map((f) => f.name)));
+
+export function removeFiles(ids: string[]): void {
+  const gone = useDesk.getState().files.filter((f) => ids.includes(f.id));
+  if (!gone.length) return;
+  useDesk.setState((s) => ({ files: s.files.filter((f) => !ids.includes(f.id)), picked: s.picked.filter((x) => !ids.includes(x)) }));
+  for (const f of gone) {
+    dropView(f.id);
+    void quietly((d) => d.delete('files', f.id));
+  }
+  toast(gone.length === 1 ? t`«${gone[0].name}» убран со стола` : t`Со стола убрано файлов: ${gone.length}`, {
+    action: {
+      label: t('Вернуть'),
+      run: () => {
+        useDesk.setState((s) => ({ files: [...s.files, ...gone].sort((a, b) => a.added - b.added) }));
+        gone.forEach((f) => void store(f));
+      },
+    },
+  });
+}
+
+export function updateFile(id: string, p: { bytes?: Uint8Array; name?: string; password?: string; path?: string }): void {
+  patch(id, p);
+  const f = fileById(id);
+  if (!f) return;
+  if (p.bytes || p.password !== undefined) void examine(f);
+  if (p.bytes || p.name) void store(f);
+}
+
+/** Порядок листов на столе. В нём же файлы склеиваются, поэтому «Скан 2» идёт раньше, чем «Скан 10». */
+export function sortFiles(by: 'name' | 'back' | 'added'): void {
+  const names = new Intl.Collator(lang(), { numeric: true, sensitivity: 'base' });
+  const way = by === 'back' ? -1 : 1;
+  useDesk.setState((s) => ({ files: [...s.files].sort((a, b) => (by === 'added' ? 0 : way * names.compare(a.name, b.name)) || a.added - b.added) }));
+}
+
+export function moveFile(id: string, before: string | null): void {
+  useDesk.setState((s) => {
+    const f = s.files.find((x) => x.id === id);
+    if (!f || id === before) return s;
+    const rest = s.files.filter((x) => x.id !== id);
+    const at = before ? rest.findIndex((x) => x.id === before) : rest.length;
+    rest.splice(at < 0 ? rest.length : at, 0, f);
+    return { files: rest };
+  });
+}
+
+export const togglePick = (id: string) => useDesk.setState((s) => ({ picked: s.picked.includes(id) ? s.picked.filter((x) => x !== id) : [...s.picked, id] }));
+export const pickOnly = (ids: string[]) => useDesk.setState({ picked: ids });
+
+/** Вернуть на стол то, что лежало в прошлый раз */
+export async function restoreDesk(): Promise<void> {
+  if (useSettings.getState().remember) {
+    const saved = (await quietly((d) => d.getAll('files'))) ?? [];
+    const files = saved.sort((a, b) => a.added - b.added).map((x): DeskFile => ({ ...x, kind: kindOf(x.name, x.bytes) }));
+    useDesk.setState((s) => ({ files: [...files.filter((f) => !s.files.some((x) => x.id === f.id)), ...s.files] }));
+    files.forEach((f, i) => void examine(f, i));
+  }
+  useDesk.setState({ ready: true });
+}
+
+export async function forgetFiles(): Promise<void> {
+  await quietly((d) => d.clear('files'));
+}
+
+/** Диалог выбора файлов */
+export function chooseFiles(accept = '', multiple = true): Promise<File[]> {
+  return new Promise((ok) => {
+    const i = document.createElement('input');
+    Object.assign(i, { type: 'file', multiple, accept });
+    i.style.display = 'none';
+    i.onchange = () => {
+      ok([...(i.files ?? [])]);
+      i.remove();
+    };
+    i.oncancel = () => {
+      ok([]);
+      i.remove();
+    };
+    document.body.append(i);
+    i.click();
+  });
+}
+
+export async function openDialog(accept?: string): Promise<DeskFile[]> {
+  if (desktop && !accept) return addDisk(await desktop.openFiles());
+  return addFiles(await chooseFiles(accept));
+}

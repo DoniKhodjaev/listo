@@ -1,0 +1,184 @@
+import type { PdfFile } from '@/core/env';
+import type { Box, ImageRef, PageInfo } from '@/core/pdfium';
+import type { Block, Line } from '@/core/layout';
+import { t } from '@/i18n';
+import { answer, createWorker, send, toError } from './client';
+import type { FromWorker, OpArgs, OpName, OpResult } from './ops';
+import type { RenderOptions } from './session';
+
+/**
+ * Показ документов. Отдельные воркеры, чтобы листать страницы было плавно,
+ * даже когда рядом сжимается большой файл.
+ */
+
+/** Насколько срочно: больше — раньше. Можно поднять, пока дело ждёт очереди. */
+export interface Haste {
+  rank: number;
+}
+
+interface Job {
+  id: number;
+  fn: OpName;
+  args: unknown[];
+  signal?: AbortSignal;
+  haste: Haste;
+  /** Чем открыть документ заново, если движок его выгрузил */
+  doc?: () => OpArgs<'viewOpen'> | undefined;
+  ok: (v: unknown) => void;
+  no: (e: Error) => void;
+}
+
+/** Память движка только растёт. Если он занял больше, а документов не осталось, берём новый */
+const HEAVY = 192 * 1024 * 1024;
+
+class Lane {
+  private worker: Worker | null = null;
+  private queue: Job[] = [];
+  private current: Job | null = null;
+  private held = 0;
+  /** Сколько документов здесь открыто */
+  views = 0;
+
+  run<K extends OpName>(fn: K, args: OpArgs<K>, rank: number | Haste = 0, signal?: AbortSignal, doc?: Job['doc']): Promise<OpResult<K>> {
+    const haste = typeof rank === 'number' ? { rank } : rank;
+    return new Promise((ok, no) => {
+      this.queue.push({ id: ++seq, fn, args: args as unknown[], haste, signal, doc, ok: ok as (v: unknown) => void, no });
+      this.next();
+    });
+  }
+
+  leave(): void {
+    if (--this.views || this.current || this.held < HEAVY) return;
+    this.worker?.terminate();
+    this.worker = null;
+    this.held = 0;
+  }
+
+  private next(): void {
+    if (this.current) return;
+    this.queue = this.queue.filter((j) => {
+      if (j.signal?.aborted) j.no(new DOMException(t('Отменено'), 'AbortError'));
+      return !j.signal?.aborted;
+    });
+    if (!this.queue.length) return;
+    let best = 0;
+    // Среди равных берём последний запрос: он про то, что человек видит сейчас
+    this.queue.forEach((j, i) => {
+      if (j.haste.rank >= this.queue[best].haste.rank) best = i;
+    });
+    const [job] = this.queue.splice(best, 1);
+    this.current = job;
+    this.worker ??= this.start();
+    send(this.worker, { t: 'call', id: job.id, fn: job.fn, args: job.args });
+  }
+
+  private start(): Worker {
+    const w = createWorker();
+    let reopening = false;
+    const finish = (fn: (j: Job) => void) => {
+      const j = this.current;
+      this.current = null;
+      if (j) fn(j);
+      this.next();
+    };
+    w.onmessage = (e: MessageEvent<FromWorker>) => {
+      const m = e.data;
+      const j = this.current;
+      if (m.t === 'ask') return void answer(w, m.id, m.bytes);
+      if (m.t === 'progress') return;
+      this.held = m.held;
+      const doc = m.t === 'fail' && m.message === 'view-closed' && !reopening ? j?.doc?.() : undefined;
+      if (j && doc) {
+        // Давно забытый документ выгружен. Открываем снова и сразу продолжаем, не пуская других вперёд: иначе его опять вытеснят
+        reopening = true;
+        return send(w, { t: 'call', id: j.id, fn: 'viewOpen', args: doc });
+      }
+      if (j && reopening && m.t === 'done') {
+        reopening = false;
+        return send(w, { t: 'call', id: j.id, fn: j.fn, args: j.args });
+      }
+      reopening = false;
+      finish((x) => (m.t === 'done' ? x.ok(m.result) : x.no(toError(m))));
+    };
+    w.onerror = (e) => {
+      w.terminate();
+      this.worker = null;
+      this.held = 0;
+      finish((j) => j.no(new Error(e.message || t('Просмотрщик остановился'))));
+    };
+    return w;
+  }
+}
+
+let seq = 0;
+const lanes = [new Lane(), new Lane()];
+
+const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+/** Открытый для показа документ. Содержимое неизменно: правка создаёт новый. */
+export class View {
+  readonly key = `v${++seq}`;
+  private lane = lanes[hash(this.key) % lanes.length];
+  private text = new Map<number, Promise<Line[]>>();
+  private parts = new Map<number, Promise<Block[]>>();
+  private pics = new Map<number, Promise<ImageRef[]>>();
+  private closed = false;
+  pages: PageInfo[] = [];
+  hasForm = false;
+
+  private constructor(private file: PdfFile) {}
+
+  static async open(file: PdfFile, haste: Haste = { rank: 5 }): Promise<View> {
+    const v = new View(file);
+    v.lane.views++;
+    try {
+      const info = await v.lane.run('viewOpen', [v.key, file], haste);
+      v.pages = info.pages;
+      v.hasForm = info.hasForm;
+    } catch (e) {
+      v.lane.leave();
+      throw e;
+    }
+    return v;
+  }
+
+  private ask<K extends OpName>(fn: K, args: OpArgs<K>, rank: number, signal?: AbortSignal): Promise<OpResult<K>> {
+    return this.lane.run(fn, args, rank, signal, () => (this.closed ? undefined : [this.key, this.file]));
+  }
+
+  render(page: number, scale: number, o: RenderOptions = {}, rank = 1, signal?: AbortSignal): Promise<ImageBitmap> {
+    return this.ask('viewRender', [this.key, page, scale, o], rank, signal);
+  }
+
+  lines(page: number): Promise<Line[]> {
+    let p = this.text.get(page);
+    if (!p) this.text.set(page, (p = this.ask('viewText', [this.key, page], 2)));
+    return p;
+  }
+
+  blocks(page: number): Promise<Block[]> {
+    let p = this.parts.get(page);
+    if (!p) this.parts.set(page, (p = this.ask('viewBlocks', [this.key, page], 2)));
+    return p;
+  }
+
+  images(page: number): Promise<ImageRef[]> {
+    let p = this.pics.get(page);
+    if (!p) this.pics.set(page, (p = this.ask('viewImages', [this.key, page], 2)));
+    return p;
+  }
+
+  scan(page: number, dpi: number, clean: boolean, signal?: AbortSignal, read?: Box[]): Promise<OpResult<'viewScan'>> {
+    return this.ask('viewScan', [this.key, page, dpi, clean, read], 0, signal);
+  }
+
+  find(query: string, o: { matchCase?: boolean; wholeWord?: boolean } = {}): Promise<{ page: number; boxes: Box[] }[]> {
+    return this.ask('viewFind', [this.key, query, o], 3);
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    void this.lane.run('viewClose', [this.key], 9).catch(() => {}).then(() => this.lane.leave());
+  }
+}

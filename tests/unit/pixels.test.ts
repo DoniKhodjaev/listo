@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import type { Raster } from '@/core/env';
+import { dotLeaders, lettersOnly, removeBackground, skewAngle, whiten } from '@/core/pixels';
+
+function paint(w: number, h: number, color: (x: number, y: number) => number[]): Raster {
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.set([...color(x, y), 255], (y * w + x) * 4);
+  return { width: w, height: h, data };
+}
+const at = (r: Raster, x: number, y: number) => [...r.data.subarray((y * r.width + x) * 4, (y * r.width + x) * 4 + 4)];
+const disc = (x: number, y: number) => Math.hypot(x - 300, y - 200) < 130;
+
+describe('освещение и фон', () => {
+  it('неровный свет выравнивается, бумага становится белой', () => {
+    const r = whiten(paint(600, 400, (x) => { const v = 250 - x * 0.2; return [v, v * 0.98, v * 0.92]; }));
+    for (const x of [10, 300, 590]) expect(Math.min(...at(r, x, 200))).toBeGreaterThan(246);
+  });
+
+  it('тень с резким краем уходит', () => {
+    const r = whiten(paint(600, 400, (x) => (x < 300 ? [240, 238, 232] : [150, 149, 145])));
+    expect(Math.min(...at(r, 60, 200))).toBeGreaterThan(246);
+    expect(Math.min(...at(r, 540, 200))).toBeGreaterThan(246);
+  });
+
+  it('сплошная заливка логотипа остаётся своей краской', () => {
+    const src = paint(600, 400, (x, y) => (disc(x, y) ? [43, 63, 168] : [226, 232, 228]));
+    const r = removeBackground(src);
+    const [red, green, blue, alpha] = at(r, 300, 200);
+    expect(alpha).toBe(255);
+    expect(Math.abs(red - 48)).toBeLessThan(10);
+    expect(Math.abs(green - 69)).toBeLessThan(10);
+    expect(Math.abs(blue - 188)).toBeLessThan(12);
+    expect(at(r, 20, 20)[3]).toBe(0);
+  });
+
+  it('чёрная плашка на цветной бумаге не превращается в фон', () => {
+    const r = removeBackground(paint(600, 400, (x, y) => (disc(x, y) ? [20, 20, 20] : [250, 235, 190])));
+    expect(at(r, 300, 200)[3]).toBe(255);
+    expect(Math.max(...at(r, 300, 200).slice(0, 3))).toBeLessThan(40);
+    expect(at(r, 20, 20)[3]).toBe(0);
+  });
+});
+
+describe('перекос', () => {
+  /** Лист со строками «букв» разной высоты, повёрнутый по часовой стрелке */
+  const page = (deg: number) => {
+    const [w, h] = [700, 900];
+    const [cos, sin] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+    const big = deg > 45 && deg < 135 || deg > 225 ? [h, w] : [w, h];
+    return paint(big[0], big[1], (px, py) => {
+      const [dx, dy] = [px - big[0] / 2, py - big[1] / 2];
+      const x = dx * cos + dy * sin + w / 2;
+      const y = -dx * sin + dy * cos + h / 2;
+      if (x < 70 || x > w - 70 || y < 70 || y > h - 70) return [255, 255, 255];
+      const [row, col] = [Math.floor(y / 24), Math.floor(x / 9)];
+      const seed = Math.abs(Math.sin(row * 91.7 + col * 47.3)) * 1000 % 1;
+      const v = y - row * 24;
+      const ink = x - col * 9 > 2 && seed > 0.16 && v > (seed > 0.8 ? 3 : 8) && v < (seed > 0.45 && seed < 0.52 ? 21 : 16);
+      return ink ? [20, 20, 20] : [255, 255, 255];
+    });
+  };
+  it('ровный лист не трогает', () => {
+    for (const turn of [0, 90, 180, 270]) expect(skewAngle(page(turn)), `поворот ${turn}`).toBe(0);
+  });
+  it('меряет наклон в обе стороны, даже если лист лежит боком', () => {
+    for (const turn of [0, 90, 270]) for (const a of [-3, 1.5, 4]) expect(Math.abs(skewAngle(page((turn + a + 360) % 360)) - a), `поворот ${turn}, наклон ${a}`).toBeLessThan(0.3);
+  });
+});
+
+describe('подготовка к распознаванию', () => {
+  const black = (yes: boolean) => (yes ? [20, 20, 20] : [255, 255, 255]);
+  /** Строка оглавления: «слово» из высоких штрихов, отточие, номер */
+  const line = (x: number, y: number) => {
+    const word = x >= 40 && x < 200 && y >= 60 && y < 94 && (x - 40) % 20 < 6;
+    const dot = x >= 220 && x < 700 && y >= 90 && y < 94 && (x - 220) % 14 < 4;
+    const number = x >= 720 && x < 740 && y >= 60 && y < 94;
+    return word || dot || number;
+  };
+  it('отточие стирает и запоминает, а буквы и точку в конце предложения не трогает', () => {
+    const r = paint(800, 160, (x, y) => black(line(x, y) || (x >= 202 && x < 206 && y >= 90 && y < 94)));
+    const [d, ...more] = dotLeaders(r, 300);
+    expect(more).toEqual([]);
+    expect(d.count).toBe(35);
+    expect(d).toMatchObject({ x: 220, y: 90, h: 4 });
+    expect(at(r, 221, 91)[0]).toBe(255);
+    expect(at(r, 41, 70)[0]).toBe(20);
+    expect(at(r, 725, 70)[0]).toBe(20);
+    expect(at(r, 203, 91)[0]).toBe(20);
+  });
+  it('многоточие и пунктир из чёрточек — не отточие', () => {
+    expect(dotLeaders(paint(400, 60, (x, y) => black(y >= 30 && y < 34 && x >= 50 && x < 92 && (x - 50) % 14 < 4)), 300)).toEqual([]);
+    expect(dotLeaders(paint(800, 60, (x, y) => black(y >= 30 && y < 34 && x >= 50 && x < 750 && (x - 50) % 40 < 24)), 300)).toEqual([]);
+  });
+  it('перед вторым чтением убирает линейки, буквы между ними оставляет', () => {
+    const r = paint(800, 300, (x, y) => black(y % 100 < 3 || x < 3 || (y >= 40 && y < 74 && x >= 60 && x < 200 && (x - 60) % 24 < 8)));
+    expect(lettersOnly(r, 300)).toBe(true);
+    expect(at(r, 400, 101)[0]).toBe(255);
+    expect(at(r, 62, 50)[0]).toBe(20);
+    expect(lettersOnly(paint(800, 300, (x, y) => black(y % 100 < 3)), 300)).toBe(false);
+  });
+});

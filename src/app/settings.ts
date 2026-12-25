@@ -1,0 +1,102 @@
+import { create } from 'zustand';
+import { guessLang, lang, setLang, type Lang } from '@/i18n';
+import { FIRST_LANGS } from '@/services/langs';
+import { desktop } from './desktop';
+import { defaultWorkers, pool } from '@/worker/client';
+
+export interface Settings {
+  theme: 'system' | 'light' | 'dark';
+  /** Пока человек не выбрал сам, язык подсказывает браузер */
+  lang?: Lang;
+  /** Имя для пометок и подписей */
+  author: string;
+  /** Куда вернуть подписанное: попадает в запрос на подпись */
+  email?: string;
+  /** Пока человек не выбрал сам, распознаём на языке программы */
+  ocrLangs?: string[];
+  workers: number;
+  /** Помнить файлы на столе между запусками */
+  remember: boolean;
+  favorites: string[];
+  recentTools: string[];
+  /** Последние настройки каждого инструмента */
+  options: Record<string, Record<string, unknown>>;
+  /** Папка для результатов в приложении */
+  folder: string;
+  /** Языковая модель для пересказа и вопросов */
+  model?: string;
+}
+
+const KEY = 'ottisk.settings';
+const initial: Settings = {
+  theme: 'system',
+  author: '',
+  workers: defaultWorkers,
+  remember: true,
+  favorites: [],
+  recentTools: [],
+  options: {},
+  folder: '',
+};
+
+function load(): Settings {
+  try {
+    return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+  } catch {
+    return initial;
+  }
+}
+
+export const useSettings = create<Settings>()(() => load());
+
+export const ocrLangs = (): string[] => useSettings.getState().ocrLangs ?? [...FIRST_LANGS];
+
+export function setSettings(patch: Partial<Settings>): void {
+  useSettings.setState(patch);
+  try {
+    localStorage.setItem(KEY, JSON.stringify(useSettings.getState()));
+  } catch {
+    /* хранилище закрыто: настройки проживут до закрытия вкладки */
+  }
+  if (patch.theme) applyTheme();
+  if (patch.lang && patch.lang !== lang()) void applyLang();
+  if (patch.workers) pool.resize(patch.workers);
+}
+
+const dark = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-color-scheme: dark)');
+
+export function applyTheme(): void {
+  const { theme } = useSettings.getState();
+  document.documentElement.dataset.theme = theme === 'system' ? (dark?.matches ? 'dark' : 'light') : theme;
+  // Полоса браузера на телефоне следует за выбранной темой, а не только за системной
+  for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name=theme-color]')) m.content = (theme === 'system' ? m.media.includes('dark') : theme === 'dark') ? '#000000' : '#f5f5f7';
+  tellWindow();
+}
+
+export async function applyLang(): Promise<void> {
+  await setLang(useSettings.getState().lang ?? desktop?.lang ?? guessLang());
+  document.documentElement.lang = lang();
+  tellWindow();
+}
+
+/** Рамка окна в Windows и её меню следуют за темой и языком страницы */
+const tellWindow = () => {
+  const s = useSettings.getState();
+  desktop?.look({ theme: s.theme, lang: s.lang ?? desktop.lang, chosen: !!s.lang });
+};
+
+export function startSettings(): void {
+  applyTheme();
+  dark?.addEventListener('change', applyTheme);
+  pool.resize(useSettings.getState().workers);
+}
+
+export function rememberTool(id: string): void {
+  const { recentTools } = useSettings.getState();
+  setSettings({ recentTools: [id, ...recentTools.filter((x) => x !== id)].slice(0, 6) });
+}
+
+export function toggleFavorite(id: string): void {
+  const { favorites } = useSettings.getState();
+  setSettings({ favorites: favorites.includes(id) ? favorites.filter((x) => x !== id) : [...favorites, id] });
+}

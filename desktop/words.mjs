@@ -1,0 +1,76 @@
+/** Что говорит сама программа, а не её страница: окна Windows, меню правой кнопки, ошибки диска. */
+const RU = {
+  documents: 'Документы, картинки и книги', all: 'Все файлы', file: 'Файл',
+  kinds: { pdf: 'PDF', docx: 'Документ Word', xlsx: 'Книга Excel', pptx: 'Презентация PowerPoint', txt: 'Текст', html: 'Страница HTML', md: 'Markdown', epub: 'Книга EPUB', csv: 'Таблица CSV', json: 'JSON', zip: 'Архив ZIP', png: 'Картинка PNG', jpg: 'Картинка JPEG', webp: 'Картинка WebP', p12: 'Сертификат', xfdf: 'Данные анкеты' },
+  notOpened: 'Файл не открылся',
+  busy: 'файл занят другой программой или защищён от записи. Закройте его там или сохраните под другим именем.',
+  gone: 'файла или папки больше нет на прежнем месте.',
+  full: 'на диске не хватает места.',
+  noAccess: 'нет доступа', badPath: 'неверный путь',
+  noFile: (name) => `нет доступа к файлу ${name}. Откройте его ещё раз.`,
+  noFolder: 'нет доступа к папке. Выберите её ещё раз.',
+  printing: (name) => `Печать: ${name}`,
+  licenses: 'Лицензии',
+  leave: 'Закрыть Оттиск? Последние правки не сохранены.',
+  leaveWhy: 'Хранение файлов между запусками выключено в настройках, поэтому правки пропадут.',
+  leaveButtons: ['Закрыть без сохранения', 'Вернуться'],
+  crashed: 'Программе не хватило памяти, и окно закрылось.',
+  crashedWhy: 'Файлы на столе и черновики сохранены. Если это повторится, уменьшите в настройках число файлов, которые обрабатываются сразу.',
+  crashedButtons: ['Открыть заново', 'Выйти'],
+  undo: 'Отменить', cut: 'Вырезать', copy: 'Копировать', paste: 'Вставить', selectAll: 'Выделить всё',
+  needHttp: 'нужен адрес, который начинается с http или https',
+  noSite: (host) => `сайта ${host} нет или пропал интернет`,
+  offline: 'нет интернета',
+  siteFailed: (code) => `страница не открылась (${code})`,
+  brand: 'Оттиск',
+  siteLate: 'сайт не ответил за минуту',
+  fileFailed: (code) => `Файл не скачался (${code}). Попробуйте ещё раз или скачайте его браузером.`,
+  fileClosed: 'Доступ к файлу закрыт. Откройте его для всех, у кого есть ссылка, и попробуйте снова.',
+  fileGone: 'По этой ссылке файла нет. Проверьте, не удалили ли его и целиком ли скопирован адрес.',
+  fileBig: 'Файл больше 1 ГБ. Скачайте его браузером и положите на стол.',
+  noNetwork: 'Компьютер не подключён к сети. Включите Wi-Fi или подключите кабель и попробуйте снова.',
+  tooMuch: 'За один раз на телефон уходит до 300 МБ. Выберите меньше файлов.',
+  otherPhone: 'Этот код уже открыт на другом устройстве. Закройте окно с кодом на компьютере и откройте его снова.',
+};
+
+/** @type {typeof RU} */
+const EN = {
+  documents: 'Documents, images and books', all: 'All files', file: 'File',
+  kinds: { pdf: 'PDF', docx: 'Word document', xlsx: 'Excel workbook', pptx: 'PowerPoint presentation', txt: 'Text', html: 'HTML page', md: 'Markdown', epub: 'EPUB book', csv: 'CSV table', json: 'JSON', zip: 'ZIP archive', png: 'PNG image', jpg: 'JPEG image', webp: 'WebP image', p12: 'Certificate', xfdf: 'Form data' },
+  notOpened: "The file didn't open",
+  busy: 'another program is using the file, or it is read-only. Close it there or save under a different name.',
+  gone: 'the file or folder is no longer where it was.',
+  full: 'there is not enough space on the disk.',
+  noAccess: 'no access', badPath: 'wrong path',
+  noFile: (name) => `no access to ${name}. Open it again.`,
+  noFolder: 'no access to the folder. Choose it again.',
+  printing: (name) => `Print: ${name}`,
+  licenses: 'Licenses',
+  leave: 'Close Ottisk? Your latest edits are not saved.',
+  leaveWhy: 'Keeping files between sessions is turned off in Settings, so the edits will be lost.',
+  leaveButtons: ['Close without saving', 'Go back'],
+  crashed: 'Ottisk ran out of memory and the window closed.',
+  crashedWhy: 'The files on your desk and your drafts are safe. If this happens again, lower the number of files processed at once in Settings.',
+  crashedButtons: ['Open again', 'Quit'],
+  undo: 'Undo', cut: 'Cut', copy: 'Copy', paste: 'Paste', selectAll: 'Select all',
+  needHttp: 'the address must start with http or https',
+  noSite: (host) => `there is no site at ${host}, or the internet is down`,
+  offline: 'no internet connection',
+  siteFailed: (code) => `the page didn't open (${code})`,
+  brand: 'Ottisk',
+  siteLate: "the site didn't respond within a minute",
+  fileFailed: (code) => `The file didn't download (${code}). Try again or download it in your browser.`,
+  fileClosed: 'You have no access to this file. Share it with anyone who has the link and try again.',
+  fileGone: 'There is no file at this link. Check that it was not deleted and that you copied the whole address.',
+  fileBig: 'This file is over 1 GB. Download it in your browser and add it to the desk.',
+  noNetwork: 'This computer is not connected to a network. Turn on Wi-Fi or plug in a cable and try again.',
+  tooMuch: 'You can send up to 300 MB to a phone at once. Choose fewer files.',
+  otherPhone: 'This code is already open on another device. Close the code window on the computer and open it again.',
+};
+
+let now = EN;
+/** Слова на текущем языке. Язык сообщает страница, до неё берём прошлый или системный. */
+export const say = () => now;
+export const speak = (lang) => { now = lang === 'ru' ? RU : EN; };
+export const lang = () => (now === RU ? 'ru' : 'en');
+export const guess = (list) => (list.some((l) => /^(ru|be|kk|ky)\b/i.test(l)) ? 'ru' : 'en');

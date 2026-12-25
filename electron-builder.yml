@@ -1,0 +1,48 @@
+appId: ru.ottisk.app
+productName: Ottisk
+copyright: MIT
+directories:
+  output: release
+  buildResources: desktop
+files:
+  # Всё, что нужно программе, уже собрано в dist. Библиотеки из node_modules внутрь не кладём.
+  - '!node_modules'
+  - '!node_modules/**'
+  - dist/**
+  - '!dist/sw.js'
+  # Сайт программе не нужен, а его картинки весят больше неё самой
+  - '!dist/index.html'
+  - '!dist/ru/**'
+  - '!dist/assets/*.webp'
+  - '!dist/_headers'
+  - '!dist/og.*.jpg'
+  - desktop/*.mjs
+  - '!desktop/dev.mjs'
+  - desktop/preload.cjs
+  - desktop/icon.ico
+  - package.json
+asar: true
+compression: normal
+electronLanguages: [ru, en-US]
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+win:
+  executableName: Ottisk
+  icon: desktop/icon.ico
+  target: [nsis, zip]
+  artifactName: Ottisk-Portable-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: Ottisk
+  uninstallDisplayName: Ottisk
+  # Установщик говорит на языке Windows
+  installerLanguages: [en_US, ru_RU]
+  include: desktop/installer.nsh
+  artifactName: Ottisk-Setup-${version}.${ext}
+publish: null

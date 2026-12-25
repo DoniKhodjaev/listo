@@ -1,0 +1,63 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const H = '/tests/e2e/harness.ts';
+const open = async (page: Page) => {
+  await page.goto('/app.html');
+  await expect(page.getByRole('button', { name: 'Выбрать файлы' }).first()).toBeVisible();
+};
+
+test('документ рисуется, даже если движок успел его выгрузить', async ({ page }) => {
+  await open(page);
+  expect(await page.evaluate(async (h) => (await import(h)).crowd(60), H)).toEqual({ drawn: 60, errors: [] });
+});
+
+test('один документ открыт один раз, сколько бы экранов его ни показывало', async ({ page }) => {
+  await open(page);
+  expect(await page.evaluate(async (h) => (await import(h)).sharedView(), H)).toEqual({ same: true, alive: true, reopened: true });
+});
+
+test('из сотни файлов в работу попадают все', async ({ page }) => {
+  await open(page);
+  await page.evaluate(async (h) => (await import(h)).deskCrowd(100), H);
+  await page.evaluate(() => { location.hash = '/t/page-numbers'; });
+  await page.getByRole('button', { name: 'Пронумеровать: 100 файлов' }).click();
+  await expect(page.locator('.results')).toContainText('Готово: 100 файлов', { timeout: 30_000 });
+  // Ни один не помечен испорченным и у каждого есть картинка
+  await expect.poll(() => page.evaluate(async (h) => (await (await import(h)).desk()).useDesk.getState().files.filter((f: { thumb?: string; broken?: string }) => f.thumb && !f.broken).length, H), { timeout: 20_000 }).toBe(100);
+});
+
+test('испорченный файл не пропадает молча', async ({ page }) => {
+  await open(page);
+  await page.evaluate(async (h) => (await import(h)).deskCrowd(2, true), H);
+  await page.evaluate(() => { location.hash = '/t/rotate'; });
+  await expect(page.getByText('«Обрывок.pdf» не открывается и останется как есть.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /: 2 файла$/ })).toBeEnabled();
+  await page.getByRole('link', { name: 'Починить' }).click();
+  await expect(page).toHaveURL(/#\/t\/repair$/);
+  await expect(page.getByText('В работе 1 из 3')).toBeVisible();
+});
+
+test('файлы встают по имени: «Скан 2» раньше «Скана 10», и в том же порядке склеиваются', async ({ page }) => {
+  await page.goto('/app.html');
+  await page.evaluate(async () => {
+    const h = await import('/tests/e2e/harness.ts' as string);
+    const { addBytes } = await h.desk();
+    const pdf = await h.sample('pdf');
+    addBytes(['Скан 10.pdf', 'Скан 2.pdf', 'акт.pdf'].map((name) => ({ name, bytes: pdf.bytes })), true);
+  });
+  const names = () => page.locator('.fsheet .fname').allInnerTexts();
+  await expect.poll(names).toEqual(['Скан 10.pdf', 'Скан 2.pdf', 'акт.pdf']);
+  const sort = async (how: string) => {
+    await page.getByRole('button', { name: 'Порядок файлов' }).click();
+    await page.getByRole('menuitem', { name: how, exact: true }).click();
+  };
+  await sort('По имени');
+  await expect.poll(names).toEqual(['акт.pdf', 'Скан 2.pdf', 'Скан 10.pdf']);
+  await sort('По имени, с конца');
+  await expect.poll(names).toEqual(['Скан 10.pdf', 'Скан 2.pdf', 'акт.pdf']);
+  await sort('По имени');
+  await page.evaluate(() => { location.hash = '/t/merge'; });
+  await expect(page.locator('.fsheet .fname').first()).toHaveText('акт.pdf');
+  await sort('Как добавлены');
+  await expect.poll(names).toEqual(['Скан 10.pdf', 'Скан 2.pdf', 'акт.pdf']);
+});

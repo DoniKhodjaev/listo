@@ -1,0 +1,149 @@
+// Снимки программы для сайта и README: node scripts/shots/make.mjs [что…]
+// Запускает сборщик, открывает настоящее приложение в Chrome и снимает его на двух языках и в двух темах.
+// Что можно снять отдельно: stamp, scan, chain, translate, screens, phones, og. Уточнить: en, ru, light, dark.
+import { chromium } from '@playwright/test';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'vite';
+import { LEAFLET } from './leaflet.mjs';
+
+const args = process.argv.slice(2);
+const pick = (all) => { const some = all.filter((x) => args.includes(x)); return some.length ? some : all; };
+const LANGS = pick(['en', 'ru']);
+const THEMES = pick(['light', 'dark']);
+const only = args.filter((a) => !['en', 'ru', 'light', 'dark'].includes(a));
+const want = (name) => !only.length || only.includes(name);
+const SITE = 'src/landing/img/';
+for (const d of [`${SITE}en`, `${SITE}ru`]) mkdirSync(d, { recursive: true });
+const LOCALE = { en: 'en-US', ru: 'ru-RU' };
+
+// Свой кэш, чтобы не мешать запущенному npm run dev
+const server = await createServer({ cacheDir: 'node_modules/.vite-shots', server: { port: 5199, strictPort: false }, logLevel: 'error' });
+await server.listen();
+const site = server.resolvedUrls.local[0];
+const url = `${site}app.html`;
+const browser = await chromium.launch({ channel: 'chrome' });
+// Первый заход собирает зависимости и перезагружает страницу: пусть это случится до съёмки
+{
+  const page = await browser.newPage();
+  for (let calm = 0; calm < 2;) {
+    await page.goto(url);
+    calm = await page.evaluate(async () => { await import('/scripts/shots/scenes.ts'); await new Promise((r) => setTimeout(r, 1500)); return true; }).then(() => calm + 1, () => 0);
+  }
+  await page.close();
+}
+
+async function open({ size = [1280, 800], theme = 'light', scale = 2, phone = false, lang = 'en' } = {}) {
+  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, colorScheme: theme, deviceScaleFactor: scale, isMobile: phone, hasTouch: phone, locale: LOCALE[lang] });
+  const page = await context.newPage();
+  page.setDefaultTimeout(40_000);
+  page.on('pageerror', (e) => console.log('Ошибка на странице:', e.message));
+  await page.goto(url);
+  await page.evaluate(async () => { window.S = await import('/scripts/shots/scenes.ts'); });
+  return page;
+}
+/** Снимок сразу в WebP: PNG в четыре раза тяжелее */
+async function shoot(page, file, quality = 0.82) {
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(700);
+  const png = await page.screenshot();
+  const webp = await page.evaluate(async ([b64, q]) => {
+    const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const c = new OffscreenCanvas(bmp.width, bmp.height);
+    c.getContext('2d').drawImage(bmp, 0, 0);
+    return S.base64(new Uint8Array(await (await c.convertToBlob({ type: 'image/webp', quality: q })).arrayBuffer()));
+  }, [png.toString('base64'), quality]);
+  save(file, webp);
+}
+const save = (file, b64) => {
+  const bytes = Buffer.from(b64, 'base64');
+  writeFileSync(file, bytes);
+  console.log(file, `${Math.round(bytes.length / 1024)} КБ`);
+};
+const each = (run) => Promise.all(LANGS.map(run));
+
+/** Четыре экрана программы подряд: стол, страницы, сценарий и редактор с двумя документами */
+async function screens(lang, theme, phone) {
+  const page = await open(phone ? { size: [390, 780], phone, theme, lang } : { theme, lang });
+  const name = (what) => `${SITE}${lang}/${what}${phone ? '-phone' : ''}-${theme}.webp`;
+  await page.evaluate(() => S.everything());
+  await page.waitForFunction(() => document.querySelectorAll('.fsheet canvas[data-ready], .fsheet img').length >= 4);
+  await shoot(page, name('home'));
+  await page.evaluate(() => { location.hash = '/pages'; });
+  await page.waitForFunction(() => document.querySelectorAll('.pagecard canvas[data-ready], .pcard canvas[data-ready], canvas[data-ready]').length >= 6);
+  await page.waitForTimeout(900);
+  await shoot(page, name('pages'));
+  await page.evaluate(() => { location.hash = '/scenarios/ready-scan'; });
+  await page.waitForTimeout(1200);
+  await shoot(page, name('workflow'));
+  await page.evaluate(async (phone) => { await S.pairOpen(); if (phone) S.rest(); }, phone);
+  await page.waitForFunction(() => document.querySelectorAll('.page canvas[data-ready]').length >= 2);
+  if (phone) { await page.evaluate(() => S.toStamps()); await page.waitForTimeout(600); }
+  await shoot(page, name('editor'));
+  await page.context().close();
+}
+
+const jobs = {
+  stamp: () => each(async (lang) => {
+    const page = await open({ scale: 1, lang });
+    save(`${SITE}${lang}/stamp.webp`, await page.evaluate(() => S.stampWebp(720)));
+  }),
+  scan: () => each(async (lang) => {
+    const page = await open({ scale: 1, lang });
+    const r = await page.evaluate(() => S.recognized(2.2));
+    save(`${SITE}${lang}/scan.webp`, r.webp);
+    writeFileSync(`src/landing/scan.${lang}.json`, JSON.stringify({ width: r.width, height: r.height, words: r.words }));
+    console.log('слов:', r.words.length, r.note);
+  }),
+  /** Настоящие размеры до и после сценария: из них собирается таблица на сайте */
+  chain: () => each(async (lang) => {
+    const page = await open({ scale: 1, lang });
+    const list = await page.evaluate(() => S.chain());
+    writeFileSync(`src/landing/chain.${lang}.json`, JSON.stringify(list, null, 1));
+    console.log(lang, list.map((x) => `${x.name}: ${x.before} → ${x.after}, слов ${x.words}`).join('; '));
+  }),
+  /** Листок до и после переводчика. Читателю показываем чужой язык слева и его родной справа, перевод без правки */
+  translate: () => each(async (lang) => {
+    const from = lang === 'en' ? 'ru' : 'en';
+    const sheet = await browser.newPage();
+    await sheet.setContent(LEAFLET[from]);
+    const pdf = await sheet.pdf({ preferCSSPageSize: true, printBackground: true });
+    await sheet.close();
+    const page = await open({ scale: 1, lang });
+    // Словари лежат в node_modules, поэтому сеть не нужна
+    await page.route('https://cdn.jsdelivr.net/npm/@langle/**', async (route) => {
+      const [, name, file] = /@langle\/(mt-[a-z]+-[a-z]+)@[\d.]+\/(.+)$/.exec(route.request().url());
+      const at = `node_modules/@langle/${name}/${file}`;
+      return existsSync(at) ? route.fulfill({ body: readFileSync(at), headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } }) : route.fulfill({ status: 404 });
+    });
+    const r = await page.evaluate(([b64, f, t]) => S.translated(b64, f, t), [pdf.toString('base64'), from, lang]);
+    save(`${SITE}${lang}/leaflet-from.webp`, r.from);
+    save(`${SITE}${lang}/leaflet-to.webp`, r.to);
+    console.log(r.text, r.note);
+  }),
+  screens: () => Promise.all(LANGS.flatMap((l) => THEMES.map((t) => screens(l, t, false)))),
+  phones: () => Promise.all(LANGS.flatMap((l) => THEMES.map((t) => screens(l, t, true)))),
+  /** Картинка для ссылок: первый экран сайта без кнопок */
+  og: () => each(async (lang) => {
+    const context = await browser.newContext({ viewport: { width: 1200, height: 630 }, colorScheme: 'light', reducedMotion: 'reduce', locale: LOCALE[lang] });
+    const page = await context.newPage();
+    await page.goto(lang === 'ru' ? `${site}ru/` : site);
+    await page.addStyleTag({ content: `
+      ::-webkit-scrollbar { display: none; }
+      :root { --bar: 92px !important; }
+      .bar nav, .bar-side, .do, .hint { display: none !important; }
+      .bar-in { display: flex !important; justify-content: center; }
+      .logo { font-size: 27px !important; gap: 13px !important; }
+      .logo svg { width: 38px !important; height: 38px !important; }
+      .hero { height: 630px; min-height: 0 !important; padding-top: 94px !important; --cm: 38px !important; }
+      .hero h1 { font-size: 62px !important; }
+      .hero .lead { font-size: 24px !important; margin-top: 14px !important; }
+      .hero-work { margin-top: 34px !important; }` });
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(900);
+    writeFileSync(`public/og.${lang}.jpg`, await page.screenshot({ type: 'jpeg', quality: 88 }));
+    console.log(`public/og.${lang}.jpg`);
+  }),
+};
+for (const [k, run] of Object.entries(jobs)) if (want(k)) await run().catch((e) => { console.error(k, e.message); process.exitCode = 1; });
+await browser.close();
+await server.close();

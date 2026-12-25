@@ -1,0 +1,108 @@
+import { defineConfig, runnerImport, type Plugin } from 'vite';
+import react from '@vitejs/plugin-react';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, URL } from 'node:url';
+
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+
+// SharedArrayBuffer нужен LibreOffice (Word/Excel/PowerPoint → PDF).
+// Браузер разрешает его только при этих двух заголовках.
+const isolation = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'require-corp',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+};
+
+/** .gz отдаём как обычные файлы: распаковываем их сами, браузер трогать не должен. */
+const rawGzip: Plugin = {
+  name: 'raw-gzip',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      if (req.url && /\.gz(\?|$)/.test(req.url)) {
+        const setHeader = res.setHeader.bind(res);
+        res.setHeader = ((name: string, value: string) =>
+          name.toLowerCase() === 'content-encoding' ? res : setHeader(name, value)) as typeof res.setHeader;
+      }
+      next();
+    });
+  },
+};
+
+/** Адреса репозитория и сайта. GitHub Actions, Vercel и Netlify сообщают их сами, дома помогут переменные SITE_REPO и SITE_URL. */
+const site = (e: NodeJS.ProcessEnv) => ({
+  repo: e.SITE_REPO || e.GITHUB_REPOSITORY || (e.VERCEL_GIT_PROVIDER === 'github' ? `${e.VERCEL_GIT_REPO_OWNER}/${e.VERCEL_GIT_REPO_SLUG}` : undefined),
+  url: e.SITE_URL || (e.VERCEL_PROJECT_PRODUCTION_URL ? `https://${e.VERCEL_PROJECT_PRODUCTION_URL}` : e.NETLIFY ? e.URL : undefined),
+});
+
+const alias = { '@': fileURLToPath(new URL('./src', import.meta.url)) };
+
+/** Сайт на двух языках собирается из одного index.html, а списки инструментов и лицензий берутся из самой программы */
+const landing: Plugin = {
+  name: 'landing',
+  // Русская страница читает английскую: пусть браузер обновит обе
+  configureServer(server) {
+    server.watcher.on('change', (f) => { if (/[\\/]index\.html$|[\\/]landing[\\/]static\.ts$/.test(f)) server.ws.send({ type: 'full-reload' }); });
+  },
+  transformIndexHtml: {
+    order: 'pre',
+    async handler(html, { filename }) {
+      const ru = /[\\/]ru[\\/]index\.html$/.test(filename);
+      if (!ru && !html.includes('{{tools}}')) return html;
+      const page = ru ? readFileSync(new URL('./index.html', import.meta.url), 'utf8') : html;
+      const { module } = await runnerImport<typeof import('./src/landing/static')>(fileURLToPath(new URL('./src/landing/static.ts', import.meta.url)), { configFile: false, logLevel: 'error', resolve: { alias } });
+      return module.fill(page, { version, ...site(process.env) }, ru ? 'ru' : 'en');
+    },
+  },
+};
+
+/** После сборки пишет sw.js со списком файлов программы: по нему она докачивает себя и работает без интернета. Картинки сайта и страница для телефона ей не нужны. */
+const offline: Plugin = {
+  name: 'offline',
+  apply: 'build',
+  writeBundle: {
+    order: 'post',
+    sequential: true,
+    handler({ dir }) {
+      const root = dir!;
+      const files = (readdirSync(root, { recursive: true }) as string[]).map((f) => f.replaceAll('\\', '/')).filter((f) => statSync(path.join(root, f)).isFile() && !/^(sw\.js|og\.\w+\.jpg|_headers|phone\.html|assets\/phone-.*)$|\.(txt|map|webp)$/.test(f));
+      const list = files.sort().map((f) => {
+        const bytes = readFileSync(path.join(root, f));
+        const group = f.startsWith('vendor/libreoffice/') ? 'office' : /tesseract-core-/.test(f) ? 'ocr-core' : '';
+        return [f, createHash('sha256').update(bytes).digest('hex').slice(0, 10), bytes.length, group];
+      });
+      writeFileSync(path.join(root, 'sw.js'), readFileSync(new URL('./src/offline/sw.js', import.meta.url), 'utf8').replace('/*FILES*/ []', JSON.stringify(list)));
+    },
+  },
+};
+
+export default defineConfig({
+  base: './',
+  define: { __APP_VERSION__: JSON.stringify(version), __SITE_URL__: JSON.stringify(site(process.env).url ?? '') },
+  plugins: [react(), rawGzip, landing, offline],
+  resolve: { alias },
+  server: { headers: isolation, port: 5173 },
+  preview: { headers: isolation, port: 4173 },
+  worker: { format: 'es' },
+  optimizeDeps: {
+    exclude: ['@embedpdf/pdfium'],
+    // Библиотеки из воркеров Vite сам заранее не видит: найдя такую на ходу, он перезагружает страницу посреди работы
+    include: [
+      '@anylang/bergamot-wasm', '@cantoo/fontkit', '@cantoo/pdf-lib', '@cantoo/pdf-lib/standard-fonts', '@cantoo/pdf-lib/upng', '@jsquash/jpeg/encode', '@neslinesli93/qpdf-wasm', 'asn1js', 'bwip-js/generic', 'diff', 'docx', 'dompurify', 'fflate', 'heic-to/csp',
+      'marked', 'node-forge', 'perfect-freehand', 'pkijs', 'postal-mime', 'pptxgenjs', 'tesseract.js', 'utif2',
+    ],
+  },
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 2500,
+    rollupOptions: {
+      input: {
+        index: fileURLToPath(new URL('./index.html', import.meta.url)),
+        ru: fileURLToPath(new URL('./ru/index.html', import.meta.url)),
+        app: fileURLToPath(new URL('./app.html', import.meta.url)),
+        phone: fileURLToPath(new URL('./phone.html', import.meta.url)),
+      },
+    },
+  },
+});

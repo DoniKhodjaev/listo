@@ -1,0 +1,74 @@
+name: Проверки
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    name: Код и движки
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # У каждого текста программы есть английский перевод
+      - run: npm run i18n -- --check
+      # Список возможностей собирается из программы. Если он отстал, запустите npm run features
+      - run: npm run features -- --check
+
+  browser:
+    name: Программа в браузере
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:e2e
+      - run: npm run test:build
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: browser
+          path: test-results
+          retention-days: 7
+
+  windows:
+    name: Приложение для Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:desktop
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: windows
+          path: test-results
+          retention-days: 7

@@ -1,0 +1,197 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { start } from './bench';
+
+/** Диалог выбора файла отвечает сам */
+async function give(page: Page, press: () => Promise<unknown>, file: { name: string; mimeType: string; buffer: Buffer } | string) {
+  const [box] = await Promise.all([page.waitForEvent('filechooser'), press()]);
+  await box.setFiles(file as string);
+}
+const zoomOf = async (page: Page) => Number(await page.locator('.canvas').first().getAttribute('data-z'));
+const scrollOf = (page: Page) => page.locator('.canvas').first().evaluate((c) => [c.scrollLeft, c.scrollTop]);
+
+test('лист двигается с пробелом и колёсиком мыши, инструмент остаётся', async ({ page }) => {
+  const e = await start(page, 'long');
+  await e.tool('Перо');
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Крупнее' }).click();
+  await page.waitForTimeout(150);
+  const box = (await page.locator('.canvas').first().boundingBox())!;
+  const mid: [number, number] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(...mid);
+  const was = await scrollOf(page);
+  const near = await zoomOf(page);
+  await page.keyboard.down('Space');
+  await e.drag(mid, [mid[0] - 120, mid[1] - 200]);
+  await page.keyboard.up('Space');
+  const one = await scrollOf(page);
+  expect(one[1] - was[1]).toBeCloseTo(200, -1);
+  expect(await zoomOf(page)).toBe(near);
+  await page.mouse.move(...mid);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(mid[0], mid[1] - 100, { steps: 4 });
+  await page.mouse.up({ button: 'middle' });
+  expect((await scrollOf(page))[1]).toBeGreaterThan(one[1] + 60);
+  expect(await e.objects()).toEqual([]);
+  await expect(page.locator('.ed-tools').getByRole('button', { name: 'Перо', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // Колесо с Ctrl приближает место под курсором
+  const z = await zoomOf(page);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -300);
+  await page.keyboard.up('Control');
+  await expect.poll(() => zoomOf(page)).toBeGreaterThan(z * 1.1);
+  expect(e.errors).toEqual([]);
+});
+
+test('объекты выравниваются, раскладываются поровну и слушаются меню правой кнопки', async ({ page }) => {
+  const e = await start(page, 'pdf');
+  await e.tool('Фигуры');
+  await e.pull(0, [60, 100], [120, 140]);
+  await e.tool('Фигуры');
+  await e.pull(0, [220, 180], [300, 200]);
+  await e.tool('Фигуры');
+  await e.pull(0, [400, 420], [440, 480]);
+  await e.tool('Выбрать');
+  await page.keyboard.press('Control+a');
+  await expect(page.locator('.insp')).toContainText('3');
+  await page.getByRole('button', { name: /^Выровнять .*верх/ }).click();
+  let list = await e.objects();
+  expect(new Set(list.map((o) => Math.round(o.y))).size).toBe(1);
+  await page.getByRole('button', { name: 'Поровну в ряд' }).click();
+  list = (await e.objects()).sort((a, b) => a.x - b.x);
+  const gaps = [list[1].x - list[0].x - list[0].w, list[2].x - list[1].x - list[1].w];
+  expect(gaps[0]).toBeCloseTo(gaps[1], 0);
+  await page.keyboard.press('Escape');
+  const first = list[0];
+  // Фигура без заливки берётся за линию, а внутри неё лежит лист
+  await page.mouse.click(...(await e.spot(0, first.x + first.w / 2, first.y)), { button: 'right' });
+  await page.getByRole('menuitem', { name: /^Дублировать(?! лист)/ }).click();
+  await expect.poll(async () => (await e.objects()).length).toBe(4);
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await e.objects()).length).toBe(3);
+  // Меню пустого места предлагает действия с листом
+  await page.mouse.click(...(await e.spot(0, 300, 760)), { button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'Вставить сюда' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  expect(e.errors).toEqual([]);
+});
+
+test('подпись снимается с фотографии и ложится на лист без серого фона', async ({ page }) => {
+  const e = await start(page, 'pdf');
+  await e.tool('Подпись');
+  await page.getByRole('button', { name: 'Создать подпись' }).click();
+  await page.getByRole('radio', { name: 'Взять с фотографии' }).click();
+  const photo = Buffer.from(await page.evaluate(() => window.H.signaturePhoto()), 'base64');
+  await give(page, () => page.locator('dialog[open]').getByRole('button', { name: /фото/i }).first().click(), { name: 'Подпись.jpg', mimeType: 'image/jpeg', buffer: photo });
+  const done = page.getByRole('button', { name: 'Сохранить подпись' });
+  await expect(done).toBeEnabled({ timeout: 10_000 });
+  await done.click();
+  const at = { x: 60, y: 90, w: 60, h: 30 };
+  const clean = await page.evaluate(([id, r]) => window.H.tone(id as string, 0, r as never), [e.ids[0], at]);
+  // Новая подпись сразу на курсоре
+  await e.click(0, 200, 140);
+  const [o] = await e.objects();
+  expect(o).toMatchObject({ kind: 'image' });
+  const file = await e.saved();
+  expect(file.ok, file.log).toBe(true);
+  const [r, g, b] = await page.evaluate(([id, r]) => window.H.tone(id as string, 0, r as never), [e.ids[0], { x: o.x + 2, y: o.y + 2, w: 8, h: 6 }]);
+  // Угол картинки прозрачный: бумага под ним осталась белой
+  expect(Math.min(r, g, b)).toBeGreaterThan(Math.min(...clean, 245) - 12);
+  expect(e.errors).toEqual([]);
+});
+
+test('картинка берётся с компьютера, свой шрифт попадает в список и в файл', async ({ page }) => {
+  const e = await start(page, 'pdf');
+  await e.tool('Картинка');
+  await give(page, () => page.locator('.insp').getByRole('button', { name: /файл|картинк|компьютер/i }).first().click(), 'tests/fixtures/photo.heic');
+  await expect(page.locator('.insp .asset')).toHaveCount(1, { timeout: 10_000 });
+  await e.click(0, 300, 500);
+  await expect.poll(async () => (await e.objects()).length).toBe(1);
+  expect((await e.objects())[0]).toMatchObject({ kind: 'image' });
+  await page.evaluate(() => { location.hash = '#/library'; });
+  await give(page, () => page.getByRole('button', { name: 'Добавить шрифт' }).click(), 'public/fonts/pdf/Pacifico-Regular.ttf');
+  await expect(page.locator('.lib-card')).toContainText(['Pacifico']);
+  await page.evaluate((id) => { location.hash = `#/editor/${id}`; }, e.ids[0]);
+  await page.waitForSelector('.page canvas[data-ready]');
+  await e.tool('Текст');
+  const font = page.locator('.insp').getByLabel('Шрифт');
+  const own = await font.evaluate((s: HTMLSelectElement) => [...s.options].filter((o) => /Pacifico/.test(o.text)).map((o) => o.value));
+  await font.selectOption(own[own.length - 1]);
+  await e.click(0, 90, 720);
+  await page.waitForSelector('.txt textarea');
+  await page.keyboard.insertText('Своим шрифтом');
+  await page.keyboard.press('Escape');
+  const file = await e.saved();
+  expect(file.ok, file.log).toBe(true);
+  expect(file.text).toContain('Своим шрифтом');
+  expect(e.errors).toEqual([]);
+});
+
+test('лист переставляется мышью в полосе листов', async ({ page }) => {
+  const e = await start(page, 'pdf');
+  const slot = (n: number) => page.locator('.thumbs .th').nth(n);
+  const [a, b] = [(await slot(0).boundingBox())!, (await slot(1).boundingBox())!];
+  const before = (await e.saved()).text;
+  await e.drag([a.x + a.width / 2, a.y + 40], [b.x + b.width / 2, b.y + b.height - 6]);
+  await expect.poll(async () => (await e.saved()).text.slice(0, 40)).not.toBe(before.slice(0, 40));
+  const after = (await e.saved()).text;
+  expect(after.length).toBeGreaterThan(before.length * 0.95);
+  expect(after.indexOf('Предмет договора')).toBeGreaterThan(after.indexOf('Заключительные'));
+  expect(e.errors).toEqual([]);
+});
+
+test('два пальца приближают лист', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/app.html#/sample');
+  await page.waitForSelector('.fsheet');
+  await page.evaluate(() => { location.hash = '#/editor'; });
+  await page.waitForSelector('.page canvas[data-ready]');
+  const z = await zoomOf(page);
+  const box = (await page.locator('.canvas').first().boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const cdp = await context.newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', d: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x - d, y, id: 1 }, { x: x + d, y, id: 2 }] });
+  await touch('touchStart', 40);
+  for (const d of [55, 70, 90, 110]) await touch('touchMove', d);
+  await touch('touchEnd', 0);
+  await expect.poll(() => zoomOf(page)).toBeGreaterThan(z * 1.6);
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test('фото листа превращается в ровную страницу', async ({ page }) => {
+  await page.goto('/app.html#/t/scan');
+  const photo = Buffer.from(await page.evaluate(async () => ((await import('/tests/e2e/harness.ts' as string)) as typeof import('./harness')).deskPhoto()), 'base64');
+  await give(page, () => page.getByRole('button', { name: 'Выбрать фото' }).click(), { name: 'Фото договора.jpg', mimeType: 'image/jpeg', buffer: photo });
+  await expect(page.getByRole('slider', { name: 'Левый верхний угол' })).toBeVisible({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'Собрать PDF' }).click();
+  await expect(page.locator('.results h2')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'На стол' }).click();
+  const sizes = await page.evaluate(async () => {
+    const h = (await import('/tests/e2e/harness.ts' as string)) as typeof import('./harness');
+    return h.deskSizes((await h.desk()).useDesk.getState().files.at(-1)!.name);
+  });
+  expect(sizes).toHaveLength(1);
+  expect(sizes[0].width / sizes[0].height).toBeCloseTo(210 / 297, 1);
+});
+
+test('файлы, брошенные мышью, ложатся на стол, а задания видны в списке', async ({ page }) => {
+  await page.goto('/app.html');
+  await page.waitForSelector('main');
+  const heic = readFileSync('tests/fixtures/photo.heic').toString('base64');
+  await page.evaluate((b) => {
+    const box = new DataTransfer();
+    box.items.add(new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], 'IMG_0412.HEIC'));
+    box.items.add(new File(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><circle cx="50" cy="50" r="40" fill="#2b3fa8"/></svg>'], 'Знак.svg', { type: 'image/svg+xml' }));
+    const at = document.querySelector('main')!;
+    for (const type of ['dragenter', 'dragover', 'drop']) at.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: box }));
+  }, heic);
+  await expect(page.locator('.fsheet')).toHaveCount(2);
+  await page.evaluate(() => { location.hash = '#/t/images-to-pdf'; });
+  await page.locator('.btn.main').last().click();
+  await expect(page.locator('.results')).toContainText('2 страницы', { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Задания' }).click();
+  await expect(page.locator('.jobs, .jobs-list').first()).toContainText('Картинки в PDF');
+});

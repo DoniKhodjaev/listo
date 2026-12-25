@@ -1,0 +1,189 @@
+import { expect, test } from '@playwright/test';
+import { start } from './bench';
+
+test('печать ложится на текст с наложением, и это попадает в файл', async ({ page }) => {
+  const e = await start(page, 'pdf');
+  await page.evaluate(() => window.H.stampAsset());
+  const at = { x: 300, y: 560, w: 113, h: 113 };
+  const clean = await page.evaluate(([id, r]) => window.H.tone(id as string, 0, r as never), [e.ids[0], at]);
+  await e.tool('Печать');
+  await page.locator('.insp .asset').click();
+  await e.click(0, 356.5, 616.5);
+  const [o] = await e.objects();
+  expect(o).toMatchObject({ kind: 'pdf', blend: 'multiply', page: 0 });
+  expect(o.x).toBeCloseTo(300, 0);
+  // Все виды наложения видны сразу, выбираем другой
+  await expect(page.locator('.blends button')).toHaveCount(16);
+  await page.getByRole('radio', { name: 'Затемнение', exact: true }).click();
+  expect((await e.objects())[0].blend).toBe('darken');
+  const file = await e.saved();
+  expect(file.ok, file.log).toBe(true);
+  const inked = await page.evaluate(([id, r]) => window.H.tone(id as string, 0, r as never), [e.ids[0], at]);
+  // Синие чернила: красного и зелёного стало меньше, чем синего
+  expect(inked[0]).toBeLessThan(clean[0] - 15);
+  expect(inked[2] - inked[0]).toBeGreaterThan(15);
+  // Текст под печатью на месте
+  expect(file.text).toContain('Стороны освобождаются');
+  expect(e.errors).toEqual([]);
+});
+
+test('надпись на странице переписывается, отмена возвращает как было', async ({ page }) => {
+  const e = await start(page, 'pdf');
+  await e.tool('Править');
+  await page.waitForSelector('.item');
+  await e.click(0, 300, 71); // заголовок договора
+  await page.waitForSelector('.txt textarea');
+  await page.keyboard.press('Control+a');
+  await page.keyboard.insertText('Договор аренды № 25');
+  await page.keyboard.press('Escape');
+  const [t] = await e.objects();
+  expect(t).toMatchObject({ kind: 'text', text: 'Договор аренды № 25', bold: true, font: 'times' });
+  let file = await e.saved();
+  expect(file.text).toContain('Договор аренды № 25');
+  expect(file.text).not.toContain('Договор поставки № 18');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  expect(await e.objects()).toEqual([]);
+  file = await e.saved();
+  expect(file.text).toContain('Договор поставки № 18');
+  expect(e.errors).toEqual([]);
+});
+
+test('Ctrl+S посреди набора сохраняет файл вместе с набранным', async ({ page }) => {
+  const e = await start(page, 'pdf');
+  await e.tool('Текст');
+  await e.click(0, 90, 700);
+  await page.waitForSelector('.txt textarea');
+  await page.keyboard.insertText('Согласовано');
+  const file = page.waitForEvent('download');
+  await page.keyboard.press('Control+s');
+  expect((await file).suggestedFilename()).toBe('Договор.pdf');
+  expect((await e.saved()).text).toContain('Согласовано');
+  expect(e.errors).toEqual([]);
+});
+
+test('вырезка из одного документа ставится в другой и остаётся текстом', async ({ page }) => {
+  const e = await start(page, 'pdf', 'form');
+  await page.getByRole('button', { name: 'Два документа рядом' }).click();
+  await page.locator('.pane-pick .fsheet-hit').click();
+  await expect(page.locator('.canvas')).toHaveCount(2);
+  await page.waitForSelector('.pane:nth-child(3) .page canvas[data-ready]');
+  await e.tool('Вырезать');
+  await e.pull(0, [50, 325], [545, 470]); // таблица из первого документа
+  await page.waitForSelector('.ed-tool[aria-label="Вырезать"][aria-pressed="true"]');
+  await expect.poll(() => page.evaluate(() => !!window.E.useEditor.getState().placing)).toBe(true);
+  await e.click(1, 300, 600, 1);
+  await expect.poll(async () => (await e.objects(e.ids[1])).length).toBe(1);
+  expect(await e.objects(e.ids[0])).toEqual([]);
+  expect((await e.objects(e.ids[1]))[0]).toMatchObject({ kind: 'pdf', page: 1 });
+  const file = await e.saved(e.ids[1]);
+  expect(file.ok, file.log).toBe(true);
+  expect(file.text.match(/Краска штемпельная синяя/g)).toHaveLength(2);
+  expect(e.errors).toEqual([]);
+});
+
+test('объект перетаскивается мышью в соседний документ', async ({ page }) => {
+  const e = await start(page, 'pdf', 'form');
+  await page.getByRole('button', { name: 'Два документа рядом' }).click();
+  await page.locator('.pane-pick .fsheet-hit').click();
+  await page.waitForSelector('.pane:nth-child(3) .page canvas[data-ready]');
+  await e.tool('Фигуры');
+  await e.pull(0, [100, 600], [220, 660]);
+  const from = await e.spot(0, 130, 600); // верхняя сторона, между ручками
+  const to = await e.spot(0, 300, 640, 1);
+  await e.drag(from, to);
+  expect(await e.objects(e.ids[0])).toHaveLength(1);
+  expect(await e.objects(e.ids[1])).toHaveLength(1);
+  expect(e.errors).toEqual([]);
+});
+
+test('закрашенное удаляется из файла', async ({ page }) => {
+  const e = await start(page, 'pdf');
+  expect((await e.saved()).text).toContain('sklad@example.com');
+  await e.tool('Закрасить');
+  const box = await page.evaluate(async (id) => {
+    const v = window.E.viewNow(window.E.docOf(id)!.source)!;
+    return (await v.find('sklad@example.com'))[0];
+  }, e.ids[0]);
+  const b = box.boxes[0];
+  await e.pull(box.page, [b.x - 4, b.y - 3], [b.x + b.w + 4, b.y + b.h + 3]);
+  const file = await e.saved();
+  expect(file.text).not.toContain('sklad@example.com');
+  expect(file.text).toContain('Контактный телефон');
+  expect(e.errors).toEqual([]);
+});
+
+test('поля формы заполняются на странице и создаются новые', async ({ page }) => {
+  const e = await start(page, 'form');
+  await page.waitForSelector('.ff');
+  await page.getByLabel('Фамилия').fill('Соколова');
+  await page.getByLabel('Согласен').click();
+  await page.getByLabel('Город').selectOption('Казань');
+  await e.tool('Поле');
+  await e.click(1, 100, 600);
+  await page.locator('.insp').getByLabel('Имя поля').fill('Телефон');
+  const file = await e.saved();
+  expect(file.ok, file.log).toBe(true);
+  const value = (n: string) => file.fields.find((f) => f.name === n)?.value;
+  expect(value('Фамилия')).toBe('Соколова');
+  expect(value('Согласен')).toBeTruthy();
+  expect(String(value('Город'))).toContain('Казань');
+  expect(file.fields.map((f) => f.name)).toContain('Телефон');
+  expect(e.errors).toEqual([]);
+});
+
+test('правки переживают перезагрузку страницы', async ({ page }) => {
+  const e = await start(page, 'pdf');
+  await e.tool('Текст');
+  await e.click(0, 100, 40);
+  await page.waitForSelector('.txt textarea');
+  await page.keyboard.insertText('Черновик');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(1300);
+  await page.reload();
+  await page.waitForSelector('.page canvas[data-ready]');
+  await expect(page.locator('.page .o-text')).toHaveText('Черновик');
+  await page.locator('.page .o-text').click();
+  await expect(page.locator('.insp h2')).toHaveText('Текст');
+  expect(e.errors).toEqual([]);
+});
+
+test('листы поворачиваются и переставляются вместе с тем, что на них лежит', async ({ page }) => {
+  const e = await start(page, 'pdf');
+  await e.tool('Фигуры');
+  await e.pull(0, [100, 100], [200, 150]);
+  await page.locator('.th').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Повернуть вправо' }).click();
+  await expect.poll(async () => (await e.objects())[0]?.angle).toBe(90);
+  const [o] = await e.objects();
+  // Прямоугольник лёг на бок: середина была в точке 150 × 125 листа высотой 842
+  expect([o.x + o.w / 2, o.y + o.h / 2].map(Math.round)).toEqual([717, 150]);
+  let file = await e.saved();
+  expect(file.pages[0]).toEqual({ width: 842, height: 595 });
+  await page.locator('.th').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Опустить' }).click();
+  await expect.poll(async () => (await e.objects())[0]?.page).toBe(1);
+  file = await e.saved();
+  expect(file.pages.map((p) => p.width)).toEqual([595, 842]);
+  await page.keyboard.press('Control+z');
+  expect((await e.objects())[0].page).toBe(0);
+  expect(e.errors).toEqual([]);
+});
+
+test('поиск, выделение и копирование текста страницы', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const e = await start(page, 'pdf');
+  await page.keyboard.press('Control+f');
+  await page.getByLabel('Найти в документе').last().fill('Поставщик');
+  await expect(page.locator('.findbar .num')).toContainText('1 из');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.findbar .num')).toContainText('2 из');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.findbar')).toHaveCount(0);
+  await page.locator('.canvas').click({ position: { x: 8, y: 300 } });
+  await page.keyboard.press('Control+a');
+  await expect(page.locator('.page i.picked').first()).toBeVisible();
+  await page.keyboard.press('Control+c');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Договор поставки № 18');
+  expect(e.errors).toEqual([]);
+});

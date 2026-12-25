@@ -1,0 +1,140 @@
+/* Inter с оптическим размером. Каждый набор букв браузер скачивает, только когда он понадобится. */
+@font-face { font-family: 'Inter'; src: url('/fonts/ui/inter-latin.woff2') format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Inter'; src: url('/fonts/ui/inter-cyrillic.woff2') format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Inter'; src: url('/fonts/ui/inter-cyrillic-ext.woff2') format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F; }
+@font-face { font-family: 'Inter'; src: url('/fonts/ui/inter-latin-ext.woff2') format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Inter'; src: url('/fonts/ui/inter-greek.woff2') format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: 'Inter'; src: url('/fonts/ui/inter-vietnamese.woff2') format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+
+/*
+ * Интерфейс нейтральный и тихий, цветной в нём только документ. Акцент один: синий.
+ * Цвета названы по смыслу, у каждого есть значение для светлой и тёмной темы.
+ */
+:root {
+  color-scheme: light;
+  /* Поверхности: фон окна, карточка на нём, всплывающее поверх всего, поле под листами */
+  --bg: #f5f5f7;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --canvas: #e9e9ee;
+  --glass: rgb(250 250 252 / 0.82);
+  --field: #ffffff;
+  --fill: rgb(118 118 128 / 0.13);
+  --fill-2: rgb(118 118 128 / 0.22);
+  --line: rgb(60 60 67 / 0.15);
+  --line-2: rgb(60 60 67 / 0.29);
+
+  --ink: #1d1d1f;
+  --ink-2: #515154;
+  --ink-3: #646469;
+
+  --accent: #0071e3;
+  --accent-press: #0062c6;
+  --accent-ink: #0062c4;
+  --accent-wash: rgb(0 113 227 / 0.11);
+  --on-accent: #ffffff;
+  --bad: #c9000f;
+  --bad-wash: #ffecec;
+  --good: #1a7a34;
+  --good-wash: #e6f6ea;
+  --warn: #855000;
+  --warn-wash: #fff3d9;
+
+  /* Лист бумаги белый в обеих темах */
+  --sheet: #ffffff;
+  --sheet-ink: #1d1d1f;
+  --sheet-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.1), 0 1px 2px rgb(0 0 0 / 0.07), 0 8px 22px -8px rgb(0 0 0 / 0.2);
+  --sheet-lift: 0 0 0 0.5px rgb(0 0 0 / 0.1), 0 2px 4px rgb(0 0 0 / 0.08), 0 16px 34px -10px rgb(0 0 0 / 0.3);
+  --card-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.04), 0 1px 3px rgb(0 0 0 / 0.04);
+  --float: 0 0 0 0.5px rgb(0 0 0 / 0.14), 0 12px 40px -8px rgb(0 0 0 / 0.28), 0 2px 8px rgb(0 0 0 / 0.08);
+  --knob: 0 0 0 0.5px rgb(0 0 0 / 0.06), 0 1px 1px rgb(0 0 0 / 0.1), 0 3px 8px rgb(0 0 0 / 0.16);
+  --veil: rgb(0 0 0 / 0.34);
+  --scroll: rgb(0 0 0 / 0.26);
+
+  /* Плитки инструментов: по цвету на раздел */
+  --t-pages: #0a78f5;
+  --t-edit: #e56a00;
+  --t-text: #5856d6;
+  --t-make: #1f9a46;
+  --t-export: #0b8fa6;
+  --t-safe: #5f6068;
+  --t-size: #0a9a8c;
+  --t-forms: #dd3355;
+  --t-image: #a63fd1;
+  --t-flow: #8a5cf0;
+
+  --font: -apple-system, 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
+
+  --r-s: 8px;
+  --r: 10px;
+  --r-m: 14px;
+  --r-l: 20px;
+  --r-xl: 28px;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --raised: #2c2c2e;
+  --canvas: #111113;
+  --glass: rgb(28 28 30 / 0.84);
+  --field: rgb(118 118 128 / 0.2);
+  --fill: rgb(118 118 128 / 0.27);
+  --fill-2: rgb(118 118 128 / 0.42);
+  --line: rgb(140 140 148 / 0.27);
+  --line-2: rgb(140 140 148 / 0.46);
+
+  --ink: #f5f5f7;
+  --ink-2: #c3c3c8;
+  --ink-3: #acacb3;
+
+  --accent: #0a74e6;
+  --accent-press: #0866cc;
+  --accent-ink: #5cadff;
+  --accent-wash: rgb(10 132 255 / 0.2);
+  --bad: #ff7a72;
+  --bad-wash: #3d1716;
+  --good: #4fd36e;
+  --good-wash: #12351c;
+  --warn: #ffc04d;
+  --warn-wash: #3a2a0b;
+
+  --sheet-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 10px 28px -8px rgb(0 0 0 / 0.8);
+  --sheet-lift: 0 0 0 0.5px rgb(255 255 255 / 0.14), 0 20px 40px -10px rgb(0 0 0 / 0.95);
+  --card-shadow: none;
+  --float: 0 0 0 0.5px rgb(255 255 255 / 0.16), 0 18px 50px -8px rgb(0 0 0 / 0.8);
+  --knob: 0 0 0 0.5px rgb(0 0 0 / 0.2), 0 2px 6px rgb(0 0 0 / 0.4);
+  --veil: rgb(0 0 0 / 0.6);
+  --scroll: rgb(255 255 255 / 0.28);
+}
+
+* { box-sizing: border-box; }
+html { font-family: var(--font); font-size: 16px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--ink); background: var(--bg); font-size: 0.9375rem; line-height: 1.45; letter-spacing: -0.008em; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4, p, ul, ol, figure, blockquote, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2, h3 { font-weight: 650; line-height: 1.14; letter-spacing: -0.018em; text-wrap: balance; }
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; text-align: inherit; }
+a { color: var(--accent-ink); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+img, svg, canvas { display: block; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent-ink) 75%, transparent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.num { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Тонкие полосы прокрутки: видны, но не спорят с содержимым */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 99px; background: var(--scroll) content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--scroll), var(--ink) 30%); }
+::-webkit-scrollbar-corner { background: none; }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+@media (prefers-reduced-transparency: reduce) { :root { --glass: var(--surface); } }
+@media (prefers-contrast: more) { :root { --line: var(--ink-3); --line-2: var(--ink-2); --ink-3: var(--ink-2); } }

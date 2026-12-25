@@ -1,0 +1,25 @@
+body { min-height: 100dvh; }
+#phone { max-width: 520px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom)); }
+#phone header { display: flex; align-items: center; gap: 10px; font-size: 1.0625rem; margin-bottom: 30px; }
+#phone h1 { font-size: 2rem; letter-spacing: -0.026em; }
+#phone .lead { margin-top: 10px; font-size: 1.0625rem; color: var(--ink-2); }
+#phone .do { display: grid; gap: 12px; margin-top: 26px; }
+#phone .do .btn { position: relative; overflow: hidden; min-height: 54px; font-size: 1.0625rem; }
+/* Поле с файлом лежит поверх кнопки невидимым: так до него доходит и палец, и клавиатура */
+#phone .do input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 60px; }
+#phone .do .btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+#phone .note { margin-top: 20px; }
+#phone section { margin-top: 34px; }
+#phone h2 { font-size: 1.1875rem; margin-bottom: 10px; }
+#phone ul { background: var(--surface); border-radius: var(--r-l); box-shadow: var(--card-shadow); overflow: hidden; }
+#phone li { display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; min-height: 68px; }
+#phone li + li { border-top: 0.5px solid var(--line); }
+#phone .pic { flex: none; width: 46px; height: 46px; border-radius: var(--r); background: var(--fill); display: grid; place-items: center; overflow: hidden; color: var(--ink-3); }
+#phone .pic img { width: 100%; height: 100%; object-fit: cover; }
+#phone .name { flex: 1; min-width: 0; display: grid; gap: 1px; }
+#phone .name b { font-weight: 550; overflow-wrap: anywhere; }
+#phone .name small { font-size: 0.8125rem; color: var(--ink-3); }
+#phone li[data-state='good'] small, #phone li[data-state='good'] .end > .icon { color: var(--good); }
+#phone li[data-state='bad'] small { color: var(--bad); }
+#phone .end { flex: none; }
+[hidden] { display: none !important; }

@@ -1,0 +1,159 @@
+import { useEffect, useState } from 'react';
+import { humanSize } from '@/core/pages';
+import { lang, t } from '@/i18n';
+import { OCR_LANGS } from '@/services/langs';
+import { Button, Check, Field, Input, Modal, Segmented, Slider } from '@/ui/kit';
+import { database, quietly } from '../db';
+import { forgetFiles, useDesk } from '../desk';
+import { desktop } from '../desktop';
+import { ENGINES } from '../engines';
+import { setMenu } from '../explorer';
+import { Langs } from '../Fields';
+import { restoreLibrary } from '../library';
+import { fetchOffice, useOffline } from '../offline';
+import { FIRST_LANGS } from '@/services/langs';
+import { dropPairs, savedPairs } from '@/services/translate';
+import { setSettings, useSettings } from '../settings';
+import { toast, toastError } from '../toast';
+import './screens.css';
+
+const cores = navigator.hardwareConcurrency || 4;
+
+export default function Settings() {
+  const s = useSettings();
+  const [size, setSize] = useState<number | null>(null);
+  const [langs, setLangs] = useState<string[]>([]);
+  const [pairs, setPairs] = useState<Awaited<ReturnType<typeof savedPairs>>>([]);
+  const [ask, setAsk] = useState(false);
+  const refresh = async () => {
+    setSize((await navigator.storage?.estimate?.().catch(() => null))?.usage ?? null);
+    const box = await caches.open('ottisk-ocr').catch(() => null);
+    setLangs((await box?.keys().catch(() => []))?.map((r) => /(\w+)\.traineddata/.exec(r.url)?.[1] ?? '').filter(Boolean) ?? []);
+    setPairs(await savedPairs());
+  };
+  useEffect(() => {
+    document.title = t('Настройки — Оттиск');
+    void refresh();
+  }, []);
+  const wipe = async () => {
+    await quietly(async () => {
+      const d = await database();
+      for (const store of ['files', 'assets', 'kv'] as const) await d.clear(store);
+    });
+    await caches.delete('ottisk-ocr').catch(() => false);
+    await dropPairs();
+    useDesk.setState({ files: [], picked: [] });
+    await restoreLibrary();
+    setAsk(false);
+    toast(t('Всё стёрто'), { kind: 'good' });
+    void refresh();
+  };
+  return (
+    <div className="page-screen settings">
+      <header><h1>{t('Настройки')}</h1></header>
+      <section>
+        <h2>{t('Вид')}</h2>
+        <div>
+          <div className="set"><span className="lab">{t('Язык')}</span><Segmented label={t('Язык')} value={lang()} onValue={(v) => setSettings({ lang: v })} options={[['ru', /* ru */ 'Русский'], ['en', 'English']]} /></div>
+          <div className="set"><span className="lab">{t('Тема')}</span><Segmented label={t('Тема')} value={s.theme} onValue={(theme) => setSettings({ theme })} options={[['system', t('Как в системе')], ['light', t('Светлая')], ['dark', t('Тёмная')]]} /></div>
+        </div>
+      </section>
+      <section>
+        <h2>{t('Ваше имя')}</h2>
+        <div><Field hint={t('Подставится в заметки и пометки, которые вы оставляете в документах')}><Input value={s.author} onValue={(author) => setSettings({ author })} aria-label={t('Ваше имя')} /></Field></div>
+      </section>
+      <section>
+        <h2>{t('Распознавание текста')}</h2>
+        <div>
+          <Field label={t('Языки ваших документов')} hint={t('Русский и английский лежат внутри. Остальные скачаются один раз, при первом распознавании. Чем меньше языков, тем быстрее и точнее.')}><Langs value={s.ocrLangs ?? FIRST_LANGS} onValue={(ocrLangs) => ocrLangs.length && setSettings({ ocrLangs })} /></Field>
+          {langs.length > 0 && <p className="hint">{t`Скачаны: ${langs.map((c) => OCR_LANGS.find(([x]) => x === c)?.[1] ?? c).join(', ')}`}</p>}
+        </div>
+      </section>
+      {pairs.length > 0 && (
+        <section>
+          <h2>{t('Перевод документов')}</h2>
+          <div>
+            <p>{t`Скачаны словари: ${pairs.map((p) => p.title).join(', ')}. На диске они занимают ${humanSize(pairs.reduce((n, p) => n + p.size, 0))}.`}</p>
+            <div className="screen-do"><Button icon="trash" onClick={() => void dropPairs().then(refresh).then(() => toast(t('Словари удалены'), { kind: 'good' }))}>{t('Удалить словари')}</Button></div>
+          </div>
+        </section>
+      )}
+      <section>
+        <h2>{t('Скорость')}</h2>
+        <div>
+          <Field label={t('Сколько файлов обрабатывать сразу')} value={s.workers} hint={t`Процессор даёт потоков: ${cores}. Больше — быстрее, но нужно больше памяти.`}>
+            <Slider label={t('Сколько файлов обрабатывать сразу')} min={1} max={Math.min(12, Math.max(4, cores))} value={s.workers} onValue={(workers) => setSettings({ workers })} />
+          </Field>
+        </div>
+      </section>
+      <section>
+        <h2>{t('Память')}</h2>
+        <div>
+          <Check value={s.remember} onValue={(remember) => { setSettings({ remember }); if (!remember) void forgetFiles().then(refresh); }} hint={t`Файлы хранятся только ${desktop ? '' : t('в этом браузере ')}на этом компьютере. Файлы тяжелее 150 МБ не запоминаются. Выключите, если за компьютером работают другие.`}>{t('Оставлять файлы на столе до следующего раза')}</Check>
+          <div className="screen-do" style={{ alignItems: 'center', marginTop: 10 }}>
+            <Button bad icon="trash" onClick={() => setAsk(true)}>{t('Стереть всё')}</Button>
+            {size !== null && <span className="hint">{t`Занято ${humanSize(size)}`}</span>}
+          </div>
+        </div>
+      </section>
+      {desktop && <Explorer />}
+      <Offline />
+      <section>
+        <h2>{t('О программе')}</h2>
+        <div>
+          <p>{t`Оттиск ${desktop ? t`${desktop.version} для Windows` : __APP_VERSION__}. Бесплатный, с открытым кодом, лицензия MIT. Файлы никуда не отправляются: вся работа идёт на вашем компьютере.`}</p>
+          <p>{t('В интернет программа выходит только за новыми языками распознавания и перевода и по адресам, которые вы вставите сами.')}</p>
+          <dl className="engines">
+            {ENGINES.map((e) => <div key={e.name}><dt><a href={e.url} target="_blank" rel="noreferrer">{e.name}</a></dt><dd>{e.what}</dd><dd>{e.license}</dd></div>)}
+          </dl>
+          <p><a href="./licenses.txt" target="_blank" rel="noreferrer">{t('Полный список и тексты лицензий')}</a></p>
+        </div>
+      </section>
+      {ask && (
+        <Modal title={t('Стереть всё?')} onClose={() => setAsk(false)} foot={<><Button onClick={() => setAsk(false)}>{t('Отмена')}</Button><Button bad onClick={() => void wipe()}>{t('Стереть всё')}</Button></>}>
+          <p>{t('Исчезнут файлы со стола, подписи, печати, вырезки, сценарии, скачанные языки и словари. Вернуть их будет нельзя. Документы на диске останутся.')}</p>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function Explorer() {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => void desktop!.explorer().then((s) => setOn(s.can ? s.on : null), () => {}), []);
+  if (on === null) return null;
+  const turn = (next: boolean) => {
+    setOn(next);
+    setMenu(next).catch((e) => { setOn(!next); toastError(e); });
+  };
+  return (
+    <section>
+      <h2>{t('Проводник Windows')}</h2>
+      <div>
+        <Check value={on} onValue={turn} hint={t('Правая кнопка на PDF: править, объединить, разделить, сжать, распознать, защитить. На картинках и документах Word, Excel, PowerPoint: сделать PDF. В Windows 11 пункт «Оттиск» лежит в «Показать дополнительные параметры».')}>{t('Действия в меню файла')}</Check>
+      </div>
+    </section>
+  );
+}
+
+function Offline() {
+  const s = useOffline((x) => x.state);
+  const [asked, setAsked] = useState(false);
+  if (!s) return null;
+  const ready = s.done >= s.total;
+  return (
+    <section>
+      <h2>{t('Без интернета')}</h2>
+      <div>
+        {!ready && <p>{t`Загружено ${humanSize(s.done)} из ${humanSize(s.total)}. ${s.busy ? t('Работать можно уже сейчас, остальное загрузится само.') : t('Остальное загрузится, когда появится интернет.')}`}</p>}
+        {ready && <p>{s.office ? t('Загружено всё. Интернет понадобится только для новых языков распознавания.') : t('Инструменты и распознавание на русском и английском уже работают без интернета.')}</p>}
+        {ready && !s.office && (
+          <div className="screen-do" style={{ alignItems: 'center', marginTop: 10 }}>
+            <Button icon="download" busy={asked && s.busy} onClick={() => { setAsked(true); fetchOffice(); }}>{t('Загрузить LibreOffice')}</Button>
+            <span className="hint">{t('74 МБ, чтобы открывать Word, Excel и PowerPoint')}</span>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
