@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { useDesk } from './desk';
+import { deskLasts } from './desk';
 import { desktop } from './desktop';
 
 /** Что уже скачано для работы без интернета. null — браузер так не умеет или это приложение, где всё внутри. */
@@ -8,8 +8,11 @@ export const useOffline = create<{ state: { done: number; total: number; office:
 const ask = (fill: 'main' | 'office') => navigator.serviceWorker.controller?.postMessage({ fill });
 export const fetchOffice = () => ask('office');
 
-export async function startOffline(): Promise<void> {
+/** desk исполнится, когда на столе будет всё, что лежало в прошлый раз, и всё присланное */
+export async function startOffline(desk: Promise<unknown>): Promise<void> {
   if (!import.meta.env.PROD || desktop || !('serviceWorker' in navigator)) return;
+  let started = false;
+  for (const e of ['pointerdown', 'keydown', 'drop']) addEventListener(e, () => { started = true; }, { once: true, capture: true });
   navigator.serviceWorker.addEventListener('message', (e: MessageEvent) => {
     if (e.data?.offline) useOffline.setState({ state: { done: e.data.done, total: e.data.total, office: e.data.office, busy: e.data.busy } });
   });
@@ -18,9 +21,10 @@ export async function startOffline(): Promise<void> {
   } catch {
     return;
   }
-  const ready = () => {
-    // Общую память для LibreOffice браузер даёт только после перезагрузки. Делаем её сразу, пока человек ничего не начал.
-    if (!crossOriginIsolated && !sessionStorage.getItem('ottisk.isolated') && !useDesk.getState().files.length && performance.now() < 8000) {
+  const ready = async () => {
+    await desk.catch(() => {});
+    // Общую память для LibreOffice браузер даёт только после перезагрузки. Делаем её сразу, пока человек ничего не начал, и только если всё со стола вернётся.
+    if (!crossOriginIsolated && !sessionStorage.getItem('ottisk.isolated') && !started && deskLasts()) {
       sessionStorage.setItem('ottisk.isolated', '1');
       location.reload();
       return;
@@ -28,6 +32,6 @@ export async function startOffline(): Promise<void> {
     const saver = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
     if (!saver) setTimeout(() => ask('main'), 2500);
   };
-  if (navigator.serviceWorker.controller) ready();
-  else navigator.serviceWorker.addEventListener('controllerchange', ready, { once: true });
+  if (navigator.serviceWorker.controller) void ready();
+  else navigator.serviceWorker.addEventListener('controllerchange', () => void ready(), { once: true });
 }

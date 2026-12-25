@@ -189,20 +189,22 @@ export const whenSettled = () => pending;
 
 /* ---------- Изменение набора ---------- */
 
-const store = (f: DeskFile) =>
-  useSettings.getState().remember && f.bytes.length < 150e6
-    ? quietly((d) => d.put('files', { id: f.id, name: f.name, bytes: f.bytes, added: f.added, path: f.path }))
-    : undefined;
+const lasts = (f: DeskFile) => useSettings.getState().remember && f.bytes.length < 150e6;
+const store = (f: DeskFile) => (lasts(f) ? quietly((d) => d.put('files', { id: f.id, name: f.name, bytes: f.bytes, added: f.added, path: f.path })) : undefined);
+/** Вернётся ли всё на стол, если страницу перезагрузить */
+export const deskLasts = () => useDesk.getState().files.every(lasts);
+
+let storing: Promise<void> = Promise.resolve();
+/** Дождаться, пока новые файлы сохранятся */
+export const whenStored = () => storing;
 
 /** Положить на стол. Возвращает новые файлы в том же порядке. */
-export function addBytes(list: { name: string; bytes: Uint8Array; path?: string; password?: string }[], pick = true): DeskFile[] {
+export function addBytes(list: { id?: string; name: string; bytes: Uint8Array; path?: string; password?: string }[], pick = true): DeskFile[] {
   const now = Date.now();
-  const added = list.map((x, i): DeskFile => ({ id: uid(), name: x.name, bytes: x.bytes, kind: kindOf(x.name, x.bytes), added: now + i, path: x.path, password: x.password }));
+  const added = list.map((x, i): DeskFile => ({ id: x.id ?? uid(), name: x.name, bytes: x.bytes, kind: kindOf(x.name, x.bytes), added: now + i, path: x.path, password: x.password }));
   useDesk.setState((s) => ({ files: [...s.files, ...added], picked: pick && s.picked.length ? [...s.picked, ...added.map((f) => f.id)] : s.picked }));
-  added.forEach((f, i) => {
-    void examine(f, i);
-    void store(f);
-  });
+  added.forEach((f, i) => void examine(f, i));
+  storing = Promise.all([storing, ...added.map(store)]).then(() => {});
   void noticeRequests(added);
   const zips = added.filter((f) => extOf(f.name) === 'zip');
   if (zips.length) {

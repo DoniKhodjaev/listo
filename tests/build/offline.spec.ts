@@ -57,6 +57,20 @@ test('с сайта программа открывается сразу с об
   await site.stop();
 });
 
+test('файл, положенный на сайте при первом заходе, не пропадает, и Word после этого работает', async ({ page }) => {
+  // sw.js ещё в пути, поэтому программа откроется без общей памяти и должна сама себя перезагрузить
+  const site = await host({ 'sw.js': 1200 });
+  await page.goto(site.url);
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('#pick').click();
+  await (await chooser).setFiles([{ name: 'Первый.txt', mimeType: 'text/plain', buffer: Buffer.from('Привет') }, { name: 'Второй.txt', mimeType: 'text/plain', buffer: Buffer.from('И ещё') }]);
+  await expect(page).toHaveURL(/app\.html/);
+  await expect.poll(() => page.evaluate(() => crossOriginIsolated).catch(() => false), { timeout: 15_000 }).toBe(true);
+  await expect(page.locator('.fsheet')).toHaveCount(2);
+  await expect(page.locator('.fsheet').first()).toContainText('Первый.txt');
+  await site.stop();
+});
+
 test('LibreOffice загружается один раз и дальше переводит Word без сервера', async ({ page }) => {
   const site = await host();
   await page.goto(`${site.url}app.html`);

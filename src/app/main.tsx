@@ -28,7 +28,7 @@ type Launch = { files: FileSystemFileHandle[] };
   void import('./desk').then(async (d) => d.addFiles(await Promise.all(p.files.map((h) => h.getFile()))));
 });
 
-void startOffline();
+void startOffline(onDesk);
 
 /** При смене языка экран собирается заново: всё, что на столе и в редакторе, живёт не в нём */
 function Root() {

@@ -1,35 +1,44 @@
 import { t } from '@/i18n';
-import { quietly } from './db';
+import { quietly, uid } from './db';
 
-/** Файлы, которые положили на сайте или прислали из другой программы: приложение заберёт их, когда откроется */
-type Parcel = { name: string; bytes: Uint8Array }[];
+/** Файл, который положили на сайте или прислали из другой программы: приложение заберёт его, когда откроется */
+interface Parcel { id: string; name: string; bytes: Uint8Array; drop(): Promise<unknown> }
+
+const LEFT = 'incoming:';
 
 export async function leave(files: File[]): Promise<boolean> {
-  const list: Parcel = await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
-  return !!(await quietly((d) => d.put('kv', list, 'incoming')));
+  const list = await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
+  return !!(await quietly(async (d) => {
+    const tx = d.transaction('kv', 'readwrite');
+    // Ключи идут по порядку, и файлы лягут на стол так же, как их выбрали
+    await Promise.all([...list.map((x, i) => tx.store.put(x, `${LEFT}${Date.now()}-${String(i).padStart(4, '0')}-${uid()}`)), tx.done]);
+    return true;
+  }));
 }
+
+/** Оставленное на сайте */
+const left = () => quietly(async (d) => {
+  const keys = await d.getAllKeys('kv', IDBKeyRange.bound(LEFT, `${LEFT}\uffff`));
+  return Promise.all(keys.map(async (key): Promise<Parcel> => ({ ...((await d.get('kv', key)) as { name: string; bytes: Uint8Array }), id: key.split('-').pop()!, drop: () => d.delete('kv', key) })));
+});
 
 /** Присланное через «Поделиться»: сложил sw.js, пока приложение ещё не открылось */
-async function shared(): Promise<Parcel> {
-  if (typeof caches === 'undefined' || !(await caches.has('ottisk-share').catch(() => false))) return [];
+async function shared(): Promise<Parcel[]> {
+  if (typeof caches === 'undefined' || !(await caches.has('ottisk-share'))) return [];
   const box = await caches.open('ottisk-share');
-  const list: Parcel = [];
-  for (const key of await box.keys()) {
-    const r = (await box.match(key))!;
-    list.push({ name: decodeURIComponent(r.headers.get('X-Name') ?? t('Файл')), bytes: new Uint8Array(await r.arrayBuffer()) });
-  }
-  await caches.delete('ottisk-share');
-  return list;
+  const list = await Promise.all((await box.keys()).map(async (key): Promise<Parcel[]> => {
+    const r = await box.match(key);
+    return r ? [{ id: key.url.split('/').pop()!, name: decodeURIComponent(r.headers.get('X-Name') ?? t('Файл')), bytes: new Uint8Array(await r.arrayBuffer()), drop: () => box.delete(key) }] : [];
+  }));
+  return list.flat();
 }
 
+/** Присланное уходит из хранилища, только когда оно уже лежит на столе и сохранено: страницу в эту минуту могут перезагрузить */
 export async function takeIncoming(): Promise<void> {
-  const left = (await quietly(async (d) => {
-    const x = await d.get('kv', 'incoming');
-    if (x) await d.delete('kv', 'incoming');
-    return x;
-  })) as Parcel | undefined;
-  const list = [...(left ?? []), ...(await shared().catch(() => []))];
+  const list = [...((await left()) ?? []), ...(await shared().catch(() => []))];
   if (!list.length) return;
-  const { addBytes } = await import('./desk');
-  addBytes(list);
+  const { addBytes, fileById, whenStored } = await import('./desk');
+  addBytes(list.filter((x) => !fileById(x.id)));
+  await whenStored();
+  await Promise.all(list.map((x) => x.drop().catch(() => {})));
 }

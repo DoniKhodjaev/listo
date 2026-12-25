@@ -5,8 +5,9 @@ import path from 'node:path';
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.gz': 'application/gzip', '.woff2': 'font/woff2' };
 
-/** Хостинг вроде GitHub Pages: сайт в подпапке, своих заголовков нет */
-export async function host(base = '/ottisk/'): Promise<{ url: string; stop(): Promise<void>; hits: string[]; missed: string[] }> {
+/** Хостинг вроде GitHub Pages: сайт в подпапке, своих заголовков нет. slow задерживает файлы на столько миллисекунд */
+export async function host(slow: Record<string, number> = {}): Promise<{ url: string; stop(): Promise<void>; hits: string[]; missed: string[] }> {
+  const base = '/ottisk/';
   const root = path.resolve('dist');
   const hits: string[] = [];
   const missed: string[] = [];
@@ -17,9 +18,14 @@ export async function host(base = '/ottisk/'): Promise<{ url: string; stop(): Pr
     if (url.pathname.endsWith('/')) file = path.join(file, 'index.html');
     if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) { missed.push(url.pathname); return void res.writeHead(404).end(); }
     file = path.normalize(file);
-    hits.push(url.pathname.slice(base.length));
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Content-Length': statSync(file).size, 'Cache-Control': 'max-age=600' });
-    createReadStream(file).pipe(res);
+    const name = url.pathname.slice(base.length);
+    hits.push(name);
+    const send = () => {
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Content-Length': statSync(file).size, 'Cache-Control': 'max-age=600' });
+      createReadStream(file).pipe(res);
+    };
+    if (slow[name]) setTimeout(send, slow[name]);
+    else send();
   });
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
   return {
