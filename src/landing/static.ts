@@ -79,8 +79,8 @@ const modes = (lang: Lang) => ['multiply', 'normal', 'color-burn', 'hard-light',
 /** Подпись к снимку. Третья строка для телефона: там снимок другой. */
 const SCREENS: Record<string, Record<Lang, [alt: string, caption: string, phone?: string]>> = {
   editor: {
-    en: ['Ottisk editor with a signed agreement and a stamped delivery note side by side', 'On the left, both parties have signed the agreement. On the right, a stamp is selected, and the panel shows how every blend mode will look.', 'On a phone, documents sit one above the other.'],
-    ru: ['Редактор Оттиска: рядом открыты подписанный договор и акт с печатью', 'Слева договор подписан обеими сторонами. Справа выбрана печать, и панель показывает, как она ляжет при каждом наложении.', 'На телефоне документы встают друг под другом.'],
+    en: ['Listo editor with a signed agreement and a stamped delivery note side by side', 'On the left, both parties have signed the agreement. On the right, a stamp is selected, and the panel shows how every blend mode will look.', 'On a phone, documents sit one above the other.'],
+    ru: ['Редактор Listo: рядом открыты подписанный договор и акт с печатью', 'Слева договор подписан обеими сторонами. Справа выбрана печать, и панель показывает, как она ляжет при каждом наложении.', 'На телефоне документы встают друг под другом.'],
   },
   pages: {
     en: ['Pages screen with thumbnails of several documents', 'Pages of every open file lie on one board. Drag them inside a file or into the next one.'],

@@ -53,8 +53,8 @@ for (const p of packages) {
 const phosphor = path.join(root, 'node_modules/@phosphor-icons/core/LICENSE');
 
 const out = [
-  'Ottisk is distributed under the MIT license. Below are the licenses of the projects that work inside it.',
-  'Оттиск распространяется по лицензии MIT. Ниже лицензии проектов, которые работают внутри него.\n',
+  'Listo is distributed under the MIT license. Below are the licenses of the projects that work inside it.',
+  'Listo распространяется по лицензии MIT. Ниже лицензии проектов, которые работают внутри него.\n',
   inside.map((x) => `${x.name}: ${x.license}, ${x.repo}\n  ${x.where}`).join('\n'),
   '',
   ...[...same].map(([text, names]) => block(names.join('\n'), text)),
@@ -67,7 +67,7 @@ const out = [
 fs.writeFileSync(path.join(root, 'public/licenses.txt'), `\uFEFF${out}`);
 
 const cell = (s) => s.replace(/\|/g, '\\|');
-fs.writeFileSync(path.join(root, 'THIRD_PARTY_NOTICES.md'), `# Third-party projects inside Ottisk
+fs.writeFileSync(path.join(root, 'THIRD_PARTY_NOTICES.md'), `# Third-party projects inside Listo
 
 \`node scripts/licenses.mjs\` builds this file. The full license texts are in \`public/licenses.txt\` after a build and open from the settings of the app.
 

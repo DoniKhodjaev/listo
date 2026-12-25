@@ -1,12 +1,14 @@
-# Ottisk
+# Listo
 
 [Русский](README.ru.md)
 
 A free, open source app for PDF: 95 tools, an editor, signatures and stamps, text recognition and translation. It runs in the browser and on Windows, in English and in Russian, with a light and a dark theme. Your documents stay on your computer.
 
-[Open Ottisk in the browser](https://donikhodjaev.github.io/ottisk/) or [download it for Windows](../../releases/latest).
+[Open Listo in the browser](https://donikhodjaev.github.io/listo/) or [download it for Windows](../../releases/latest).
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="src/landing/img/en/editor-dark.webp"><img alt="Editor: a signed agreement and a delivery note side by side, a stamp is being placed on the note" src="src/landing/img/en/editor-light.webp"></picture>
+
+*Listo* is Spanish for “ready”. Before version 1.1 the app was called Ottisk. Listo installs in its place and keeps the files and settings.
 
 ## What it does
 
@@ -33,12 +35,12 @@ Full list with settings: [docs/FEATURES.md](docs/FEATURES.md).
 
 Download a file from [Releases](../../releases/latest):
 
-- `Ottisk-Setup` installs the app, lets you choose the folder and adds Ottisk to the Start menu;
-- `Ottisk-Portable` works without installation. Unpack the archive and run `Ottisk.exe`. Files and settings are kept next to it, in the `ottisk-data` folder, so you can carry the app on a USB drive.
+- `Listo-Setup` installs the app, lets you choose the folder and adds Listo to the Start menu;
+- `Listo-Portable` works without installation. Unpack the archive and run `Listo.exe`. Files and settings are kept next to it, in the `listo-data` folder, so you can carry the app on a USB drive.
 
 The app has no paid publisher signature, so Windows shows “Windows protected your PC”. Choose “More info”, then “Run anyway”.
 
-To open PDFs in Ottisk with a double click, right-click any PDF, choose “Open with”, “Choose another app”, select Ottisk and tick the box that makes it the default.
+To open PDFs in Listo with a double click, right-click any PDF, choose “Open with”, “Choose another app”, select Listo and tick the box that makes it the default.
 
 ## Run in the browser
 
@@ -67,9 +69,9 @@ Signature requests sent from the Windows app contain a link to the site. A relea
 
 ## Where your files are
 
-In the browser, documents, the library of signatures and settings are kept in the browser’s own storage on this computer. The Windows app keeps them in `%APPDATA%\Ottisk`, the portable version next to itself. One button in Settings erases everything.
+In the browser, documents, the library of signatures and settings are kept in the browser’s own storage on this computer. The Windows app keeps them in `%APPDATA%\Listo`, the portable version next to itself. One button in Settings erases everything.
 
-Ottisk goes online only in these cases:
+Listo goes online only in these cases:
 
 - the browser loads the app the first time, and LibreOffice (74 MB) on the first conversion from Word, Excel or PowerPoint;
 - you choose a new recognition language or a new pair of languages for translation. Language packs come from `cdn.jsdelivr.net`;
@@ -91,7 +93,7 @@ Files between a phone and the Windows app travel over your Wi-Fi, encrypted and 
 | `npm run i18n -- --check` | finds interface texts without an English translation |
 | `npm run features` | updates the lists of features in `docs` |
 
-To release a new version, change `version` in `package.json` and push a tag with the same number, for example `v1.1.0`. GitHub builds the installer and the archive and puts them into Releases.
+To release a new version, change `version` in `package.json` and push a tag with the same number, for example `v1.2.0`. GitHub builds the installer and the archive and puts them into Releases.
 
 How everything works and how to add a tool: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -123,4 +125,4 @@ Full list with versions: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## License
 
-The code of Ottisk is open under the [MIT](LICENSE) license. The projects inside keep their own licenses.
+The code of Listo is open under the [MIT](LICENSE) license. The projects inside keep their own licenses.

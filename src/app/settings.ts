@@ -27,7 +27,7 @@ export interface Settings {
   model?: string;
 }
 
-const KEY = 'ottisk.settings';
+const KEY = 'listo.settings';
 const initial: Settings = {
   theme: 'system',
   author: '',
@@ -74,9 +74,10 @@ export function applyTheme(): void {
 }
 
 export async function applyLang(): Promise<void> {
+  // Окно узнаёт язык первым: экран перерисуется сразу, как он сменится, и спросит окно о меню Проводника
+  tellWindow();
   await setLang(useSettings.getState().lang ?? desktop?.lang ?? guessLang());
   document.documentElement.lang = lang();
-  tellWindow();
 }
 
 /** Рамка окна в Windows и её меню следуют за темой и языком страницы */

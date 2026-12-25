@@ -78,7 +78,7 @@ export function cmykProfile(): Promise<Uint8Array> {
     }
     for (let i = 0; i < 3; i++) lut.u16(0).u16(65535);
 
-    const title = 'Ottisk CMYK as on screen';
+    const title = 'Listo CMYK as on screen';
     const white = new Bytes().text('XYZ ').zeros(4);
     for (const v of D50) white.fixed(v);
     return build([

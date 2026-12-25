@@ -23,7 +23,7 @@ async function ensureLang(code: string): Promise<void> {
   if (LOCAL.has(code)) return;
   let box: Cache;
   try {
-    box = await caches.open('ottisk-ocr');
+    box = await caches.open('listo-ocr');
   } catch {
     throw new UserError(t`Язык «${title(code)}» некуда сохранить: браузер закрыл хранилище. Откройте приложение в обычном окне, не в режиме инкогнито.`);
   }

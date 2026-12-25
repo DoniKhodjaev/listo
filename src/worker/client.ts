@@ -103,7 +103,7 @@ export class Pool {
 }
 
 export function createWorker(): Worker {
-  const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'ottisk' });
+  const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'listo' });
   send(w, { t: 'init', base: base() });
   return w;
 }

@@ -1,6 +1,6 @@
 {
-  "name": "Ottisk: every tool for PDF",
-  "short_name": "Ottisk",
+  "name": "Listo: every tool for PDF",
+  "short_name": "Listo",
   "description": "Editor, text recognition, signatures, stamps and dozens of other tools for PDF. Everything works on your computer.",
   "lang": "en",
   "start_url": "./app.html",

@@ -105,8 +105,8 @@ export function dropHints(doc: PDFDocument, pages: Iterable<number>): void {
 
 /* ------------------------------ Пометки и поля ------------------------------ */
 
-const ASIDE = 'OttiskAside';
-const GONE = 'OttiskGone';
+const ASIDE = 'ListoAside';
+const GONE = 'ListoGone';
 /** Под этими ключами лист хранит отложенное, пока с ним работают */
 export const PARKED = [ASIDE, GONE];
 

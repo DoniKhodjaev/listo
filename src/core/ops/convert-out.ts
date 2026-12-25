@@ -447,7 +447,7 @@ export async function toDocx(file: PdfFile, o: { pictures: boolean; dropRunning:
   const font = main ? officeFont(main.lines[0].font, main.lines[0]) : 'Times New Roman';
   const heading = (n: number) => ({ run: { size: Math.round(flow.body * [1.7, 1.4, 1.15][n] * 2), bold: true, font, color: '1D2321' }, paragraph: { spacing: { before: 160, after: 80 } } });
   const doc = new D.Document({
-    creator: t('Оттиск'), title: baseName(file.name),
+    creator: 'Listo', title: baseName(file.name),
     styles: { default: { document: { run: { font, size: Math.round(flow.body * 2) } }, heading1: heading(0), heading2: heading(1), heading3: heading(2) } },
     sections: [{ properties: { page: { size: { width: tw(Math.min(first.width, first.height)), height: tw(Math.max(first.width, first.height)), orientation: first.width > first.height ? D.PageOrientation.LANDSCAPE : D.PageOrientation.PORTRAIT }, margin: { left: tw(margin.left), right: tw(margin.right), top: tw(margin.top), bottom: tw(margin.bottom) } } }, children }],
   });

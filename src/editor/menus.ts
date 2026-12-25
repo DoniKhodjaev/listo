@@ -14,7 +14,7 @@ export function copyObjects(doc: string): string | null {
   if (!n) return null;
   const list = useEditor.getState().clipboard;
   const words = list.map((o) => (o.kind === 'text' ? o.text : '')).filter(Boolean).join('\n');
-  return (marked = words || t`Объектов из Оттиска: ${n}`);
+  return (marked = words || t`Объектов из Listo: ${n}`);
 }
 export const isOurs = (text: string) => text === marked && useEditor.getState().clipboard.length > 0;
 

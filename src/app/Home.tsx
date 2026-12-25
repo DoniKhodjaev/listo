@@ -48,7 +48,7 @@ export function Home() {
   const chosen = files.filter((f) => picked.includes(f.id));
   const work = chosen.length ? chosen : files;
   const found = useMemo(() => (q.trim() ? findEntries(q) : null), [q]);
-  useEffect(() => { document.title = t('Оттиск — все инструменты для PDF'); }, []);
+  useEffect(() => { document.title = t('Listo — все инструменты для PDF'); }, []);
   const quick = [...new Set([...favorites, ...recent])].map(toolById).filter((t): t is Tool => !!t).slice(0, 8);
 
   return (

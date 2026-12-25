@@ -77,7 +77,7 @@ export function Ask({ d, onPage }: { d: Digest; onPage: (page: number, said: str
       <ol className="steps">
         <li>{t('Установите Ollama с сайта')} <a href="https://ollama.com/download" target="_blank" rel="noreferrer">ollama.com</a>.</li>
         <li>{t('Скачайте модель. Эта занимает 5 ГБ и понимает русский и английский:')} <Command text="ollama pull qwen2.5:7b" /></li>
-        {!desktop && location.hostname !== 'localhost' && <li>{t('Разрешите этому сайту обращаться к Ollama и перезапустите её:')} <Command text={`setx OLLAMA_ORIGINS ${location.origin}`} /> {t('Программе Оттиск для Windows разрешение не нужно.')}</li>}
+        {!desktop && location.hostname !== 'localhost' && <li>{t('Разрешите этому сайту обращаться к Ollama и перезапустите её:')} <Command text={`setx OLLAMA_ORIGINS ${location.origin}`} /> {t('Программе Listo для Windows разрешение не нужно.')}</li>}
       </ol>
       <Button main busy={state === 'wait'} onClick={connect}>{state === 'off' || models ? t('Проверить ещё раз') : t('Подключить Ollama')}</Button>
     </div>

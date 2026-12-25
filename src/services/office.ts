@@ -65,7 +65,7 @@ function unpack(ctx: Ctx): Promise<{ wasm: string; data: string }> {
     } catch (e) {
       ctx.signal?.throwIfAborted();
       console.warn('LibreOffice:', (e as Error).message);
-      throw new UserError(desktop ? t('Файлы LibreOffice не читаются. Установите Оттиск заново.') : t('Не удалось загрузить LibreOffice. Проверьте интернет и попробуйте ещё раз.'));
+      throw new UserError(desktop ? t('Файлы LibreOffice не читаются. Установите Listo заново.') : t('Не удалось загрузить LibreOffice. Проверьте интернет и попробуйте ещё раз.'));
     }
   })();
   parts.catch(() => (parts = null));
@@ -74,7 +74,7 @@ function unpack(ctx: Ctx): Promise<{ wasm: string; data: string }> {
 
 const WHY: Record<string, string> = texts({
   timeout: 'LibreOffice не справился с этим файлом за отведённое время. Разделите документ на части или сохраните его в PDF в самом Word.',
-  start: 'LibreOffice не запустился. Откройте Оттиск заново и повторите.',
+  start: 'LibreOffice не запустился. Откройте Listo заново и повторите.',
 });
 
 class Office {

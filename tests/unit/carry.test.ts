@@ -149,6 +149,6 @@ describe('слои', () => {
     const size = (o: PDFObject | undefined) => (o as unknown as { size(): number }).size();
     expect(size(props.lookup(N('OCGs')))).toBe(4);
     expect(size(props.lookup(N('D'), PDFDict).lookup(N('OFF')))).toBe(2);
-    expect(doc.getPages().every((p) => !p.node.has(N('OttiskBag')))).toBe(true);
+    expect(doc.getPages().every((p) => !p.node.has(N('ListoBag')))).toBe(true);
   });
 });

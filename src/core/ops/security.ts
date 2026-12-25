@@ -201,7 +201,7 @@ export async function createCertificate(o: { name: string; organization?: string
     { name: 'subjectKeyIdentifier' },
   ]);
   cert.sign(key, forge.md.sha256.create());
-  const p12 = forge.pkcs12.toPkcs12Asn1(key, [cert], o.password, { algorithm: '3des', friendlyName: 'Ottisk' });
+  const p12 = forge.pkcs12.toPkcs12Asn1(key, [cert], o.password, { algorithm: '3des', friendlyName: 'Listo' });
   return [{ name: `${o.name.trim().replace(/[\\/:*?"<>|]/g, ' ')}.pfx`, bytes: fromBin(forge.asn1.toDer(p12).getBytes()), mime: 'application/x-pkcs12', note: t`действует до ${cert.validity.notAfter.toLocaleDateString(locale())}` }];
 }
 

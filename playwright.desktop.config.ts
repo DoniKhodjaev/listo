@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-/** Проверка приложения для Windows: сначала npm run build. OTTISK_EXE указывает на собранную программу. */
+/** Проверка приложения для Windows: сначала npm run build. LISTO_EXE указывает на собранную программу. */
 export default defineConfig({
   testDir: 'tests/desktop',
   fullyParallel: true,

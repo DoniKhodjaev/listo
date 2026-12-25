@@ -1,4 +1,4 @@
-# Third-party projects inside Ottisk
+# Third-party projects inside Listo
 
 `node scripts/licenses.mjs` builds this file. The full license texts are in `public/licenses.txt` after a build and open from the settings of the app.
 

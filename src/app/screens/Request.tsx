@@ -262,7 +262,7 @@ export default function Request({ tool }: { tool: Tool }) {
                   return <Addressee key={p.id} name={p.name} email={p.email} color={partyColor(i)} hint={later ? t`Получит файл после подписи: ${done.req.people[i - 1].name}` : undefined} letter={later ? undefined : () => askLetter(done.req, p, done.file)} />;
                 })}
                 <p className="hint">{[
-                  appLink() ? t('В письме есть файл, ссылка и порядок действий.') : t('В письме есть файл и порядок действий. Чтобы подписать, получателю тоже понадобится «Оттиск».'),
+                  appLink() ? t('В письме есть файл, ссылка и порядок действий.') : t('В письме есть файл и порядок действий. Чтобы подписать, получателю тоже понадобится Listo.'),
                   !done.req.queue && done.req.people.length > 1 && t('Каждый вернёт свою копию: положите их на стол и соберите в один файл инструментом «Собрать подписи».'),
                 ].filter(Boolean).join(' ')}</p>
                 <Button size="small" icon="signature" onClick={() => { pickOnly([addOutputs([done.file])[0].id]); go('/t/sign-request'); }}>{t('Подписать на этом устройстве')}</Button>

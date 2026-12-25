@@ -27,12 +27,12 @@ export default function Settings() {
   const [ask, setAsk] = useState(false);
   const refresh = async () => {
     setSize((await navigator.storage?.estimate?.().catch(() => null))?.usage ?? null);
-    const box = await caches.open('ottisk-ocr').catch(() => null);
+    const box = await caches.open('listo-ocr').catch(() => null);
     setLangs((await box?.keys().catch(() => []))?.map((r) => /(\w+)\.traineddata/.exec(r.url)?.[1] ?? '').filter(Boolean) ?? []);
     setPairs(await savedPairs());
   };
   useEffect(() => {
-    document.title = t('Настройки — Оттиск');
+    document.title = t('Настройки — Listo');
     void refresh();
   }, []);
   const wipe = async () => {
@@ -40,7 +40,7 @@ export default function Settings() {
       const d = await database();
       for (const store of ['files', 'assets', 'kv'] as const) await d.clear(store);
     });
-    await caches.delete('ottisk-ocr').catch(() => false);
+    await caches.delete('listo-ocr').catch(() => false);
     await dropPairs();
     useDesk.setState({ files: [], picked: [] });
     await restoreLibrary();
@@ -101,7 +101,7 @@ export default function Settings() {
       <section>
         <h2>{t('О программе')}</h2>
         <div>
-          <p>{t`Оттиск ${desktop ? t`${desktop.version} для Windows` : __APP_VERSION__}. Бесплатный, с открытым кодом, лицензия MIT. Файлы никуда не отправляются: вся работа идёт на вашем компьютере.`}</p>
+          <p>{t`Listo ${desktop ? t`${desktop.version} для Windows` : __APP_VERSION__}. Бесплатный, с открытым кодом, лицензия MIT. Файлы никуда не отправляются: вся работа идёт на вашем компьютере.`}</p>
           <p>{t('В интернет программа выходит только за новыми языками распознавания и перевода и по адресам, которые вы вставите сами.')}</p>
           <dl className="engines">
             {ENGINES.map((e) => <div key={e.name}><dt><a href={e.url} target="_blank" rel="noreferrer">{e.name}</a></dt><dd>{e.what}</dd><dd>{e.license}</dd></div>)}
@@ -130,7 +130,7 @@ function Explorer() {
     <section>
       <h2>{t('Проводник Windows')}</h2>
       <div>
-        <Check value={on} onValue={turn} hint={t('Правая кнопка на PDF: править, объединить, разделить, сжать, распознать, защитить. На картинках и документах Word, Excel, PowerPoint: сделать PDF. В Windows 11 пункт «Оттиск» лежит в «Показать дополнительные параметры».')}>{t('Действия в меню файла')}</Check>
+        <Check value={on} onValue={turn} hint={t('Правая кнопка на PDF: править, объединить, разделить, сжать, распознать, защитить. На картинках и документах Word, Excel, PowerPoint: сделать PDF. В Windows 11 пункт «Listo» лежит в «Показать дополнительные параметры».')}>{t('Действия в меню файла')}</Check>
       </div>
     </section>
   );

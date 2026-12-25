@@ -7,13 +7,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>[[Ottisk: {{countTools}} for PDF on your own computer||Оттиск: {{countTools}} для PDF на вашем компьютере]]</title>
+    <title>[[Listo: {{countTools}} for PDF on your own computer||Listo: {{countTools}} для PDF на вашем компьютере]]</title>
     <meta name="description" content="[[A free, open source PDF app: edit, sign, stamp, recognize scans, translate, convert to Word and Excel. Your files stay with you.||Бесплатная программа для PDF с открытым кодом: правка, подписи и печати, распознавание сканов, перевод на другие языки, преобразование в Word и Excel. Файлы остаются у вас.]]" />
     <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="[[en_US||ru_RU]]" />
-    <meta property="og:title" content="[[Ottisk: {{countTools}} for PDF||Оттиск: {{countTools}} для PDF]]" />
+    <meta property="og:title" content="[[Listo: {{countTools}} for PDF||Listo: {{countTools}} для PDF]]" />
     <meta property="og:description" content="[[Free, open source, and your files stay with you.||Бесплатно, с открытым кодом, файлы остаются у вас.]]" />
     <meta property="og:image" content="{{url}}og.{{lang}}.jpg" />
     <meta property="og:image:width" content="1200" />
@@ -34,7 +34,13 @@
       (function (d) {
         d.classList.add('js');
         var s = {};
-        try { s = JSON.parse(localStorage.getItem('ottisk.settings') || '{}'); } catch (e) {}
+        try {
+          // До версии 1.1 программа называлась Ottisk: настройки переезжают под новое имя
+          var old = localStorage.getItem('ottisk.settings');
+          if (old && !localStorage.getItem('listo.settings')) localStorage.setItem('listo.settings', old);
+          localStorage.removeItem('ottisk.settings');
+          s = JSON.parse(localStorage.getItem('listo.settings') || '{}');
+        } catch (e) {}
         var reads = (navigator.languages || [navigator.language]).some(function (l) { return /^(ru|be|kk|ky)\b/i.test(l); });
         // На русскую страницу переводим только с английской и только если человек не выбирал сам
         if (d.lang === 'en' && (s.lang ? s.lang === 'ru' : reads)) location.replace('{{root}}ru/' + location.hash);
@@ -48,7 +54,7 @@
     <a class="skip" href="#main">[[Skip to content||К содержанию]]</a>
     <header class="bar">
       <div class="bar-in">
-        <a class="logo" href="./" aria-label="[[Ottisk, home||Оттиск, главная]]">{{logo}}<span>[[Ottisk||Оттиск]]</span></a>
+        <a class="logo" href="./" aria-label="[[Listo, home||Listo, главная]]">{{logo}}<span>Listo</span></a>
         <nav id="menu" popover aria-label="[[Sections of the page||Разделы страницы]]">
           <a href="#app">[[Documents||Документы]]</a>
           <a href="#stamp">[[Stamps||Печати]]</a>
@@ -67,7 +73,7 @@
           <button type="button" class="round menu" popovertarget="menu" aria-label="[[Menu||Меню]]">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.500h16M4 15.500h16" /></svg>
           </button>
-          <a class="go small" href="{{app}}">[[Open<span>&nbsp;Ottisk</span>||Открыть<span>&nbsp;Оттиск</span>]]</a>
+          <a class="go small" href="{{app}}">[[Open<span>&nbsp;Listo</span>||Открыть<span>&nbsp;Listo</span>]]</a>
         </div>
       </div>
     </header>
@@ -78,7 +84,7 @@
         <h1>[[{{countTools}} for&nbsp;PDF.<br />Your files stay with&nbsp;you.||{{countTools}} для&nbsp;PDF.<br />Файлы остаются у&nbsp;вас.]]</h1>
         <p class="lead">[[Edit, sign, stamp, recognize and translate. Word and Excel both ways. Free and open source, no account needed.||Правка, подписи, печати, распознавание и перевод. Word и Excel туда и обратно. Бесплатно, с открытым кодом и без регистрации.]]</p>
         <div class="do">
-          <a class="go" href="{{app}}">[[Open Ottisk||Открыть Оттиск]]</a>
+          <a class="go" href="{{app}}">[[Open Listo||Открыть Listo]]</a>
           <a class="ghost" href="#windows">[[Windows app||Программа для Windows]]</a>
         </div>
         <div class="hero-work">
@@ -165,9 +171,9 @@
           <div class="ask-work"><div class="note sheet" id="note">{{note}}</div></div>
           <div class="ask-text">
             <h2>[[Ask others to&nbsp;sign||Попросите других&nbsp;подписать]]</h2>
-            <p class="lead">[[Mark the places, add the names and email the file. Nobody needs an account: the other person opens it in Ottisk, signs and sends it back.||Отметьте места, впишите имена и отправьте файл письмом. Регистрация не нужна никому: получатель откроет его в Оттиске, подпишет и пришлёт обратно.]]</p>
+            <p class="lead">[[Mark the places, add the names and email the file. Nobody needs an account: the other person opens it in Listo, signs and sends it back.||Отметьте места, впишите имена и отправьте файл письмом. Регистрация не нужна никому: получатель откроет его в Listo, подпишет и пришлёт обратно.]]</p>
             <ul class="signers" id="signers" role="status" aria-label="[[Who has signed||Кто подписал]]">{{signers}}</ul>
-            <p class="aside">[[Ottisk gathers the returned copies into one file and adds a page: who signed and when.||Вернувшиеся копии Оттиск соберёт в один файл и добавит лист: кто и когда подписал.]]</p>
+            <p class="aside">[[Listo gathers the returned copies into one file and adds a page: who signed and when.||Вернувшиеся копии Listo соберёт в один файл и добавит лист: кто и когда подписал.]]</p>
             <a class="more" href="{{app}}#/t/ask-signatures">[[Request signatures||Запросить подписи]]</a>
           </div>
         </div>
@@ -178,7 +184,7 @@
         <div class="tile-box scan-box">
           <div class="scan-text">
             <h2>[[A scan you can&nbsp;search||Скан, в&nbsp;котором работает поиск]]</h2>
-            <p class="lead">[[Ottisk straightened this sheet and read {{words}} on it. Search for any of them, or select a line.||Оттиск выровнял этот лист и прочитал на нём {{words}}. Найдите любое или выделите строку.]]</p>
+            <p class="lead">[[Listo straightened this sheet and read {{words}} on it. Search for any of them, or select a line.||Listo выровнял этот лист и прочитал на нём {{words}}. Найдите любое или выделите строку.]]</p>
             <form id="scan-form" role="search" onsubmit="return false">
               <label class="field">[[Find on the scan||Найти на скане]] <input type="search" name="q" value="[[paper||бумаг]]" autocomplete="off" /></label>
               <p class="scan-count" id="scan-count" role="status"></p>
@@ -215,7 +221,7 @@
       <!-- Полный указатель -->
       <section class="tools" id="tools">
         <div class="tools-head">
-          <h2>[[What Ottisk can&nbsp;do||Что умеет Оттиск]]</h2>
+          <h2>[[What Listo can&nbsp;do||Что умеет Listo]]</h2>
           <form id="tools-form" role="search" onsubmit="return false"><label><span class="sr">[[What do you need to do?||Что нужно сделать?]]</span><input type="search" name="q" placeholder="[[What do you need to do? Merge, password, table…||Что нужно сделать? Склеить, пароль, таблица…]]" autocomplete="off" /></label></form>
         </div>
         <ol class="tools-found" id="tools-found" hidden></ol>
@@ -244,12 +250,12 @@
       <section class="home" id="privacy">
         <div class="head">
           <h2>[[Your documents are never&nbsp;uploaded||Документы никуда не&nbsp;отправляются]]</h2>
-          <p class="lead">[[Ottisk has no server that accepts files: your own processor does the work. It is easy to check. Open the app, turn off the internet and keep working.||У Оттиска нет сервера, который принимал бы файлы: всё считает ваш процессор. Проверить легко. Откройте программу, отключите интернет и работайте дальше.]]</p>
+          <p class="lead">[[Listo has no server that accepts files: your own processor does the work. It is easy to check. Open the app, turn off the internet and keep working.||У Listo нет сервера, который принимал бы файлы: всё считает ваш процессор. Проверить легко. Откройте программу, отключите интернет и работайте дальше.]]</p>
         </div>
         <table>
           <caption>[[When you still need the internet||Когда интернет всё же нужен]]</caption>
           <tbody>
-            <tr><th scope="row">[[Opening Ottisk for the first time||Первое открытие]]</th><td>[[the app itself downloads||загрузится сама программа]]</td></tr>
+            <tr><th scope="row">[[Opening Listo for the first time||Первое открытие]]</th><td>[[the app itself downloads||загрузится сама программа]]</td></tr>
             <tr><th scope="row">[[Converting from Word, Excel or PowerPoint for the first time||Первое преобразование из Word, Excel или PowerPoint]]</th><td>[[LibreOffice downloads, 74 MB||загрузится LibreOffice, 74 МБ]]</td></tr>
             <tr><th scope="row">[[A new recognition language||Новый язык распознавания]]</th><td>[[its dictionary downloads||загрузится его словарь]]</td></tr>
             <tr><th scope="row">[[A new pair of languages for translation||Новая пара языков для перевода]]</th><td>[[its language pack downloads, 20 to 55 MB||загрузится её словарь, от 20 до 55 МБ]]</td></tr>
@@ -299,7 +305,7 @@
         <div class="tile-box engines-box">
           <div>
             <h2>[[Built from open&nbsp;projects||Собран из&nbsp;открытых проектов]]</h2>
-            <p class="lead">[[Ottisk itself is open too, under the MIT license: use it, change it, host it on your own server.||Код самого Оттиска тоже открыт, лицензия MIT: пользуйтесь, меняйте, ставьте на свой сервер.]]</p>
+            <p class="lead">[[Listo itself is open too, under the MIT license: use it, change it, host it on your own server.||Код самого Listo тоже открыт, лицензия MIT: пользуйтесь, меняйте, ставьте на свой сервер.]]</p>
             <!--repo--><a class="more" href="{{repo}}">[[See the source code||Посмотреть исходный код]]</a><!--/repo-->
           </div>
           <table>
@@ -311,7 +317,7 @@
 
       <!-- Честные границы -->
       <section class="limits" id="limits">
-        <h2>[[What Ottisk can’t&nbsp;do||Чего Оттиск не&nbsp;умеет]]</h2>
+        <h2>[[What Listo can’t&nbsp;do||Чего Listo не&nbsp;умеет]]</h2>
         <dl>
           <div><dt>[[Sign with a token or a smart card||Подписывать по ГОСТ]]</dt><dd>[[Digital signatures use a certificate file and RSA. A qualified signature on a device needs its own software.||Электронные подписи здесь RSA. Для подписи через КриптоПро нужна отдельная программа.]]</dd></div>
           <div><dt>[[Repeat the layout in Word exactly||Повторять вёрстку в Word точь-в-точь]]</dt><dd>[[Text, tables, pictures and links carry over. Complex columns need fixing by hand.||Текст, таблицы, картинки и ссылки перейдут. Сложные колонки придётся поправить руками.]]</dd></div>
@@ -327,7 +333,7 @@
       <section class="last" id="open">
         <div class="drop" id="drop">
           <h2>[[Drop your first file&nbsp;here||Положите сюда первый&nbsp;файл]]</h2>
-          <p class="lead">[[It opens on the Ottisk desk in this same browser. PDFs, pictures, Word, Excel, emails and e-books all work.||Он откроется на столе Оттиска в этом же браузере. Подойдут PDF, картинки, Word, Excel, письма и книги.]]</p>
+          <p class="lead">[[It opens on the Listo desk in this same browser. PDFs, pictures, Word, Excel, emails and e-books all work.||Он откроется на столе Listo в этом же браузере. Подойдут PDF, картинки, Word, Excel, письма и книги.]]</p>
           <div class="do">
             <button type="button" class="go" id="pick">[[Choose files||Выбрать файлы]]</button>
             <a class="ghost" href="{{app}}#/sample">[[Open the sample agreement||Открыть образец договора]]</a>
@@ -339,9 +345,9 @@
 
     <footer class="foot">
       <div class="foot-in">
-        <p>[[Ottisk {{version}}, MIT license||Оттиск {{version}}, лицензия MIT]]</p>
+        <p>[[Listo {{version}}, MIT license||Listo {{version}}, лицензия MIT]]</p>
         <nav aria-label="[[Links at the bottom of the page||Ссылки внизу страницы]]">
-          <a href="{{app}}">[[Open Ottisk||Открыть Оттиск]]</a>
+          <a href="{{app}}">[[Open Listo||Открыть Listo]]</a>
           <a href="{{root}}licenses.txt">[[Licenses of the projects inside||Лицензии проектов внутри]]</a>
           <!--repo--><a href="{{repo}}">[[Source code||Исходный код]]</a>
           <a href="{{repo}}/issues">[[Report a problem||Сообщить об ошибке]]</a><!--/repo-->

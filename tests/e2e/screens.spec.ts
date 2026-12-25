@@ -186,7 +186,7 @@ test('сценарий сохраняется в файл и возвращае�
   // Чужой файл не принимается, и видно почему
   const [again] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Взять из файла' }).click()]);
   await again.setFiles({ name: 'заметки.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') });
-  await expect(page.locator('.toast')).toContainText('не сценарий Оттиска');
+  await expect(page.locator('.toast')).toContainText('не сценарий Listo');
 });
 
 test('язык распознавания скачивается один раз и дальше берётся из памяти', async ({ page }) => {

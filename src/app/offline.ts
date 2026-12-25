@@ -24,8 +24,8 @@ export async function startOffline(desk: Promise<unknown>): Promise<void> {
   const ready = async () => {
     await desk.catch(() => {});
     // Общую память для LibreOffice браузер даёт только после перезагрузки. Делаем её сразу, пока человек ничего не начал, и только если всё со стола вернётся.
-    if (!crossOriginIsolated && !sessionStorage.getItem('ottisk.isolated') && !started && deskLasts()) {
-      sessionStorage.setItem('ottisk.isolated', '1');
+    if (!crossOriginIsolated && !sessionStorage.getItem('listo.isolated') && !started && deskLasts()) {
+      sessionStorage.setItem('listo.isolated', '1');
       location.reload();
       return;
     }

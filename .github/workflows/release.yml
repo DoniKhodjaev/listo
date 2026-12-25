@@ -44,11 +44,25 @@ jobs:
       - name: Запустить собранную программу
         run: npm run test:desktop -- packed
         env:
-          OTTISK_EXE: ${{ github.workspace }}\release\win-unpacked\Ottisk.exe
+          LISTO_EXE: ${{ github.workspace }}\release\win-unpacked\Listo.exe
+      # Окно установщика нажимают по-настоящему: Ottisk 1.0.0 обновляется до Listo, потом Listo ставится для всех и удаляется
+      - name: Обновить прежнюю версию, установить для всех, удалить
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.0.0 --repo DoniKhodjaev/listo --pattern 'Ottisk-Setup-*.exe' --dir previous
+          ./tests/setup/real.ps1 -Old (Get-Item previous/*.exe).FullName -New (Get-Item release/Listo-Setup-*.exe).FullName
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: setup
+          path: test-results/setup
+          retention-days: 14
       - uses: actions/upload-artifact@v7
         if: github.ref_type != 'tag'
         with:
-          name: Ottisk
+          name: Listo
           path: |
             release/*.exe
             release/*.zip
@@ -59,7 +73,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: |
-            `Ottisk-Setup` installs the app. `Ottisk-Portable` runs without installation: unpack the archive and start `Ottisk.exe`.
+            `Listo-Setup` installs the app or updates the one you have, Ottisk 1.0 included: your files and settings stay. `Listo-Portable` runs without installation: unpack the archive and start `Listo.exe`.
 
-            `Ottisk-Setup` устанавливает программу. `Ottisk-Portable` работает без установки: распакуйте архив и запустите `Ottisk.exe`.
-        run: gh release create "$GITHUB_REF_NAME" release/*.exe release/*.zip --title "Ottisk ${GITHUB_REF_NAME#v}" --notes "$NOTES" --generate-notes
+            `Listo-Setup` устанавливает программу или обновляет прежнюю, в том числе Ottisk 1.0: файлы и настройки останутся. `Listo-Portable` работает без установки: распакуйте архив и запустите `Listo.exe`.
+        run: gh release create "$GITHUB_REF_NAME" release/*.exe release/*.zip --title "Listo ${GITHUB_REF_NAME#v}" --notes "$NOTES" --generate-notes

@@ -1,5 +1,5 @@
-appId: ru.ottisk.app
-productName: Ottisk
+appId: io.github.donikhodjaev.listo
+productName: Listo
 copyright: MIT
 directories:
   output: release
@@ -31,18 +31,21 @@ electronFuses:
   enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
 win:
-  executableName: Ottisk
+  executableName: Listo
   icon: desktop/icon.ico
   target: [nsis, zip]
-  artifactName: Ottisk-Portable-${version}.${ext}
+  artifactName: Listo-Portable-${version}.${ext}
 nsis:
+  # По этому номеру установщик узнаёт прежнюю версию. Он остался от имени Ottisk, поэтому Listo ставится на её место, а не рядом
+  guid: 3b879d99-fae6-5cfd-a2ff-5b518b91d215
+  # Окно у установщика своё: desktop/installer. Эти четыре строки нужны обычному мастеру на случай, если оно не открылось
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
-  shortcutName: Ottisk
-  uninstallDisplayName: Ottisk
+  shortcutName: Listo
+  uninstallDisplayName: Listo
   # Установщик говорит на языке Windows
   installerLanguages: [en_US, ru_RU]
   include: desktop/installer.nsh
-  artifactName: Ottisk-Setup-${version}.${ext}
+  artifactName: Listo-Setup-${version}.${ext}
 publish: null

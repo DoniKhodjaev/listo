@@ -1,4 +1,4 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { deleteDB, openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { t } from '@/i18n';
 
 export interface StoredFile {
@@ -32,14 +32,30 @@ interface Schema extends DBSchema {
 let db: Promise<IDBPDatabase<Schema>> | null = null;
 
 export function database(): Promise<IDBPDatabase<Schema>> {
-  db ??= openDB<Schema>('ottisk', 1, {
+  db ??= openDB<Schema>('listo', 1, {
     upgrade(d) {
       d.createObjectStore('files', { keyPath: 'id' });
       d.createObjectStore('assets', { keyPath: 'id' });
       d.createObjectStore('kv');
     },
-  });
+  }).then((d) => bring(d as unknown as IDBPDatabase).catch(console.warn).then(() => d));
   return db;
+}
+
+/** До версии 1.1 программа называлась Ottisk. Файлы, библиотека и сценарии переезжают под новое имя при первом запуске. */
+async function bring(to: IDBPDatabase): Promise<void> {
+  const before = 'ottisk';
+  if (!(await indexedDB.databases?.())?.some((x) => x.name === before)) return;
+  const from = await openDB(before);
+  for (const store of from.objectStoreNames) for (const key of await from.getAllKeys(store)) {
+    // По одному: на столе могут лежать сотни мегабайт. Рядом может переезжать и вторая вкладка.
+    const value: unknown = await from.get(store, key);
+    if (value !== undefined && (await to.getKey(store, key)) === undefined) await to.put(store, value, store === 'kv' ? key : undefined);
+    await from.delete(store, key);
+  }
+  from.close();
+  // Прежняя версия, открытая в другой вкладке, задержит удаление. Ждать её незачем.
+  void deleteDB(before).catch(() => {});
 }
 
 /** Личный режим браузера может запретить хранилище: приложение должно жить и без него */

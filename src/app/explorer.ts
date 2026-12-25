@@ -11,13 +11,13 @@ const PDF = ['editor', 'merge', 'split', 'compress', 'to-word', 'ocr', 'protect'
 
 const items = (): ExplorerMenu => ({
   pdf: PDF.map((id) => ({ id, title: id === 'editor' ? t('Открыть в редакторе') : toolById(id)!.title })),
-  image: [{ id: 'images-to-pdf', title: t('Сделать PDF в Оттиске') }],
-  office: [{ id: 'office-to-pdf', title: t('Сделать PDF в Оттиске') }],
+  image: [{ id: 'images-to-pdf', title: t('Сделать PDF в Listo') }],
+  office: [{ id: 'office-to-pdf', title: t('Сделать PDF в Listo') }],
 });
 
 export const setMenu = (on: boolean) => desktop!.setExplorer(on ? items() : null);
 
-/** Программу перенесли в другую папку или сменили язык: пункты меню надо записать заново */
+/** Программу обновили, перенесли в другую папку или сменили язык: пункты меню надо записать заново */
 let told = '';
 export async function freshenMenu(): Promise<void> {
   if (!desktop || told === lang()) return;

@@ -49,6 +49,7 @@ describe('сценарии', () => {
     const own: Scenario = { id: 'x', name: 'Мой', changed: 1, steps: steps(['stamp', { image: { name: 'Печать.png', bytes: new Uint8Array([1, 2, 250]) }, width: 33 }], ['protect', { openPassword: 'секрет-123', allowPrint: 'none' }]) };
     const file = scenarioToFile(own);
     expect(new TextDecoder().decode(file)).not.toContain('секрет-123');
+    expect(JSON.parse(new TextDecoder().decode(file)).listo).toBe('scenario');
     const back = scenarioFromFile(file)!;
     expect(back.id).not.toBe('x');
     expect(back.name).toBe('Мой');
@@ -61,9 +62,11 @@ describe('сценарии', () => {
     const file = (x: unknown) => new TextEncoder().encode(JSON.stringify(x));
     expect(scenarioFromFile(file({ a: 1 }))).toBeNull();
     expect(scenarioFromFile(new Uint8Array([0, 1, 2]))).toBeNull();
-    const s = scenarioFromFile(file({ ottisk: 'сценарий', name: 'Из будущего', steps: [{ tool: 'телепорт', opts: {} }, { tool: 'compress', opts: { level: 'strong' } }] }))!;
+    const s = scenarioFromFile(file({ listo: 'scenario', name: 'Из будущего', steps: [{ tool: 'телепорт', opts: {} }, { tool: 'compress', opts: { level: 'strong' } }] }))!;
     expect(s.steps.map((x) => x.tool)).toEqual(['compress']);
     expect(s.steps[0].opts).toMatchObject({ level: 'strong', gray: false });
+    // Так помечала файлы версия 1.0, когда программа называлась Ottisk
+    expect(scenarioFromFile(file({ ottisk: 'scenario', name: 'Прежний', steps: [{ tool: 'compress', opts: {} }] }))!.name).toBe('Прежний');
   });
 
   it('копия живёт отдельно от готового маршрута', () => {

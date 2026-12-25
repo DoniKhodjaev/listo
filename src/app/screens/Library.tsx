@@ -38,7 +38,7 @@ export default function Library() {
   const [maker, setMaker] = useState<{ kind: MakerKind; edit?: Asset } | null>(null);
   const [system, setSystem] = useState(false);
   useCustomFonts();
-  useEffect(() => void (document.title = t('Библиотека — Оттиск')), []);
+  useEffect(() => void (document.title = t('Библиотека — Listo')), []);
 
   const add = async (type: Kind) => {
     const accept = type === 'font' ? '.ttf,.otf' : type === 'certificate' ? '.pfx,.p12' : 'image/*,.pdf,.heic';

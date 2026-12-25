@@ -11,7 +11,7 @@ export async function urlToPdf(url, o) {
   own.setPermissionRequestHandler((_w, _p, done) => done(false));
   own.on('will-download', (e) => e.preventDefault());
   // Сайты узнают обычный Chrome и не отдают упрощённую страницу
-  own.setUserAgent(own.getUserAgent().replace(/\s(ottisk|Ottisk|Оттиск|Electron)\/\S+/g, ''));
+  own.setUserAgent(own.getUserAgent().replace(/\s(listo|electron)\/\S+/gi, ''));
   const win = new BrowserWindow({ show: false, width: 1280, height: 1600, webPreferences: { session: own, sandbox: true, contextIsolation: true, backgroundThrottling: false, spellcheck: false } });
   try {
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

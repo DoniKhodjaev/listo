@@ -34,7 +34,7 @@ test('с сайта программа открывается сразу с об
   const site = await host();
   await page.goto(site.url);
   await page.waitForFunction(() => navigator.serviceWorker.controller);
-  await page.getByRole('link', { name: 'Открыть Оттиск' }).first().click();
+  await page.getByRole('link', { name: 'Открыть Listo' }).first().click();
   await expect(page).toHaveURL(/app\.html/);
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   // Так телефон передаёт файл через «Поделиться»
@@ -106,7 +106,7 @@ test('сайт из подпапки: язык по браузеру и по в�
   await expect(en.page.locator('h1')).toContainText('инструментов для PDF');
   // Выбор запомнен: с русской страницы программа открывается по-русски, хотя браузер английский
   await en.page.getByRole('link', { name: /^Открыть/ }).first().click();
-  await expect(en.page).toHaveURL(/\/ottisk\/app\.html/);
+  await expect(en.page).toHaveURL(/\/listo\/app\.html/);
   await expect(en.page.getByRole('link', { name: 'Инструменты' }).first()).toBeVisible();
 
   const ru = await visit('ru-RU');

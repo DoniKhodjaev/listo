@@ -36,7 +36,7 @@ export function header(s: string): string {
 
 /** Письмо файлом .eml: почтовая программа откроет его черновиком, где документ уже приложен */
 export function eml({ to, subject, text, file }: Letter): Uint8Array {
-  const edge = `ottisk-${crypto.randomUUID()}`;
+  const edge = `listo-${crypto.randomUUID()}`;
   const mail = to?.email?.replace(/[\s<>,;"]/g, '');
   const name = to?.name && (/^[\x20-\x7e]*$/.test(to.name) ? `"${to.name.replace(/["\\]/g, '')}"` : header(to.name));
   const head = [
@@ -73,7 +73,7 @@ export function askLetter(req: SignRequest, to: Party, file: OutFile, link = app
       [
         t('Как подписать:'),
         t('1. Сохраните файл из письма.'),
-        link ? t`2. Откройте страницу ${link} и положите на неё файл. Регистрация не нужна, документ останется на вашем устройстве.` : t('2. Откройте файл в программе «Оттиск». Она бесплатная, регистрация не нужна.'),
+        link ? t`2. Откройте страницу ${link} и положите на неё файл. Регистрация не нужна, документ останется на вашем устройстве.` : t('2. Откройте файл в программе Listo. Она бесплатная, регистрация не нужна.'),
         t('3. Заполните отмеченные места и нажмите «Подписать».'),
         next ? t`4. Готовый файл перешлите следующему подписанту: ${person(next)}.` : t('4. Готовый файл пришлите в ответ на это письмо.'),
       ].join('\n'),

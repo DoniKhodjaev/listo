@@ -1,8 +1,8 @@
-# How Ottisk works
+# How Listo works
 
 [Русский](ARCHITECTURE.ru.md)
 
-Ottisk runs entirely on the user's computer. There is no server: the hosting only serves ready files, and engines compiled to WebAssembly process the documents. The Windows app shows the same program in its own window and adds access to the disk.
+Listo runs entirely on the user's computer. There is no server: the hosting only serves ready files, and engines compiled to WebAssembly process the documents. The Windows app shows the same program in its own window and adds access to the disk.
 
 Comments in the code are in Russian. Names of files and functions are in English.
 
@@ -57,7 +57,7 @@ A PDF page is more than letters and pictures. Links and bookmarks lead to it, pa
 
 - **Saving.** `savePdf()` in `src/core/doc.ts` drops every object that can't be reached from the root of the document. A deleted page does not stay in the file, and a piece of a large document weighs little.
 - **Links and bookmarks.** Some lead to a page, others to a named place, and the names coincide in different files. Before merging and splitting, `inlineNames()` in `src/core/outline.ts` replaces the names with pages.
-- **Layers and attachments.** qpdf takes shared properties only from the first file. Layers and attachments of the rest travel inside a page under the service key `OttiskBag`, and `unload()` in `src/core/carry.ts` moves them into place. Attachments with the same name get a number.
+- **Layers and attachments.** qpdf takes shared properties only from the first file. Layers and attachments of the rest travel inside a page under the service key `ListoBag`, and `unload()` in `src/core/carry.ts` moves them into place. Attachments with the same name get a number.
 - **A piece of a document.** When pages are extracted or a document is split, attachments do not go into the new files: the recipient should not find anything extra there. When pages are deleted or moved, attachments stay.
 - **Screen reader tags.** `src/core/tags.ts` keeps the tags of the pages that remain. When a file is split or several files are merged, the tags are removed completely.
 - **A page from another file.** Shared fonts and pictures are copied once for the whole document.
@@ -120,6 +120,22 @@ The file arrives by email, so `readRequest()` only trusts what looks like a real
 
 **File Explorer.** The user turns on the right-click menu in Settings. `desktop/explorer.mjs` writes it to this user's part of the registry, administrator rights are not needed. The same setting and the uninstaller remove it.
 
+## The installer
+
+electron-builder makes an ordinary NSIS installer, but the window that people see is a separate small program from `desktop/installer`. It is written in C# with WPF, both are part of every Windows 10 and 11, so there is nothing to install for a build. `desktop/installer.nsh` starts it, and the window asks what is needed and runs the same installer with the `/S` key. Files, shortcuts and the registry stay the installer’s job, the window only shows how far it has got. The uninstaller works the same way. Both windows use the language chosen in the app’s settings, or else the one chosen at installation, or else the one of Windows.
+
+| File | What is in it |
+| --- | --- |
+| `Face.cs` | the pages of the window and the order in which they come |
+| `Wordmark.cs` | the word Listo, whose last letter shows the progress |
+| `Job.cs` | the silent run, the progress and the check that the installer file is intact |
+| `Machine.cs` | everything the window asks Windows about |
+| `Words.cs` | all texts in both languages |
+
+If the window can’t open, the user sees the ordinary NSIS wizard. After changing the window, run `node desktop/installer/build.mjs` and then `desktop/installer/bin/ListoSetup.exe shots <folder>`: it draws every page in both languages and themes and names the texts that don’t fit. `tests/setup` installs, updates and removes the real app through this window, on GitHub only.
+
+The app was called Ottisk before version 1.1. The installer recognises it by the `guid` in `electron-builder.yml` and puts Listo in its place, and `desktop/home.mjs` moves the data when Listo starts for the first time.
+
 ## PDF/A check
 
 `src/core/archive.ts` checks the main requirements of ISO 19005 parts 1, 2 and 3. A violation it finds is real, but "no violations" is not a verdict yet: only veraPDF checks glyph widths and the contents of fonts. The tool's screen says so too, and this promise must not be stretched.
@@ -163,7 +179,7 @@ What is erased is really gone: the letters and the pieces of pictures leave the 
 
 ## The Windows app
 
-`desktop/main.mjs` opens the program at the internal address `app://ottisk/`, so headers and security rules work the same way as on the site. The page sees neither Node nor the disk. Everything it may do is listed in `desktop/preload.cjs`.
+`desktop/main.mjs` opens the program at the internal address `app://ottisk/`, so headers and security rules work the same way as on the site. The address keeps the name the app had before version 1.1: Chromium stores files and settings under it, and nobody sees it. The page sees neither Node nor the disk. Everything it may do is listed in `desktop/preload.cjs`.
 
 The program can only read or write what the user chose: in a dialog, by dragging or by a double click in File Explorer. `desktop/access.mjs` keeps the list.
 
@@ -171,10 +187,10 @@ Web pages for "Web page to PDF" open in a separate window without access to the 
 
 | Variable | What for |
 | --- | --- |
-| `OTTISK_DATA` | your own folder for data |
-| `OTTISK_HIDDEN=1` | do not show the window, for tests |
-| `OTTISK_TEST=1` | do not open the print dialog, do not write to recent files or the registry |
-| `OTTISK_URL` | open the program from this address instead of `dist`: this is how `npm run desktop:dev` works |
+| `LISTO_DATA` | your own folder for data |
+| `LISTO_HIDDEN=1` | do not show the window, for tests |
+| `LISTO_TEST=1` | do not open the print dialog, do not write to recent files or the registry |
+| `LISTO_URL` | open the program from this address instead of `dist`: this is how `npm run desktop:dev` works |
 | `SITE_REPO`, `SITE_URL` | at build time: the addresses of the repository and the site, if the hosting did not report them |
 
 ## Work without the internet

@@ -90,7 +90,7 @@ export function App() {
   return (
     <div className="shell">
       <header className="top">
-        <a className="logo" href="#/"><Logo />{t('Оттиск')}</a>
+        <a className="logo" href="#/"><Logo />Listo</a>
         <nav className="nav" aria-label={t('Разделы')}>
           {NAV.map(([id, title, pic]) => (
             <a key={id} href={`#/${id}`} aria-current={(id ? place === id : !place || place === 't') ? 'page' : undefined}><Picto id={pic} size={22} />{title}</a>

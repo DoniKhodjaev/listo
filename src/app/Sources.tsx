@@ -204,7 +204,7 @@ function Exchange({ ask, onClose }: { ask: Ask; onClose: () => void }) {
         </div>
       )}
       {got.length > 0 && <ul className="phone-got">{got.map((g, i) => <li key={i} data-tip={g.name}>{g.url ? <img src={g.url} alt={g.name} /> : <b>{extOf(g.name).toUpperCase().slice(0, 4)}</b>}</li>)}</ul>}
-      {!seen && slow && !error && <p className="note">{t('Страница на телефоне не открывается? Если Windows спрашивала про доступ к сети, разрешите «Оттиску» частные сети. Гостевой Wi-Fi часто не пускает устройства друг к другу.')}</p>}
+      {!seen && slow && !error && <p className="note">{t('Страница на телефоне не открывается? Если Windows спрашивала про доступ к сети, разрешите Listo частные сети. Гостевой Wi-Fi часто не пускает устройства друг к другу.')}</p>}
       {!error && <p className="hint">{t('Файлы идут напрямую по вашей сети, без интернета, и шифруются ключом из кода. Когда окно закроется, связь прервётся.')}</p>}
     </Modal>
   );

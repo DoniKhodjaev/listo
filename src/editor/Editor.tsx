@@ -103,7 +103,7 @@ export default function Editor({ fileId, page }: { fileId?: string; page?: strin
     had.current = !!id;
   }, [id]);
   useEffect(() => () => { endTyping(); void settle(); }, []);
-  useEffect(() => { document.title = t`${file?.name ?? t('Редактор')} — Оттиск`; }, [file?.name]);
+  useEffect(() => { document.title = t`${file?.name ?? t('Редактор')} — Listo`; }, [file?.name]);
   // Файл убрали со стола: вкладке показывать больше нечего
   useEffect(() => { if (ready) for (const t of tabs) if (!files.some((f) => f.id === t)) void closeTab(t); }, [files, tabs, ready]);
 

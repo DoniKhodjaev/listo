@@ -102,7 +102,7 @@ export async function rework(
     // но только из отдельного объекта: те, что лежат прямо в каталоге, он не считает.
     const shared = [...sent.values()].map((x) => x.ref).filter((ref) => (users.get(ref) ?? 0) > (inside.get(ref) ?? 0));
     light.assign(note, light.obj([...shared, ...shared] as never));
-    top.set(N('OttiskShared'), note);
+    top.set(N('ListoShared'), note);
     light.assign(tree, light.obj({ Type: 'Pages', Kids: part.map((p) => p.ref), Count: part.length } as never));
     light.assign(root, top);
     light.trailerInfo.Root = root;

@@ -38,7 +38,7 @@ describe('письма с запросом', () => {
     const letter = askLetter({ ...req, queue: false, due: undefined, note: undefined, from: { name: '' } }, req.people[1], file, '');
     const mail = await PostalMime.parse(eml(letter));
     expect(mail.to ?? []).toEqual([]);
-    expect(mail.text).toContain('в программе «Оттиск»');
+    expect(mail.text).toContain('в программе Listo');
     expect(mail.text).toContain('в ответ на это письмо');
     expect(mail.text).not.toMatch(/undefined|null|\n\n\n/);
   });

@@ -3,9 +3,9 @@
 // на GitHub Pages своих заголовков задать нельзя.
 /** [путь, отпечаток, байты, группа]: группа «office» качается только по просьбе */
 const FILES = /*FILES*/ [];
-const BOX = 'ottisk-files';
-const SHARE = 'ottisk-share';
-const OLD = 'ottisk-old';
+const BOX = 'listo-files';
+const SHARE = 'listo-share';
+const OLD = 'listo-old';
 const scope = new URL('./', self.location).href;
 const known = new Map(FILES.map(([path, rev, size, group]) => [new URL(path, scope).href, { rev, size, group }]));
 const key = (url, rev) => `${url}?rev=${rev}`;

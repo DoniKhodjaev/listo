@@ -206,15 +206,15 @@ export function toBase64(b: Uint8Array): string {
 }
 
 export function scenarioToFile(s: Scenario): Uint8Array {
-  const text = JSON.stringify({ ottisk: 'scenario', name: s.name, steps: withoutSecrets(s).steps }, (_, v) => (v instanceof Uint8Array ? { $bytes: toBase64(v) } : v), 1);
+  const text = JSON.stringify({ listo: 'scenario', name: s.name, steps: withoutSecrets(s).steps }, (_, v) => (v instanceof Uint8Array ? { $bytes: toBase64(v) } : v), 1);
   return new TextEncoder().encode(text);
 }
 
 export function scenarioFromFile(bytes: Uint8Array): Scenario | null {
   try {
     const x = JSON.parse(new TextDecoder().decode(bytes), (_, v) => (v && typeof v.$bytes === 'string' ? fromBase64(v.$bytes) : v));
-    // Первая версия программы писала сюда русское слово
-    if (!['scenario', /* ru */ 'сценарий'].includes(x?.ottisk) || !Array.isArray(x.steps)) return null;
+    // До версии 1.1 программа называлась Ottisk, а самая первая писала сюда русское слово
+    if (!['scenario', /* ru */ 'сценарий'].includes(x?.listo ?? x?.ottisk) || !Array.isArray(x.steps)) return null;
     const steps = (x.steps as Step[]).filter((s) => STEP_TOOLS.some((t) => t.id === s.tool)).map((s) => makeStep(s.tool, s.opts));
     return { ...blankScenario(), name: String(x.name || t('Сценарий')), steps };
   } catch {

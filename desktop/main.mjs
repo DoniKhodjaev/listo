@@ -1,13 +1,15 @@
-// Оттиск для Windows: окно с той же программой, что и в браузере, плюс доступ к диску, шрифтам, печати и сайтам.
+// Listo для Windows: окно с той же программой, что и в браузере, плюс доступ к диску, шрифтам, печати и сайтам.
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, screen, session, shell } from 'electron';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { copyFile, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { Access } from './access.mjs';
 import { Explorer } from './explorer.mjs';
 import { systemFonts } from './fonts.mjs';
+import { home } from './home.mjs';
 import { Phone } from './phone.mjs';
 import { fetchFile, stopFetch, urlToPdf } from './web.mjs';
 import { guess, lang, say, speak } from './words.mjs';
@@ -16,27 +18,14 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
 const dist = path.join(root, 'dist');
 const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+// Адрес остался от прежнего имени программы: под ним Chromium хранит файлы и настройки с версии 1.0. Человек его не видит.
+const HOST = 'ottisk';
 // npm run desktop:dev показывает страницу с сервера Vite, собранная программа только свою
-const HOME = (!app.isPackaged && process.env.OTTISK_URL) || 'app://ottisk/app.html';
+const HOME = (!app.isPackaged && process.env.LISTO_URL) || `app://${HOST}/app.html`;
 const BASE = HOME.slice(0, HOME.lastIndexOf('/') + 1);
 
-app.setAppUserModelId('ru.ottisk.app');
-/** Программа из архива держит свои данные рядом с собой, на той же флешке. Установленную узнаём по программе удаления. */
-function ownFolder() {
-  const home = path.join(app.getPath('appData'), app.isPackaged ? 'Ottisk' : 'Ottisk dev');
-  const beside = path.dirname(process.execPath);
-  if (!app.isPackaged || readdirSync(beside).some((n) => /^Uninstall .+\.exe$/i.test(n))) return home;
-  const near = path.join(beside, 'ottisk-data');
-  try {
-    mkdirSync(near, { recursive: true });
-    writeFileSync(path.join(near, 'readme.txt'), 'Ottisk keeps your files and settings here. Delete this folder and Ottisk forgets everything: files on the desk, library, workflows and settings.\r\n\r\nЗдесь файлы и настройки Оттиска. Удалите эту папку, чтобы он забыл всё: файлы на столе, библиотеку, сценарии и настройки.\r\n');
-    return near;
-  } catch {
-    // Архив распаковали туда, куда писать нельзя
-    return home;
-  }
-}
-const data = process.env.OTTISK_DATA || ownFolder();
+app.setAppUserModelId('io.github.donikhodjaev.listo');
+const data = process.env.LISTO_DATA || home(app.getPath('appData'), path.dirname(process.execPath), app.isPackaged);
 mkdirSync(data, { recursive: true });
 app.setPath('userData', data);
 
@@ -67,8 +56,11 @@ const back = () => (dark() ? '#000000' : '#f5f5f7');
 /** Кнопки окна лежат поверх шапки страницы, своей полосы у них нет. Высота та же, что у --top. */
 const controls = () => ({ color: '#00000000', symbolColor: dark() ? '#f5f5f7' : '#1d1d1f', height: 52 });
 
-/** Пока человек не выбрал язык сам, программа говорит на языке Windows */
-const tongue = () => look.lang ?? guess(app.getPreferredSystemLanguages());
+/** Язык, который человек выбрал в окне установщика: его записал installer.nsh */
+let picked;
+try { picked = readFileSync(path.join(process.resourcesPath, 'lang'), 'utf8').trim(); } catch { /* установщик оставил язык Windows */ }
+/** Пока человек не выбрал язык в настройках, программа говорит на языке установщика, а без него на языке Windows */
+const tongue = () => look.lang ?? (['ru', 'en'].includes(picked) ? picked : guess(app.getPreferredSystemLanguages()));
 
 function wear({ theme, lang }) {
   if (['system', 'light', 'dark'].includes(theme)) nativeTheme.themeSource = theme;
@@ -107,7 +99,7 @@ function policy(html, evals) {
 async function serve(request) {
   const url = new URL(request.url);
   const file = path.normalize(path.join(dist, decodeURIComponent(url.pathname)));
-  if (url.host !== 'ottisk' || !file.startsWith(dist + path.sep)) return new Response('Not found', { status: 404 });
+  if (url.host !== HOST || !file.startsWith(dist + path.sep)) return new Response('Not found', { status: 404 });
   try {
     const bytes = await readFile(file);
     const html = file.endsWith('.html');
@@ -139,7 +131,7 @@ async function take(paths) {
     try {
       out.push({ name: path.basename(p), path: p, bytes: new Uint8Array(await readFile(p)) });
       access.allow('files', p);
-      if (!process.env.OTTISK_TEST) app.addRecentDocument(p);
+      if (!process.env.LISTO_TEST) app.addRecentDocument(p);
     } catch (e) {
       dialog.showErrorBox(say().notOpened, `${p}\n\n${why(e)}`);
     }
@@ -256,18 +248,22 @@ const api = {
   },
   print,
   // В проверках слушаем только себя: иначе брандмауэр Windows спросит разрешение у человека за компьютером
-  phoneOpen: (o) => phone.open({ ...o, list: process.env.OTTISK_TEST ? [{ name: 'test', address: '127.0.0.1' }] : undefined }),
+  phoneOpen: (o) => phone.open({ ...o, list: process.env.LISTO_TEST ? [{ name: 'test', address: '127.0.0.1' }] : undefined }),
   phoneClose: () => phone.close(),
-  // Запомненные путь и язык нужны, чтобы переписать меню, когда программу перенесли или сменили язык
-  explorer: async () => ({ can: app.isPackaged || !!process.env.OTTISK_TEST, on: !!look.menu && await explorer.on(), stale: look.menu?.exe !== process.execPath || look.menu?.lang !== lang() }),
+  // Меню переписывается, когда программу перенесли, сменили язык или обновили: обновление стирает его вместе с прежней версией
+  async explorer() {
+    const stale = !isDeepStrictEqual(look.menu, menuFor());
+    return { can: app.isPackaged || !!process.env.LISTO_TEST, on: !!look.menu && (stale || await explorer.on()), stale };
+  },
   async setExplorer(menu) {
     await explorer.set(process.execPath, say().brand, menu);
-    keep({ menu: menu ? { exe: process.execPath, lang: lang() } : undefined });
+    keep({ menu: menu ? menuFor() : undefined });
   },
 };
 let fontFiles = new Set();
+const menuFor = () => ({ exe: process.execPath, lang: lang(), version });
 // Проверки пишут в файл, а не в реестр человека за компьютером
-const explorer = new Explorer(path.join(app.getPath('temp'), 'ottisk-menu.reg'), process.env.OTTISK_TEST ? async ([what, file]) => {
+const explorer = new Explorer(path.join(app.getPath('temp'), 'listo-menu.reg'), process.env.LISTO_TEST ? async ([what, file]) => {
   const log = path.join(data, 'registry.reg');
   if (what === 'import') await copyFile(file, log);
   else if (!(await readFile(log, 'utf16le')).includes('--do=')) throw new Error('пусто');
@@ -276,7 +272,7 @@ const phone = new Phone(dist, (e) => { if (win && !win.isDestroyed()) win.webCon
 
 /** Документ уходит на принтер как есть: его показывает и печатает встроенный просмотр PDF */
 async function print(name, bytes) {
-  const folder = path.join(app.getPath('temp'), 'ottisk-print');
+  const folder = path.join(app.getPath('temp'), 'listo-print');
   mkdirSync(folder, { recursive: true });
   const file = freePath(folder, name);
   await writeFile(file, bytes);
@@ -286,7 +282,7 @@ async function print(name, bytes) {
   w.on('closed', () => void rm(file, { force: true }).catch(() => {}));
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   await w.loadFile(file);
-  if (process.env.OTTISK_TEST) return;
+  if (process.env.LISTO_TEST) return;
   // Просмотру нужно мгновение, чтобы разложить страницы. Если диалог закрыть, кнопка печати остаётся в окне.
   setTimeout(() => { if (!w.isDestroyed()) w.webContents.print({}, () => {}); }, 900);
 }
@@ -337,13 +333,13 @@ function place() {
 function create() {
   const { max, ...bounds } = place();
   win = new BrowserWindow({
-    ...bounds, minWidth: 380, minHeight: 480, show: false, title: 'Ottisk', icon: path.join(here, 'icon.ico'),
+    ...bounds, minWidth: 380, minHeight: 480, show: false, title: 'Listo', icon: path.join(here, 'icon.ico'),
     titleBarStyle: 'hidden', titleBarOverlay: controls(), backgroundColor: back(),
-    webPreferences: { preload: path.join(here, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false, additionalArguments: [`--ottisk-version=${version}`, `--ottisk-lang=${tongue()}`] },
+    webPreferences: { preload: path.join(here, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false, additionalArguments: [`--listo-version=${version}`, `--listo-lang=${tongue()}`] },
   });
   win.removeMenu();
   if (max) win.maximize();
-  win.once('ready-to-show', () => { if (!process.env.OTTISK_HIDDEN) win.show(); });
+  win.once('ready-to-show', () => { if (!process.env.LISTO_HIDDEN) win.show(); });
 
   // Перед закрытием окно дописывает черновики. Больше трёх секунд не ждём.
   let asked = false;
@@ -416,7 +412,7 @@ app.on('window-all-closed', () => app.quit());
 
 void app.whenReady().then(() => {
   // Копии документов, которые печатали в прошлый раз
-  void rm(path.join(app.getPath('temp'), 'ottisk-print'), { recursive: true, force: true }).catch(() => {});
+  void rm(path.join(app.getPath('temp'), 'listo-print'), { recursive: true, force: true }).catch(() => {});
   protocol.handle('app', serve);
   wear({ theme: look.theme, lang: tongue() });
   // Камера нужна сканеру, буфер обмена редактору. Остальное программе ни к чему.

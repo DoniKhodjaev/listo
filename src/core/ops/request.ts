@@ -51,11 +51,17 @@ function parse(json: string): SignRequest | null {
   };
 }
 
+/** Под каким именем запрос лежит в документе. Второе прежнее: так его записывала версия 1.0. */
+const NAMES = [N('Listo'), N('Ottisk')];
+
 const own = (doc: PDFDocument): PDFStream | null => {
   const piece = doc.catalog.lookup(N('PieceInfo'));
-  const mine = piece instanceof PDFDict ? piece.lookup(N('Ottisk')) : null;
-  const s = mine instanceof PDFDict ? mine.lookup(N('Private')) : null;
-  return s instanceof PDFStream && s.dict.lookup(N('Type')) === N(REQUEST) ? s : null;
+  for (const name of piece instanceof PDFDict ? NAMES : []) {
+    const mine = (piece as PDFDict).lookup(name);
+    const s = mine instanceof PDFDict ? mine.lookup(N('Private')) : null;
+    if (s instanceof PDFStream && REQUEST.some((type) => s.dict.lookup(N('Type')) === N(type))) return s;
+  }
+  return null;
 };
 
 const bytesOf = (s: PDFStream) => new Uint8Array(s instanceof PDFRawStream ? decodePDFRawStream(s).decode() : s.getContents());
@@ -80,18 +86,20 @@ function read(doc: PDFDocument): { req: SignRequest; pictures: Map<string, Uint8
 
 function store(doc: PDFDocument, req: SignRequest, pictures: Map<string, Uint8Array>): void {
   const { context, catalog } = doc;
-  const stream = context.flateStream(new TextEncoder().encode(JSON.stringify({ v: 1, ...req })), { Type: REQUEST });
+  const stream = context.flateStream(new TextEncoder().encode(JSON.stringify({ v: 1, ...req })), { Type: REQUEST[0] });
   if (pictures.size) stream.dict.set(N('Pictures'), context.obj(Object.fromEntries([...pictures].map(([k, b]) => [k, context.register(context.stream(b))]))));
   const mine = context.obj({ LastModified: PDFString.fromDate(new Date()), Private: context.register(stream) });
   const piece = catalog.lookup(N('PieceInfo'));
-  if (piece instanceof PDFDict) piece.set(N('Ottisk'), mine);
-  else catalog.set(N('PieceInfo'), context.obj({ Ottisk: mine }));
+  if (piece instanceof PDFDict) {
+    for (const name of NAMES) piece.delete(name);
+    piece.set(NAMES[0], mine);
+  } else catalog.set(N('PieceInfo'), context.obj({ Listo: mine }));
 }
 
 /** Служебные данные других программ убираем, а запрос на подпись нет: без него файл некому будет вернуть */
 export function dropPieceInfo(doc: PDFDocument): void {
   const piece = doc.catalog.lookup(N('PieceInfo'));
-  if (piece instanceof PDFDict && own(doc)) for (const k of piece.keys()) if (k !== N('Ottisk')) piece.delete(k);
+  if (piece instanceof PDFDict && own(doc)) for (const k of piece.keys()) if (!NAMES.includes(k)) piece.delete(k);
   if (!own(doc)) doc.catalog.delete(N('PieceInfo'));
 }
 

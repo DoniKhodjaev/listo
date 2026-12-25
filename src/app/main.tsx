@@ -10,12 +10,14 @@ import { desktop } from './desktop';
 import { freshenMenu, fromExplorer } from './explorer';
 import { takeIncoming } from './incoming';
 import { restoreLibrary } from './library';
+import { moveCaches } from './moved';
 import { startOffline } from './offline';
 import { restoreScenarios } from './scenarios';
 import { restoreWatch } from './watch';
 import { applyLang, startSettings } from './settings';
 
 startSettings();
+void moveCaches().catch(console.warn);
 const onDesk = restoreDesk().then(takeIncoming);
 void restoreLibrary();
 void restoreScenarios().then(restoreWatch);

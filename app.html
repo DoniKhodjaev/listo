@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Ottisk: every tool for PDF</title>
+    <title>Listo: every tool for PDF</title>
     <meta name="description" content="A workspace for PDF: editor, text recognition, signatures and stamps, conversion to Word and Excel. Files never leave your computer." />
     <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
@@ -14,13 +14,19 @@
       // Тему и язык ставим до первой отрисовки, чтобы экран не мигал
       (function (d) {
         var s = {};
-        try { s = JSON.parse(localStorage.getItem('ottisk.settings') || '{}'); } catch (e) {}
+        try {
+          // До версии 1.1 программа называлась Ottisk: настройки переезжают под новое имя
+          var old = localStorage.getItem('ottisk.settings');
+          if (old && !localStorage.getItem('listo.settings')) localStorage.setItem('listo.settings', old);
+          localStorage.removeItem('ottisk.settings');
+          s = JSON.parse(localStorage.getItem('listo.settings') || '{}');
+        } catch (e) {}
         var t = s.theme || 'system';
         d.documentElement.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
-        var ru = s.lang || window.ottisk ? (s.lang || window.ottisk.lang) === 'ru' : (navigator.languages || [navigator.language]).some(function (l) { return /^(ru|be|kk|ky)\b/i.test(l); });
+        var ru = s.lang || window.listo ? (s.lang || window.listo.lang) === 'ru' : (navigator.languages || [navigator.language]).some(function (l) { return /^(ru|be|kk|ky)\b/i.test(l); });
         if (!ru) return;
         d.documentElement.lang = 'ru';
-        d.title = 'Оттиск — все инструменты для PDF';
+        d.title = 'Listo — все инструменты для PDF';
         d.querySelector('link[rel=manifest]').href = './manifest.ru.webmanifest';
       })(document);
     </script>
@@ -28,7 +34,7 @@
   <body>
     <div id="root"></div>
     <noscript>
-      <p>Ottisk needs JavaScript: documents are processed right in the browser, not on a server.</p>
+      <p>Listo needs JavaScript: documents are processed right in the browser, not on a server.</p>
       <p lang="ru">Для работы нужен JavaScript: документы обрабатываются прямо в браузере, а не на сервере.</p>
     </noscript>
     <script type="module" src="/src/app/main.tsx"></script>

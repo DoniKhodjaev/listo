@@ -16,9 +16,9 @@ let events: Event[] = [];
 let phone: { open: (o: object) => Promise<{ url: string }>; close: () => void };
 
 beforeAll(async () => {
-  dist = await mkdtemp(path.join(os.tmpdir(), 'ottisk-phone-'));
+  dist = await mkdtemp(path.join(os.tmpdir(), 'listo-phone-'));
   await mkdir(path.join(dist, 'assets'));
-  await writeFile(path.join(dist, 'phone.html'), '<!doctype html><title>Ottisk</title>');
+  await writeFile(path.join(dist, 'phone.html'), '<!doctype html><title>Listo</title>');
   await writeFile(path.join(dist, 'app.html'), 'приложение');
   await writeFile(path.join(dist, 'assets/phone-1.js'), 'let a');
   await writeFile(path.join(dist, 'assets/data.json'), '{}');

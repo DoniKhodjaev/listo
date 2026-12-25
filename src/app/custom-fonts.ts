@@ -4,7 +4,7 @@ import type { Asset } from './db';
 import { useLibrary } from './library';
 
 /** Свои шрифты из библиотеки: на экране и в файле рисует один и тот же файл */
-export const customCss = (id: string) => `ottisk-${id}`;
+export const customCss = (id: string) => `listo-${id}`;
 
 const loaded = new Map<string, Promise<unknown>>();
 

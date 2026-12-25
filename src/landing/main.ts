@@ -12,7 +12,7 @@ const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 /* ---------- Язык и тема: общие с программой ---------- */
 
 {
-  const KEY = 'ottisk.settings';
+  const KEY = 'listo.settings';
   const read = (): { theme?: string; lang?: string } => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } };
   const keep = (patch: object) => { try { localStorage.setItem(KEY, JSON.stringify({ ...read(), ...patch })); } catch { /* личный режим: выбор проживёт до перезагрузки */ } };
   const night = matchMedia('(prefers-color-scheme: dark)');
@@ -370,7 +370,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.service
     state.textContent = files.length === 1 ? say(`Opening “${files[0].name}”`, `Открываю «${files[0].name}»`) : say(`Opening ${files.length} files`, `Открываю файлов: ${files.length}`);
     const { leave } = await import('@/app/incoming');
     if (await leave(files)) location.href = `${root}app.html`;
-    else state.textContent = say('The browser does not allow storing files, most likely because this is a private window. Open Ottisk and drop the file there.', 'Браузер запретил хранить файлы, скорее всего это личный режим. Откройте Оттиск и положите файл там.');
+    else state.textContent = say('The browser does not allow storing files, most likely because this is a private window. Open Listo and drop the file there.', 'Браузер запретил хранить файлы, скорее всего это личный режим. Откройте Listo и положите файл там.');
   };
   $('pick').addEventListener('click', () => {
     const i = document.createElement('input');

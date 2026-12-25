@@ -1,6 +1,6 @@
 /** Тексты страницы на телефоне. Своя маленькая таблица: общий словарь программы здесь весил бы больше самой страницы. */
 const RU = {
-  brand: 'Оттиск',
+  brand: 'Listo',
   title: 'Отправить на компьютер',
   lead: 'Снимайте лист за листом: фото сразу появятся на экране компьютера.',
   shoot: 'Снять документ',
@@ -23,7 +23,7 @@ const RU = {
 };
 
 const EN: typeof RU = {
-  brand: 'Ottisk',
+  brand: 'Listo',
   title: 'Send to your computer',
   lead: 'Shoot page after page. The photos appear on your computer right away.',
   shoot: 'Take a photo',

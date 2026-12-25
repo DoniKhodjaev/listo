@@ -105,7 +105,7 @@ export function sortFiles(doc: PDFDocument, more?: PDFObject): void {
   (names as PDFDict).set(N('EmbeddedFiles'), context.register(context.obj({ Names: all.flatMap((x) => [PDFHexString.fromText(x.key), x.value]) as never })));
 }
 
-const BAG = N('OttiskBag');
+const BAG = N('ListoBag');
 
 /** Подготовить файл к сборке с другими. qpdf берёт каталог только у первого файла, поэтому слои и вложения остальных едут на странице carrier. */
 export async function settle(doc: PDFDocument, bytes: Uint8Array, carrier: number | null): Promise<Uint8Array> {

@@ -6,4 +6,4 @@ import { createServer } from 'vite';
 
 const server = await (await createServer()).listen();
 const url = `${server.resolvedUrls.local[0]}app.html`;
-spawn(createRequire(import.meta.url)('electron'), ['.', ...process.argv.slice(2)], { stdio: 'inherit', env: { ...process.env, OTTISK_URL: url } }).on('exit', (code) => process.exit(code ?? 0));
+spawn(createRequire(import.meta.url)('electron'), ['.', ...process.argv.slice(2)], { stdio: 'inherit', env: { ...process.env, LISTO_URL: url } }).on('exit', (code) => process.exit(code ?? 0));

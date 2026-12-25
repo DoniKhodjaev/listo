@@ -1,12 +1,12 @@
 {
-  "name": "ottisk",
-  "version": "1.0.0",
+  "name": "listo",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "A free, open source app for PDF: 95 tools, an editor, signatures and stamps, text recognition and translation. Everything runs on your computer.",
   "license": "MIT",
-  "homepage": "https://donikhodjaev.github.io/ottisk/",
-  "repository": "github:DoniKhodjaev/ottisk",
+  "homepage": "https://donikhodjaev.github.io/listo/",
+  "repository": "github:DoniKhodjaev/listo",
   "main": "desktop/main.mjs",
   "engines": {
     "node": ">=22"
@@ -23,7 +23,7 @@
     "test:desktop": "playwright test -c playwright.desktop.config.ts",
     "desktop": "npm run build && electron .",
     "desktop:dev": "node desktop/dev.mjs",
-    "desktop:build": "npm run build && electron-builder --win",
+    "desktop:build": "npm run build && node desktop/installer/build.mjs && electron-builder --win",
     "shots": "node scripts/shots/make.mjs",
     "icons": "node scripts/icons.mjs",
     "features": "node scripts/features.mjs",
@@ -80,5 +80,5 @@
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
-  "author": "Ottisk"
+  "author": "Listo"
 }

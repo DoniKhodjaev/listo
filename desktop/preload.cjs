@@ -12,9 +12,9 @@ ipcRenderer.on('closing', async () => {
   ipcRenderer.send('closed');
 });
 
-const given = (name) => process.argv.find((a) => a.startsWith(`--ottisk-${name}=`))?.split('=')[1] ?? '';
+const given = (name) => process.argv.find((a) => a.startsWith(`--listo-${name}=`))?.split('=')[1] ?? '';
 
-contextBridge.exposeInMainWorld('ottisk', {
+contextBridge.exposeInMainWorld('listo', {
   version: given('version'),
   lang: given('lang'),
   pathOf(file) {

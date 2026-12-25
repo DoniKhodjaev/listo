@@ -35,7 +35,7 @@ export interface DesktopApi {
   /** Начать обмен с телефоном: адрес для QR-кода и сети, в которых телефон может найти компьютер. Работает, пока не закроют. */
   phoneOpen(o: { address?: string; files?: { name: string; bytes: Uint8Array }[] }): Promise<{ url: string; address: string; networks: { name: string; address: string }[] }>;
   phoneClose(): Promise<void>;
-  /** Действия в меню Проводника: можно ли их включить, включены ли, не устарели ли (сменили язык или папку программы) */
+  /** Действия в меню Проводника: можно ли их включить, включены ли, не устарели ли (сменили язык, папку или версию программы) */
   explorer(): Promise<{ can: boolean; on: boolean; stale: boolean }>;
   setExplorer(menu: ExplorerMenu | null): Promise<void>;
   /** Файл из интернета: программе ответит и сайт, который не пускает к себе чужие страницы */
@@ -52,8 +52,8 @@ export interface DesktopApi {
 
 declare global {
   interface Window {
-    ottisk?: DesktopApi;
+    listo?: DesktopApi;
   }
 }
 
-export const desktop: DesktopApi | undefined = typeof window === 'undefined' ? undefined : window.ottisk;
+export const desktop: DesktopApi | undefined = typeof window === 'undefined' ? undefined : window.listo;

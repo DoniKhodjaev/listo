@@ -8,7 +8,7 @@ import path from 'node:path';
 import type {} from '../../src/app/desktop';
 import { packs } from '../e2e/packs';
 
-const EXE = process.env.OTTISK_EXE;
+const EXE = process.env.LISTO_EXE;
 const freePort = () => new Promise<number>((ok) => {
   const s = createServer().listen(0, '127.0.0.1', () => {
     const { port } = s.address() as AddressInfo;
@@ -16,14 +16,14 @@ const freePort = () => new Promise<number>((ok) => {
   });
 });
 
-test.skip(!EXE, 'OTTISK_EXE не указан: проверять нечего');
+test.skip(!EXE, 'LISTO_EXE не указан: проверять нечего');
 
 /** Собранная программа закрыта для отладчика Node, поэтому смотрим на неё снаружи, как на браузер */
 test('собранная программа открывает файл, работает с LibreOffice и запоминает стол', async () => {
   test.setTimeout(120_000);
   const dir = await mkdtemp(path.join(os.tmpdir(), 'оттиск сборка '));
   const data = path.join(dir, 'данные');
-  const env = { ...process.env, OTTISK_DATA: data, OTTISK_HIDDEN: '1', OTTISK_TEST: '1' };
+  const env = { ...process.env, LISTO_DATA: data, LISTO_HIDDEN: '1', LISTO_TEST: '1' };
   await mkdir(data);
   await writeFile(path.join(data, 'window.json'), '{"lang":"ru"}');
   const run = async (...files: string[]) => {
@@ -46,7 +46,7 @@ test('собранная программа открывает файл, раб�
     await writeFile(path.join(dir, 'Письмо.rtf'), '{\\rtf1\\ansi Hello}');
     const a = await run(path.join(dir, 'Акт.pdf'), path.join(dir, 'Письмо.rtf'));
     await expect(a.page.locator('.fsheet')).toHaveCount(2);
-    expect(await a.page.evaluate(() => crossOriginIsolated && !!window.ottisk?.version)).toBe(true);
+    expect(await a.page.evaluate(() => crossOriginIsolated && !!window.listo?.version)).toBe(true);
     await a.page.evaluate(() => { location.hash = '#/t/office-to-pdf'; });
     await a.page.locator('.btn.main').last().click();
     await expect(a.page.locator('.results')).toContainText('Письмо.pdf', { timeout: 60_000 });

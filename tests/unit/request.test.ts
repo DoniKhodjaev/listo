@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { silentCtx as ctx, type PdfFile } from '@/core/env';
 import { contains, fingerprint, hasRequest } from '@/core/marks';
@@ -138,7 +139,7 @@ describe('запрос на подпись', () => {
   it('переживает сжатие и поворот страниц', async () => {
     const [ask] = await makeRequest(await paper(), input(), ctx);
     const [small] = await compress(ask, { level: 'medium' } as never, ctx);
-    expect(contains(small.bytes, '/OttiskRequest')).toBe(true);
+    expect(contains(small.bytes, '/ListoRequest')).toBe(true);
     const [turned] = await rotatePages(ask, { angle: 90 });
     const req = (await readRequest(turned))!;
     const s = req.spots.find((x) => x.id === 's1')!;
@@ -146,6 +147,19 @@ describe('запрос на подпись', () => {
     expect([s.w, s.h].map(Math.round)).toEqual([40, 150]);
     const out = await sign(turned, 'a');
     expect(await box(out.bytes, 1, s)).toBeGreaterThan(0.01);
+  });
+
+  it('файл версии 1.0, где программа ещё называлась Ottisk, подписывают и собирают дальше', async () => {
+    const old = { name: 'Договор — подписал(а) Иван Петров.pdf', bytes: new Uint8Array(readFileSync('tests/fixtures/request-ottisk-1.0.pdf')) };
+    expect(hasRequest(old.bytes)).toBe(true);
+    expect(waiting((await readRequest(old))!).map((p) => p.id)).toEqual(['b']);
+    const [small] = await compress(old, { level: 'medium' } as never, ctx);
+    expect((await readRequest(small))!.answers).toHaveLength(1);
+    const both = await sign(old, 'b', { c2: undefined });
+    expect(contains(both.bytes, '/ListoRequest')).toBe(true);
+    expect(waiting((await readRequest(both))!)).toEqual([]);
+    const [done] = await gatherSignatures([both], ctx);
+    expect(done.note).toContain('подписали все: Иван Петров, Анна Белова');
   });
 
   it('на повёрнутой странице подсказка и подпись стоят ровно', async () => {

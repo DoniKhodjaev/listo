@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error модуль главного процесса без типов
 import { PLACES, regFile } from '../../desktop/explorer.mjs';
 
-const EXE = 'C:\\Users\\Анна "Т"\\Ottisk\\Ottisk.exe';
+const EXE = 'C:\\Users\\Анна "Т"\\Listo\\Listo.exe';
 const MENU = { pdf: [{ id: 'editor', title: 'Открыть в редакторе' }, { id: 'merge', title: 'Объединить' }], image: [{ id: 'images-to-pdf', title: 'Сделать PDF' }], office: [] };
 
 /** Прочитать файл реестра так, как его читает reg.exe */
@@ -25,11 +25,11 @@ function read(text: string) {
 
 describe('меню Проводника', () => {
   it('записывает пункты с нужными командами', () => {
-    const text = regFile(EXE, 'Оттиск', MENU);
+    const text = regFile(EXE, 'Listo', MENU);
     expect(text.startsWith('Windows Registry Editor Version 5.00\r\n')).toBe(true);
     const { made, gone } = read(text);
-    const pdf = 'HKEY_CURRENT_USER\\Software\\Classes\\SystemFileAssociations\\.pdf\\shell\\Ottisk';
-    expect(made[pdf]).toEqual({ MUIVerb: 'Оттиск', Icon: `${EXE},0`, SubCommands: '' });
+    const pdf = 'HKEY_CURRENT_USER\\Software\\Classes\\SystemFileAssociations\\.pdf\\shell\\Listo';
+    expect(made[pdf]).toEqual({ MUIVerb: 'Listo', Icon: `${EXE},0`, SubCommands: '' });
     expect(made[`${pdf}\\shell\\2-merge`]).toEqual({ MUIVerb: 'Объединить' });
     expect(made[`${pdf}\\shell\\2-merge\\command`]).toEqual({ '@': `"${EXE}" --do=merge "%1"` });
     // Единственное действие стоит в меню сразу, без вложенного списка
@@ -37,20 +37,20 @@ describe('меню Проводника', () => {
     expect(made[image]).toEqual({ MUIVerb: 'Сделать PDF', Icon: `${EXE},0` });
     expect(made[`${image}\\command`]['@']).toContain('--do=images-to-pdf');
     expect(Object.keys(made).some((k) => k.includes('.docx'))).toBe(false);
-    // Прежние ветки уходят целиком, чужие не задеты
-    expect(gone).toHaveLength(Object.values(PLACES).flat().length);
-    expect(gone.every((k) => k.endsWith('\\shell\\Ottisk'))).toBe(true);
+    // Свои прежние ветки уходят целиком, под старым именем программы тоже. Чужие не задеты.
+    expect(gone).toHaveLength(2 * Object.values(PLACES).flat().length);
+    expect(gone.every((k) => /\\shell\\(Listo|Ottisk)$/.test(k))).toBe(true);
   });
 
   it('выключенное меню только убирает, а чужое в команду не попадает', () => {
-    expect(Object.keys(read(regFile(EXE, 'Оттиск', null)).made)).toEqual([]);
-    const { made } = read(regFile(EXE, 'Оттиск', { ...MENU, pdf: [{ id: 'merge" & calc', title: 'x' }, { id: 'merge', title: 'a\r\n[HKEY_CURRENT_USER\\Software\\Evil]' }] }));
-    expect(Object.keys(made).every((k) => k.includes('\\shell\\Ottisk'))).toBe(true);
+    expect(Object.keys(read(regFile(EXE, 'Listo', null)).made)).toEqual([]);
+    const { made } = read(regFile(EXE, 'Listo', { ...MENU, pdf: [{ id: 'merge" & calc', title: 'x' }, { id: 'merge', title: 'a\r\n[HKEY_CURRENT_USER\\Software\\Evil]' }] }));
+    expect(Object.keys(made).every((k) => k.includes('\\shell\\Listo'))).toBe(true);
     expect(Object.values(made).filter((v) => v['@']).map((v) => v['@']).join()).not.toContain('calc');
   });
 
   it('программа удаления убирает те же ветки', () => {
     const nsh = readFileSync('desktop/installer.nsh', 'utf8');
-    for (const place of Object.values(PLACES).flat()) expect(nsh).toContain(`SystemFileAssociations\\${place}\\shell\\Ottisk"`);
+    for (const place of Object.values(PLACES).flat()) expect(nsh).toContain(`SystemFileAssociations\\${place}\\shell\\Listo"`);
   });
 });

@@ -24,8 +24,8 @@ const left = () => quietly(async (d) => {
 
 /** Присланное через «Поделиться»: сложил sw.js, пока приложение ещё не открылось */
 async function shared(): Promise<Parcel[]> {
-  if (typeof caches === 'undefined' || !(await caches.has('ottisk-share'))) return [];
-  const box = await caches.open('ottisk-share');
+  if (typeof caches === 'undefined' || !(await caches.has('listo-share'))) return [];
+  const box = await caches.open('listo-share');
   const list = await Promise.all((await box.keys()).map(async (key): Promise<Parcel[]> => {
     const r = await box.match(key);
     return r ? [{ id: key.url.split('/').pop()!, name: decodeURIComponent(r.headers.get('X-Name') ?? t('Файл')), bytes: new Uint8Array(await r.arrayBuffer()), drop: () => box.delete(key) }] : [];

@@ -11,7 +11,7 @@ import { saveFile } from './save';
 import { openPhone, Sources } from './Sources';
 import { toastError } from './toast';
 
-export const DRAG = 'application/x-ottisk-file';
+export const DRAG = 'application/x-listo-file';
 
 /** Файл на столе: настоящий лист с настоящей первой страницей */
 export function FileSheet({ file, picked, onPick, active, small, extra, menu = [], movable }: { file: DeskFile; picked?: boolean; onPick?: (e: React.MouseEvent) => void; active?: boolean; small?: boolean; extra?: ReactNode; menu?: (MenuItem | null)[]; movable?: boolean }) {

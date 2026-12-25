@@ -38,7 +38,7 @@ export default function Pages({ fileId }: { fileId?: string }) {
   const root = useRef<HTMLDivElement>(null);
   const menu = useMenu();
 
-  useEffect(() => void (document.title = t('Страницы — Оттиск')), []);
+  useEffect(() => void (document.title = t('Страницы — Listo')), []);
   useEffect(() => syncBoard(files), [files]);
   useEffect(() => () => restBoard(), []);
   useEffect(() => {

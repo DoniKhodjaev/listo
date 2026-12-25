@@ -174,7 +174,7 @@ test('язык выбирается по браузеру, меняется сс
   await expect(page.locator('h1')).toContainText('Your files stay');
   await page.goto('/ru/');
   await expect(page).toHaveURL(/localhost:\d+\/$/);
-  await page.getByRole('link', { name: 'Open Ottisk' }).first().click();
+  await page.getByRole('link', { name: 'Open Listo' }).first().click();
   await expect(page.locator('h1')).toContainText('PDF');
   await expect(page.getByRole('link', { name: 'Workflows' }).first()).toBeVisible();
 });

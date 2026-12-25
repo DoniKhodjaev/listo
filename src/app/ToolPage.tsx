@@ -65,7 +65,7 @@ export function presetTool(tool: Tool, o: Opts): Opts {
 export function ToolPage({ tool }: { tool: Tool }) {
   useEffect(() => {
     rememberTool(tool.id);
-    document.title = t`${tool.title} — Оттиск`;
+    document.title = t`${tool.title} — Listo`;
   }, [tool.id, tool.title]);
   const Screen = tool.screen ? SCREENS[tool.screen] : undefined;
   if (Screen) return <Suspense fallback={<div className="screen-wait"><Icon name="spinner" size={30} className="spin" /></div>}><Screen tool={tool} /></Suspense>;

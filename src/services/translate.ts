@@ -23,7 +23,7 @@ interface Model {
   files: Record<string, [path: string, size: number, sha256: string][]>;
 }
 const models = MODELS as unknown as Record<string, Model>;
-const BOX = 'ottisk-mt';
+const BOX = 'listo-mt';
 const address = (pair: string, path: string) => `https://cdn.jsdelivr.net/npm/@langle/mt-${pair}@${models[pair].v}/${path}`;
 const parts = (pair: string) => Object.values(models[pair].files).flat();
 
@@ -113,7 +113,7 @@ export async function dropPairs(): Promise<void> {
 /* ---------- Потоки ---------- */
 
 class Hand {
-  private w = new Worker(new URL('../worker/mt.ts', import.meta.url), { type: 'module', name: 'ottisk-mt' });
+  private w = new Worker(new URL('../worker/mt.ts', import.meta.url), { type: 'module', name: 'listo-mt' });
   private wait = new Map<number, { ok: (v: string[] | null) => void; no: (e: Error) => void }>();
   private pairs = new Set<string>();
   private seq = 0;

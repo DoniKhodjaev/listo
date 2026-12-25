@@ -1,4 +1,4 @@
-# What Ottisk can do
+# What Listo can do
 
 [Русский](FEATURES.ru.md)
 
@@ -14,7 +14,7 @@ This list is built from the app itself with `npm run features`. There are 95 too
 - [Recognition languages](#recognition-languages)
 - [Translation languages](#translation-languages)
 - [File formats](#file-formats)
-- [What Ottisk can’t do](#what-ottisk-cant-do)
+- [What Listo can’t do](#what-listo-cant-do)
 
 ## Bring files in
 
@@ -234,9 +234,9 @@ Your own workflows can be saved to a file and given to someone else.
 
 ## Signatures from other people
 
-1. “Request signatures”: add the signers, mark who signs where, set the order and the due date if you need them. Ottisk prepares an email draft with the file attached; you send it from your own mail program.
-2. “Sign a request”: the other person opens the file in Ottisk, goes through the marked places and sends the signed copy back. No account is needed.
-3. “Collect signatures”: put the returned copies together. Ottisk moves the signatures into one file, adds a page that says who signed and when, and stops if the text of a copy was changed, naming the page.
+1. “Request signatures”: add the signers, mark who signs where, set the order and the due date if you need them. Listo prepares an email draft with the file attached; you send it from your own mail program.
+2. “Sign a request”: the other person opens the file in Listo, goes through the marked places and sends the signed copy back. No account is needed.
+3. “Collect signatures”: put the returned copies together. Listo moves the signatures into one file, adds a page that says who signed and when, and stops if the text of a copy was changed, naming the page.
 
 These are drawn signatures. To protect the file with a digital signature as well, use “Sign with a certificate”.
 
@@ -279,7 +279,7 @@ The translator runs on your computer. Each pair of languages is downloaded once,
 | Tables and data | CSV, TSV, form answers in FDF, XFDF and JSON |
 | Certificates and fonts | PFX, P12, TTF, OTF |
 
-## What Ottisk can’t do
+## What Listo can’t do
 
 - **Sign with a token or a smart card.** Digital signatures use a certificate file and RSA. A qualified signature on a device needs its own software.
 - **Give a drawn signature legal force.** Whether it is enough depends on your law and on what you agreed with the other side.
@@ -287,6 +287,6 @@ The translator runs on your computer. Each pair of languages is downloaded once,
 - **Translate like a person.** The translator gets the meaning across but makes mistakes in names and terms. Check important papers against the original.
 - **Read handwriting.** Text recognition is made for printed letters.
 - **Guess passwords.** An encrypted file opens only with its password. Old DOC, XLS and PPT files with a password won’t open: save them without it in Word or Excel first.
-- **Vouch for someone else’s signature.** Ottisk sees whether the document changed after signing. Whether to trust the issuer of the certificate is up to you.
-- **Certify PDF/A.** Ottisk prepares the file and checks it against the requirements itself. We have not confirmed the result with an official validator such as veraPDF.
-- **Invent parts of a photo.** Ottisk doesn’t remove photo backgrounds, upscale pictures by adding detail or look for faces: that takes separate neural networks.
+- **Vouch for someone else’s signature.** Listo sees whether the document changed after signing. Whether to trust the issuer of the certificate is up to you.
+- **Certify PDF/A.** Listo prepares the file and checks it against the requirements itself. We have not confirmed the result with an official validator such as veraPDF.
+- **Invent parts of a photo.** Listo doesn’t remove photo backgrounds, upscale pictures by adding detail or look for faces: that takes separate neural networks.

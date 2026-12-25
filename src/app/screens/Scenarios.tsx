@@ -36,7 +36,7 @@ export default function Scenarios({ id }: { id?: string; mode?: string }) {
 
 function Index() {
   const own = useScenarios((s) => s.list).filter((s) => s.steps.length);
-  useEffect(() => void (document.title = t('Сценарии — Оттиск')), []);
+  useEffect(() => void (document.title = t('Сценарии — Listo')), []);
   const create = () => {
     const s = blankScenario();
     putScenario(s);
@@ -46,7 +46,7 @@ function Index() {
     const [f] = await chooseFiles('.json', false);
     if (!f) return;
     const s = scenarioFromFile(new Uint8Array(await f.arrayBuffer()));
-    if (!s) return toast(t`«${f.name}» — не сценарий Оттиска. Нужен файл, сохранённый через меню сценария.`, { kind: 'bad' });
+    if (!s) return toast(t`«${f.name}» — не сценарий Listo. Нужен файл, сохранённый через меню сценария.`, { kind: 'bad' });
     putScenario(s);
     go(`/scenarios/${s.id}`);
   };
@@ -123,7 +123,7 @@ function Route({ s }: { s: Scenario }) {
   const [folders, setFolders] = useState(false);
   const top = useRef<HTMLDivElement>(null);
 
-  useEffect(() => void (document.title = t`${s.name} — Оттиск`), [s.name]);
+  useEffect(() => void (document.title = t`${s.name} — Listo`), [s.name]);
   // Пустой сценарий, в который так ничего и не добавили, хранить незачем
   useEffect(() => () => {
     const x = scenarioById(s.id);
@@ -182,7 +182,7 @@ function Route({ s }: { s: Scenario }) {
             <div className="bench-fields">
               <Fields fields={tool.fields} value={{ ...tool.defaults, ...step.opts }} onChange={setOpts} file={current} />
               {!tool.fields.length && <p className="note">{t('У этого шага нет настроек.')}</p>}
-              {tool.fields.some((f) => f.t === 'password') && <p className="note">{t('Пароль помним, пока Оттиск открыт. На диск он не записывается.')}</p>}
+              {tool.fields.some((f) => f.t === 'password') && <p className="note">{t('Пароль помним, пока Listo открыт. На диск он не записывается.')}</p>}
             </div>
           </>
         ) : <Picker steps={s.steps} onPick={add} />}
@@ -307,7 +307,7 @@ function Folders({ s, onClose }: { s: Scenario; onClose: () => void }) {
   const [error, setError] = useState('');
   if (!canPickFolder()) return (
     <Modal title={t('Следить за папкой')} onClose={onClose} foot={<Button main onClick={onClose}>{t('Понятно')}</Button>}>
-      <p>{t('Этот браузер не даёт сайтам доступ к папкам. Откройте Оттиск в Chrome или Edge либо поставьте приложение для Windows.')}</p>
+      <p>{t('Этот браузер не даёт сайтам доступ к папкам. Откройте Listo в Chrome или Edge либо поставьте приложение для Windows.')}</p>
     </Modal>
   );
   const begin = async () => {
@@ -336,7 +336,7 @@ function Folders({ s, onClose }: { s: Scenario; onClose: () => void }) {
       <Field label={t('Откуда брать файлы')}>{box(from, setFrom, false, t('Папка с новыми файлами'))}</Field>
       <Field label={t('Куда складывать готовые')} error={error}>{box(to, setTo, true, t('Папка для готовых файлов'))}</Field>
       <Check value={old} onValue={setOld}>{t('Обработать и те файлы, что уже лежат в папке')}</Check>
-      <p className="note">{desktop ? t('Слежение работает, пока открыт Оттиск, и само продолжится после перезапуска.') : t('Слежение работает, пока открыта эта вкладка.')}</p>
+      <p className="note">{desktop ? t('Слежение работает, пока открыт Listo, и само продолжится после перезапуска.') : t('Слежение работает, пока открыта эта вкладка.')}</p>
     </Modal>
   );
 }

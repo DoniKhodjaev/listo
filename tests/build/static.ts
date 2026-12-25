@@ -7,7 +7,7 @@ const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.j
 
 /** Хостинг вроде GitHub Pages: сайт в подпапке, своих заголовков нет. slow задерживает файлы на столько миллисекунд */
 export async function host(slow: Record<string, number> = {}): Promise<{ url: string; stop(): Promise<void>; hits: string[]; missed: string[] }> {
-  const base = '/ottisk/';
+  const base = '/listo/';
   const root = path.resolve('dist');
   const hits: string[] = [];
   const missed: string[] = [];

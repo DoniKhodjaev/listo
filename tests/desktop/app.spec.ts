@@ -27,12 +27,12 @@ async function speak(data: string, lang: string) {
 const it = test.extend<{ box: { dir: string; env: Record<string, string>; lang: string; start(...files: string[]): Promise<{ app: ElectronApplication; page: Page; errors: string[] }> } }>({
   box: async ({}, use) => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'оттиск проверка '));
-    const env = { ...(process.env as Record<string, string>), OTTISK_DATA: path.join(dir, 'данные'), OTTISK_HIDDEN: '1', OTTISK_TEST: '1' };
+    const env = { ...(process.env as Record<string, string>), LISTO_DATA: path.join(dir, 'данные'), LISTO_HIDDEN: '1', LISTO_TEST: '1' };
     const apps: ElectronApplication[] = [];
     await use({
       dir, env, lang: 'ru',
       async start(...files) {
-        await speak(env.OTTISK_DATA, this.lang);
+        await speak(env.LISTO_DATA, this.lang);
         const app = await _electron.launch({ args: argv(files), env });
         apps.push(app);
         const page = await app.firstWindow();
@@ -115,10 +115,10 @@ it('программа читает и пишет только то, что вы
   const tries = await page.evaluate(async ([secret, dir]) => {
     const fail = (p: Promise<unknown>) => p.then(() => 'получилось', (e: Error) => e.message);
     return [
-      await fail(window.ottisk!.readFile(secret)),
-      await fail(window.ottisk!.writeFile(secret, new Uint8Array([1]))),
-      await fail(window.ottisk!.listFolder(dir)),
-      await fail(window.ottisk!.saveMany(dir, [{ name: 'x.txt', bytes: new Uint8Array([1]) }])),
+      await fail(window.listo!.readFile(secret)),
+      await fail(window.listo!.writeFile(secret, new Uint8Array([1]))),
+      await fail(window.listo!.listFolder(dir)),
+      await fail(window.listo!.saveMany(dir, [{ name: 'x.txt', bytes: new Uint8Array([1]) }])),
       await fail(fetch('https://example.com')),
       await fetch('app://ottisk/../package.json').then((r) => String(r.status)),
       await fetch('app://ottisk/%2e%2e%5cpackage.json').then((r) => String(r.status)),
@@ -134,8 +134,8 @@ it('программа читает и пишет только то, что вы
   await writeFile(path.join(to, 'акт.pdf'), 'старый');
   await answer(app, { open: [[to]] });
   const paths = await page.evaluate(async () => {
-    const dir = (await window.ottisk!.chooseFolder())!;
-    return window.ottisk!.saveMany(dir, [{ name: '../../акт.pdf', bytes: new Uint8Array([1]) }, { name: 'a:b?.pdf', bytes: new Uint8Array([2]) }]);
+    const dir = (await window.listo!.chooseFolder())!;
+    return window.listo!.saveMany(dir, [{ name: '../../акт.pdf', bytes: new Uint8Array([1]) }, { name: 'a:b?.pdf', bytes: new Uint8Array([2]) }]);
   });
   expect(paths.map((p) => path.relative(to, p))).toEqual(['акт (2).pdf', 'a_b_.pdf']);
   expect(await readFile(path.join(to, 'акт.pdf'), 'utf8')).toBe('старый');
@@ -191,10 +191,10 @@ it('LibreOffice, распознавание и шрифты работают в�
   await page.evaluate(() => { location.hash = '#/t/ocr'; });
   await page.locator('.btn.main').last().click();
   await expect(page.locator('.results')).toContainText('Распознано: 2 страницы', { timeout: 60_000 });
-  const fonts = await page.evaluate(() => window.ottisk!.fonts());
+  const fonts = await page.evaluate(() => window.listo!.fonts());
   expect(fonts.length).toBeGreaterThan(20);
   const arial = fonts.find((f) => f.family === 'Arial')!;
-  expect(await page.evaluate((p) => window.ottisk!.readFile(p).then((b) => b.length), arial.file)).toBeGreaterThan(100_000);
+  expect(await page.evaluate((p) => window.listo!.readFile(p).then((b) => b.length), arial.file)).toBeGreaterThan(100_000);
   expect(errors).toEqual([]);
 });
 
@@ -223,9 +223,9 @@ it('на печать уходит сам документ, а не его сн�
   const { app, page } = await box.start();
   const bytes = [...(await readFile(await paper(path.join(box.dir, 'a.pdf'), 'Print me', 2)))];
   const opened = app.waitForEvent('window');
-  await page.evaluate((b) => window.ottisk!.print('Акт: март.pdf', new Uint8Array(b)), bytes);
+  await page.evaluate((b) => window.listo!.print('Акт: март.pdf', new Uint8Array(b)), bytes);
   const view = await opened;
-  expect(decodeURIComponent(view.url())).toContain('ottisk-print/Акт_ март');
+  expect(decodeURIComponent(view.url())).toContain('listo-print/Акт_ март');
   expect(await view.evaluate(() => document.contentType)).toBe('application/pdf');
 });
 
@@ -233,7 +233,7 @@ it('на английском говорит и окно, и сама прогр
   box.lang = 'en';
   const { app, page, errors } = await box.start();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Everything for PDF');
-  const denied = () => page.evaluate(() => window.ottisk!.readFile('C:/nothing/report.pdf').catch((e: Error) => e.message));
+  const denied = () => page.evaluate(() => window.listo!.readFile('C:/nothing/report.pdf').catch((e: Error) => e.message));
   expect(await denied()).toBe('no access to report.pdf. Open it again.');
 
   const frame = (a: ElectronApplication) => a.evaluate(({ BrowserWindow, nativeTheme }) => ({ theme: nativeTheme.themeSource, dark: nativeTheme.shouldUseDarkColors, back: BrowserWindow.getAllWindows()[0].getBackgroundColor().toLowerCase() }));
@@ -360,7 +360,7 @@ it('меню Проводника включается в настройках �
   const turn = page.getByRole('switch', { name: 'Действия в меню файла' }).or(page.getByRole('checkbox', { name: 'Действия в меню файла' }));
   await expect(turn).not.toBeChecked();
   await turn.click();
-  const log = path.join(box.env.OTTISK_DATA, 'registry.reg');
+  const log = path.join(box.env.LISTO_DATA, 'registry.reg');
   const written = () => readFile(log, 'utf16le').catch(() => '');
   await expect.poll(written).toContain('--do=merge');
   expect(await written()).toContain('"MUIVerb"="Объединить"');
@@ -380,6 +380,25 @@ it('меню Проводника включается в настройках �
   await page.getByRole('switch', { name: 'Actions in the file menu' }).or(page.getByRole('checkbox', { name: 'Actions in the file menu' })).click();
   await expect.poll(written).not.toContain('--do=');
   expect(errors).toEqual([]);
+});
+
+it('после обновления меню Проводника возвращается само, а отключённое не появляется', async ({ box }) => {
+  const look = path.join(box.env.LISTO_DATA, 'window.json');
+  const log = path.join(box.env.LISTO_DATA, 'registry.reg');
+  const written = () => readFile(log, 'utf16le').catch(() => '');
+  // Так выглядит память версии 1.0. Её меню из реестра убрала программа удаления.
+  await mkdir(box.env.LISTO_DATA, { recursive: true });
+  await writeFile(look, JSON.stringify({ lang: 'ru', menu: { exe: 'C:\\Programs\\Ottisk\\Ottisk.exe', lang: 'ru' } }));
+  const first = await box.start();
+  await expect.poll(written).toContain('--do=merge');
+  expect(JSON.parse(await readFile(look, 'utf8')).menu.exe).toBe(electronPath);
+  await first.app.close();
+  // То же самое место и язык: переписывать нечего
+  await rm(log);
+  const second = await box.start();
+  await second.page.evaluate(() => { location.hash = '#/settings'; });
+  await expect(second.page.getByRole('switch', { name: 'Действия в меню файла' }).or(second.page.getByRole('checkbox', { name: 'Действия в меню файла' }))).not.toBeChecked();
+  expect(await written()).toBe('');
 });
 
 it('перевод и вопросы к модели проходят через правила безопасности программы', async ({ box }) => {

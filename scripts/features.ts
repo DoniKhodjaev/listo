@@ -116,14 +116,14 @@ ${say('Your own workflows can be saved to a file and given to someone else.', '�
     [say('Tools', 'Инструменты'), GROUPS.map(group as never).join('\n\n')],
 
     [say('Signatures from other people', 'Подписи других людей'), say(
-      `1. ${name(toolById('ask-signatures')!.title)}: add the signers, mark who signs where, set the order and the due date if you need them. Ottisk prepares an email draft with the file attached; you send it from your own mail program.
-2. ${name(toolById('sign-request')!.title)}: the other person opens the file in Ottisk, goes through the marked places and sends the signed copy back. No account is needed.
-3. ${name(toolById('gather-signatures')!.title)}: put the returned copies together. Ottisk moves the signatures into one file, adds a page that says who signed and when, and stops if the text of a copy was changed, naming the page.
+      `1. ${name(toolById('ask-signatures')!.title)}: add the signers, mark who signs where, set the order and the due date if you need them. Listo prepares an email draft with the file attached; you send it from your own mail program.
+2. ${name(toolById('sign-request')!.title)}: the other person opens the file in Listo, goes through the marked places and sends the signed copy back. No account is needed.
+3. ${name(toolById('gather-signatures')!.title)}: put the returned copies together. Listo moves the signatures into one file, adds a page that says who signed and when, and stops if the text of a copy was changed, naming the page.
 
 These are drawn signatures. To protect the file with a digital signature as well, use ${name(toolById('sign')!.title)}.`,
-      `1. ${name(toolById('ask-signatures')!.title)}: впишите подписантов, отметьте, где кому подписать, при желании задайте порядок и срок. Оттиск готовит черновик письма с вложенным файлом, отправляете вы сами из своей почты.
-2. ${name(toolById('sign-request')!.title)}: получатель открывает файл в Оттиске, проходит по отмеченным местам и присылает подписанную копию обратно. Регистрация не нужна.
-3. ${name(toolById('gather-signatures')!.title)}: сложите вернувшиеся копии вместе. Оттиск перенесёт подписи в один файл и добавит лист, где написано, кто и когда подписал. Если в копии изменили сам документ, он остановится и назовёт страницу.
+      `1. ${name(toolById('ask-signatures')!.title)}: впишите подписантов, отметьте, где кому подписать, при желании задайте порядок и срок. Listo готовит черновик письма с вложенным файлом, отправляете вы сами из своей почты.
+2. ${name(toolById('sign-request')!.title)}: получатель открывает файл в Listo, проходит по отмеченным местам и присылает подписанную копию обратно. Регистрация не нужна.
+3. ${name(toolById('gather-signatures')!.title)}: сложите вернувшиеся копии вместе. Listo перенесёт подписи в один файл и добавит лист, где написано, кто и когда подписал. Если в копии изменили сам документ, он остановится и назовёт страницу.
 
 Это нарисованные подписи. Чтобы защитить файл ещё и электронной, возьмите ${name(toolById('sign')!.title)}.`)],
 
@@ -159,7 +159,7 @@ ${name(toolById('redact')!.title)} ${say('finds on the pages by itself:', 'са�
       [say('Certificates and fonts', 'Сертификаты и шрифты'), 'PFX, P12, TTF, OTF'],
     ])],
 
-    [say('What Ottisk can’t do', 'Чего Оттиск не умеет'), (ru ? [
+    [say('What Listo can’t do', 'Чего Listo не умеет'), (ru ? [
       ['Подписывать по ГОСТ', 'Электронные подписи здесь RSA. Для КриптоПро нужна отдельная программа с лицензией.'],
       ['Придать нарисованной подписи силу закона', 'Достаточно ли её, зависит от закона и от вашей договорённости со второй стороной.'],
       ['Повторять вёрстку в Word точь-в-точь', 'Текст, таблицы, картинки и ссылки перейдут, сложные колонки придётся поправить руками.'],
@@ -168,7 +168,7 @@ ${name(toolById('redact')!.title)} ${say('finds on the pages by itself:', 'са�
       ['Подбирать пароли', 'Зашифрованный файл откроется только с паролем. Старые DOC, XLS и PPT под паролем не откроются: сохраните их в Word или Excel без пароля.'],
       ['Ручаться за чужую подпись', 'Программа видит, менялся ли документ после подписи. Доверять ли тому, кто выдал сертификат, решаете вы.'],
       ['Выдавать справку о соответствии PDF/A', 'Программа готовит файл и сверяет его с требованиями сама. Официальной проверкой, например veraPDF, мы это не подтверждали.'],
-      ['Дорисовывать фотографии', 'Убирать фон со снимка, увеличивать его с дорисовкой деталей и искать лица Оттиск не умеет: для этого нужны отдельные нейросети.'],
+      ['Дорисовывать фотографии', 'Убирать фон со снимка, увеличивать его с дорисовкой деталей и искать лица Listo не умеет: для этого нужны отдельные нейросети.'],
     ] : [
       ['Sign with a token or a smart card', 'Digital signatures use a certificate file and RSA. A qualified signature on a device needs its own software.'],
       ['Give a drawn signature legal force', 'Whether it is enough depends on your law and on what you agreed with the other side.'],
@@ -176,13 +176,13 @@ ${name(toolById('redact')!.title)} ${say('finds on the pages by itself:', 'са�
       ['Translate like a person', 'The translator gets the meaning across but makes mistakes in names and terms. Check important papers against the original.'],
       ['Read handwriting', 'Text recognition is made for printed letters.'],
       ['Guess passwords', 'An encrypted file opens only with its password. Old DOC, XLS and PPT files with a password won’t open: save them without it in Word or Excel first.'],
-      ['Vouch for someone else’s signature', 'Ottisk sees whether the document changed after signing. Whether to trust the issuer of the certificate is up to you.'],
-      ['Certify PDF/A', 'Ottisk prepares the file and checks it against the requirements itself. We have not confirmed the result with an official validator such as veraPDF.'],
-      ['Invent parts of a photo', 'Ottisk doesn’t remove photo backgrounds, upscale pictures by adding detail or look for faces: that takes separate neural networks.'],
+      ['Vouch for someone else’s signature', 'Listo sees whether the document changed after signing. Whether to trust the issuer of the certificate is up to you.'],
+      ['Certify PDF/A', 'Listo prepares the file and checks it against the requirements itself. We have not confirmed the result with an official validator such as veraPDF.'],
+      ['Invent parts of a photo', 'Listo doesn’t remove photo backgrounds, upscale pictures by adding detail or look for faces: that takes separate neural networks.'],
     ]).map(([a, b]) => `- **${a}.** ${b}`).join('\n')],
   ];
 
-  return `# ${say('What Ottisk can do', 'Что умеет Оттиск')}
+  return `# ${say('What Listo can do', 'Что умеет Listo')}
 
 ${say('[Русский](FEATURES.ru.md)', '[English](FEATURES.md)')}
 

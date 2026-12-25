@@ -71,7 +71,7 @@ export async function sound(file: PdfFile): Promise<Uint8Array> {
 
 export async function newPdf(): Promise<PDFDocument> {
   const doc = await PDFDocument.create({ updateMetadata: false });
-  doc.setProducer('Ottisk');
+  doc.setProducer('Listo');
   doc.setCreationDate(new Date());
   return doc;
 }
