@@ -102,12 +102,12 @@ test('кнопку отпустили за окном: фигура остаёт
   await e.tool('Фигуры');
   const [x, y] = await e.spot(0, 100, 600);
   await page.mouse.move(x, y);
-  // У мыши в каждом браузере свой номер
-  const mouse = page.evaluate(() => new Promise<number>((ok) => document.addEventListener('pointerdown', (d) => ok(d.pointerId), { once: true, capture: true })));
+  // У мыши в каждом браузере свой номер. Слушать начинаем заранее: нажатие может обогнать просьбу его подождать
+  await page.evaluate(() => document.addEventListener('pointerdown', (d) => { (window as { mouse?: number }).mouse = d.pointerId; }, { once: true, capture: true }));
   await page.mouse.down();
   await page.mouse.move(x + 120, y + 60, { steps: 4 });
   // Мышь вернулась в окно уже без нажатой кнопки, а об отпускании браузер промолчал
-  await page.evaluate(([pointerId, clientX, clientY]) => { document.body.dispatchEvent(new PointerEvent('pointermove', { pointerId, buttons: 0, clientX, clientY, bubbles: true })); }, [await mouse, x + 300, y + 90]);
+  await page.evaluate(([clientX, clientY]) => { document.body.dispatchEvent(new PointerEvent('pointermove', { pointerId: (window as { mouse?: number }).mouse, buttons: 0, clientX, clientY, bubbles: true })); }, [x + 300, y + 90]);
   const drawn = await e.objects(e.ids[0]);
   expect(drawn).toHaveLength(1);
   await page.mouse.move(x + 320, y + 30, { steps: 3 });
