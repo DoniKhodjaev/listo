@@ -97,6 +97,25 @@ test('ножницы читают текст со снимка, даже одн�
   expect(e.errors).toEqual([]);
 });
 
+test('кнопку отпустили за окном: фигура остаётся там, где её вели, и больше за мышью не тянется', async ({ page }) => {
+  const e = await start(page, 'pdf');
+  await e.tool('Фигуры');
+  const [x, y] = await e.spot(0, 100, 600);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 120, y + 60, { steps: 4 });
+  // Мышь вернулась в окно уже без нажатой кнопки, а об отпускании браузер промолчал
+  await page.evaluate(([cx, cy]) => { document.body.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, buttons: 0, clientX: cx, clientY: cy, bubbles: true })); }, [x + 300, y + 90]);
+  const drawn = await e.objects(e.ids[0]);
+  expect(drawn).toHaveLength(1);
+  await page.mouse.move(x + 320, y + 30, { steps: 3 });
+  await page.mouse.up();
+  expect(await e.objects(e.ids[0])).toEqual(drawn);
+  const z = Number(await page.locator('.canvas').getAttribute('data-z'));
+  expect(drawn[0].w).toBeCloseTo(120 / z, 0);
+  expect(e.errors).toEqual([]);
+});
+
 test('объект перетаскивается мышью в соседний документ', async ({ page }) => {
   const e = await start(page, 'pdf', 'form');
   await page.getByRole('button', { name: 'Два документа рядом' }).click();

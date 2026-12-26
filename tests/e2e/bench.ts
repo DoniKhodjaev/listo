@@ -63,6 +63,8 @@ async function sit(page: Page, open: 'openEditor' | 'openViewer', files: string[
     tool: (name: string) => page.locator('.ed-tools').getByRole('button', { name, exact: true }).click(),
     click: async (n: number, x: number, y: number, pane = 0) => page.mouse.click(...(await spot(n, x, y, pane))),
     pull: async (n: number, a: [number, number], b: [number, number], pane = 0) => {
+      // Конец тоже должен быть на экране: за краем окна Firefox мышь не ведёт
+      await spot(n, ...b, pane);
       const from = await spot(n, ...a, pane);
       const z = Number(await page.locator('.canvas').nth(pane).getAttribute('data-z'));
       await drag(from, [from[0] + (b[0] - a[0]) * z, from[1] + (b[1] - a[1]) * z]);

@@ -28,6 +28,8 @@ export function track(start: { pointerId: number; clientX: number; clientY: numb
   };
   const move = (e: PointerEvent) => {
     if (e.pointerId !== start.pointerId) return;
+    // Кнопку отпустили за окном, и браузер об этом не сказал: жест закончился там, где мы видели его в последний раз
+    if (!e.buttons) return up(last ?? e);
     last = e;
     moved ||= Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) > slack;
     if (moved) on.move?.(e);
