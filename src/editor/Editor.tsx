@@ -1,21 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { addFiles, fileById, kindOf, openDialog, useDesk, type DeskFile } from '@/app/desk';
+import { useCallback, useEffect, useState } from 'react';
+import { addFiles, fileById, kindOf, openDialog } from '@/app/desk';
 import { DropZone, Invite } from '@/app/DeskView';
 import { desktop } from '@/app/desktop';
-import { printPdf } from '@/app/print';
 import { go } from '@/app/router';
-import { otherWays } from '@/app/Sources';
 import { toast, toastError } from '@/app/toast';
 import { t, texts } from '@/i18n';
 import { Icon, type IconName } from '@/ui/icons';
 import { Button, IconButton, Menu, Modal, useMenu, type MenuItem } from '@/ui/kit';
 import { dropPictures, newText, type CutText } from './actions';
-import { closeTab, openAny, result, save, settle, sweepDrafts, viewNow } from './files';
+import { save, viewNow } from './files';
 import { shift, type Point } from './geometry';
 import { Inspector } from './Inspector';
 import { copyObjects, duplicate, isOurs, objectMenu, pageMenu, pasteObjects } from './menus';
 import { Pane } from './Pane';
-import { change, docOf, edit, endTyping, isDirty, isEdited, redo, remove, reorder, select, setTool, setZoom, showPage, undo, useEditor, type Order, type Tool } from './state';
+import { current, print, show, Tabs, useShell } from './shell';
+import { change, docOf, edit, endTyping, isEdited, redo, remove, reorder, select, setTool, setZoom, undo, useEditor, type Order, type Tool } from './state';
 import { Thumbs } from './Thumbs';
 import { pickAll } from './words';
 import './editor.css';
@@ -32,21 +31,6 @@ const choose = (t: Tool) => {
   if (id && t !== 'select') select(id, []);
 };
 
-const current = () => {
-  const s = useEditor.getState();
-  return docOf(s.panes[s.pane]);
-};
-
-/** Открыть документ в половине. Если он уже виден в другой, переходим туда. */
-function show(id: string, pane = useEditor.getState().pane): void {
-  useEditor.setState((s) => {
-    const tabs = s.tabs.includes(id) ? s.tabs : [...s.tabs, id];
-    const seen = s.panes.indexOf(id);
-    if (seen >= 0) return { tabs, pane: seen, found: null };
-    return { tabs, pane, found: null, panes: s.panes.map((p, i) => (i === pane ? id : p)) };
-  });
-}
-
 /** Середина видимой части листа: туда ложится всё, что пришло из буфера */
 function sight(doc: string, page: number): Point {
   const slot = document.querySelector<HTMLElement>(`.page-slot[data-doc="${doc}"][data-page="${page}"]`);
@@ -57,55 +41,16 @@ function sight(doc: string, page: number): Point {
   return [mid(a.left, a.right, b.left, b.right) / z, mid(a.top, a.bottom, b.top, b.bottom) / z];
 }
 
-async function print(id: string): Promise<void> {
-  const d = docOf(id);
-  if (d) await printPdf(await result(d, true));
-}
-
 const busyElsewhere = (e: Event) => !!document.querySelector('dialog[open]') || !!(e.target as Element | null)?.closest?.('input, textarea, select');
 
 export default function Editor({ fileId, page }: { fileId?: string; page?: string }) {
-  const { docs, tabs, panes, pane, tool, zoom, real, thumbs, find } = useEditor();
-  const files = useDesk((s) => s.files);
-  const ready = useDesk((s) => s.ready);
-  const id = panes[pane];
-  const d = docOf(id);
-  const file = files.find((f) => f.id === id);
+  const { panes, pane, tool, zoom, real, thumbs, find } = useEditor();
+  const shell = useShell('editor', t('Редактор'), fileId, page);
+  const { id, file, files, tabs, open } = shell;
+  const d = useEditor((s) => (id ? s.docs[id] : undefined));
   const menu = useMenu();
   const [spot, setSpot] = useState<{ x: number; y: number; items: (MenuItem | null)[] } | null>(null);
   const [text, setText] = useState<CutText | null>(null);
-  const had = useRef(false);
-
-  const open = useCallback((list: DeskFile[], at?: number) => {
-    void (async () => {
-      for (const f of list) await openAny(f).then((x) => { if (x) show(x, at); }, toastError);
-    })();
-  }, []);
-
-  useEffect(() => { if (ready) void sweepDrafts(); }, [ready]);
-  useEffect(() => {
-    const f = fileId && useDesk.getState().files.find((x) => x.id === fileId);
-    if (!f) return;
-    open([f]);
-    if (page) showPage(f.id, Math.max(0, +page - 1 || 0));
-  }, [fileId, page, ready, open]);
-  // На столе один документ: спрашивать, какой открыть, незачем
-  const bare = useRef(!fileId);
-  useEffect(() => {
-    if (!ready || !bare.current) return;
-    bare.current = false;
-    const all = useDesk.getState().files;
-    if (all.length === 1 && all[0].kind === 'pdf' && !useEditor.getState().tabs.length) open(all);
-  }, [ready, open]);
-  // Адрес показывает документ перед глазами: ссылку можно обновить или отправить в закладки
-  useEffect(() => {
-    if (id || had.current) location.replace(id ? `#/editor/${id}` : '#/editor');
-    had.current = !!id;
-  }, [id]);
-  useEffect(() => () => { endTyping(); void settle(); }, []);
-  useEffect(() => { document.title = t`${file?.name ?? t('Редактор')} — Listo`; }, [file?.name]);
-  // Файл убрали со стола: вкладке показывать больше нечего
-  useEffect(() => { if (ready) for (const t of tabs) if (!files.some((f) => f.id === t)) void closeTab(t); }, [files, tabs, ready]);
 
   const native = !!desktop && !!file?.path;
 
@@ -220,21 +165,10 @@ export default function Editor({ fileId, page }: { fileId?: string; page?: strin
   };
   return (
     <DropZone className="ed" onFiles={(f) => open(f)}>
-      <div className="ed-tabs">
-        <IconButton icon="sidebar" label={thumbs ? t('Спрятать листы') : t('Показать листы')} pressed={thumbs} onClick={() => useEditor.setState({ thumbs: !thumbs })} />
-        <div className="ed-list" role="tablist" aria-label={t('Открытые документы')}>
-          {tabs.map((tab) => (
-            <span key={tab} className={panes.includes(tab) ? 'ed-tab on' : 'ed-tab'} onAuxClick={(e) => { if (e.button === 1) void closeTab(tab); }}>
-              <button type="button" role="tab" aria-selected={tab === id} onClick={() => show(tab)}>{docs[tab] && isDirty(docs[tab]) && <i aria-label={t('Есть правки')} />}{files.find((f) => f.id === tab)?.name ?? t('Документ')}</button>
-              <IconButton small icon="x" label={t('Закрыть документ')} onClick={() => void closeTab(tab)} />
-            </span>
-          ))}
-        </div>
-        <IconButton icon="plus" label={t('Открыть ещё документ')} onClick={menu.open([{ label: t('Выбрать файлы'), icon: 'folder', keys: 'Ctrl O', run: () => void openDialog().then((f) => open(f), toastError) }, ...otherWays((f) => open(f)), ...pdfs.filter((f) => !tabs.includes(f.id)).map((f): MenuItem => ({ label: f.name, icon: 'file', run: () => open([f]) }))])} />
-        <span className="grow" />
+      <Tabs {...shell} side={thumbs} onSide={() => useEditor.setState({ thumbs: !thumbs })}>
         <IconButton icon="magnifier" label={t('Найти в документе')} keys="Ctrl F" pressed={find} onClick={() => useEditor.setState({ find: !find, found: null })} />
         <IconButton icon="splitH" label={split ? t('Оставить один документ') : t('Два документа рядом')} pressed={split} onClick={() => useEditor.setState({ pane: 0, panes: split ? [id] : [id, tabs.find((t) => t !== id) ?? null] })} />
-      </div>
+      </Tabs>
       <div className="ed-tools" role="toolbar" aria-label={t('Инструменты редактора')}>
         <div className="ed-set">
           {TOOLS.map(([t, title, icon, k]) => <button key={t} type="button" className="ed-tool" aria-pressed={tool === t} data-tip={`${title} (${k})`} aria-label={title} onClick={() => choose(t)}><Icon name={icon} size={20} /><span>{title}</span></button>)}

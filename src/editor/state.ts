@@ -61,6 +61,8 @@ const STYLE: Style = {
   field: 'text',
 };
 
+export type Zoom = number | null | 'page';
+
 interface Editor {
   docs: Record<string, Doc>;
   tabs: string[];
@@ -70,7 +72,7 @@ interface Editor {
   /** Страница перед глазами в каждом документе */
   at: Record<string, number>;
   /** Просьба показать место в документе */
-  goal: { doc: string; page: number; y?: number; n: number } | null;
+  goal: { doc: string; page: number; x?: number; y?: number; /** Поставить к верхнему краю окна, даже если место и так видно */ top?: boolean; n: number } | null;
   tool: Tool;
   placing: Placing | null;
   editing: string | null;
@@ -86,8 +88,8 @@ interface Editor {
   found: { doc: string; query: string; list: { page: number; boxes: Box[] }[]; at: number } | null;
   /** Полоса с листами слева */
   thumbs: boolean;
-  /** Масштаб в каждой половине: null — по ширине окна */
-  zoom: (number | null)[];
+  /** Масштаб в каждой половине: null — по ширине окна, page — лист целиком */
+  zoom: Zoom[];
   /** Масштаб, который получился на самом деле */
   real: number[];
 }
@@ -202,10 +204,10 @@ export function discard(id: string, object: string): void {
 export const undo = (id: string) => step(id, 'past');
 export const redo = (id: string) => step(id, 'future');
 
-export const setZoom = (pane: number, z: number | null) => useEditor.setState((s) => ({ zoom: s.zoom.map((v, i) => (i === pane ? z && Math.min(8, Math.max(0.15, z)) : v)) }));
+export const setZoom = (pane: number, z: Zoom) => useEditor.setState((s) => ({ zoom: s.zoom.map((v, i) => (i === pane ? (typeof z === 'number' ? Math.min(8, Math.max(0.15, z)) : z) : v)) }));
 
 export const select = (id: string, ids: string[]) => patch(id, { selected: ids });
-export const showPage = (doc: string, page: number, y?: number) => useEditor.setState((s) => ({ goal: { doc, page, y, n: (s.goal?.n ?? 0) + 1 } }));
+export const showPage = (doc: string, page: number, y?: number, more?: { x?: number; top?: boolean }) => useEditor.setState((s) => ({ goal: { doc, page, y, ...more, n: (s.goal?.n ?? 0) + 1 } }));
 
 /* ---------- Порядок, копии, буфер ---------- */
 

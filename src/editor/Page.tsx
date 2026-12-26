@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as Press } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type PointerEvent as Press } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Block, Line } from '@/core/layout';
 import type { ImageObj, InkObj, MarkObj, Obj, RedactObj, ShapeKind, ShapeObj } from '@/core/ops/bake';
@@ -17,16 +17,12 @@ import { absolute, angleTo, around, boxOf, fromPoints, fromStrokes, inside, oute
 import { track } from './gesture';
 import { fit } from './measure';
 import { ObjectView, PdfPic, Pic, roomFor, setRoom } from './ObjectView';
+import { css, Hits, type Hit } from './opened';
 import { add, change, clone, docOf, draft, endTyping, finish, patch, select, setTool, snapOf, useEditor } from './state';
 import { itemsOf, pickRange, ruleUnder, spotAt, wordAround, type Item, type TextPick } from './words';
 
 const isLine = (s: ShapeKind) => s === 'line' || s === 'arrow' || s === 'double-arrow' || s === 'poly';
 const today = () => new Date().toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' });
-
-export interface Hit {
-  n: number;
-  boxes: Box[];
-}
 
 interface Props {
   doc: string;
@@ -504,7 +500,7 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
     >
       {below.map((o) => <ObjectView key={o.id} o={o} z={z} doc={doc} />)}
       <PageCanvas view={view} page={index} width={info.width * z} erase={erase} transparent={below.length > 0} rank={2} />
-      {hits.map((h) => h.boxes.map((b, i) => <i key={`${h.n}.${i}`} className={h.n === now ? 'find now' : 'find'} style={css(b, z)} />))}
+      <Hits hits={hits} now={now} z={z} />
       {picked?.boxes.map((b, i) => <i key={i} className="picked" style={css(b, z)} />)}
       <FormLayer doc={doc} page={index} z={z} fields={fields} live={tool === 'select' && !placing} />
       {items.map((m) => <i key={m.key} className={m.image ? 'item img' : 'item'} style={css(m.box, z, m.image ? 0 : 2)} onPointerDown={(e) => grab(e, m)} />)}
@@ -522,8 +518,6 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
     </div>
   );
 }
-
-const css = (b: Box, z: number, pad = 0): CSSProperties => ({ left: b.x * z - pad, top: b.y * z - pad, width: b.w * z + pad * 2, height: b.h * z + pad * 2 });
 
 /** Пока ищем под щелчком черту бланка, человек уже печатает: ни одной буквы не теряем */
 async function typeAhead(doc: string, make: () => Promise<string>): Promise<void> {

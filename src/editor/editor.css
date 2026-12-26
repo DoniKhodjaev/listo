@@ -43,6 +43,7 @@
 .canvas.grab, .canvas.grab * { cursor: grab !important; }
 .canvas.grab:active * { cursor: grabbing !important; }
 .stack { display: grid; justify-items: center; align-content: start; min-width: max-content; min-height: 100%; }
+.spread { display: flex; align-items: flex-start; justify-content: center; }
 
 .findbar { position: absolute; z-index: 7; right: 18px; top: 14px; display: flex; align-items: center; gap: 2px; padding: 4px 5px 4px 14px; border-radius: 99px; background: color-mix(in srgb, var(--raised) 86%, transparent); backdrop-filter: blur(24px) saturate(180%); color: var(--ink-2); box-shadow: var(--float); }
 .split .findbar { top: 48px; }
