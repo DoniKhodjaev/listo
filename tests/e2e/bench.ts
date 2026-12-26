@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, type Page } from '@playwright/test';
 
 type Harness = typeof import('./harness');
@@ -15,6 +16,14 @@ export const within = (seconds: number) => ({ timeout: seconds * 1000 * slower }
 
 /** Выбирать файлы по-старому, как в Firefox и Safari: новым окном выбора проверка управлять не умеет */
 export const plainPicker = (page: Page) => page.addInitScript(() => { delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker; });
+
+/** Нажать и забрать то, что программа отдала как скачанный файл */
+export async function taken(page: Page, press: () => Promise<unknown>) {
+  const [d] = await Promise.all([page.waitForEvent('download'), press()]);
+  const name = d.suggestedFilename();
+  // Проверочная сборка Safari для Ubuntu 26.04 меняет пробелы на подчёркивания. Настоящий Safari имён не трогает
+  return { name: process.env.BROWSER === 'webkit' ? name.replaceAll('_', ' ') : name, bytes: readFileSync(await d.path()) };
+}
 
 /** Запомнить, что программа кладёт в буфер обмена. Сам буфер Firefox и Safari проверке не показывают. */
 export async function copied(page: Page): Promise<() => Promise<string>> {

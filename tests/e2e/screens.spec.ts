@@ -1,16 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { allow, within } from './bench';
+import { allow, taken, within } from './bench';
 
 const HARNESS = '/tests/e2e/harness.ts';
 const goto = (page: Page, hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
 const put = (page: Page, ...kinds: string[]) => page.evaluate(async ([h, k]) => (await import(h as string)).deskSamples(...(k as string[])), [HARNESS, kinds]);
-
-/** Нажать и забрать то, что программа отдала как скачанный файл */
-async function taken(page: Page, press: () => Promise<unknown>) {
-  const [d] = await Promise.all([page.waitForEvent('download'), press()]);
-  return { name: d.suggestedFilename(), bytes: readFileSync(await d.path()) };
-}
 
 test('сертификат создаётся, подписывает файл, а проверка видит подпись и чужую правку', async ({ page }) => {
   allow(60);

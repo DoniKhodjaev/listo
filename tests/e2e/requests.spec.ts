@@ -1,15 +1,8 @@
-import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { allow } from './bench';
+import { allow, taken } from './bench';
 
 const HARNESS = '/tests/e2e/harness.ts';
 const main = (page: Page, name: string) => page.locator('.bench-do').getByRole('button', { name, exact: true }).click();
-const saved = async (page: Page, press: () => Promise<void>) => {
-  const file = page.waitForEvent('download');
-  await press();
-  const d = await file;
-  return { name: d.suggestedFilename(), bytes: await readFile(await d.path()) };
-};
 const textOf = (page: Page, bytes: Buffer): Promise<string[]> => page.evaluate(async ([h, b]) => {
   const { pagesOf } = await import(h);
   return pagesOf(Uint8Array.from(atob(b), (c) => c.charCodeAt(0)));
@@ -47,7 +40,7 @@ test('договор подписывают двое: места находят�
   await expect(page.getByText('Файл готов.', { exact: false })).toBeVisible();
 
   await page.locator('.addressee', { hasText: 'А. С. Петрова' }).getByRole('button', { name: 'Письмо' }).click();
-  const letter = await saved(page, () => page.getByRole('menuitem', { name: 'Сохранить письмо с вложением' }).click());
+  const letter = await taken(page, () => page.getByRole('menuitem', { name: 'Сохранить письмо с вложением' }).click());
   expect(letter.name).toBe('Договор поставки № 18 — на подпись, А. С. Петрова.eml');
   const head = letter.bytes.toString().split('\r\n\r\n')[0].replaceAll('\r\n ', ' ');
   expect(head).toMatch(/^X-Unsent: 1\r$/m);
@@ -76,7 +69,7 @@ test('договор подписывают двое: места находят�
   await page.locator('.spot-set .asset').first().click();
   await main(page, 'Подписать');
   await expect(page.getByText('Подписали все.', { exact: false })).toBeVisible();
-  const done = await saved(page, () => main(page, 'Сохранить файл'));
+  const done = await taken(page, () => main(page, 'Сохранить файл'));
   expect(done.name).toBe('Договор поставки № 18 — подписан.pdf');
   const text = await textOf(page, done.bytes);
   expect(text).toHaveLength(3);
