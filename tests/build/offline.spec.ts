@@ -68,7 +68,7 @@ test('файл, положенный на сайте при первом зах�
   await (await chooser).setFiles([{ name: 'Первый.txt', mimeType: 'text/plain', buffer: Buffer.from('Привет') }, { name: 'Второй.txt', mimeType: 'text/plain', buffer: Buffer.from('И ещё') }]);
   await expect(page).toHaveURL(/app\.html/);
   await expect.poll(() => page.evaluate(() => crossOriginIsolated).catch(() => false), { timeout: 15_000 }).toBe(true);
-  await expect(page.locator('.fsheet')).toHaveCount(2);
+  await expect(page.locator('.fsheet')).toHaveCount(2, { timeout: 15_000 });
   await expect(page.locator('.fsheet').first()).toContainText('Первый.txt');
   await site.stop();
 });

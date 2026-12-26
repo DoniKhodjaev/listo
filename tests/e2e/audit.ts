@@ -17,7 +17,7 @@ setEnv(browserEnv(new URL('.', location.href).href, () => Promise.reject(new Err
 const extra = new Map<string, Promise<PdfFile>>();
 export function special(kind: string): Promise<PdfFile> {
   let p = extra.get(kind);
-  if (!p) extra.set(kind, (p = kind === 'rich' ? rich() : kind === 'spread' ? spread() : kind === 'tables' ? tables() : kind === 'photo' ? photo() : kind === 'letter' ? letter() : kind === 'txt' ? Promise.resolve({ name: 'Журнал.txt', bytes: new TextEncoder().encode('Первая строка\nВторая строка\n') }) : kind === 'one-scan' ? oneScan() : kind === 'half-scan' ? halfScan() : kind === 'one-page' ? onePage() : kind === 'two-forms' ? twoForms() : sample(kind)));
+  if (!p) extra.set(kind, (p = kind === 'rich' ? rich() : kind === 'spread' ? spread() : kind === 'tables' ? tables() : kind === 'photo' ? photo() : kind === 'letter' ? letter() : kind === 'txt' ? Promise.resolve({ name: 'Журнал.txt', bytes: new TextEncoder().encode('Первая строка\nВторая строка\n') }) : kind === 'one-scan' ? oneScan() : kind === 'dim-scan' ? dimScan() : kind === 'half-scan' ? halfScan() : kind === 'one-page' ? onePage() : kind === 'two-forms' ? twoForms() : sample(kind)));
   return p;
 }
 
@@ -83,6 +83,20 @@ async function oneScan(): Promise<PdfFile> {
   const [turned] = await call('rotatePages', [await special('one-page'), { angle: 90, only: 'all', pages: '' }]);
   const [r] = await call('rasterize', [turned, { dpi: 200, look: 'scan', quality: 0.85, keepText: false, tilt: 1.8, noise: 0.2, grayScan: true }]);
   return { name: 'Скан боком.pdf', bytes: r.bytes };
+}
+
+/** Фотография страницы, на которую слева упала тень: без очистки буквы в ней тонут */
+async function dimScan(): Promise<PdfFile> {
+  const made = async (id: string, files: PdfFile[], opts: Opts = {}) => (await runTool(toolById(id)!, files, { ...toolById(id)!.defaults, ...opts }, { progress() {} })).files[0];
+  const shot = await createImageBitmap(new Blob([(await made('to-images', [await special('one-page')], { dpi: 200 })).bytes as BlobPart]));
+  const c = new OffscreenCanvas(shot.width, shot.height);
+  const g = c.getContext('2d')!;
+  g.drawImage(shot, 0, 0);
+  const shade = g.createLinearGradient(0, 0, c.width, c.height * 0.4);
+  ([[0, 0.6], [0.45, 0.48], [0.7, 0.08], [1, 0]] as const).forEach(([at, dark]) => shade.addColorStop(at, `rgb(0 0 0 / ${dark})`));
+  g.fillStyle = shade;
+  g.fillRect(0, 0, c.width, c.height);
+  return made('images-to-pdf', [{ name: 'Снимок с тенью.jpg', bytes: new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.9 })).arrayBuffer()) }]);
 }
 
 /** Страница с текстом и та же страница снимком */
@@ -229,8 +243,8 @@ function another(f: FieldDef, now: any): unknown[] {
 const TRY: Record<string, unknown[]> = {
   'split.text': ['М.П.'], 'image-compress.limit': [60], 'image-resize.h': [50], 'stamp.pages': ['2'], 'strip-content.pages': ['2'], 'extract-images.pages': ['2-'], 'sign.page': [1], 'paper.month': ['2027-03'], 'ocr.pages': [], 'extract-images.minSize': [300], 'layers.show': [{}, { Стены: false }],
 };
-/** Настройке нужен особый документ: заменять старый текст можно только там, где он есть */
-const ON: Record<string, string> = { 'ocr.force': 'one-page' };
+/** Настройке нужен особый документ: заменять старый текст можно только там, где он есть, а убирать тени — там, где они видны */
+const ON: Record<string, string> = { 'ocr.force': 'one-page', 'ocr.clean': 'dim-scan' };
 /** От чего отталкиваться: при обрезке по содержимому за рамкой пусто, и стирать там нечего */
 const FROM: Record<string, Opts> = { 'crop.erase': { mode: 'area' }, 'image-resize.grow': { by: 'side', side: 6000 } };
 /** С чем вариант вообще может работать: в EAN-8 адрес сайта не поместится */

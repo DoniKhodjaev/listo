@@ -63,7 +63,7 @@ test('зависший LibreOffice запускается заново, а от�
   await page.goto('/app.html');
   const cancelled = await convert(page, 'table', 3000);
   expect(cancelled.error).toBe('AbortError');
-  expect(cancelled.ms).toBeLessThan(4500);
+  expect(cancelled.ms).toBeLessThan(3000 + within(1.5).timeout);
   const r = await convert(page, 'table');
   expect(r.labels).toContain('Пробую ещё раз (2 из 3)');
   expect(r.pages).toBeGreaterThan(0);
