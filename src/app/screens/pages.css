@@ -1,6 +1,7 @@
 .board { min-height: calc(100dvh - var(--top) - var(--dock)); padding: 0 24px 90px; display: grid; align-content: start; }
 .board-bar { position: sticky; top: var(--top); z-index: 12; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-height: 54px; padding: 10px 24px; margin: 0 -24px 10px; background: color-mix(in srgb, var(--canvas) 80%, transparent); backdrop-filter: saturate(180%) blur(24px); }
 .board-bar .grow { flex: 1; }
+.board-back { display: inline-flex; gap: 8px; }
 .board-size { display: grid; align-items: center; width: 130px; margin-left: 8px; }
 
 .stackrow { margin-bottom: 16px; padding: 10px 18px 14px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--card-shadow); scroll-margin-top: calc(var(--top) + 60px); }
@@ -43,7 +44,16 @@
 
 @media (max-width: 760px) {
   .board { padding-inline: 12px; }
-  .board-bar { margin-inline: -12px; padding-inline: 14px; }
-  .board-size { display: none; }
+  /* Полоса не уезжает при прокрутке, поэтому на телефоне в ней только кнопки: число листов стоит у каждого документа */
+  .board-bar { justify-content: flex-end; gap: 6px; margin-inline: -12px; padding-inline: 14px; }
+  .board-size, .board-sum, .board-back.idle { display: none; }
+  .board-back { gap: 0; }
   .stackrow { padding-inline: 10px; }
 }
+@media (max-width: 400px) {
+  .board-bar > .btn:not(.main) .icon { display: none; }
+  .float-bar { gap: 0; padding-left: 10px; }
+  .float-bar .num { margin-right: 4px; font-size: 0; }
+  .float-bar .num::after { content: attr(data-n); box-sizing: border-box; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: var(--accent); color: #fff; font-size: 0.8125rem; }
+}
+@media (max-width: 380px) { .board-bar > .btn.main .icon { display: none; } }

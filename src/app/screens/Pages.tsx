@@ -236,6 +236,8 @@ export default function Pages({ fileId }: { fileId?: string }) {
     return () => removeEventListener('keydown', key);
   }, []);
 
+  // Двойного щелчка на телефоне никто не ждёт, поэтому крупный вид есть и в полоске действий
+  const single = chosen.size === 1 ? stacks.flatMap((x) => x.leaves).find((l) => chosen.has(l.id) && l.source)?.id : undefined;
   const hidden = files.filter((f) => away.includes(f.id));
   const locked = files.filter((f) => f.kind === 'pdf' && f.locked);
   if (!stacks.length) {
@@ -267,14 +269,16 @@ export default function Pages({ fileId }: { fileId?: string }) {
     <DropZone className="board mat">
       <div ref={root} onContextMenu={(e) => e.target === e.currentTarget && e.preventDefault()} onPointerDown={(e) => { if (!(e.target as Element).closest('button, .leaf, a, input')) setPicked(new Set()); }}>
         <div className="board-bar">
-          <span>{stacks.length} {plural(stacks.length, 'документ', 'документа', 'документов')}, {pagesWord(total)}</span>
-          <IconButton icon="undo" label={t('Отменить')} keys="Ctrl+Z" disabled={!past.length} onClick={undoBoard} />
-          <IconButton icon="redo" label={t('Вернуть||отменённое')} keys="Ctrl+Y" disabled={!future.length} onClick={redoBoard} />
+          <span className="board-sum">{stacks.length} {plural(stacks.length, 'документ', 'документа', 'документов')}, {pagesWord(total)}</span>
+          <span className={past.length || future.length ? 'board-back' : 'board-back idle'}>
+            <IconButton icon="undo" label={t('Отменить')} keys="Ctrl+Z" disabled={!past.length} onClick={undoBoard} />
+            <IconButton icon="redo" label={t('Вернуть||отменённое')} keys="Ctrl+Y" disabled={!future.length} onClick={redoBoard} />
+          </span>
           <span className="board-size"><Slider label={t('Размер листов')} min={72} max={300} step={4} value={width} onValue={setWidth} /></span>
           <span className="grow" />
           {stacks.length > 1 && <Button size="small" icon="stack" onClick={joinStacks}>{t('Сложить в один')}</Button>}
           {hidden.length > 0 && <Button size="small" onClick={() => bringBack(hidden.map((f) => f.id))}>{t`Вернуть на доску: ${hidden.length}`}</Button>}
-          <MoreSources><Button size="small" icon="plus" onClick={() => void openDialog('.pdf')}>{t('Добавить файлы')}</Button></MoreSources>
+          <MoreSources><Button size="small" icon="plus" aria-label={t('Добавить файлы')} onClick={() => void openDialog('.pdf')}><span className="long">{t('Добавить файлы')}</span></Button></MoreSources>
           {changed.length > 0 && <Button size="small" icon="check" onClick={() => void toDesk(changed)}>{t('Обновить на столе')}</Button>}
           <Button main size="small" icon="download" onClick={() => void save(changed.length ? changed : stacks, t('Страницы.zip'))}>{changed.length && changed.length < stacks.length ? t`Скачать изменённые: ${changed.length}` : t('Скачать')}</Button>
         </div>
@@ -292,7 +296,8 @@ export default function Pages({ fileId }: { fileId?: string }) {
       </div>
       {chosen.size > 0 && !drag && (
         <div className="float-bar" role="toolbar" aria-label={t('Действия с выбранными листами')}>
-          <span className="num">{t`Выбрано: ${chosen.size}`}</span>
+          <span className="num" data-n={chosen.size}>{t`Выбрано: ${chosen.size}`}</span>
+          {single && <IconButton icon="eye" label={t('Посмотреть крупно')} onClick={() => setZoom(single)} />}
           <IconButton icon="arrowCounter" label={t('Повернуть влево')} keys="[" onClick={() => turnLeaves(chosen, -90)} />
           <IconButton icon="arrowClockwise" label={t('Повернуть вправо')} keys="]" onClick={() => turnLeaves(chosen, 90)} />
           <IconButton icon="copy" label={t('Сделать копию')} onClick={() => copyLeaves(chosen)} />

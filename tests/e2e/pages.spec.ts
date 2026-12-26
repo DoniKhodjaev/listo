@@ -113,5 +113,22 @@ test('пальцем лист едет после удержания, а быс�
   await touch('touchEnd');
   await expect.poll(scroll).toBeGreaterThan(120);
   expect(await ids()).toEqual([before[2], before[0], before[1], ...before.slice(3)]);
+
+  // Переехавший лист остаётся выбранным, касание другого добавляет его, повторное снимает
+  await page.evaluate(() => scrollTo(0, 0));
+  const second = leaves(page, 0).nth(1).locator('.leaf-hit');
+  await second.tap();
+  await expect(page.locator('.float-bar .num')).toHaveText('Выбрано: 2');
+  // Два касания подряд были бы двойным щелчком: он открывает лист крупно
+  await page.waitForTimeout(600);
+  await second.tap();
+  await expect(page.locator('.float-bar .num')).toHaveText('Выбрано: 1');
+  // Все действия помещаются даже на самом узком экране
+  await page.setViewportSize({ width: 320, height: 640 });
+  const bar = (await page.locator('.float-bar').boundingBox())!;
+  expect(bar.x).toBeGreaterThanOrEqual(4);
+  expect(bar.x + bar.width).toBeLessThanOrEqual(316);
+  await page.getByRole('button', { name: 'Посмотреть крупно' }).tap();
+  await expect(page.locator('dialog[open] canvas[data-ready]')).toBeVisible();
   await context.close();
 });
