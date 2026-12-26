@@ -34,6 +34,26 @@ test('распознавание возвращает настоящий тек�
   for (const word of ['Договор поставки', 'Покупатель', 'Бумага', '46 800,00', 'sklad@example.com']) expect.soft(text).toContain(word);
 });
 
+test('таблица с линейками распознаётся целиком', async ({ page }) => {
+  allow(60);
+  await page.goto('/app.html');
+  const rows = Array.from({ length: 16 }, (_, i) => [`Бумага ${['писчая', 'офсетная', 'мелованная', 'крафт'][i % 4]}`, `${120 + i * 37},50`, `${i * 13 + 14}`, ['Тверь', 'Казань', 'Самара'][i % 3]]);
+  const html = `<h1>Прайс</h1><table><tr><th>Товар</th><th>Цена</th><th>Остаток</th><th>Склад</th></tr>${rows.map((r) => `<tr>${r.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</table>`;
+  const [text]: string[] = await page.evaluate(async ([h, x]) => (await import(h)).readScan(x), [HARNESS, html]);
+  const lines = text.split('\n').map((l) => l.replace(/\s+/g, ' ').trim());
+  // Строка таблицы остаётся строкой. Одну из шестнадцати распознаванию прощаем
+  expect(rows.filter((r) => lines.includes(r.join(' '))).length, text).toBeGreaterThanOrEqual(15);
+});
+
+test('листы, лежащие боком и вверх ногами, встают прямо в любом месте пачки', async ({ page }) => {
+  allow(60);
+  await page.goto('/app.html');
+  const html = '<h1>Договор поставки</h1><p>Поставщик передаёт бумагу в согласованный срок и отвечает за её качество.</p><p>Покупатель осматривает груз при получении и сообщает о недостатках письменно.</p>';
+  const pages: string[] = await page.evaluate(async ([h, x]) => (await import(h)).readScan(x, [0, 90, 180, 270, 90]), [HARNESS, html]);
+  expect(pages).toHaveLength(5);
+  for (const text of pages) expect.soft(text.replace(/\s+/g, ' ').trim()).toMatch(/^Договор поставки Поставщик передаёт бумагу/);
+});
+
 test('Word, Excel и PowerPoint переводятся в PDF', async ({ page }) => {
   allow(60);
   await page.goto('/app.html');

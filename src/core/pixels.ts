@@ -226,6 +226,115 @@ export function dotLeaders(r: Raster, dpi: number): Leader[] {
   return out;
 }
 
+/** Тонкий прямой след вдоль строк или столбцов. Срезы лежат тройками: место вдоль следа, начало и конец поперёк */
+interface Trace { from: number; last: number; a: number; b: number; cuts: number[] }
+
+/** Следы не толще thick. Место, где след упёрся в букву или в другую линию, он перешагивает, если оно не длиннее hole */
+function traces(dark: Uint8Array, along: number, across: number, at: (i: number, j: number) => number, thick: number, hole: number): Trace[] {
+  const done: Trace[] = [];
+  let live: Trace[] = [];
+  for (let i = 0; i < along; i++) {
+    const runs: [number, number][] = [];
+    for (let j = 0; j < across; j++) {
+      if (!dark[at(i, j)]) continue;
+      const a = j;
+      while (j < across && dark[at(i, j)]) j++;
+      if (j - a <= thick) runs.push([a, j]);
+    }
+    const next: Trace[] = [];
+    let k = 0;
+    const begin = () => {
+      const [a, b] = runs[k++];
+      next.push({ from: i, last: i, a, b, cuts: [i, a, b] });
+    };
+    for (const t of live) {
+      while (k < runs.length && runs[k][1] < t.a - 1) begin();
+      if (k < runs.length && runs[k][0] <= t.b + 1) {
+        [t.a, t.b] = runs[k++];
+        t.last = i;
+        t.cuts.push(i, t.a, t.b);
+        next.push(t);
+      } else (i - t.last <= hole ? next : done).push(t);
+    }
+    while (k < runs.length) begin();
+    live = next.sort((x, y) => x.a - y.a);
+  }
+  return [...done, ...live];
+}
+
+/**
+ * Стереть сетку таблиц, рамки и подчёркивания. С ними распознавание принимает таблицу за рисунок и почти ничего
+ * в ней не читает. Линейка — длинный тонкий след без утолщений, поэтому буквы, которые её задевают, остаются.
+ */
+export function eraseRules(r: Raster, dpi: number): void {
+  const { width: w, height: h, data } = r;
+  const dark = darkerThanPaper(r, Math.max(16, Math.round(dpi / 6)));
+  const thick = Math.max(3, Math.round(dpi * 0.045));
+  const hole = thick + 4;
+  const ways = [
+    { bit: 1, along: w, across: h, at: (i: number, j: number) => j * w + i },
+    { bit: 2, along: h, across: w, at: (i: number, j: number) => i * w + j },
+  ].map((way) => ({ ...way, all: traces(dark, way.along, way.across, way.at, thick, hole).filter((t) => t.cuts.length / 3 >= (t.last - t.from + 1) * 0.85) }));
+  const size = (t: Trace) => t.last - t.from + 1;
+
+  /** Пропуски в следе и места сразу за его концами */
+  const holes = function* (t: Trace, along: number): Generator<[number, number, number]> {
+    const { cuts: c } = t;
+    for (let i = Math.max(0, t.from - hole); i < t.from; i++) yield [i, c[1], c[2]];
+    for (let k = 3; k < c.length; k += 3) for (let i = c[k - 3] + 1; i < c[k]; i++) yield [i, Math.min(c[k - 2], c[k + 1]), Math.max(c[k - 1], c[k + 2])];
+    for (let i = t.last + 1; i < Math.min(along, t.last + 1 + hole); i++) yield [i, t.a, t.b];
+  };
+
+  // Сначала длинные линейки, потом перегородки между ними: в клеточках для букв они короче букв
+  const passes = new Uint8Array(w * h);
+  const rules = ways.map(({ all, bit, along, at }) => all.filter((t) => {
+    if (size(t) < dpi * 0.5) return false;
+    for (let k = 0; k < t.cuts.length; k += 3) for (let j = t.cuts[k + 1]; j < t.cuts[k + 2]; j++) passes[at(t.cuts[k], j)] |= bit;
+    for (const [i, a, b] of holes(t, along)) for (let j = a; j < b; j++) passes[at(i, j)] |= bit;
+    return true;
+  }));
+  ways.forEach(({ all, bit, along, at }, k) => {
+    const rests = (i: number, j: number) => i >= 0 && i < along && (passes[at(i, j)] & (3 - bit)) > 0;
+    const meets = (i: number, step: number, j: number) => [1, 2, 3, 4].some((d) => rests(i + step * d, j));
+    rules[k].push(...all.filter((t) => size(t) < dpi * 0.5 && size(t) > dpi * 0.1 && meets(t.from, -1, (t.cuts[1] + t.cuts[2]) >> 1) && meets(t.last, 1, (t.a + t.b) >> 1)));
+  });
+
+  const wipe = (p: number) => {
+    dark[p] = 0;
+    data.fill(255, p * 4, p * 4 + 3);
+  };
+  // Вместе с серой каймой, иначе от линии останется её контур
+  ways.forEach(({ across, at }, k) => {
+    for (const { cuts: c } of rules[k]) for (let q = 0; q < c.length; q += 3) for (let j = Math.max(0, c[q + 1] - 2); j < Math.min(across, c[q + 2] + 2); j++) wipe(at(c[q], j));
+  });
+  // Перекрестья: то, что в пропуске не выходит за толщину линейки. Буква выходит, её не трогаем
+  ways.forEach(({ along, across, at }, k) => {
+    for (const t of rules[k]) for (const [i, from, to] of holes(t, along)) {
+      const [a, b] = [Math.max(0, from - 2), Math.min(across, to + 2)];
+      if ((a > 0 && dark[at(i, a - 1)]) || (b < across && dark[at(i, b)])) continue;
+      for (let j = a; j < b; j++) wipe(at(i, j));
+    }
+  });
+}
+
+/** Точки темнее бумаги вокруг них: бумагу меряем по светлой части каждой клетки */
+function darkerThanPaper(r: Raster, cell: number): Uint8Array {
+  const { width: w, height: h } = r;
+  const g = toGray(r);
+  const out = new Uint8Array(w * h);
+  for (let y0 = 0; y0 < h; y0 += cell) for (let x0 = 0; x0 < w; x0 += cell) {
+    const [x1, y1] = [Math.min(w, x0 + cell), Math.min(h, y0 + cell)];
+    const hist = new Uint32Array(256);
+    let n = 0;
+    for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2, n++) hist[g[y * w + x]]++;
+    let left = n * 0.25;
+    let paper = 255;
+    while (paper > 0 && (left -= hist[paper]) > 0) paper--;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (g[y * w + x] < paper * 0.84) out[y * w + x] = 1;
+  }
+  return out;
+}
+
 /** Закрасить куски белым */
 export function blankOut(r: Raster, boxes: { x: number; y: number; w: number; h: number }[]): void {
   for (const b of boxes) {

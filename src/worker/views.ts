@@ -168,8 +168,9 @@ export class View {
     return p;
   }
 
-  scan(page: number, dpi: number, clean: boolean, signal?: AbortSignal, read?: Box[]): Promise<OpResult<'viewScan'>> {
-    return this.ask('viewScan', [this.key, page, dpi, clean, read], 0, signal);
+  scan(page: number, dpi: number, clean: boolean, signal?: AbortSignal, o: { read?: Box[]; region?: Box } = {}): Promise<OpResult<'viewScan'>> {
+    // Кусок вырезали ножницами: его ждут, а целые листы читаются впрок
+    return this.ask('viewScan', [this.key, page, dpi, clean, o], o.region ? 4 : 0, signal);
   }
 
   find(query: string, o: { matchCase?: boolean; wholeWord?: boolean } = {}): Promise<{ page: number; boxes: Box[] }[]> {

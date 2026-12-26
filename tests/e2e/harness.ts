@@ -332,6 +332,21 @@ export async function readTwo(...langs: string[][]): Promise<string[][]> {
   return (await Promise.all(langs.map(read))).map((s) => s.split(/^--- \d+ ---$/m).slice(1));
 }
 
+/** Напечатать, отсканировать и распознать. Для каждого поворота в пачке свой лист, ответ — текст каждого листа */
+export async function readScan(html: string, turns = [0]): Promise<string[]> {
+  const { ocr } = await import('@/services/ocr');
+  const paper = { name: 'Лист.pdf', bytes: await htmlToPdf(html, { paper: 'A4', landscape: false, margin: 20, font: 'times', size: 12, numbers: false }, quiet) };
+  const pages: PdfFile[] = [];
+  for (const angle of turns) {
+    const [turned] = angle ? await call('rotatePages', [paper, { angle, pages: '' }]) : [paper];
+    const [scan] = await call('rasterize', [{ name: paper.name, bytes: turned.bytes }, { dpi: 200, look: 'scan', quality: 0.85, keepText: false, tilt: 0.6, noise: 0.3, grayScan: true }]);
+    pages.push({ name: paper.name, bytes: scan.bytes });
+  }
+  const [pack] = pages.length > 1 ? await call('merge', [pages, { bookmarks: false, padOdd: false }]) : pages;
+  const [pdf] = await ocr({ name: 'Пачка.pdf', bytes: pack.bytes }, { langs: ['rus', 'eng'], force: false, dpi: 300, clean: true, turn: true, deskew: false, output: 'pdf' }, quiet);
+  return pagesOf(pdf.bytes);
+}
+
 /** Те же модули, с которыми работает приложение */
 export const desk = () => import('@/app/desk');
 export const drop = () => import('@/app/drop');

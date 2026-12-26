@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { copied, start } from './bench';
+import { allow, copied, start, within } from './bench';
 
 test('печать ложится на текст с наложением, и это попадает в файл', async ({ page }) => {
   const e = await start(page, 'pdf');
@@ -79,6 +79,21 @@ test('вырезка из одного документа ставится в д
   const file = await e.saved(e.ids[1]);
   expect(file.ok, file.log).toBe(true);
   expect(file.text.match(/Краска штемпельная синяя/g)).toHaveLength(2);
+  expect(e.errors).toEqual([]);
+});
+
+test('ножницы читают текст со снимка, даже одно слово', async ({ page }) => {
+  allow(60);
+  const e = await start(page, 'scan');
+  await e.tool('Вырезать');
+  await page.getByRole('radio', { name: 'Текст' }).check({ force: true });
+  const text = page.getByRole('dialog', { name: 'Текст из выделенного' });
+  await e.pull(0, [50, 325], [545, 470]);
+  await expect(text).toContainText('Краска штемпельная синяя', within(30));
+  await page.keyboard.press('Escape');
+  await expect(text).toBeHidden();
+  await e.pull(0, [64, 438], [130, 464]);
+  await expect(text).toContainText('Итого', within(30));
   expect(e.errors).toEqual([]);
 });
 

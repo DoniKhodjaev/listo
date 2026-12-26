@@ -1,7 +1,7 @@
 import type { PdfFile } from '@/core/env';
 import { openPdfium, type Box, type Erase, type ImageRef, type PageInfo, type PdfiumDoc } from '@/core/pdfium';
 import { pageBlocks, pageWords, wordsToLines, type Block, type Line } from '@/core/layout';
-import { blankOut, dotLeaders, lettersOnly, whiten, type Leader } from '@/core/pixels';
+import { blankOut, dotLeaders, eraseRules, lettersOnly, whiten, type Leader } from '@/core/pixels';
 
 /**
  * Открытые документы для показа на экране. Держим их в памяти движка,
@@ -100,21 +100,21 @@ export async function warm(): Promise<void> {
   await pdfium();
 }
 
-/** Картинка страницы для распознавания: по желанию выбеливаем фон и убираем тени */
 /**
- * Снимок страницы для распознавания. В read — уже прочитанные слова: они закрашены, и если после этого
- * букв не осталось, снимка нет.
+ * Снимок страницы или её куска для распознавания: без отточий и линеек, а с clean и без теней. В read — уже
+ * прочитанные слова: они закрашены, и если после этого букв не осталось, снимка нет.
  */
-export async function viewScan(key: string, page: number, dpi: number, clean: boolean, read?: Box[]): Promise<{ bitmap: ImageBitmap | null; leaders: Leader[] }> {
+export async function viewScan(key: string, page: number, dpi: number, clean: boolean, o: { read?: Box[]; region?: Box } = {}): Promise<{ bitmap: ImageBitmap | null; leaders: Leader[] }> {
   const d = await opened(key);
-  const p = d.page(page);
+  const [width, height] = o.region ? [o.region.w, o.region.h] : [d.page(page).width, d.page(page).height];
   // Больше 5000 точек по стороне Tesseract не становится точнее, только медленнее
-  const scale = Math.min(dpi / 72, 5000 / Math.max(p.width, p.height));
-  let r = d.render(page, scale);
+  const scale = Math.min(dpi / 72, 5000 / Math.max(width, height));
+  let r = d.render(page, scale, { region: o.region });
   if (clean) r = whiten(r);
   const leaders = dotLeaders(r, scale * 72);
-  if (read) {
-    blankOut(r, read.map((b) => ({ x: b.x * scale, y: b.y * scale, w: b.w * scale, h: b.h * scale })));
+  eraseRules(r, scale * 72);
+  if (o.read) {
+    blankOut(r, o.read.map((b) => ({ x: b.x * scale, y: b.y * scale, w: b.w * scale, h: b.h * scale })));
     if (!lettersOnly(r, scale * 72)) return { bitmap: null, leaders };
   }
   return { bitmap: await createImageBitmap(new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, r.width, r.height)), leaders };

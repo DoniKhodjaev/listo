@@ -135,8 +135,8 @@ export async function cutOut(doc: string, page: number, box: Box, path: Point[] 
   if (as === 'text') {
     const words = (await view.lines(page)).map((l) => l.words.filter((w) => inside(box, [w.x + w.w / 2, w.y + w.h / 2])).map((w) => w.text).join(' ')).filter(Boolean);
     if (words.length) return { text: words.join('\n'), doc, page, box };
-    const { readBitmap } = await import('@/services/ocr');
-    const text = await runJob(t('Распознаю выделенное'), `/editor/${doc}`, async (c) => readBitmap(await view.render(page, Math.min(300 / 72, 5000 / Math.max(box.w, box.h)), { region: box }, 4), undefined, c.signal));
+    const { readPart } = await import('@/services/ocr');
+    const text = await runJob(t('Распознаю выделенное'), `/editor/${doc}`, (c) => readPart(view, page, box, c.signal));
     if (!text) throw new UserError(t('Здесь не нашлось текста. Выделите область крупнее или проверьте языки распознавания в настройках.'));
     return { text, doc, page, box };
   }

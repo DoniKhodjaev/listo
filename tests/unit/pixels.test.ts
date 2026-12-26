@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Raster } from '@/core/env';
-import { dotLeaders, lettersOnly, removeBackground, skewAngle, whiten } from '@/core/pixels';
+import { dotLeaders, eraseRules, lettersOnly, removeBackground, skewAngle, whiten } from '@/core/pixels';
 
 function paint(w: number, h: number, color: (x: number, y: number) => number[]): Raster {
   const data = new Uint8ClampedArray(w * h * 4);
@@ -90,6 +90,45 @@ describe('подготовка к распознаванию', () => {
   it('многоточие и пунктир из чёрточек — не отточие', () => {
     expect(dotLeaders(paint(400, 60, (x, y) => black(y >= 30 && y < 34 && x >= 50 && x < 92 && (x - 50) % 14 < 4)), 300)).toEqual([]);
     expect(dotLeaders(paint(800, 60, (x, y) => black(y >= 30 && y < 34 && x >= 50 && x < 750 && (x - 50) % 40 < 24)), 300)).toEqual([]);
+  });
+  /** Сколько тёмных точек осталось от линеек и сколько букв пострадало */
+  const wiped = (w: number, h: number, rule: (x: number, y: number) => boolean, letter: (x: number, y: number) => boolean) => {
+    const r = paint(w, h, (x, y) => black(rule(x, y) || letter(x, y)));
+    eraseRules(r, 300);
+    let [rules, letters] = [0, 0];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dark = at(r, x, y)[0] < 128;
+      if (letter(x, y)) letters += dark ? 0 : 1;
+      else if (dark) rules++;
+    }
+    return { rules, letters };
+  };
+  it('сетку таблицы стирает вместе с перекрестьями, буквы в клетках не трогает', () => {
+    for (const deg of [0, 0.8, -2]) {
+      const slope = Math.tan((deg * Math.PI) / 180);
+      const cell = (x: number, y: number) => {
+        const [u, v] = [x + y * slope - 60, y - x * slope - 60];
+        return { inside: u >= 0 && u < 604 && v >= 0 && v < 404, u: ((u % 200) + 200) % 200, v: ((v % 100) + 100) % 100 };
+      };
+      const lost = wiped(760, 560, (x, y) => { const c = cell(x, y); return c.inside && (c.u < 4 || c.v < 4); }, (x, y) => { const c = cell(x, y); return c.inside && c.v >= 34 && c.v < 68 && c.u >= 40 && c.u < 160 && (c.u - 40) % 24 < 6; });
+      expect(lost, `наклон ${deg}`).toEqual({ rules: 0, letters: 0 });
+    }
+  });
+  it('клеточки для букв тоже уходят, а единица внутри остаётся', () => {
+    const box = (x: number, y: number) => x >= 40 && x < 644 && y >= 40 && y < 114 && ((x - 40) % 60 < 3 || y < 43 || y >= 111);
+    expect(wiped(700, 160, box, (x, y) => x >= 128 && x < 133 && y >= 60 && y < 95)).toEqual({ rules: 0, letters: 0 });
+  });
+  it('подчёркивание стирает, а хвост буквы, который его пересекает, оставляет', () => {
+    const tail = (x: number, y: number) => x >= 100 && x < 106 && y >= 30 && y < 90;
+    const { rules, letters } = wiped(500, 120, (x, y) => y >= 76 && y < 80 && x >= 40 && x < 460 && !tail(x, y), tail);
+    expect(letters).toBe(0);
+    expect(rules).toBeLessThan(20);
+  });
+  it('тире, пунктир и верхнюю черту индийских букв за линейки не принимает', () => {
+    const none = () => false;
+    expect(wiped(300, 80, none, (x, y) => y >= 40 && y < 45 && x >= 40 && x < 160).letters).toBe(0);
+    expect(wiped(700, 80, none, (x, y) => y >= 40 && y < 44 && x >= 40 && x < 640 && x % 40 < 24).letters).toBe(0);
+    expect(wiped(500, 120, none, (x, y) => x >= 40 && x < 400 && ((y >= 40 && y < 45) || (y >= 45 && y < 76 && (x - 40) % 24 < 7))).letters).toBe(0);
   });
   it('перед вторым чтением убирает линейки, буквы между ними оставляет', () => {
     const r = paint(800, 300, (x, y) => black(y % 100 < 3 || x < 3 || (y >= 40 && y < 74 && x >= 60 && x < 200 && (x - 60) % 24 < 8)));

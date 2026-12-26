@@ -3,6 +3,7 @@ import { UserError, type OutFile, type PdfFile } from '@/core/env';
 import type { LayerWord, OcrPageResult } from '@/core/ops/text';
 import type { Leader } from '@/core/pixels';
 import { baseName, plural } from '@/core/pages';
+import type { Box } from '@/core/pdfium';
 import { call } from '@/worker/client';
 import { View } from '@/worker/views';
 import { ocrLangs, useSettings } from '@/app/settings';
@@ -158,8 +159,12 @@ interface Read {
   /** Средняя уверенность, 0..100 */
   trust: number;
   text: string;
+  /** Строки идут сверху вниз: Tesseract читает и такой лист, но слова в нём перемешаны */
+  sideways: boolean;
 }
 
+/** Сколько букв в словах, которые стоят прямо. Короткие не в счёт: «и» бывает выше своей ширины и на ровном листе */
+const upright = (words: LayerWord[]) => words.reduce((s, w) => s + (w.text.length > 2 && w.w > w.h ? w.text.length : 0), 0);
 const middle = (list: number[]) => [...list].sort((a, b) => a - b)[list.length >> 1] ?? 0;
 /** Какую часть кегля занимает слово по высоте: есть ли в нём верхние и нижние выносные */
 const LOW = /[gjpqyруфцщд|/()[\],;]/u;
@@ -192,15 +197,12 @@ function shifts(l: Tesseract.Line, size: number): (w: Tesseract.Word) => number 
   return (w) => moves.get(w) ?? 0;
 }
 
-async function readCanvas(canvas: OffscreenCanvas, langs: string[], scale: number, signal?: AbortSignal, leaders: Leader[] = [], rest = false): Promise<Read> {
+async function readCanvas(canvas: OffscreenCanvas, langs: string[], scale: number, signal?: AbortSignal, leaders: Leader[] = [], layout = PSM.AUTO): Promise<Read> {
+  const rest = layout === PSM.SPARSE_TEXT;
   const { data } = await readers.use(langs, signal, async (r) => {
-    // Остатки страницы читаем как разрозненные надписи: обычная разметка их уже пропустила
-    if (rest) await r.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
-    try {
-      return await r.recognize(canvas as never, {}, { blocks: true, text: true });
-    } finally {
-      if (rest) await r.setParameters({ tessedit_pageseg_mode: PSM.AUTO });
-    }
+    // Каждый раз заново: распознаватель помнит прошлую разметку, а у нового она рассчитана на один абзац
+    await r.setParameters({ tessedit_pageseg_mode: layout });
+    return r.recognize(canvas as never, {}, { blocks: true, text: true });
   });
   // Память холста возвращаем сразу, не дожидаясь сборщика мусора
   canvas.width = canvas.height = 0;
@@ -239,7 +241,8 @@ async function readCanvas(canvas: OffscreenCanvas, langs: string[], scale: numbe
     const near = words.filter((w) => w.by && Math.abs(w.by - by) < (w.size ?? usual) * 0.4);
     if (near.length) words.push({ text: '.'.repeat(d.count), x: d.x / scale, y: d.y / scale, w: d.w / scale, h: d.h / scale, size: near[0].size, by: near[0].by });
   }
-  return { words, trust: weight ? sum / weight : 0, text: data.text ?? '' };
+  const long = words.reduce((s, w) => s + (w.text.length > 2 ? w.text.length : 0), 0);
+  return { words, trust: weight ? sum / weight : 0, text: data.text ?? '', sideways: upright(words) < long / 2 };
 }
 
 function toCanvas(bmp: ImageBitmap, turn = 0): OffscreenCanvas {
@@ -256,9 +259,9 @@ function toCanvas(bmp: ImageBitmap, turn = 0): OffscreenCanvas {
 /** Страница лежит на боку или вверх ногами? Проверяем уменьшенной копией. */
 async function findTurn(view: View, page: number, langs: string[], now: Read, signal?: AbortSignal): Promise<number> {
   const bmp = (await view.scan(page, 130, true, signal)).bitmap!;
-  const score = (r: Read) => (r.trust / 100) ** 2 * r.words.reduce((s, w) => s + (w.text.length > 2 ? w.text.length : 0), 0);
+  const score = (r: Read) => (r.trust / 100) ** 2 * upright(r.words);
   let best = { turn: 0, score: score(now) * 1.35 + 4 };
-  for (const turn of [90, 270, 180]) {
+  for (const turn of now.sideways ? [90, 270] : [90, 270, 180]) {
     const s = score(await readCanvas(toCanvas(bmp, turn), langs, 1, signal));
     if (s > best.score) best = { turn, score: s };
   }
@@ -312,7 +315,7 @@ async function readFile(input: PdfFile, o: OcrOptions, ctx: Ctx): Promise<OutFil
         try {
           const scale = bmp.width / width;
           let r = await readCanvas(toCanvas(bmp), o.langs, scale, ctx.signal, leaders);
-          if (o.turn && (r.trust < 62 || r.words.length < 4)) {
+          if (o.turn && (r.trust < 62 || r.words.length < 4 || r.sideways)) {
             const turn = await findTurn(view, index, o.langs, r, ctx.signal);
             if (turn) {
               r = await readCanvas(toCanvas(bmp, turn), o.langs, scale, ctx.signal);
@@ -320,9 +323,11 @@ async function readFile(input: PdfFile, o: OcrOptions, ctx: Ctx): Promise<OutFil
             }
           }
           if (!turns.has(index)) {
-            const { bitmap: rest } = await view.scan(index, o.dpi, o.clean, ctx.signal, r.words.map((w) => ({ x: w.x - w.size! * 0.1, y: Math.min(w.y, w.by! - w.size! * 0.8), w: w.w + w.size! * 0.2, h: Math.max(w.h, w.size!) + w.size! * 0.1 })));
+            const read = r.words.map((w) => ({ x: w.x - w.size! * 0.1, y: Math.min(w.y, w.by! - w.size! * 0.8), w: w.w + w.size! * 0.2, h: Math.max(w.h, w.size!) + w.size! * 0.1 }));
+            const { bitmap: rest } = await view.scan(index, o.dpi, o.clean, ctx.signal, { read });
             if (rest) {
-              const more = await readCanvas(toCanvas(rest), o.langs, scale, ctx.signal, [], true);
+              // Остатки страницы читаем как разрозненные надписи: обычная разметка их уже пропустила
+              const more = await readCanvas(toCanvas(rest), o.langs, scale, ctx.signal, [], PSM.SPARSE_TEXT);
               rest.close();
               r.words.push(...more.words);
             }
@@ -360,8 +365,17 @@ async function readFile(input: PdfFile, o: OcrOptions, ctx: Ctx): Promise<OutFil
   return [{ name: t`${baseName(input.name)} с текстом.pdf`, bytes: pdf.bytes, mime: 'application/pdf', note }];
 }
 
-/** Прочитать кусок страницы или картинки: для ножниц и камеры */
-export async function readBitmap(bmp: ImageBitmap, langs = ocrLangs(), signal?: AbortSignal): Promise<string> {
-  const r = await readCanvas(toCanvas(bmp), langs, 1, signal);
-  return r.text.replace(/\n{3,}/g, '\n\n').trim();
+/** Прочитать кусок страницы, вырезанный ножницами */
+export async function readPart(view: View, page: number, region: Box, signal?: AbortSignal): Promise<string> {
+  const bmp = (await view.scan(page, 300, true, signal, { region })).bitmap!;
+  try {
+    // Одинокое слово разметка целого листа порой не замечает, тогда читаем кусок как один абзац
+    for (const layout of [PSM.AUTO, PSM.SINGLE_BLOCK]) {
+      const { text } = await readCanvas(toCanvas(bmp), ocrLangs(), 1, signal, [], layout);
+      if (text.trim()) return text.replace(/\n{3,}/g, '\n\n').trim();
+    }
+    return '';
+  } finally {
+    bmp.close();
+  }
 }
