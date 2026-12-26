@@ -7,6 +7,7 @@ import folder from '@phosphor-icons/core/regular/folder-open.svg?raw';
 import '@/ui/tokens.css';
 import '@/ui/kit.css';
 import './phone.css';
+import { apple } from '@/ui/system';
 import { words } from './words';
 
 /** Страница на телефоне: снимает документ и отправляет на компьютер, а оттуда забирает файлы. Сервер: desktop/phone.mjs */
@@ -175,7 +176,8 @@ async function offers() {
       try {
         const bytes = unseal(await get(`file/${i}`, (share) => say(`${w.saving} ${Math.round(share * 100)} %`)), `file ${i}`);
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: /\.pdf$/i.test(f.name) ? 'application/pdf' : 'application/octet-stream' }));
+        // PDF с его настоящим видом Safari откроет прямо в этой вкладке, а не скачает
+        a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: /\.pdf$/i.test(f.name) && !apple ? 'application/pdf' : 'application/octet-stream' }));
         a.download = f.name;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 60_000);

@@ -10,8 +10,11 @@ import { asApp } from './install';
 import { uniqueNames } from './names';
 import { isAbort, toast, toastError } from './toast';
 
-export function download(name: string, bytes: Uint8Array | Blob, mime = 'application/octet-stream'): void {
-  const url = URL.createObjectURL(bytes instanceof Blob ? bytes : new Blob([bytes as BlobPart], { type: mime }));
+const PLAIN = 'application/octet-stream';
+
+export function download(name: string, bytes: Uint8Array, mime = PLAIN): void {
+  // Файл понятного вида Safari на iPhone и iPad открывает прямо в этой вкладке, вместо Listo. Неизвестный предлагает скачать
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: apple && touch ? PLAIN : mime }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;

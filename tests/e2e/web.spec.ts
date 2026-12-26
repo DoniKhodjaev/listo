@@ -207,6 +207,22 @@ test('с телефона готовый файл уходит в другую �
   await page.context().close();
 });
 
+test('на iPhone PDF скачивается, а не открывается вместо программы', { tag: '@chrome' }, async ({ browser }) => {
+  for (const [who, type] of [[IPHONE, 'application/octet-stream'], [{ ...IPHONE, platform: 'Linux armv81' }, 'application/pdf']] as const) {
+    const page = await other(browser, who);
+    await page.goto('/app.html#/sample');
+    await page.waitForSelector('.fsheet');
+    await page.evaluate(() => { location.hash = '#/view'; });
+    await page.waitForSelector('.page canvas[data-ready]');
+    // PDF с его настоящим видом Safari показывает прямо в этой вкладке
+    await page.evaluate(() => { const real = URL.createObjectURL; URL.createObjectURL = (x: Blob) => { (window as { given?: string }).given = x.type; return real(x); }; });
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Скачать PDF' }).click()]);
+    expect(file.suggestedFilename()).toMatch(/\.pdf$/);
+    expect(await page.evaluate(() => (window as { given?: string }).given)).toBe(type);
+    await page.context().close();
+  }
+});
+
 test('пока смотрят другую вкладку, ход работы виден в названии', async ({ page }) => {
   await page.goto('/app.html');
   await sheet(page, 'long');
