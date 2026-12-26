@@ -89,6 +89,7 @@ export function useShell(place: 'view' | 'editor', name: string, fileId?: string
   const ready = useDesk((s) => s.ready);
   const file = files.find((f) => f.id === id);
   const had = useRef(false);
+  const asked = useRef('');
 
   const open = useCallback((list: DeskFile[], at?: number) => {
     void (async () => {
@@ -97,12 +98,30 @@ export function useShell(place: 'view' | 'editor', name: string, fileId?: string
   }, []);
 
   useEffect(() => { if (ready) void sweepDrafts(); }, [ready]);
+  // Адрес показывает документ перед глазами: ссылку можно обновить или отправить в закладки.
+  // Пока открывается тот, который попросил адрес, не трогаем его: иначе прежний документ перетянул бы адрес к себе.
+  const tell = useCallback(() => {
+    if (asked.current) return;
+    const { panes, pane } = useEditor.getState();
+    const now = panes[pane];
+    if (now || had.current) location.replace(now ? `#/${place}/${now}` : `#/${place}`);
+    had.current = !!now;
+  }, [place]);
   useEffect(() => {
-    const f = fileId && useDesk.getState().files.find((x) => x.id === fileId);
-    if (!f) return;
-    open([f]);
+    if (!fileId || !ready) return;
+    const f = useDesk.getState().files.find((x) => x.id === fileId);
+    if (!f) {
+      had.current = true;
+      return tell();
+    }
+    asked.current = f.id;
+    void openAny(f).then((x) => { if (x && asked.current === f.id) show(x); }, toastError).finally(() => {
+      if (asked.current !== f.id) return;
+      asked.current = '';
+      tell();
+    });
     if (page) showPage(f.id, Math.max(0, +page - 1 || 0));
-  }, [fileId, page, ready, open]);
+  }, [fileId, page, ready, tell]);
   // На столе один документ: спрашивать, какой открыть, незачем
   const bare = useRef(!fileId);
   useEffect(() => {
@@ -111,11 +130,7 @@ export function useShell(place: 'view' | 'editor', name: string, fileId?: string
     const all = useDesk.getState().files;
     if (all.length === 1 && all[0].kind === 'pdf' && !useEditor.getState().tabs.length) open(all);
   }, [ready, open]);
-  // Адрес показывает документ перед глазами: ссылку можно обновить или отправить в закладки
-  useEffect(() => {
-    if (id || had.current) location.replace(id ? `#/${place}/${id}` : `#/${place}`);
-    had.current = !!id;
-  }, [id, place]);
+  useEffect(tell, [id, tell]);
   useEffect(() => () => { endTyping(); void settle(); }, []);
   useEffect(() => { document.title = t`${file?.name ?? name} — Listo`; }, [file?.name, name]);
   // Файл убрали со стола: вкладке показывать больше нечего

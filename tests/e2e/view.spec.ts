@@ -268,6 +268,34 @@ test('документ открывается двойным щелчком и �
   expect(e.errors).toEqual([]);
 });
 
+for (const place of ['view', 'editor']) test(`адрес /${place} показывает тот документ, который просили, а не прежний`, async ({ page }) => {
+  const e = await read(page, 'book', 'pdf', 'form');
+  const go = (to: string) => page.evaluate((to) => { location.hash = to; }, to);
+  for (const [n, id] of e.ids.entries()) {
+    await go(`/${place}/${id}`);
+    await expect(page.getByRole('tab')).toHaveCount(n + 1);
+  }
+  const names = await page.getByRole('tab').allTextContents();
+  // Все три уже открыты во вкладках, а смотрели последним каждый раз другой
+  for (const n of [1, 0, 2, 0]) {
+    await go('/');
+    await expect(page.getByRole('tab')).toHaveCount(0);
+    await go(`/${place}/${e.ids[n]}`);
+    await expect(page.getByRole('tab', { selected: true })).toHaveText(names[n]);
+    await page.waitForTimeout(300);
+    await expect(page.getByRole('tab', { selected: true })).toHaveText(names[n]);
+    expect(new URL(page.url()).hash).toBe(`#/${place}/${e.ids[n]}`);
+  }
+  // Тот же адрес внутри открытого просмотра
+  await go(`/${place}/${e.ids[1]}`);
+  await expect(page.getByRole('tab', { selected: true })).toHaveText(names[1]);
+  // Документа на столе уже нет: показываем прежний, и адрес об этом говорит
+  await go(`/${place}/нет`);
+  await expect.poll(() => new URL(page.url()).hash).toBe(`#/${place}/${e.ids[1]}`);
+  await expect(page.getByRole('tab', { selected: true })).toHaveText(names[1]);
+  expect(e.errors).toEqual([]);
+});
+
 test('на телефоне слово выделяют удержанием, границу тянут за ручку', { tag: '@chrome' }, async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
   const page = await context.newPage();
