@@ -30,9 +30,9 @@ const convert = (page: Page, what: 'photos' | 'table' | 'torn', cancelAfter = 0)
     const { bytes, warn } = await officeToPdf(file, {}, { signal: stop.signal, progress: (_: number, l?: string) => l && labels.add(l) });
     return done({ pages: (await harness.info(bytes)).pages, warn });
   } catch (e) {
-    return done({ error: (e as Error).name });
+    return done({ error: (e as Error).name, said: (e as Error).message });
   }
-}, [HARNESS, what, cancelAfter] as const) as Promise<{ pages?: number; warn?: string; error?: string; labels: string; ms: number }>;
+}, [HARNESS, what, cancelAfter] as const) as Promise<{ pages?: number; warn?: string; error?: string; said?: string; labels: string; ms: number }>;
 
 test('Word с большими фотографиями переводится, и у LibreOffice остаются свободные потоки', async ({ page }) => {
   allow(45);
@@ -67,6 +67,14 @@ test('зависший LibreOffice запускается заново, а от�
   const r = await convert(page, 'table');
   expect(r.labels).toContain('Пробую ещё раз (2 из 3)');
   expect(r.pages).toBeGreaterThan(0);
+});
+
+test('если с LibreOffice не справляется сам браузер, файл не обвиняют', async ({ page }) => {
+  await page.goto('/app.html');
+  // Так отвечал Safari на iOS 26.2: LibreOffice запускается, но останавливается на любом документе
+  const broken = "onmessage = ({ data: { type, id } }) => postMessage(type === 'init' ? { type: 'ready', id } : { type: 'error', id, error: 'call_indirect to a signature that does not match' });";
+  await page.route('**/office-worker.js', (r) => r.fulfill(script(broken)));
+  expect((await convert(page, 'table')).said).toContain('Эта версия браузера не справляется с LibreOffice');
 });
 
 test('документ Word под паролем ждёт пароля на столе и потом переводится', async ({ page }) => {

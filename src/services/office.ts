@@ -84,6 +84,7 @@ const WHY: Record<string, string> = texts({
   timeout: 'LibreOffice не справился с этим файлом за отведённое время. Разделите документ на части или сохраните его в PDF в самом Word.',
   start: 'LibreOffice не запустился. Откройте Listo заново и повторите.',
   memory: 'LibreOffice не хватило памяти этого устройства. Закройте другие вкладки и повторите или откройте файл на компьютере.',
+  engine: 'Эта версия браузера не справляется с LibreOffice. Обновите систему или браузер и повторите или откройте файл на компьютере.',
 });
 
 class Office {
@@ -91,6 +92,8 @@ class Office {
   private seq = 0;
   /** Сколько секунд занял последний запуск. Быстрому компьютеру хватает одной, медленному и занятому на всё нужно больше */
   private pace = 1;
+  /** Один файл уже переведён, значит, браузер с LibreOffice справляется */
+  private proved = false;
   private wait = new Map<number, { ok: (r: Reply) => void; no: (e: Error) => void }>();
 
   stop(): void {
@@ -145,6 +148,30 @@ class Office {
     this.pace = Math.min(10, Math.max(1, (performance.now() - began) / 1000));
   }
 
+  private async toPdf(m: object, wait: number, ctx: Ctx): Promise<Uint8Array> {
+    const r = await this.ask({ type: 'convert', outputFormat: 'pdf', ...m }, wait, ctx.signal);
+    const res = r.data ?? r.outputData ?? (r.result instanceof Uint8Array ? r.result : r.result?.data);
+    if (!res?.length) throw new Error(t('пустой результат'));
+    this.proved = true;
+    return new Uint8Array(res);
+  }
+
+  /**
+   * Не прочитался файл или с LibreOffice не справился сам браузер? Отвечает заведомо целая таблица из одной клетки.
+   * Так было в Safari на iOS 26.2: он останавливал LibreOffice на любом документе, а человек искал ошибку в своём.
+   */
+  private async works(ctx: Ctx): Promise<boolean> {
+    if (this.proved) return true;
+    try {
+      await this.start(ctx, 1);
+      await this.toPdf({ inputData: writeXlsx([{ name: '1', rows: [['1']] }]), inputExt: 'xlsx' }, 20_000 * this.pace, ctx);
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') throw e;
+      this.stop();
+    }
+    return this.proved;
+  }
+
   async convert({ bytes, spare, warn: hurt }: OfficeFile, ext: string, filter: string | undefined, ctx: Ctx): Promise<Uint8Array> {
     let last: Error | null = null;
     // Повреждённый файл остановит его и в третий раз, долго пробовать незачем
@@ -158,10 +185,7 @@ class Office {
         ctx.progress(0.65 + attempt * 0.05, attempt ? t`Пробую ещё раз (${attempt + 1} из ${attempts})` : t('Превращаю в PDF'));
         // На повреждённом файле LibreOffice скорее встал, чем думает, и держать человека долго незачем
         const wait = ((hurt ? 8_000 : 20_000) + (bytes.length / 1e6) * 5_000) * this.pace * patience;
-        const r = await this.ask({ type: 'convert', inputData: ((attempt && spare) || bytes).slice(), inputExt: ext, outputFormat: 'pdf', filterOptions: filter }, wait, ctx.signal);
-        const res = r.data ?? r.outputData ?? (r.result instanceof Uint8Array ? r.result : r.result?.data);
-        if (!res?.length) throw new Error(t('пустой результат'));
-        return new Uint8Array(res);
+        return await this.toPdf({ inputData: ((attempt && spare) || bytes).slice(), inputExt: ext, filterOptions: filter }, wait, ctx);
       } catch (e) {
         if (e instanceof UserError || (e as Error).name === 'AbortError') throw e;
         last = e as Error;
@@ -171,6 +195,7 @@ class Office {
       }
     }
     console.warn('LibreOffice:', last?.message);
+    if (!/^(start|memory|timeout)$/.test(last?.message ?? '') && !(await this.works(ctx))) throw new UserError(WHY.engine);
     if (hurt && !/^(start|memory)$/.test(last?.message ?? '')) throw new UserError(t('Файл повреждён, и LibreOffice не смог его прочитать. Откройте его в Word или Excel: они предложат восстановить содержимое. Потом сохраните копию и повторите.'));
     throw new UserError(WHY[last?.message ?? ''] ?? t('LibreOffice не смог прочитать этот файл. Проверьте, что он открывается в Word или Excel без пароля, сохраните его заново и повторите.'));
   }
