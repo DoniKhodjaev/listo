@@ -1583,7 +1583,7 @@ export const EN: Record<string, string> = {
   'Убрать колонтитулы и номера страниц': 'Remove headers, footers and page numbers',
   'Перенести картинки': 'Keep the pictures',
   'Объединить': 'Merge',
-  'Складывает файлы в один PDF: документы, картинки, таблицы вперемешку. Порядок меняется перетаскиванием листов.': 'Combines files into one PDF: documents, pictures and tables in any mix. Drag the pages to change the order.',
+  'Складывает файлы в один PDF: документы, картинки, таблицы вперемешку. Порядок меняется перетаскиванием листов или в меню файла.': 'Combines files into one PDF: documents, pictures and tables in any mix. Drag the files to change the order, or use a file\'s menu.',
   'склеить соединить собрать слить сшить merge join': 'merge join combine concatenate unite append',
   'Имя нового файла': 'Name of the new file',
   'Объединённый документ': 'Merged document',

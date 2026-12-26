@@ -15,13 +15,17 @@ import { toastError } from './toast';
 
 export const DRAG = 'application/x-listo-file';
 
-/** Файл на столе: настоящий лист с настоящей первой страницей */
-export function FileSheet({ file, picked, onPick, active, small, extra, menu = [], movable }: { file: DeskFile; picked?: boolean; onPick?: (e: React.MouseEvent) => void; active?: boolean; small?: boolean; extra?: ReactNode; menu?: (MenuItem | null)[]; movable?: boolean }) {
+/**
+ * Файл на столе: настоящий лист с настоящей первой страницей.
+ * @param among ряд, в котором файл стоит. Если он есть, порядок меняется перетаскиванием и из меню: на телефоне и с клавиатуры тащить неудобно
+ */
+export function FileSheet({ file, picked, onPick, active, small, extra, among }: { file: DeskFile; picked?: boolean; onPick?: (e: React.MouseEvent) => void; active?: boolean; small?: boolean; extra?: ReactNode; among?: DeskFile[] }) {
   const m = useMenu();
   const [ask, setAsk] = useState<'password' | 'name' | null>(null);
   const [over, setOver] = useState(false);
   const ratio = file.ratio ?? 0.707;
   const fresh = isUnsaved(file);
+  const place = among?.indexOf(file) ?? -1;
   const out = { name: file.name, bytes: file.bytes, mime: mimeOf(file.name) };
   const items: (MenuItem | null)[] = [
     ...(file.kind === 'pdf' ? [{ label: t('Открыть'), icon: 'bookOpen' as const, run: () => go(`/view/${file.id}`) }, { label: t('Открыть в редакторе'), icon: 'pencil' as const, run: () => go(`/editor/${file.id}`) }, { label: t('Разложить страницы'), icon: 'selection' as const, run: () => go(`/pages/${file.id}`) }] : []),
@@ -32,7 +36,11 @@ export function FileSheet({ file, picked, onPick, active, small, extra, menu = [
     ...(desktop ? [{ label: t('Отправить на телефон'), icon: 'phone' as const, run: () => openPhone({ files: [{ name: file.name, bytes: file.bytes }] }) }] : []),
     ...(['zip', 'cbz'].includes(extOf(file.name)) ? [{ label: t('Распаковать на стол'), icon: 'stackBack' as const, run: () => void unpack(file.id) }] : []),
     { label: t('Переименовать'), icon: 'textT', run: () => setAsk('name') },
-    ...menu,
+    ...(among && among.length > 1 ? [
+      null,
+      { label: t('Раньше'), icon: 'caretLeft' as const, off: !place, run: () => moveFile(file.id, among[place - 1].id) },
+      { label: t('Позже'), icon: 'caretRight' as const, off: place === among.length - 1, run: () => moveFile(among[place + 1].id, file.id) },
+    ] : []),
     null,
     { label: t('Убрать со стола'), icon: 'trash', bad: true, run: () => removeFiles([file.id]) },
   ];
@@ -40,9 +48,9 @@ export function FileSheet({ file, picked, onPick, active, small, extra, menu = [
     <div
       className={['fsheet', small && 'small', picked && 'picked', active && 'active', over && 'over'].filter(Boolean).join(' ')}
       style={{ '--ratio': ratio } as CSSProperties}
-      draggable={movable}
+      draggable={!!among}
       onDragStart={(e) => { e.dataTransfer.setData(DRAG, file.id); e.dataTransfer.effectAllowed = 'move'; }}
-      onDragOver={(e) => { if (!movable || !e.dataTransfer.types.includes(DRAG)) return; e.preventDefault(); e.stopPropagation(); setOver(true); }}
+      onDragOver={(e) => { if (!among || !e.dataTransfer.types.includes(DRAG)) return; e.preventDefault(); e.stopPropagation(); setOver(true); }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { const id = e.dataTransfer.getData(DRAG); setOver(false); if (!id) return; e.preventDefault(); e.stopPropagation(); moveFile(id, file.id); }}
       onContextMenu={m.open(items)}

@@ -62,3 +62,35 @@ test('файлы встают по имени: «Скан 2» раньше «С�
   await sort('Как добавлены');
   await expect.poll(names).toEqual(['Скан 10.pdf', 'Скан 2.pdf', 'акт.pdf']);
 });
+
+test('порядок файлов меняется и без перетаскивания: «Раньше» и «Позже» в меню файла', async ({ page }) => {
+  await page.goto('/app.html');
+  await page.evaluate(async () => {
+    const h = await import('/tests/e2e/harness.ts' as string);
+    const { addBytes } = await h.desk();
+    const [pdf, photo] = [await h.sample('pdf'), await h.sample('image')];
+    addBytes(['Первый.pdf', 'фото.png', 'Второй.pdf', 'Третий.pdf'].map((name) => ({ name, bytes: (name === 'фото.png' ? photo : pdf).bytes })), true);
+  });
+  const names = () => page.locator('.fsheet .fname').allInnerTexts();
+  await expect.poll(names).toEqual(['Первый.pdf', 'фото.png', 'Второй.pdf', 'Третий.pdf']);
+  const move = async (file: string, how: string) => {
+    await page.getByRole('button', { name: `Действия с файлом ${file}` }).click();
+    await page.getByRole('menuitem', { name: how, exact: true }).click();
+  };
+  await move('Третий.pdf', 'Раньше');
+  await expect.poll(names).toEqual(['Первый.pdf', 'фото.png', 'Третий.pdf', 'Второй.pdf']);
+  await move('Первый.pdf', 'Позже');
+  await expect.poll(names).toEqual(['фото.png', 'Первый.pdf', 'Третий.pdf', 'Второй.pdf']);
+  // Инструмент показывает не все файлы: «раньше» значит раньше соседа, которого видно
+  await page.evaluate(() => { location.hash = '/t/compress'; });
+  await expect.poll(names).toEqual(['Первый.pdf', 'Третий.pdf', 'Второй.pdf']);
+  // В полоске меню есть у открытого листа
+  await page.getByRole('button', { name: 'Второй.pdf', exact: true }).click();
+  await move('Второй.pdf', 'Раньше');
+  await move('Второй.pdf', 'Раньше');
+  await expect.poll(names).toEqual(['Второй.pdf', 'Первый.pdf', 'Третий.pdf']);
+  // Крайнему файлу двигаться некуда
+  await page.getByRole('button', { name: 'Действия с файлом Второй.pdf' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Раньше', exact: true })).toBeDisabled();
+  await expect(page.getByRole('menuitem', { name: 'Позже', exact: true })).toBeEnabled();
+});

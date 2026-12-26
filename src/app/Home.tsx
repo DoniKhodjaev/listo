@@ -78,7 +78,7 @@ export function Home() {
               <IconButton icon="trash" label={chosen.length ? t('Убрать выбранные') : t('Убрать всё со стола')} onClick={() => removeFiles(work.map((f) => f.id))} />
             </div>
             <div className="sheets">
-              {files.map((f) => <FileSheet key={f.id} file={f} movable picked={picked.includes(f.id)} onPick={() => togglePick(f.id)} />)}
+              {files.map((f) => <FileSheet key={f.id} file={f} among={files} picked={picked.includes(f.id)} onPick={() => togglePick(f.id)} />)}
             </div>
           </>
         ) : (

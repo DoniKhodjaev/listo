@@ -90,7 +90,8 @@ body:focus { outline: 0; }
 
 .fsheet.small { --h: 76px; width: 84px; }
 .fsheet.small .fname { margin-top: 9px; font-size: 0.75rem; -webkit-line-clamp: 1; }
-.fsheet.small .fmeta, .fsheet.small .fsheet-menu { display: none; }
+.fsheet.small .fmeta, .fsheet.small:not(.active) .fsheet-menu { display: none; }
+.fsheet.small .fsheet-menu.ibtn { width: 26px; height: 26px; right: calc((100% - min(100%, var(--h) * var(--ratio))) / 2 + 4px); top: calc(var(--h) - 30px); }
 .fsheet.small .tick { width: 18px; height: 18px; right: -8px; top: -8px; }
 .fsheet.small .blank b { font-size: 0.8125rem; }
 .fsheet.small:is(.picked, .active) .sheet { outline-width: 2.5px; outline-offset: 2px; }
@@ -335,7 +336,7 @@ button.sheet.closer { cursor: zoom-in; }
 }
 /* На узком экране надпись короче, чтобы кнопки встали в одну строку */
 .short { display: none; }
-@media (max-width: 480px) { .long { display: none; } .short { display: inline; } }
+@media (max-width: 480px) { .long { display: none; } .short { display: inline; } .bench-bar { gap: 4px; } }
 @media (max-width: 760px) {
   :root { --dock: calc(56px + env(safe-area-inset-bottom)); }
   .top-find { width: 34px; height: 34px; padding: 0; margin: 0; justify-content: center; background: none; color: var(--ink-2); }
@@ -344,6 +345,8 @@ button.sheet.closer { cursor: zoom-in; }
   .nav { position: fixed; inset: auto 0 0; z-index: 40; height: var(--dock); padding: 0 4px env(safe-area-inset-bottom); gap: 0; background: var(--glass); backdrop-filter: saturate(180%) blur(24px); box-shadow: 0 -0.5px 0 var(--line); justify-content: space-around; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .nav a { flex: 1; min-width: 0; height: 100%; flex-direction: column; justify-content: center; gap: 2px; padding: 0 2px; border-radius: 12px; font-size: 0.6875rem; letter-spacing: 0; }
   .nav a:hover { background: none; }
+  /* «Инструменты» длиннее остальных: на узком экране место делится по словам, иначе надписи сходятся вплотную */
+  @media (max-width: 400px) { .nav a { flex: 1 1 auto; } }
   /* Внизу помещается пять разделов. Редактор открывают из просмотра, и там подсвечен просмотр. */
   .nav a.wide { display: none; }
   .nav a:is([aria-current], .near) { background: none; color: var(--accent-ink); }

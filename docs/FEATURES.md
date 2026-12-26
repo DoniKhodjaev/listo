@@ -139,7 +139,7 @@ Your own workflows can be saved to a file and given to someone else.
 
 | Tool | What it does | Settings |
 | --- | --- | --- |
-| **Merge** | Combines files into one PDF: documents, pictures and tables in any mix. Drag the pages to change the order. | name of the new file, add a bookmark for each file, start each file on an odd page |
+| **Merge** | Combines files into one PDF: documents, pictures and tables in any mix. Drag the files to change the order, or use a file's menu. | name of the new file, add a bookmark for each file, start each file on an odd page |
 | **Split** | Cuts a document into several files: by pages, chapters, size or a word on the page. | how to split, pages in each file, which pages go into which file, no larger than (MB), text on the first page of each part |
 | **Extract pages** | Saves the pages you choose to a new file. | which pages, each page to a separate file |
 | **Delete pages** | Removes the pages you don't need and leaves the rest as they are. | which pages to delete |

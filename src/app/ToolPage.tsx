@@ -184,14 +184,14 @@ export function BenchFiles({ files, chosen, current, accept, pdf, onActive, chil
         {files.length > 12 && strip && <Button size="small" onClick={() => setAll(!all)}>{all ? t('Свернуть') : t('Показать все')}</Button>}
         <span className="grow" />
         {files.length > 1 && <SortFiles />}
-        <MoreSources><Button size="small" icon="plus" onClick={() => void openDialog(accept)}>{t('Добавить')}</Button></MoreSources>
+        <MoreSources><Button size="small" icon="plus" aria-label={t('Добавить')} onClick={() => void openDialog(accept)}><span className="long">{t('Добавить')}</span></Button></MoreSources>
         <IconButton icon="trash" label={t('Убрать взятые файлы со стола')} onClick={() => removeFiles(chosen.map((f) => f.id))} />
       </div>
       {(!strip || files.length > 1 || files[0].locked) && (
         <div className={strip ? (all ? 'sheets strip all' : 'sheets strip') : 'sheets'}>
           {files.map((f) => (
             <FileSheet
-              key={f.id} file={f} small={strip} movable picked={picked.includes(f.id)} active={strip && files.length > 1 && f.id === current?.id}
+              key={f.id} file={f} small={strip} among={files} picked={picked.includes(f.id)} active={strip && files.length > 1 && f.id === current?.id}
               onPick={(e) => {
                 if (strip && !e.ctrlKey && !e.metaKey) return onActive(f.id);
                 const now = useDesk.getState().picked;
