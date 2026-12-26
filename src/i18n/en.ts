@@ -1519,6 +1519,7 @@ export const EN: Record<string, string> = {
   'Не удалось загрузить LibreOffice. Проверьте интернет и попробуйте ещё раз.': 'Couldn\'t download LibreOffice. Check your connection and try again.',
   'LibreOffice не справился с этим файлом за отведённое время. Разделите документ на части или сохраните его в PDF в самом Word.': 'LibreOffice couldn\'t finish this file in time. Split the document into parts or save it as PDF in Word itself.',
   'LibreOffice не запустился. Откройте Listo заново и повторите.': 'LibreOffice didn\'t start. Reopen Listo and try again.',
+  'LibreOffice не хватило памяти этого устройства. Закройте другие вкладки и повторите или откройте файл на компьютере.': 'This device doesn\'t have enough memory for LibreOffice. Close other tabs and try again, or open the file on a computer.',
   'LibreOffice остановлен': 'LibreOffice stopped',
   'Запускаю LibreOffice': 'Starting LibreOffice',
   'ошибка': 'error',

@@ -3,6 +3,16 @@
 // запускает, только когда главный освободится, а главный ждёт именно его, и перевод зависает навсегда.
 // Ограничение MAX_CONCURRENCY сборка тоже ставит, но слишком поздно: LibreOffice его уже не видит.
 const READY = 8;
+// Память LibreOffice берёт с запасом: 1 ГБ сразу и до 4 ГБ потом. Телефоны столько не обещают, тогда просим меньше.
+// Если не дали и гигабайта, ошибку браузера об этом узнает src/services/office.ts
+function memory() {
+  for (const maximum of [65536, 49152, 32768, 24576]) {
+    try {
+      return new WebAssembly.Memory({ initial: 16384, maximum, shared: true });
+    } catch { /* просим меньше */ }
+  }
+  return new WebAssembly.Memory({ initial: 16384, maximum: 16384, shared: true });
+}
 const load = self.importScripts.bind(self);
 // Готовый код LibreOffice приходит вместе с просьбой запуститься: src/services/office.ts
 let code;
@@ -17,6 +27,7 @@ self.importScripts = (...urls) => {
     // LibreOffice запускаем мы сами. Иначе рядом стартовала бы и его собственная main, а когда у процессора
     // мало свободных потоков, два одновременных запуска ждут друг друга вечно
     module.noInitialRun = true;
+    module.wasmMemory = memory();
     module.instantiateWasm = (imports, ok) => {
       WebAssembly.instantiate(code, imports).then((instance) => ok(instance, code));
       return {};

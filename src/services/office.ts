@@ -83,6 +83,7 @@ function unpack(ctx: Ctx): Promise<Parts> {
 const WHY: Record<string, string> = texts({
   timeout: 'LibreOffice не справился с этим файлом за отведённое время. Разделите документ на части или сохраните его в PDF в самом Word.',
   start: 'LibreOffice не запустился. Откройте Listo заново и повторите.',
+  memory: 'LibreOffice не хватило памяти этого устройства. Закройте другие вкладки и повторите или откройте файл на компьютере.',
 });
 
 class Office {
@@ -139,7 +140,7 @@ class Office {
     };
     w.onerror = () => this.stop();
     // Не запустился сам: файл тут ни при чём, и человеку об этом нужно сказать иначе
-    const failed = (e: Error) => { throw e.name === 'AbortError' || e.message === 'timeout' ? e : new Error('start'); };
+    const failed = (e: Error) => { throw e.name === 'AbortError' || e.message === 'timeout' ? e : new Error(/memory/i.test(e.message) ? 'memory' : 'start'); };
     await this.ask({ type: 'init', code, sofficeJs: `${BASE()}soffice.js`, sofficeWasm: `${BASE()}soffice.wasm`, sofficeData: data, sofficeWorkerJs: `${BASE()}soffice.worker.js` }, 20_000 * patience, ctx.signal).catch(failed);
     this.pace = Math.min(10, Math.max(1, (performance.now() - began) / 1000));
   }
@@ -170,7 +171,7 @@ class Office {
       }
     }
     console.warn('LibreOffice:', last?.message);
-    if (hurt && last?.message !== 'start') throw new UserError(t('Файл повреждён, и LibreOffice не смог его прочитать. Откройте его в Word или Excel: они предложат восстановить содержимое. Потом сохраните копию и повторите.'));
+    if (hurt && !/^(start|memory)$/.test(last?.message ?? '')) throw new UserError(t('Файл повреждён, и LibreOffice не смог его прочитать. Откройте его в Word или Excel: они предложат восстановить содержимое. Потом сохраните копию и повторите.'));
     throw new UserError(WHY[last?.message ?? ''] ?? t('LibreOffice не смог прочитать этот файл. Проверьте, что он открывается в Word или Excel без пароля, сохраните его заново и повторите.'));
   }
 }

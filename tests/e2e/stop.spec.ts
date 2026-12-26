@@ -62,6 +62,13 @@ async function toPdf(page: Page) {
   await page.locator('.bench-do .btn').click();
 }
 
+/** Браузер не даёт памяти больше, чем most кусков по 64 КБ */
+const scarce = (page: Page, most: number) => page.route('**/office-worker.js', async (r) => {
+  const answer = await r.fetch();
+  const limit = `{ const Real = WebAssembly.Memory; WebAssembly.Memory = function (o) { if (o.maximum > ${most}) throw new RangeError('Out of memory'); return new Real(o); }; WebAssembly.Memory.prototype = Real.prototype; }\n`;
+  await r.fulfill({ response: answer, body: limit + await answer.text() });
+});
+
 test('загрузку LibreOffice можно остановить и начать снова', async ({ page }) => {
   allow(45);
   let gone = 0;
@@ -86,4 +93,16 @@ test('когда LibreOffice не загрузился или не запуст�
   await page.route('**/office-worker.js', (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'Cross-Origin-Embedder-Policy': 'require-corp' }, body: 'throw new Error("нет")' }));
   await toPdf(page);
   await expect(page.locator('.toast')).toContainText('LibreOffice не запустился', within(15));
+  await page.unroute('**/office-worker.js');
+  // Телефон, на котором нет и гигабайта свободной памяти
+  await scarce(page, 0);
+  await toPdf(page);
+  await expect(page.locator('.toast')).toContainText('не хватило памяти', within(15));
+});
+
+test('LibreOffice работает и там, где браузер обещает ему меньше четырёх гигабайт', async ({ page }) => {
+  allow(45);
+  await scarce(page, 24576);
+  await toPdf(page);
+  await expect(page.locator('.results h2')).toContainText('Готово', within(30));
 });
