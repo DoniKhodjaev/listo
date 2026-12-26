@@ -79,9 +79,29 @@ async function features(lang: Lang): Promise<string> {
 ${table([say('Way', 'Способ'), say('Browser', 'Браузер'), say('App', 'Программа')], [
   [bold(t('По ссылке')), say('if the site allows it', 'если сайт это разрешает'), say('direct links and files shared by link in Google Drive, Dropbox, Yandex Disk or SharePoint, up to 1 GB', 'прямые ссылки и файлы, открытые по ссылке в Google Диске, Dropbox, Яндекс Диске и SharePoint, до 1 ГБ')],
   [bold(t('С телефона')), say('the scanner opens on the phone itself', 'сканер открывается на самом телефоне'), say('scan the QR code, and photos and files go straight to the desk over your Wi-Fi, encrypted. Files can be sent back to the phone the same way', 'наведите камеру на QR-код, и фото с файлами придут на стол по вашему Wi-Fi в зашифрованном виде. Так же файлы уходят обратно на телефон')],
-  [bold(say('With a double click', 'Двойным щелчком')), say('no', 'нет'), say('on a PDF in File Explorer, Finder or your file manager. In Windows, a right-click can also offer to edit, merge, split, compress, recognize or protect a file: turn this on in Settings', 'по PDF в Проводнике, Finder или файловом менеджере. В Windows правая кнопка мыши тоже может предложить править, объединить, разделить, сжать, распознать и защитить файл: это включается в настройках')],
+  [bold(say('With a double click', 'Двойным щелчком')), say('in Chrome and Edge if the site is installed as an app', 'в Chrome и Edge, если сайт поставлен как программа'), say('on a PDF in File Explorer, Finder or your file manager. In Windows, a right-click can also offer to edit, merge, split, compress, recognize or protect a file: turn this on in Settings', 'по PDF в Проводнике, Finder или файловом менеджере. В Windows правая кнопка мыши тоже может предложить править, объединить, разделить, сжать, распознать и защитить файл: это включается в настройках')],
   [bold(say('From a folder', 'Из папки')), say('in Chrome and Edge while the tab is open', 'в Chrome и Edge, пока открыта вкладка'), say('a workflow watches the folder and handles new files by itself', 'сценарий следит за папкой и сам обрабатывает новые файлы')],
 ])}`],
+
+    [say('Save the result', 'Как сохранить'), `${say(
+      'A finished file goes to downloads or straight to a folder. A stack of files can be saved as one archive.',
+      'Готовый файл уходит в загрузки или сразу в папку. Пачку файлов можно сохранить одним архивом.')}
+
+${say(
+      'A document opened from the disk is saved over the original file with Ctrl+S. The app can do this, and so can the site in Chrome and Edge. A dot next to the name means that the file on the disk does not have the latest edits yet. If another program has changed the file in the meantime, Listo asks before writing over it.',
+      'Документ, открытый с диска, по Ctrl+S сохраняется поверх исходного файла. Это умеет программа, а сайт умеет в Chrome и Edge. Точка рядом с именем значит, что последних правок в файле на диске ещё нет. Если файл за это время изменила другая программа, Listo сначала спросит.')}
+
+${say(
+      'On a phone, “Share” sends the file to a chat, to email or to another app.',
+      'На телефоне кнопка «Поделиться» отправляет файл в чат, в письмо или в другую программу.')}`],
+
+    [say('The site as an app', 'Сайт как программа'), `${say(
+      'The site can be installed: it gets its own icon and window and works offline. In Chrome and Edge there is an “Install” button in Settings. On an iPhone, use Share and “Add to Home Screen”. Settings show the steps for your browser.',
+      'Сайт можно поставить: у него появятся свой значок и своё окно, а работать он будет и без интернета. В Chrome и Edge для этого есть кнопка «Установить» в настройках. На iPhone откройте меню «Поделиться» и выберите «На экран „Домой“». Настройки сами показывают, что нажать в вашем браузере.')}
+
+${say(
+      'The desk, the library and the workflows are shared by all open tabs. While Listo works in the background, the tab title shows how much is done.',
+      'Стол, библиотека и сценарии у всех открытых вкладок общие. Пока Listo работает, а вы смотрите другую вкладку, в названии видно, сколько уже сделано.')}`],
 
     [place.view.title, `${place.view.lead} ${say(
       'A document opens where you stopped reading.',

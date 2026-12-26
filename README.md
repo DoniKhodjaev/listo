@@ -140,10 +140,12 @@ How this is built inside: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | | In the browser | In the app |
 | --- | --- | --- |
 | **Open a PDF** | drop it on the desk | also with a double click |
-| **Saving** | to downloads or a folder you choose | also over the original file |
+| **Saving** | to downloads, and in Chrome and Edge also to a folder or over the original file | to any folder or over the original file |
 | **Photos and files from a phone** | the scanner opens on the phone itself | over your Wi-Fi, encrypted |
 | **Web page to PDF** | from a saved page | also by its address |
 | **A new version** | appears by itself | the app tells you and gives you the link |
+
+The site can be installed too: it gets an icon and its own window, and in Chrome and Edge PDFs open with a double click. What to press in your browser is in Listo’s Settings, under “Installing”.
 
 Your files and settings are kept in the browser itself, in `%APPDATA%\Listo` on Windows, in `~/Library/Application Support/Listo` on a Mac, in `~/.config/Listo` on Linux, and next to the app, in `listo-data`, if you run it from the archive. You can erase all of it with one button in Settings.
 

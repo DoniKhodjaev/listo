@@ -5,6 +5,8 @@
 This list is built from the app itself with `npm run features`. There are 95 tools and four large screens: Viewer, Editor, Arrange pages, Workflows.
 
 - [Bring files in](#bring-files-in)
+- [Save the result](#save-the-result)
+- [The site as an app](#the-site-as-an-app)
 - [Viewer](#viewer)
 - [Editor](#editor)
 - [Arrange pages](#arrange-pages)
@@ -25,8 +27,22 @@ Drag files onto the window, choose them, paste them with Ctrl+V or drop a whole 
 | --- | --- | --- |
 | **From a link** | if the site allows it | direct links and files shared by link in Google Drive, Dropbox, Yandex Disk or SharePoint, up to 1 GB |
 | **From phone** | the scanner opens on the phone itself | scan the QR code, and photos and files go straight to the desk over your Wi-Fi, encrypted. Files can be sent back to the phone the same way |
-| **With a double click** | no | on a PDF in File Explorer, Finder or your file manager. In Windows, a right-click can also offer to edit, merge, split, compress, recognize or protect a file: turn this on in Settings |
+| **With a double click** | in Chrome and Edge if the site is installed as an app | on a PDF in File Explorer, Finder or your file manager. In Windows, a right-click can also offer to edit, merge, split, compress, recognize or protect a file: turn this on in Settings |
 | **From a folder** | in Chrome and Edge while the tab is open | a workflow watches the folder and handles new files by itself |
+
+## Save the result
+
+A finished file goes to downloads or straight to a folder. A stack of files can be saved as one archive.
+
+A document opened from the disk is saved over the original file with Ctrl+S. The app can do this, and so can the site in Chrome and Edge. A dot next to the name means that the file on the disk does not have the latest edits yet. If another program has changed the file in the meantime, Listo asks before writing over it.
+
+On a phone, “Share” sends the file to a chat, to email or to another app.
+
+## The site as an app
+
+The site can be installed: it gets its own icon and window and works offline. In Chrome and Edge there is an “Install” button in Settings. On an iPhone, use Share and “Add to Home Screen”. Settings show the steps for your browser.
+
+The desk, the library and the workflows are shared by all open tabs. While Listo works in the background, the tab title shows how much is done.
 
 ## Viewer
 
