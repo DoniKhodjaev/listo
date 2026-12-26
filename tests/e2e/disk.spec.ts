@@ -201,6 +201,25 @@ test('окно выбора файлов приносит и их место н�
   await expect(page.getByRole('button', { name: 'Сохранить', exact: true })).toBeVisible();
 });
 
+test('PDF из папки открывается в установленном сайте сразу, а место на диске остаётся при нём', { tag: '@chrome' }, async ({ page }) => {
+  // Так Chrome и Edge передают файлы сайту, который поставили как программу
+  await page.addInitScript(() => Object.defineProperty(window, 'launchQueue', { value: { setConsumer(give: unknown) { Object.assign(window, { give }); } } }));
+  const errors = await sit(page);
+  const give = (...names: string[]) => page.evaluate(async (names) => (window as unknown as { give(p: object): void }).give({ files: await Promise.all(names.map((n) => window.D.at(n))) }), names);
+  await page.evaluate(async () => { for (const [name, kind] of [['Договор.pdf', 'pdf'], ['Книга.pdf', 'book']]) await window.D.write(name, await window.D.sample(kind)); });
+  await give('Договор.pdf', 'Книга.pdf');
+  await expect(page.locator('.page canvas[data-ready]').first()).toBeVisible(within(10));
+  await expect(page.getByRole('tab')).toHaveText(['Договор.pdf', 'Книга.pdf']);
+  await expect(page).toHaveTitle('Договор.pdf — Listo');
+  await expect(page.getByRole('button', { name: 'Сохранить', exact: true })).toBeVisible();
+  // Тот же файл ещё раз: второй копии на столе не появляется
+  await give('Книга.pdf');
+  await page.getByRole('tab', { name: 'Книга.pdf' }).click();
+  await expect(page).toHaveTitle('Книга.pdf — Listo');
+  expect(await page.evaluate(() => window.D.names())).toEqual(['Договор.pdf', 'Книга.pdf']);
+  expect(errors).toEqual([]);
+});
+
 test('окно выбора понимает списки файлов всех инструментов', { tag: '@chrome' }, async ({ page }) => {
   await sit(page);
   const said = await page.evaluate(async () => {
