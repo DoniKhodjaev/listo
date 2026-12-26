@@ -69,11 +69,21 @@ test('зависший LibreOffice запускается заново, а от�
   expect(r.pages).toBeGreaterThan(0);
 });
 
+/** Так отвечал Safari на iOS 26.0–26.2: LibreOffice запускается, но падает на любом документе */
+const FALLS = "onmessage = ({ data: { type, id } }) => postMessage(type === 'init' ? { type: 'ready', id } : { type: 'error', id, error: 'call_indirect to a signature that does not match' });";
+
+test('LibreOffice упал четыре раза и ожил: документ всё равно готов', async ({ page }) => {
+  allow(60);
+  await page.goto('/app.html');
+  let times = 0;
+  await page.route('**/office-worker.js', (r) => (times++ < 4 ? r.fulfill(script(FALLS)) : r.continue()));
+  expect((await convert(page, 'table')).pages).toBeGreaterThan(0);
+  expect(times).toBe(5);
+});
+
 test('если с LibreOffice не справляется сам браузер, файл не обвиняют', async ({ page }) => {
   await page.goto('/app.html');
-  // Так отвечал Safari на iOS 26.2: LibreOffice запускается, но останавливается на любом документе
-  const broken = "onmessage = ({ data: { type, id } }) => postMessage(type === 'init' ? { type: 'ready', id } : { type: 'error', id, error: 'call_indirect to a signature that does not match' });";
-  await page.route('**/office-worker.js', (r) => r.fulfill(script(broken)));
+  await page.route('**/office-worker.js', (r) => r.fulfill(script(FALLS)));
   expect((await convert(page, 'table')).said).toContain('Эта версия браузера не справляется с LibreOffice');
 });
 

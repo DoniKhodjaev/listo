@@ -12,6 +12,11 @@ import type { Ctx } from './ocr';
  * Если он встал, сам уже не очнётся: тогда запускаем его заново.
  */
 const ATTEMPTS = 3;
+/**
+ * LibreOffice упал, а не отказался читать файл: так об этом говорят Safari, Chrome и Firefox.
+ * Safari на iOS 26.0–26.2 роняет его, пока не подготовит код как следует: первые попытки не удаются, потом всё работает.
+ */
+const FELL = /call_indirect|indirect call|unreachable|out of bounds|null function/i;
 const BASE = () => new URL('./vendor/libreoffice/', document.baseURI).href;
 
 interface Reply {
@@ -156,27 +161,26 @@ class Office {
     return new Uint8Array(res);
   }
 
-  /**
-   * Не прочитался файл или с LibreOffice не справился сам браузер? Отвечает заведомо целая таблица из одной клетки.
-   * Так было в Safari на iOS 26.2: он останавливал LibreOffice на любом документе, а человек искал ошибку в своём.
-   */
+  /** Не прочитался файл или с LibreOffice не справился сам браузер? Отвечает заведомо целая таблица из одной клетки */
   private async works(ctx: Ctx): Promise<boolean> {
-    if (this.proved) return true;
-    try {
-      await this.start(ctx, 1);
-      await this.toPdf({ inputData: writeXlsx([{ name: '1', rows: [['1']] }]), inputExt: 'xlsx' }, 20_000 * this.pace, ctx);
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') throw e;
-      this.stop();
+    for (let i = 0; i < ATTEMPTS && !this.proved; i++) {
+      try {
+        await this.start(ctx, 1);
+        await this.toPdf({ inputData: writeXlsx([{ name: '1', rows: [['1']] }]), inputExt: 'xlsx' }, 20_000 * this.pace, ctx);
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') throw e;
+        this.stop();
+        if (!FELL.test((e as Error).message)) break;
+      }
     }
     return this.proved;
   }
 
   async convert({ bytes, spare, warn: hurt }: OfficeFile, ext: string, filter: string | undefined, ctx: Ctx): Promise<Uint8Array> {
-    let last: Error | null = null;
+    let why = '';
     // Повреждённый файл остановит его и в третий раз, долго пробовать незачем
     const attempts = hurt ? 2 : ATTEMPTS;
-    for (let attempt = 0; attempt < attempts; attempt++) {
+    const read = async (attempt: number): Promise<Uint8Array | null> => {
       ctx.signal?.throwIfAborted();
       // Тяжёлому документу с каждым разом даём вдвое больше времени
       const patience = 2 ** attempt;
@@ -188,16 +192,27 @@ class Office {
         return await this.toPdf({ inputData: ((attempt && spare) || bytes).slice(), inputExt: ext, filterOptions: filter }, wait, ctx);
       } catch (e) {
         if (e instanceof UserError || (e as Error).name === 'AbortError') throw e;
-        last = e as Error;
+        why = (e as Error).message;
+        console.warn('LibreOffice:', why);
         this.stop();
-        // Если LibreOffice сам сказал, что файл не читается, одного повтора хватит
-        if (attempt && last.message !== 'timeout') break;
+        return null;
       }
+    };
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      const pdf = await read(attempt);
+      if (pdf) return pdf;
+      // Если LibreOffice сам сказал, что файл не читается, одного повтора хватит
+      if (attempt && why !== 'timeout' && !FELL.test(why)) break;
     }
-    console.warn('LibreOffice:', last?.message);
-    if (!/^(start|memory|timeout)$/.test(last?.message ?? '') && !(await this.works(ctx))) throw new UserError(WHY.engine);
-    if (hurt && !/^(start|memory)$/.test(last?.message ?? '')) throw new UserError(t('Файл повреждён, и LibreOffice не смог его прочитать. Откройте его в Word или Excel: они предложат восстановить содержимое. Потом сохраните копию и повторите.'));
-    throw new UserError(WHY[last?.message ?? ''] ?? t('LibreOffice не смог прочитать этот файл. Проверьте, что он открывается в Word или Excel без пароля, сохраните его заново и повторите.'));
+    if (!/^(start|memory|timeout)$/.test(why)) {
+      const cold = !this.proved;
+      if (!(await this.works(ctx))) throw new UserError(WHY.engine);
+      // На пробной таблице LibreOffice только что ожил, и теперь ему по силам и сам файл
+      const pdf = cold && (await read(0));
+      if (pdf) return pdf;
+    }
+    if (hurt && !/^(start|memory)$/.test(why)) throw new UserError(t('Файл повреждён, и LibreOffice не смог его прочитать. Откройте его в Word или Excel: они предложат восстановить содержимое. Потом сохраните копию и повторите.'));
+    throw new UserError(WHY[why] ?? t('LibreOffice не смог прочитать этот файл. Проверьте, что он открывается в Word или Excel без пароля, сохраните его заново и повторите.'));
   }
 }
 
