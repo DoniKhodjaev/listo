@@ -73,6 +73,18 @@ test('файл, положенный на сайте при первом зах�
   await site.stop();
 });
 
+test('работник без сети включился, пока программа ещё загружалась: общая память всё равно появляется', async ({ page }) => {
+  // sw.js встанет на место, когда app.html уже запрошен, но ещё не пришёл: такую страницу он сам не подхватит
+  const site = await host({ 'app.html': 1500 });
+  await page.addInitScript(() => { if (location.pathname.endsWith('app.html')) sessionStorage.first ??= navigator.serviceWorker.controller ? 'под ним' : 'без него'; });
+  await page.goto(site.url);
+  await page.waitForTimeout(700);
+  await page.goto(`${site.url}app.html`);
+  await isolated(page);
+  expect(await page.evaluate(() => sessionStorage.first)).toBe('без него');
+  await site.stop();
+});
+
 test('LibreOffice загружается один раз и дальше переводит Word без сервера', async ({ page }) => {
   await plainPicker(page);
   const site = await host();

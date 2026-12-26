@@ -16,11 +16,8 @@ export async function startOffline(desk: Promise<unknown>): Promise<void> {
   navigator.serviceWorker.addEventListener('message', (e: MessageEvent) => {
     if (e.data?.offline) useOffline.setState({ state: { done: e.data.done, total: e.data.total, office: e.data.office, busy: e.data.busy } });
   });
-  try {
-    await navigator.serviceWorker.register('./sw.js');
-  } catch {
-    return;
-  }
+  const worker = await navigator.serviceWorker.register('./sw.js').catch(() => null);
+  if (!worker) return;
   const ready = async () => {
     await desk.catch(() => {});
     // Общую память для LibreOffice браузер даёт только после перезагрузки. Делаем её сразу, пока человек ничего не начал, и только если всё со стола вернётся.
@@ -32,6 +29,8 @@ export async function startOffline(desk: Promise<unknown>): Promise<void> {
     const saver = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
     if (!saver) setTimeout(() => ask('main'), 2500);
   };
-  if (navigator.serviceWorker.controller) void ready();
-  else navigator.serviceWorker.addEventListener('controllerchange', () => void ready(), { once: true });
+  if (navigator.serviceWorker.controller) return void ready();
+  navigator.serviceWorker.addEventListener('controllerchange', () => void ready(), { once: true });
+  // Мог включиться, пока эта страница ещё ехала с сервера: такую он сам не заметит
+  worker.active?.postMessage({ claim: true });
 }

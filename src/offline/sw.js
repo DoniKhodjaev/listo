@@ -90,6 +90,7 @@ async function fill(office) {
 }
 
 self.addEventListener('message', (e) => {
+  if (e.data?.claim) return e.waitUntil(self.clients.claim());
   if (e.data?.fill === undefined) return;
   const wish = e.data.fill === 'office';
   filling = (filling ?? Promise.resolve()).then(() => fill(wish)).catch(() => {});
