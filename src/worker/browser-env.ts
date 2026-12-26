@@ -3,6 +3,7 @@ import { sniffImage } from '@/core/light';
 import { mendImage } from '@/core/picture';
 import { t } from '@/i18n';
 import mozjpegWasmUrl from '@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm?url';
+import webpWasmUrl from '@jsquash/webp/codec/enc/webp_enc_simd.wasm?url';
 import pdfiumWasmUrl from '@embedpdf/pdfium/pdfium.wasm?url';
 import qpdfWasmUrl from '@neslinesli93/qpdf-wasm/dist/qpdf.wasm?url';
 
@@ -16,6 +17,7 @@ export function browserEnv(base: string, ask: AskHost): Env {
     return r.arrayBuffer();
   };
   let jpeg: Promise<(r: Raster, quality: number) => Promise<ArrayBuffer>> | undefined;
+  let webp: Promise<(r: Raster, quality: number) => Uint8Array> | undefined;
   return {
     asset: async (path) => new Uint8Array(await get(new URL(path, base).href)),
     pdfiumWasm: () => get(pdfiumWasmUrl),
@@ -37,9 +39,23 @@ export function browserEnv(base: string, ask: AskHost): Env {
       return fromBitmap(bmp);
     },
     encodeImage: async (r, mime, quality) => {
-      const c = new OffscreenCanvas(r.width, r.height);
-      c.getContext('2d')!.putImageData(new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, r.width, r.height), 0, 0);
-      return new Uint8Array(await (await c.convertToBlob({ type: mime, quality })).arrayBuffer());
+      if (mime !== 'image/webp' || !webp) {
+        const c = new OffscreenCanvas(r.width, r.height);
+        c.getContext('2d')!.putImageData(new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, r.width, r.height), 0, 0);
+        const blob = await c.convertToBlob({ type: mime, quality });
+        if (blob.type === mime) return new Uint8Array(await blob.arrayBuffer());
+      }
+      // Safari писать WebP не умеет и молча отдаёт PNG: зовём свой кодировщик
+      webp ??= Promise.all([import('@jsquash/webp/codec/enc/webp_enc_simd'), import('@jsquash/webp/utils'), import('@jsquash/webp/meta'), get(webpWasmUrl).then((b) => WebAssembly.compile(b))]).then(async ([codec, { initEmscriptenModule }, { defaultOptions }, wasm]) => {
+        const m = await initEmscriptenModule(codec.default, wasm);
+        return (x, q) => {
+          // Качество 100% и в Chrome означает сжатие без потерь
+          const out = m.encode(x.data as BufferSource, x.width, x.height, { ...defaultOptions, ...(q >= 1 ? { lossless: 1 } : { quality: q * 100 }) });
+          if (!out) throw new Error('WebP');
+          return out.slice();
+        };
+      });
+      return (await webp)(r, quality ?? 0.8);
     },
     encodeJpeg: async (r, quality) => {
       jpeg ??= Promise.all([import('@jsquash/jpeg/encode'), get(mozjpegWasmUrl).then((b) => WebAssembly.compile(b))]).then(([m, wasm]) => {

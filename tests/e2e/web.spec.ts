@@ -219,3 +219,44 @@ test('шрифт с компьютера попадает в библиотек�
   await expect(page.locator('.toast')).toContainText('в библиотеке');
   await expect(page.locator('.lib-card .lib-font')).toHaveCount(1);
 });
+
+test('в слишком старом браузере вместо пустого окна сказано, что делать', async ({ browser }) => {
+  for (const [locale, title, link] of [['ru-RU', 'Для Listo нужен браузер поновее', /\/ru\/#download$/], ['en-US', 'Listo needs a newer browser', /5173\/#download$/]] as const) {
+    const context = await browser.newContext({ locale });
+    await context.addInitScript(() => { delete (window as { OffscreenCanvas?: unknown }).OffscreenCanvas; });
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto('/app.html');
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    await expect(page.locator('main, .top')).toHaveCount(0);
+    await page.locator('#old a').click();
+    await expect(page).toHaveURL(link);
+    expect(errors).toEqual([]);
+    await context.close();
+  }
+});
+
+test('WebP получается и в браузере, который писать его не умеет', async ({ page }) => {
+  await page.goto('/app.html');
+  const [first, second] = await page.evaluate(async () => {
+    const { browserEnv } = await import('/src/worker/browser-env.ts' as string) as typeof import('../../src/worker/browser-env');
+    // Так отвечает Safari: просили WebP, а пришёл PNG
+    const real = OffscreenCanvas.prototype.convertToBlob;
+    OffscreenCanvas.prototype.convertToBlob = function () { return real.call(this, { type: 'image/png' }); };
+    const env = browserEnv(location.href, () => Promise.reject(new Error('не нужно')));
+    const data = new Uint8ClampedArray(40 * 20 * 4);
+    for (let i = 0; i < data.length; i += 4) data.set((i / 4) % 40 < 20 ? [200, 30, 40, 255] : [0, 0, 0, 0], i);
+    const look = async (quality?: number) => {
+      const bytes = await env.encodeImage({ width: 40, height: 20, data }, 'image/webp', quality);
+      const r = await env.decodeImage(bytes, 'image/webp');
+      const at = (x: number) => [...r.data.slice((10 * 40 + x) * 4, (10 * 40 + x) * 4 + 4)];
+      return { head: String.fromCharCode(...bytes.slice(0, 4), ...bytes.slice(8, 12)), size: [r.width, r.height], left: at(8), right: at(32) };
+    };
+    return [await look(1), await look(0.8)];
+  });
+  expect(first).toEqual({ head: 'RIFFWEBP', size: [40, 20], left: [200, 30, 40, 255], right: [0, 0, 0, 0] });
+  expect(second).toMatchObject({ head: 'RIFFWEBP', size: [40, 20] });
+  second.left.forEach((v, i) => expect(Math.abs(v - [200, 30, 40, 255][i])).toBeLessThan(12));
+  expect(second.right[3]).toBe(0);
+});

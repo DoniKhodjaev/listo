@@ -99,7 +99,7 @@ export default defineConfig({
     exclude: ['@embedpdf/pdfium'],
     // Библиотеки из воркеров Vite сам заранее не видит: найдя такую на ходу, он перезагружает страницу посреди работы
     include: [
-      '@anylang/bergamot-wasm', '@cantoo/fontkit', '@cantoo/pdf-lib', '@cantoo/pdf-lib/standard-fonts', '@cantoo/pdf-lib/upng', '@jsquash/jpeg/encode', '@neslinesli93/qpdf-wasm', 'asn1js', 'bwip-js/generic', 'diff', 'docx', 'dompurify', 'fflate', 'heic-to/csp',
+      '@anylang/bergamot-wasm', '@cantoo/fontkit', '@cantoo/pdf-lib', '@cantoo/pdf-lib/standard-fonts', '@cantoo/pdf-lib/upng', '@jsquash/jpeg/encode', '@jsquash/webp/codec/enc/webp_enc_simd', '@jsquash/webp/meta', '@jsquash/webp/utils', '@neslinesli93/qpdf-wasm', 'asn1js', 'bwip-js/generic', 'diff', 'docx', 'dompurify', 'fflate', 'heic-to/csp',
       'marked', 'node-forge', 'perfect-freehand', 'pkijs', 'postal-mime', 'pptxgenjs', 'tesseract.js', 'utif2',
     ],
   },

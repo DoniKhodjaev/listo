@@ -29,6 +29,8 @@ const packages = Object.entries(lock)
 const inside = [
   { name: 'PDFium', license: 'BSD-3-Clause, Apache-2.0', repo: 'https://pdfium.googlesource.com/pdfium/', where: 'inside @embedpdf/pdfium' },
   { name: 'qpdf', license: 'Apache-2.0', repo: 'https://github.com/qpdf/qpdf', where: 'inside @neslinesli93/qpdf-wasm' },
+  { name: 'MozJPEG', license: 'IJG, BSD-3-Clause, Zlib', repo: 'https://github.com/mozilla/mozjpeg', where: 'inside @jsquash/jpeg' },
+  { name: 'libwebp', license: 'BSD-3-Clause', repo: 'https://chromium.googlesource.com/webm/libwebp', where: 'inside @jsquash/webp' },
   { name: 'Tesseract OCR and its language data', license: 'Apache-2.0', repo: 'https://github.com/tesseract-ocr/tesseract', where: 'inside tesseract.js-core and @tesseract.js-data' },
   { name: 'Bergamot', license: 'MPL-2.0', repo: 'https://github.com/browsermt/bergamot-translator', where: 'inside @anylang/bergamot-wasm, as a separate file' },
   { name: 'Firefox translation models', license: 'MPL-2.0', repo: 'https://github.com/mozilla/translations', where: 'not included, downloaded by the user from @langle/mt-*' },

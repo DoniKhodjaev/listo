@@ -8,6 +8,8 @@
 | --- | --- | --- |
 | [PDFium](https://pdfium.googlesource.com/pdfium/) | BSD-3-Clause, Apache-2.0 | inside @embedpdf/pdfium |
 | [qpdf](https://github.com/qpdf/qpdf) | Apache-2.0 | inside @neslinesli93/qpdf-wasm |
+| [MozJPEG](https://github.com/mozilla/mozjpeg) | IJG, BSD-3-Clause, Zlib | inside @jsquash/jpeg |
+| [libwebp](https://chromium.googlesource.com/webm/libwebp) | BSD-3-Clause | inside @jsquash/webp |
 | [Tesseract OCR and its language data](https://github.com/tesseract-ocr/tesseract) | Apache-2.0 | inside tesseract.js-core and @tesseract.js-data |
 | [Bergamot](https://github.com/browsermt/bergamot-translator) | MPL-2.0 | inside @anylang/bergamot-wasm, as a separate file |
 | [Firefox translation models](https://github.com/mozilla/translations) | MPL-2.0 | not included, downloaded by the user from @langle/mt-* |
@@ -32,6 +34,7 @@ LibreOffice, Bergamot (MPL 2.0) and libheif (LGPL 3.0) are used unchanged as sep
 | [@cantoo/pdf-lib](https://github.com/cantoo-scribe/pdf-lib) | 2.11.1 | MIT |
 | [@embedpdf/pdfium](https://github.com/embedpdf/embed-pdf-viewer) | 2.15.1 | MIT |
 | [@jsquash/jpeg](https://github.com/jamsinclair/jSquash) | 1.6.0 | Apache-2.0 |
+| [@jsquash/webp](https://github.com/jamsinclair/jSquash) | 1.5.0 | Apache-2.0 |
 | [@neslinesli93/qpdf-wasm](https://github.com/neslinesli93/qpdf-wasm) | 0.3.1 | ISC |
 | [@noble/ciphers](https://github.com/paulmillr/noble-ciphers) | 2.5.0 | MIT |
 | [@noble/hashes](https://github.com/paulmillr/noble-hashes) | 2.5.1 | MIT |
