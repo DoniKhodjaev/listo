@@ -30,7 +30,8 @@ async function before(page: Page, settings: object) {
   }, [pdf, settings] as const);
 }
 
-test('файлы, библиотека, сценарии и настройки прежнего имени остаются на месте', async ({ page }) => {
+test('файлы, библиотека, сценарии и настройки прежнего имени остаются на месте', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'В проверках WebKit забывает скачанное, как только страницу обновили');
   await before(page, { theme: 'dark', lang: 'ru', author: 'Анна' });
   await page.goto('/app.html');
   await expect(page.locator('.fsheet')).toContainText('Старый договор.pdf');

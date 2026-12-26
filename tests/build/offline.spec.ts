@@ -31,14 +31,15 @@ test('программа открывается, работает и распо�
   expect(errors).toEqual([]);
 });
 
-test('с сайта программа открывается сразу с общей памятью, а присланный файл попадает на стол', async ({ page }) => {
+test('с сайта программа открывается сразу с общей памятью, а присланный файл попадает на стол', async ({ page, browserName }) => {
   const site = await host();
   await page.goto(site.url);
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   await page.getByRole('link', { name: 'Открыть Listo' }).first().click();
   await expect(page).toHaveURL(/app\.html/);
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
-  // Так телефон передаёт файл через «Поделиться»
+  // Дальше то, чего Safari сайтам не даёт: файлы из «Поделиться» других программ
+  if (browserName === 'webkit') return site.stop();
   await page.evaluate(() => {
     const form = document.createElement('form');
     form.method = 'POST';

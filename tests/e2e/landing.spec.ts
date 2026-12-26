@@ -215,8 +215,8 @@ test('на английской странице нет русских слов,
   const words = await page.evaluate(() => {
     // Буква «Я» в значке перевода не слово
     const icons = [...document.querySelectorAll('svg text')].map((e) => e.textContent);
-    const text = document.body.innerText.split('\n').filter((l) => !icons.includes(l.trim())).join(' ') + [...document.querySelectorAll('[aria-label],[placeholder],[alt]')].map((e) => ['aria-label', 'placeholder', 'alt'].map((a) => e.getAttribute(a) ?? '').join(' ')).join(' ');
-    return [...new Set(text.match(/[а-яё]+/gi) ?? [])];
+    const text = document.body.innerText + [...document.querySelectorAll('[aria-label],[placeholder],[alt]')].map((e) => ['aria-label', 'placeholder', 'alt'].map((a) => e.getAttribute(a) ?? '').join(' ')).join(' ');
+    return [...new Set(text.match(/[а-яё]+/gi) ?? [])].filter((w) => !icons.includes(w));
   });
   expect(words).toEqual(['Русский']);
   await expect(page.locator('#scan-count')).toHaveText('Found in 3 places');

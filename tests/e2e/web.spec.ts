@@ -117,7 +117,10 @@ test('две вкладки показывают один и тот же сто�
   await page.getByLabel('Ваше имя').fill('Анна');
   await expect(second.getByLabel('Ваше имя')).toHaveValue('Анна');
   await page.getByRole('button', { name: 'Стереть всё' }).click();
+  await second.evaluate(() => { (window as { before?: boolean }).before = true; });
   await page.getByRole('dialog').getByRole('button', { name: 'Стереть всё' }).click();
+  // Вторая вкладка перезагружается сама
+  await second.waitForFunction(() => !(window as { before?: boolean }).before && document.querySelector('main'));
   await second.goto('/app.html');
   await expect(second.getByText('Перетащите файлы сюда')).toBeVisible();
 });

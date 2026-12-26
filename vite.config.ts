@@ -15,6 +15,17 @@ const isolation = {
   'Cross-Origin-Resource-Policy': 'same-origin',
 };
 
+/** Ответу «файл не менялся» (304) Vite эти заголовки не даёт, а Safari без них второй раз воркер не запускает */
+const isolated: Plugin = {
+  name: 'isolated',
+  configureServer(server) {
+    server.middlewares.use((_req, res, next) => {
+      for (const [name, value] of Object.entries(isolation)) res.setHeader(name, value);
+      next();
+    });
+  },
+};
+
 /** .gz отдаём как обычные файлы: распаковываем их сами, браузер трогать не должен. */
 const rawGzip: Plugin = {
   name: 'raw-gzip',
@@ -90,7 +101,7 @@ const offline: Plugin = {
 export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(version), __SITE_URL__: JSON.stringify(site(process.env).url ?? '') },
-  plugins: [react(), rawGzip, landing, shots, offline],
+  plugins: [react(), isolated, rawGzip, landing, shots, offline],
   resolve: { alias },
   server: { headers: isolation, port: 5173 },
   preview: { headers: isolation, port: 4173 },

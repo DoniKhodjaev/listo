@@ -134,8 +134,9 @@ for (const locale of ['ru-RU', 'en-US']) {
           const inRow = (list: DOMRect[]) => Math.min(...list.slice(1).map((r, i) => r.left - list[i].right));
           return { row: inRow(row), nav: inRow(of('.nav a')), end: innerWidth - row.at(-1)!.right };
         });
-        expect.soft(Math.min(gaps.row, gaps.nav), `${width}, кнопки окна ${own}`).toBeGreaterThanOrEqual(0);
-        expect.soft(gaps.end, `${width}, кнопки окна ${own}`).toBeGreaterThanOrEqual(own);
+        // Доли пикселя браузеры округляют по-своему
+        expect.soft(Math.min(gaps.row, gaps.nav), `${width}, кнопки окна ${own}`).toBeGreaterThan(-0.1);
+        expect.soft(gaps.end, `${width}, кнопки окна ${own}`).toBeGreaterThan(own - 0.1);
       }
     }
     await page.close();

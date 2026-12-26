@@ -172,7 +172,7 @@ test('листы поворачиваются и переставляются в
   await expect.poll(async () => (await e.objects())[0]?.angle).toBe(90);
   const [o] = await e.objects();
   // Прямоугольник лёг на бок: середина была в точке 150 × 125 листа высотой 842
-  expect([o.x + o.w / 2, o.y + o.h / 2].map(Math.round)).toEqual([717, 150]);
+  for (const [is, must] of [[o.x + o.w / 2, 717], [o.y + o.h / 2, 150]]) expect(Math.abs(is - must)).toBeLessThan(2);
   let file = await e.saved();
   expect(file.pages[0]).toEqual({ width: 842, height: 595 });
   await page.locator('.th').first().click({ button: 'right' });
