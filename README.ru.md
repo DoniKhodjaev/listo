@@ -211,6 +211,7 @@ npm run desktop:build
 - [Как устроен Listo](docs/ARCHITECTURE.ru.md) — путь файла, движки и как добавить инструмент
 - [Как выложить свой сайт](docs/HOSTING.ru.md) — GitHub Pages, Vercel, Netlify или свой сервер
 - [Как участвовать](docs/CONTRIBUTING.ru.md) — команды, проверки и выпуск новой версии
+- [План версий](docs/ROADMAP.ru.md) — что войдёт в следующие версии
 - [Проекты внутри](THIRD_PARTY_NOTICES.md) — полный список с версиями и лицензиями
 
 ## Участие в проекте

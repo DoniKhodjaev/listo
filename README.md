@@ -211,6 +211,7 @@ Files between a phone and the Windows app travel over your Wi-Fi, encrypted and 
 - [How Listo works](docs/ARCHITECTURE.md) — the path of a file, the engines, and how to add a tool
 - [Host your own copy](docs/HOSTING.md) — GitHub Pages, Vercel, Netlify or a server of your own
 - [Contributing](docs/CONTRIBUTING.md) — commands, checks and how a new version is released
+- [Roadmap](docs/ROADMAP.md) — what is planned for the next versions
 - [Third-party notices](THIRD_PARTY_NOTICES.md) — every project inside, with its version and license
 
 ## Contributing
