@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
-import { allow, within } from './bench';
+import { allow, plainPicker, within } from './bench';
 
 const H = '/tests/e2e/harness.ts';
 const open = async (page: Page) => {
+  await plainPicker(page);
   await page.goto('/app.html');
   await expect(page.getByRole('button', { name: 'Выбрать файлы' }).first()).toBeVisible();
 };

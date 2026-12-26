@@ -10,6 +10,8 @@ import { View, type Haste } from '@/worker/views';
 import { call, rasterizeSvg } from '@/worker/client';
 import { quietly, uid } from './db';
 import { desktop, type DiskFile } from './desktop';
+import { hasPlace, markOf, pickFiles, type Spot } from './disk';
+import { brought, type Brought } from './drop';
 import { go } from './router';
 import { useSettings } from './settings';
 import { explain, toast, toastError } from './toast';
@@ -21,7 +23,7 @@ export { extOf, kindOf, type FileKind };
  * редактор и сборка страниц, поэтому файл не приходится открывать дважды.
  */
 
-export interface DeskFile {
+export interface DeskFile extends Spot {
   id: string;
   name: string;
   bytes: Uint8Array;
@@ -36,9 +38,10 @@ export interface DeskFile {
   password?: string;
   locked?: boolean;
   broken?: string;
-  /** Файл был повреждён, и на столе лежит починенная копия */
-  healed?: boolean;
-  path?: string;
+  /** Файл был повреждён, и на столе лежит починенная копия: её отпечаток */
+  healed?: string;
+  /** Отпечаток того, что лежит на диске. Не совпал с содержимым — правки туда ещё не записаны. */
+  disk?: string;
 }
 
 interface Desk {
@@ -123,11 +126,11 @@ async function examine(f: DeskFile, place = 0): Promise<void> {
 
 /** Повреждённый файл чиним сразу: дальше всё работает с исправной копией, а на диске ничего не меняется */
 async function heal(f: DeskFile, e: Error & { code?: string }): Promise<null> {
-  if (e.code !== 'broken' || f.healed) throw e;
+  if (e.code !== 'broken' || f.healed === markOf(f.bytes)) throw e;
   const [out] = await call('repair', [toPdfFile(f)]).catch(() => { throw e; });
   // Пока чинили, файл могли убрать или заменить
   if (fileById(f.id)?.bytes !== f.bytes) return null;
-  patch(f.id, { healed: true });
+  patch(f.id, { healed: markOf(out.bytes) });
   updateFile(f.id, { bytes: out.bytes, password: undefined });
   const now = out.note === t('повреждений нет, файл переписан начисто') ? t('починен') : out.note;
   toast(t`«${f.name}» был повреждён, теперь ${now}.${out.warn ? ` ${out.warn[0].toUpperCase()}${out.warn.slice(1)}.` : ''} Файл на диске не изменился.`, { ms: 15_000 });
@@ -186,11 +189,20 @@ let pending: Promise<unknown> = Promise.resolve();
 export const settling = (work: Promise<unknown>) => void (pending = work.catch(() => {}));
 /** Дождаться, пока правки из редактора окажутся в файлах на столе */
 export const whenSettled = () => pending;
+let settleAll: () => Promise<unknown> = whenSettled;
+/** Редактор рассказывает, как дописать то, что в нём ещё не дописано */
+export const onSettle = (fn: () => Promise<unknown>) => void (settleAll = fn);
 
 /* ---------- Изменение набора ---------- */
 
 const lasts = (f: DeskFile) => useSettings.getState().remember && f.bytes.length < 150e6;
-const store = (f: DeskFile) => (lasts(f) ? quietly((d) => d.put('files', { id: f.id, name: f.name, bytes: f.bytes, added: f.added, path: f.path })) : undefined);
+async function store(f: DeskFile): Promise<void> {
+  if (!lasts(f)) return;
+  const { id, name, bytes, added, path, handle, disk, healed } = f;
+  const put = (place?: FileSystemFileHandle) => quietly((d) => d.put('files', { id, name, bytes, added, path, handle: place, disk, healed }));
+  // Не всякий браузер согласен хранить место на диске. Сам файл сохранится и без него.
+  if (!(await put(handle)) && handle) await put();
+}
 /** Вернётся ли всё на стол, если страницу перезагрузить */
 export const deskLasts = () => useDesk.getState().files.every(lasts);
 
@@ -198,10 +210,12 @@ let storing: Promise<void> = Promise.resolve();
 /** Дождаться, пока новые файлы сохранятся */
 export const whenStored = () => storing;
 
+type Given = Spot & { id?: string; name: string; bytes: Uint8Array; password?: string };
+
 /** Положить на стол. Возвращает новые файлы в том же порядке. */
-export function addBytes(list: { id?: string; name: string; bytes: Uint8Array; path?: string; password?: string }[], pick = true): DeskFile[] {
+export function addBytes(list: Given[], pick = true): DeskFile[] {
   const now = Date.now();
-  const added = list.map((x, i): DeskFile => ({ id: x.id ?? uid(), name: x.name, bytes: x.bytes, kind: kindOf(x.name, x.bytes), added: now + i, path: x.path, password: x.password }));
+  const added = list.map((x, i): DeskFile => ({ id: x.id ?? uid(), name: x.name, bytes: x.bytes, kind: kindOf(x.name, x.bytes), added: now + i, path: x.path, handle: x.handle, password: x.password, disk: hasPlace(x) ? markOf(x.bytes) : undefined }));
   useDesk.setState((s) => ({ files: [...s.files, ...added], picked: pick && s.picked.length ? [...s.picked, ...added.map((f) => f.id)] : s.picked }));
   added.forEach((f, i) => void examine(f, i));
   storing = Promise.all([storing, ...added.map(store)]).then(() => {});
@@ -244,15 +258,37 @@ export async function unpack(id: string): Promise<void> {
   }
 }
 
-export async function addFiles(files: Iterable<File>, pick = true): Promise<DeskFile[]> {
-  const list = [...files].filter((f) => f.size > 0);
+/** Тот же файл с диска, который уже лежит на столе */
+async function twin(x: Given): Promise<DeskFile | undefined> {
+  for (const f of useDesk.getState().files) if (x.path ? f.path === x.path : x.handle && (await f.handle?.isSameEntry(x.handle).catch(() => false))) return f;
+}
+
+/**
+ * Документ открывают, чтобы смотреть. Если он уже на столе, вторая копия ни к чему: показываем ту, что есть, вместе с правками.
+ * Файл с тех пор поменяли в другой программе — берём новое содержимое, а если правки есть и здесь, кладём рядом.
+ */
+export async function openOnce(list: Given[]): Promise<DeskFile[]> {
+  await settleAll();
+  const out: string[] = [];
+  for (const x of list) {
+    const old = await twin(x);
+    const mark = markOf(x.bytes);
+    if (old && old.disk !== mark && markOf(old.bytes) === old.disk) updateFile(old.id, { bytes: x.bytes, password: x.password ?? '', disk: mark });
+    out.push(old && fileById(old.id)?.disk === mark ? old.id : addBytes([x])[0].id);
+  }
+  return out.map(fileById).filter((f) => !!f);
+}
+
+/** Прочитать и положить на стол. once — открыть для просмотра: см. openOnce */
+export async function addFiles(files: Iterable<File | Brought>, { pick = true, once = false } = {}): Promise<DeskFile[]> {
+  const list = [...files].map((f) => (f instanceof File ? { file: f, handle: undefined } : f)).filter((f) => f.file.size > 0);
   if (!list.length) return [];
   useDesk.setState((s) => ({ loading: s.loading + list.length }));
   try {
     const read = await Promise.all(
-      list.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()), path: desktop?.pathOf(f) || undefined })),
+      list.map(async ({ file, handle }) => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), path: desktop?.pathOf(file) || undefined, handle })),
     );
-    return addBytes(read, pick);
+    return once ? await openOnce(read) : addBytes(read, pick);
   } catch (e) {
     toast(t`Не удалось прочитать файл. ${(e as Error).message}`, { kind: 'bad' });
     return [];
@@ -261,7 +297,26 @@ export async function addFiles(files: Iterable<File>, pick = true): Promise<Desk
   }
 }
 
-export const addDisk = (list: DiskFile[]) => addBytes(list.map((f) => ({ name: f.name, bytes: new Uint8Array(f.bytes), path: f.path })));
+/** Принять то, что бросили в окно или вставили из буфера: файлы и целые папки. Вызывать прямо из события. */
+export async function addDropped(data: DataTransfer, once = false): Promise<DeskFile[]> {
+  const drop = brought(data);
+  useDesk.setState((s) => ({ loading: s.loading + 1 }));
+  try {
+    const { list, folders, cut } = await drop;
+    if (cut) toast(t`Файлов слишком много. Взяты первые ${list.length}, остальные положите отдельно.`, { ms: 12_000 });
+    else if (folders && !list.length) toast(t('В папке нет файлов, которые открывает Listo.'));
+    return await addFiles(list, { once });
+  } catch (e) {
+    toast(t`Не удалось прочитать папку. ${(e as Error).message}`, { kind: 'bad' });
+    return [];
+  } finally {
+    useDesk.setState((s) => ({ loading: s.loading - 1 }));
+  }
+}
+
+const fromDisk = (f: DiskFile): Given => ({ name: f.name, bytes: new Uint8Array(f.bytes), path: f.path });
+export const addDisk = (list: DiskFile[]) => addBytes(list.map(fromDisk));
+export const openDisk = (list: DiskFile[]) => openOnce(list.map(fromDisk));
 /** Готовое кладём рядом с исходным: если имя занято, новый файл получает номер */
 export const addOutputs = (list: OutFile[]) => addBytes(uniqueNames(list.map((f) => ({ name: f.name, bytes: f.bytes })), useDesk.getState().files.map((f) => f.name)));
 
@@ -284,12 +339,14 @@ export function removeFiles(ids: string[]): void {
   });
 }
 
-export function updateFile(id: string, p: { bytes?: Uint8Array; name?: string; password?: string; path?: string }): void {
-  patch(id, p);
+export function updateFile(id: string, p: Spot & { bytes?: Uint8Array; name?: string; password?: string; disk?: string }): void {
+  // Снимок из HEIC стал JPG: писать его поверх прежнего файла уже нельзя
+  const other = p.name && !hasPlace(p) && extOf(p.name) !== extOf(fileById(id)?.name ?? '');
+  patch(id, other ? { ...p, path: undefined, handle: undefined, disk: undefined } : p);
   const f = fileById(id);
   if (!f) return;
   if (p.bytes || p.password !== undefined) void examine(f);
-  if (p.bytes || p.name) void store(f);
+  if (p.bytes || p.name || p.disk) void store(f);
 }
 
 /** Порядок листов на столе. В нём же файлы склеиваются, поэтому «Скан 2» идёт раньше, чем «Скан 10». */
@@ -351,7 +408,8 @@ export function chooseFiles(accept = '', multiple = true): Promise<File[]> {
   });
 }
 
-export async function openDialog(accept?: string): Promise<DeskFile[]> {
-  if (desktop && !accept) return addDisk(await desktop.openFiles());
-  return addFiles(await chooseFiles(accept));
+/** Выбрать файлы на диске. once — чтобы открыть, а не чтобы добавить на стол: см. openOnce */
+export async function openDialog(accept?: string, once = false): Promise<DeskFile[]> {
+  if (desktop && !accept) return (once ? openDisk : addDisk)(await desktop.openFiles());
+  return addFiles((await pickFiles(accept)) ?? (await chooseFiles(accept)), { once });
 }

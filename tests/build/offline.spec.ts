@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { plainPicker } from '../e2e/bench';
 import { host } from './static';
 
 const isolated = (page: Page) => expect.poll(() => page.evaluate(() => crossOriginIsolated).catch(() => false), { timeout: 15_000 }).toBe(true);
@@ -72,6 +73,7 @@ test('файл, положенный на сайте при первом зах�
 });
 
 test('LibreOffice загружается один раз и дальше переводит Word без сервера', async ({ page }) => {
+  await plainPicker(page);
   const site = await host();
   await page.goto(`${site.url}app.html`);
   await isolated(page);

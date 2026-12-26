@@ -196,7 +196,7 @@ export default function Viewer({ fileId, page }: { fileId?: string; page?: strin
           {id ? <Opened key={id} id={id}>{(v, source) => <Reading id={id} view={v} source={source} marks={marks} links={extras.links} />}</Opened> : (
             <div className="pane-pick mat">
               <h2>{t('Какой документ открыть?')}</h2>
-              <Button main icon="folder" onClick={() => void openDialog('.pdf').then((f) => open(f), toastError)}>{t('Выбрать файлы')}</Button>
+              <Button main icon="folder" onClick={() => void openDialog('.pdf', true).then((f) => open(f), toastError)}>{t('Выбрать файлы')}</Button>
             </div>
           )}
         </section>

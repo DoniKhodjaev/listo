@@ -1,4 +1,5 @@
 import { quietly } from '@/app/db';
+import { markOf } from '@/app/disk';
 import { useSettings } from '@/app/settings';
 import { places, type Place } from './Stage';
 import { docOf, useEditor } from './state';
@@ -12,14 +13,6 @@ interface Stop extends Place { when: number }
 
 const KEY = 'places';
 const MANY = 300;
-
-/** Отпечаток файла: длина и сумма по выборке байтов. Хватает, чтобы не перепутать версии. */
-export function markOf(b: Uint8Array): string {
-  let h = 2166136261;
-  const step = Math.max(1, Math.floor(b.length / 8192));
-  for (let i = 0; i < b.length; i += step) h = Math.imul(h ^ b[i], 16777619);
-  return `${b.length}.${h >>> 0}`;
-}
 
 let known: Promise<Record<string, Stop>> | null = null;
 const stops = () => (known ??= quietly((d) => d.get('kv', KEY)).then((x) => (x ?? {}) as Record<string, Stop>));

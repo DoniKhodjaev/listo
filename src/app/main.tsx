@@ -31,7 +31,7 @@ startNews();
 // Файл, открытый «с помощью» установленного веб-приложения
 type Launch = { files: FileSystemFileHandle[] };
 (window as unknown as { launchQueue?: { setConsumer(cb: (p: Launch) => void): void } }).launchQueue?.setConsumer((p) => {
-  void onDesk.then(async () => look(await addFiles(await Promise.all(p.files.map((h) => h.getFile())))));
+  void onDesk.then(async () => look(await addFiles(await Promise.all(p.files.map(async (handle) => ({ file: await handle.getFile(), handle }))), { once: true })));
 });
 
 void startOffline(onDesk);

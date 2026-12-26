@@ -1,3 +1,4 @@
+import { brought, type Brought } from '@/app/drop';
 import { rank } from '@/app/find';
 import { system } from '@/ui/system';
 
@@ -377,9 +378,9 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.service
 
 {
   const state = $('drop-state');
-  const open = async (files: File[]) => {
+  const open = async (files: Brought[]) => {
     if (!files.length) return;
-    state.textContent = files.length === 1 ? say(`Opening “${files[0].name}”`, `Открываю «${files[0].name}»`) : say(`Opening ${files.length} files`, `Открываю файлов: ${files.length}`);
+    state.textContent = files.length === 1 ? say(`Opening “${files[0].file.name}”`, `Открываю «${files[0].file.name}»`) : say(`Opening ${files.length} files`, `Открываю файлов: ${files.length}`);
     const { leave } = await import('@/app/incoming');
     if (await leave(files)) location.href = `${root}app.html`;
     else state.textContent = say('The browser does not allow storing files, most likely because this is a private window. Open Listo and drop the file there.', 'Браузер запретил хранить файлы, скорее всего это личный режим. Откройте Listo и положите файл там.');
@@ -388,7 +389,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.service
     const i = document.createElement('input');
     i.type = 'file';
     i.multiple = true;
-    i.addEventListener('change', () => void open([...(i.files ?? [])]));
+    i.addEventListener('change', () => void open([...(i.files ?? [])].map((file) => ({ file }))));
     i.click();
   });
   let depth = 0;
@@ -402,6 +403,10 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.service
     e.preventDefault();
     depth = 0;
     show(false);
-    void open([...(e.dataTransfer?.files ?? [])]);
+    // Папки раскрываем так же, как на столе
+    void brought(e.dataTransfer!).then(({ list, folders }) => {
+      if (folders && !list.length) state.textContent = say('There are no files in this folder that Listo can open.', 'В папке нет файлов, которые открывает Listo.');
+      return open(list);
+    });
   });
 }

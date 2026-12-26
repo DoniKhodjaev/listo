@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { allow, within } from './bench';
+import { allow, plainPicker, within } from './bench';
 
 const HARNESS = '/tests/e2e/harness.ts';
 const script = (body: string) => ({ contentType: 'text/javascript', headers: { 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'same-origin' }, body });
@@ -71,6 +71,7 @@ test('зависший LibreOffice запускается заново, а от�
 
 test('документ Word под паролем ждёт пароля на столе и потом переводится', async ({ page }) => {
   allow(45);
+  await plainPicker(page);
   await page.goto('/app.html');
   const [box] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Выбрать файлы' }).click()]);
   await box.setFiles({ name: 'Приказ.docx', mimeType: 'application/octet-stream', buffer: readFileSync(new URL('../fixtures/locked-2010.docx', import.meta.url)) });

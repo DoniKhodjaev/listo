@@ -8,11 +8,11 @@ export interface Entry {
   time: number;
 }
 
-type Handle = FileSystemDirectoryHandle & {
+type Asks = {
   queryPermission(o: { mode: 'read' | 'readwrite' }): Promise<PermissionState>;
   requestPermission(o: { mode: 'read' | 'readwrite' }): Promise<PermissionState>;
-  values(): AsyncIterable<FileSystemHandle>;
 };
+type Handle = FileSystemDirectoryHandle & { values(): AsyncIterable<FileSystemHandle> };
 
 export const canPickFolder = () => !!desktop || 'showDirectoryPicker' in window;
 export const placeName = (p: Place) => (typeof p === 'string' ? p.split(/[\\/]/).filter(Boolean).pop() ?? p : p.name);
@@ -29,10 +29,11 @@ export async function choosePlace(write: boolean): Promise<Place | null> {
 }
 
 /** После перезагрузки страницы браузер просит подтвердить доступ ещё раз */
-export async function allowed(p: Place, write: boolean): Promise<boolean> {
+export async function allowed(p: Place | FileSystemFileHandle, write: boolean): Promise<boolean> {
   if (typeof p === 'string') return true;
   const mode = { mode: write ? 'readwrite' : 'read' } as const;
-  return (await (p as Handle).queryPermission(mode)) === 'granted' || (await (p as Handle).requestPermission(mode)) === 'granted';
+  const ask = p as unknown as Asks;
+  return (await ask.queryPermission(mode)) === 'granted' || (await ask.requestPermission(mode)) === 'granted';
 }
 
 export async function listPlace(p: Place): Promise<Entry[]> {

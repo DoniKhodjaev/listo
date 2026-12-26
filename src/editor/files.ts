@@ -4,17 +4,18 @@ import type { Erase } from '@/core/pdfium';
 import { baseName } from '@/core/pages';
 import type { OutFile } from '@/core/env';
 import { quietly, uid } from '@/app/db';
-import { addBytes, addOutputs, dropView, fileById, settling, toPdfFile, updateFile, useDesk, viewOf, whenSettled, type DeskFile } from '@/app/desk';
+import { addBytes, addOutputs, dropView, fileById, onSettle, settling, toPdfFile, updateFile, useDesk, viewOf, whenSettled, type DeskFile } from '@/app/desk';
 import { desktop } from '@/app/desktop';
+import { askPlace, canSaveAs, isUnsaved, markOf, writePlace, type Spot } from '@/app/disk';
 import { runJob } from '@/app/jobs';
-import { saveFile } from '@/app/save';
+import { saveFile, saveOver } from '@/app/save';
 import { useSettings } from '@/app/settings';
 import { toast, toastError } from '@/app/toast';
 import { quoted, t } from '@/i18n';
 import { call } from '@/worker/client';
 import type { View } from '@/worker/views';
 import { keep, pictureOf, type Picture } from './pictures';
-import { markOf, resume } from './reading';
+import { resume } from './reading';
 import { docOf, isDirty, isEdited, patch, snapOf, useEditor, type Doc, type Snap } from './state';
 
 /** Исходник живёт под своим номером: просмотрщик держит его, даже когда на столе уже новая версия */
@@ -115,6 +116,9 @@ export async function closeTab(id: string): Promise<void> {
   await settle([id]);
   const d = docOf(id);
   if (d) forget(d);
+  const f = fileById(id);
+  // Правки не пропали, но в файл на диске сами не попадут
+  if (f && isUnsaved(f)) toast(t`Правки в «${f.name}» остались на столе. В файл на диске они ещё не записаны.`, { ms: 12_000, action: { label: t('Сохранить'), run: () => void saveOver(id).catch(toastError) } });
   useEditor.setState((s) => {
     const tabs = s.tabs.filter((x) => x !== id);
     const { [id]: _, ...docs } = s.docs;
@@ -133,6 +137,12 @@ export async function build(s: Snap & { id?: string }, flatten = false, signal?:
   return call('bake', [file, { objects: s.objects, erase: s.erase, assets, flatten, author: useSettings.getState().author || undefined }], { signal });
 }
 
+/** Собранный документ ложится на стол. disk — его же записали и на диск */
+function put(id: string, snap: Snap, bytes: Uint8Array, disk = false): void {
+  patch(id, { shown: bytes, baked: snap });
+  updateFile(id, { bytes, ...(fileById(id)?.password ? { password: '' } : {}), ...(disk ? { disk: markOf(bytes) } : {}) });
+}
+
 /**
  * Записать правки в файлы на столе. Сами правки остаются живыми: вернулись в редактор —
  * печать снова можно подвинуть.
@@ -148,9 +158,7 @@ export function settle(ids = Object.keys(useEditor.getState().docs)): Promise<vo
       if (!d || !isDirty(d) || !fileById(id)) continue;
       const snap = snapOf(d);
       try {
-        const bytes = await build(snap);
-        patch(id, { shown: bytes, baked: snap });
-        updateFile(id, { bytes, ...(fileById(id)?.password ? { password: '' } : {}) });
+        put(id, snap, await build(snap));
       } catch (e) {
         toastError(e);
       }
@@ -159,6 +167,8 @@ export function settle(ids = Object.keys(useEditor.getState().docs)): Promise<vo
   settling(work);
   return work;
 }
+
+onSettle(() => settle());
 
 const outName = (d: Doc) => fileById(d.id)?.name ?? d.source.name;
 
@@ -169,23 +179,44 @@ export async function result(d: Doc, flatten = false): Promise<OutFile> {
   return { name, bytes, mime: 'application/pdf' };
 }
 
-export async function save(id: string, how: 'download' | 'flat' | 'copy' | 'path'): Promise<void> {
+/** place: поверх файла на диске, as: спросить новое место, download: в загрузки, flat: без живых пометок и полей, copy: рядом на стол */
+export async function save(id: string, how: 'place' | 'as' | 'download' | 'flat' | 'copy'): Promise<void> {
   const d = docOf(id);
   if (!d) return;
   try {
-    const out = await result(d, how === 'flat');
-    const f = fileById(id);
     if (how === 'copy') {
+      const out = await result(d);
       const [n] = addOutputs([{ ...out, name: t`${baseName(out.name)}, копия.pdf` }]);
-      toast(t`«${n.name}» на столе`, { kind: 'good' });
-    } else if (how === 'path' && desktop && f?.path) {
-      await desktop.writeFile(f.path, out.bytes);
-      toast(t`Сохранено: ${f.path}`, { kind: 'good' });
-      void settle([id]);
-    } else {
-      await saveFile(out);
-      if (how === 'download') void settle([id]);
+      return toast(t`«${n.name}» на столе`, { kind: 'good' });
     }
+    if (how === 'flat') return await saveFile(await result(d, true));
+    if (how === 'place') {
+      let now = d;
+      return await saveOver(id, { make: async () => (await result((now = docOf(id) ?? d))).bytes, done: (bytes) => put(id, snapOf(now), bytes, true) });
+    }
+    // Дальше файл живёт на новом месте, как в любой программе: следующее сохранение ляжет туда же
+    const moved = (spot: Spot, name: string, bytes: Uint8Array) => {
+      updateFile(id, { ...spot, name });
+      put(id, snapOf(d), bytes, true);
+    };
+    if (desktop) {
+      const { name, bytes } = await result(d);
+      const path = await desktop.saveAs(name, bytes);
+      if (!path) return;
+      moved({ path }, path.split(/[\\/]/).pop()!, bytes);
+      return toast(t`Сохранено: ${path}`, { kind: 'good', action: { label: t('Показать в папке'), run: () => desktop!.reveal(path) } });
+    }
+    if (how === 'as' && canSaveAs()) {
+      // Место спрашиваем до сборки: браузер помнит о щелчке всего несколько секунд
+      const handle = await askPlace(outName(d));
+      if (!handle) return;
+      const { bytes } = await result(d);
+      await writePlace({ handle }, bytes);
+      moved({ handle }, handle.name, bytes);
+      return toast(t`Сохранено: ${handle.name}`, { kind: 'good' });
+    }
+    await saveFile(await result(d));
+    void settle([id]);
   } catch (e) {
     toastError(e);
   }

@@ -13,6 +13,9 @@ export const allow = (seconds: number) => test.setTimeout(seconds * 1000 * slowe
 /** Сколько секунд ждать одного ответа: expect(…).toBeVisible(within(30)) */
 export const within = (seconds: number) => ({ timeout: seconds * 1000 * slower });
 
+/** Выбирать файлы по-старому, как в Firefox и Safari: новым окном выбора проверка управлять не умеет */
+export const plainPicker = (page: Page) => page.addInitScript(() => { delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker; });
+
 /** Открыть редактор с образцами и получить руки, которые работают в координатах страницы */
 export const start = (page: Page, ...files: string[]) => sit(page, 'openEditor', files);
 /** То же самое в просмотре */

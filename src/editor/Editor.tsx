@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { addFiles, kindOf } from '@/app/desk';
+import { addDropped, kindOf } from '@/app/desk';
 import { DropZone, Invite } from '@/app/DeskView';
 import { toast, toastError } from '@/app/toast';
 import { t, texts } from '@/i18n';
@@ -107,7 +107,7 @@ export default function Editor({ fileId, page }: { fileId?: string; page?: strin
       const words = e.clipboardData.getData('text/plain');
       if (isOurs(words) || (!got.length && !words && s.clipboard.length)) pasteObjects(doc.id, at);
       else if (got.length && got.every((f) => kindOf(f.name) === 'image')) dropPictures(doc.id, at, got, sight(doc.id, at)).catch(toastError);
-      else if (got.length) void addFiles(got).then((f) => open(f));
+      else if (got.length) void addDropped(e.clipboardData, true).then((f) => open(f));
       else if (words.trim()) {
         const [x, y] = sight(doc.id, at);
         const w = viewNow(doc.source)?.pages[at].width ?? 595;

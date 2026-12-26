@@ -5,7 +5,7 @@ import { keyName } from '@/ui/keys';
 import { Button, IconButton, Modal, Progress, Tips, Toasts, useMenu } from '@/ui/kit';
 import { Picto } from '@/ui/pictograms';
 import { dayStamp, type Lang, lang, t, texts, timeStamp } from '@/i18n';
-import { addFiles, useDesk } from './desk';
+import { addDropped, addFiles, useDesk } from './desk';
 import { Guard } from './Guard';
 import { findEntries, Home } from './Home';
 import { clearJobs, stopJob, useJobs } from './jobs';
@@ -50,22 +50,24 @@ export function App() {
     };
     const typing = () => !!document.activeElement?.closest('input, textarea, select, [contenteditable="true"]');
     const paste = (e: ClipboardEvent) => {
-      const files = [...(e.clipboardData?.files ?? [])];
+      const data = e.clipboardData;
+      const files = [...(data?.files ?? [])];
       if (typing() || document.querySelector('dialog[open]')) return;
-      const text = e.clipboardData?.getData('text/plain').trim() ?? '';
+      const text = data?.getData('text/plain').trim() ?? '';
       if (!files.length && /^https?:\/\/\S+$/i.test(text)) return openLink(text);
       if (!files.length) return;
       e.preventDefault();
-      // Снимок экрана из буфера приходит безымянным
-      const named = files.map((f) => (/^image\.(png|jpe?g)$/i.test(f.name) ? new File([f], t`Вставка ${`${dayStamp()} ${timeStamp()}`}.${f.name.split('.').pop()}`, { type: f.type }) : f));
-      void addFiles(named);
+      // Снимок экрана из буфера приходит безымянным, а файлы и папки такие же, как если их бросить в окно
+      const bare = (f: File) => /^image\.(png|jpe?g)$/i.test(f.name);
+      if (!files.some(bare)) return void addDropped(data!);
+      void addFiles(files.map((f) => (bare(f) ? new File([f], t`Вставка ${`${dayStamp()} ${timeStamp()}`}.${f.name.split('.').pop()}`, { type: f.type }) : f)));
     };
     // Файл, брошенный мимо стола, не должен открыть себя вместо приложения
     const over = (e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); };
     const drop = (e: DragEvent) => {
       if (!e.dataTransfer?.files.length) return;
       e.preventDefault();
-      if (!document.querySelector('dialog[open]')) void addFiles(e.dataTransfer.files);
+      if (!document.querySelector('dialog[open]')) void addDropped(e.dataTransfer);
     };
     addEventListener('keydown', key);
     addEventListener('paste', paste);

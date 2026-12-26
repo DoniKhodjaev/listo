@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { fileById, openDialog, pickOnly, useDesk, type DeskFile } from '@/app/desk';
 import { desktop } from '@/app/desktop';
+import { canSaveAs, hasPlace, isUnsaved } from '@/app/disk';
 import { printPdf } from '@/app/print';
 import { go } from '@/app/router';
 import { otherWays } from '@/app/Sources';
@@ -42,8 +43,8 @@ export async function toTool(doc: string, id: string): Promise<void> {
   go(`/t/${id}`);
 }
 
-/** В программе у файла есть место на диске: его и перезаписываем */
-export const native = (id: string | null | undefined) => !!desktop && !!id && !!fileById(id)?.path;
+/** У файла есть место на диске: его и перезаписываем */
+export const native = (id: string | null | undefined) => !!id && hasPlace(fileById(id));
 
 export const typingIn = (e: Event) => !!(e.target as Element | null)?.closest?.('input, textarea, select');
 
@@ -52,10 +53,10 @@ export function sharedKey(e: KeyboardEvent, doc: Doc, open: (list: DeskFile[]) =
   if (!e.ctrlKey && !e.metaKey) return false;
   const s = useEditor.getState();
   const everywhere: Record<string, () => void> = {
-    KeyS: () => { endTyping(); void save(doc.id, native(doc.id) && !e.shiftKey ? 'path' : 'download'); },
+    KeyS: () => { endTyping(); void save(doc.id, e.shiftKey ? 'as' : native(doc.id) ? 'place' : 'download'); },
     KeyP: () => { endTyping(); void print(doc.id).catch(toastError); },
     KeyF: () => useEditor.setState({ find: true }),
-    KeyO: () => void openDialog().then((f) => open(f), toastError),
+    KeyO: () => void openDialog('', true).then((f) => open(f), toastError),
   };
   const outside: Record<string, () => void> = {
     KeyZ: () => (e.shiftKey ? redo : undo)(doc.id),
@@ -135,16 +136,17 @@ export function Tabs({ id, files, tabs, open, side, onSide, children }: Shell & 
       <IconButton icon="sidebar" label={side ? t('Спрятать листы') : t('Показать листы')} pressed={side} onClick={onSide} />
       <div ref={list} className="ed-list" role="tablist" aria-label={t('Открытые документы')}>
         {tabs.map((tab) => {
-          const name = files.find((f) => f.id === tab)?.name ?? t('Документ');
+          const f = files.find((x) => x.id === tab);
+          const name = f?.name ?? t('Документ');
           return (
             <span key={tab} className={panes.includes(tab) ? 'ed-tab on' : 'ed-tab'} style={{ '--n': name.length } as CSSProperties} onAuxClick={(e) => { if (e.button === 1) void closeTab(tab); }}>
-              <button type="button" role="tab" aria-selected={tab === id} onClick={() => show(tab)}>{docs[tab] && isDirty(docs[tab]) && <i aria-label={t('Есть правки')} />}{name}</button>
+              <button type="button" role="tab" aria-selected={tab === id} onClick={() => show(tab)}>{((docs[tab] && isDirty(docs[tab])) || isUnsaved(f)) && <i aria-label={t('Есть правки')} />}{name}</button>
               <IconButton small icon="x" label={t('Закрыть документ')} onClick={() => void closeTab(tab)} />
             </span>
           );
         })}
       </div>
-      <IconButton icon="plus" label={t('Открыть ещё документ')} onClick={menu.open([{ label: t('Выбрать файлы'), icon: 'folder', keys: 'Ctrl O', run: () => void openDialog().then((f) => open(f), toastError) }, ...otherWays((f) => open(f)), ...others.map((f): MenuItem => ({ label: f.name, icon: 'file', run: () => open([f]) }))])} />
+      <IconButton icon="plus" label={t('Открыть ещё документ')} onClick={menu.open([{ label: t('Выбрать файлы'), icon: 'folder', keys: 'Ctrl O', run: () => void openDialog('', true).then((f) => open(f), toastError) }, ...otherWays((f) => open(f)), ...others.map((f): MenuItem => ({ label: f.name, icon: 'file', run: () => open([f]) }))])} />
       <span className="grow" />
       {children}
       {menu.node}
@@ -171,11 +173,13 @@ export function Saving({ id, off, quiet, more = [] }: { id: string | null; off: 
   const menu = useMenu();
   useDesk((s) => s.files);
   const own = native(id);
+  const disk = own || !!desktop;
   return (
     <>
-      <Button main={!quiet} icon={own ? 'floppy' : 'download'} disabled={off} onClick={() => id && void save(id, own ? 'path' : 'download')}>{own ? t('Сохранить') : t('Скачать PDF')}</Button>
+      <Button main={!quiet} icon={disk ? 'floppy' : 'download'} disabled={off} onClick={() => id && void save(id, own ? 'place' : 'download')}>{disk ? t('Сохранить') : t('Скачать PDF')}</Button>
       <IconButton icon="caretDown" label={t('Другие способы сохранить')} disabled={off} onClick={menu.open([
-        ...(own ? [{ label: t('Сохранить как'), icon: 'floppy' as const, keys: 'Ctrl Shift S', run: () => void save(id!, 'download') }] : []),
+        ...(canSaveAs() && (own || !desktop) ? [{ label: t('Сохранить как'), icon: 'floppy' as const, keys: 'Ctrl Shift S', run: () => void save(id!, 'as') }] : []),
+        ...(own && !desktop ? [{ label: t('Скачать PDF'), icon: 'download' as const, run: () => void save(id!, 'download') }] : []),
         { label: t('Скачать, впечатав пометки и поля'), icon: 'stamp', run: () => void save(id!, 'flat') },
         { label: t('Положить копию на стол'), icon: 'copy', run: () => void save(id!, 'copy') },
         { label: t('Напечатать'), icon: 'printer', keys: 'Ctrl P', run: () => void print(id!).catch(toastError) },

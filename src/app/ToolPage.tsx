@@ -10,6 +10,7 @@ import { Button, IconButton, Progress, useMenu } from '@/ui/kit';
 import { addOutputs, fileById, openDialog, pickOnly, removeFiles, updateFile, useDesk, type DeskFile } from './desk';
 import { desktop } from './desktop';
 import { DropZone, FileSheet, Invite, LeftOut } from './DeskView';
+import { isUnsaved } from './disk';
 import { Fields } from './Fields';
 import { stopJob, useJobs, type Job } from './jobs';
 import { PicturePreview } from './Picture';
@@ -18,7 +19,7 @@ import { ResultSheet } from './ResultSheet';
 import { go } from './router';
 import type { RunResult } from './run';
 import { dropRun, startRun, useRuns, type Run } from './runs';
-import { canPickFolder, saveAll, saveToFolder } from './save';
+import { canPickFolder, saveAll, saveOver, saveToFolder } from './save';
 import { rememberTool, setSettings, toggleFavorite, useSettings } from './settings';
 import { MoreSources, openPhone, SortFiles, touch } from './Sources';
 import { Tile } from './Tile';
@@ -217,6 +218,14 @@ export function Working({ job, title }: { job: Job; title: string }) {
   );
 }
 
+/** На столе уже новое, а на диске прежнее. За каждый файл браузер спрашивает отдельно, поэтому пачкой пишет только программа. */
+function updated(ids: string[]): void {
+  const late = ids.filter((id) => isUnsaved(fileById(id)));
+  const write = async () => { for (const id of late) await saveOver(id); };
+  const own = late.length > 0 && (desktop || late.length === 1);
+  toast(t('Файлы на столе обновлены'), { kind: 'good', action: own ? { label: late.length > 1 ? t('Сохранить в исходные файлы') : t('Сохранить в исходный файл'), run: () => void write().catch(toastError) } : undefined });
+}
+
 export function Results({ tool, run, result, onBack }: { tool: Tool; run: Run; result: RunResult; onBack: () => void }) {
   const { files } = result;
   const size = files.reduce((s, f) => s + f.bytes.length, 0);
@@ -246,7 +255,7 @@ export function Results({ tool, run, result, onBack }: { tool: Tool; run: Run; r
       <div className="results-do">
         <Button main size="big" icon="download" onClick={() => void saveAll(files, `${tool.title}.zip`).catch(toastError)}>{desktop ? t('Сохранить') : files.length > 1 ? t('Скачать архивом') : t('Скачать')}</Button>
         {files.length > 1 && canPickFolder() && !desktop && <Button size="big" icon="folder" onClick={() => void saveToFolder(files).catch(toastError)}>{t('В папку')}</Button>}
-        {swap && <Button size="big" icon="check" onClick={() => { files.forEach((f, i) => updateFile(sources[i].id, pictures ? { bytes: f.bytes, name: f.name } : { bytes: f.bytes, password: '' })); toast(t('Файлы на столе обновлены'), { kind: 'good' }); onBack(); }}>{t('Заменить исходные')}</Button>}
+        {swap && <Button size="big" icon="check" onClick={() => { files.forEach((f, i) => updateFile(sources[i].id, pictures ? { bytes: f.bytes, name: f.name } : { bytes: f.bytes, password: '' })); updated(sources.map((x) => x.id)); onBack(); }}>{t('Заменить исходные')}</Button>}
         <Button size="big" icon="plus" onClick={() => put()}>{t('На стол')}</Button>
         {pdfs.length > 0 && <Button size="big" icon="caretDown" onClick={next.open([
           { label: t('Открыть'), icon: 'bookOpen', run: () => put((l) => go(`/view/${l[0].id}`)) },

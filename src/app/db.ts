@@ -6,7 +6,11 @@ export interface StoredFile {
   name: string;
   bytes: Uint8Array;
   added: number;
+  /** Откуда файл: путь в программе или ключ, который дал браузер, и отпечаток того, что там лежит. Подробно: disk.ts */
   path?: string;
+  handle?: FileSystemFileHandle;
+  disk?: string;
+  healed?: string;
 }
 
 export interface Asset {

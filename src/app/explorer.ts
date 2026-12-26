@@ -1,6 +1,6 @@
 import { lang, t } from '@/i18n';
 import { toolById } from '@/tools/registry';
-import { addDisk, pickOnly, useDesk, type DeskFile } from './desk';
+import { addDisk, openDisk, pickOnly, useDesk, type DeskFile } from './desk';
 import { desktop, type DiskFile, type ExplorerMenu } from './desktop';
 import { go } from './router';
 import { dropRun, useRuns } from './runs';
@@ -46,11 +46,11 @@ export async function look(list: DeskFile[]): Promise<void> {
 let last = { act: '', at: 0 };
 
 /** Файлы из Проводника. С действием сразу открываем нужный инструмент с этими файлами в работе. */
-export function fromExplorer(files: DiskFile[], act = ''): void {
-  const added = addDisk(files);
+export async function fromExplorer(files: DiskFile[], act = ''): Promise<void> {
+  const added = !act || act === 'view' || act === 'editor' ? await openDisk(files) : addDisk(files);
   const ids = added.map((f) => f.id);
   if (!ids.length) return;
-  if (!act || act === 'view') return void look(added);
+  if (!act || act === 'view') return look(added);
   if (act === 'editor') return go(`/editor/${ids[0]}`);
   if (!toolById(act)) return;
   // На медленном компьютере выбранные файлы приходят в несколько приёмов

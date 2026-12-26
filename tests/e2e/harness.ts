@@ -334,6 +334,9 @@ export async function readTwo(...langs: string[][]): Promise<string[][]> {
 
 /** Те же модули, с которыми работает приложение */
 export const desk = () => import('@/app/desk');
+export const drop = () => import('@/app/drop');
+/** Какие файлы принимают инструменты: так об этом узнаёт окно выбора */
+export const accepts = async () => { const { acceptOf } = await import('@/app/ToolPage'); return [...new Set(TOOLS.map(acceptOf))]; };
 export const officeService = () => import('@/services/office');
 export const info = (bytes: Uint8Array) => call('stats', [{ name: 'a.pdf', bytes }]);
 
@@ -425,6 +428,9 @@ export async function savedNotes(id: string) {
   await settle([id]);
   return (await call('readExtras', [toPdfFile(fileById(id)!)])).notes.map(({ page, kind, color, text, author, box, replies }) => ({ page, kind, color, text, author, box, replies: replies.map((r) => r.text) }));
 }
+
+/** Какие пометки лежат в самом файле */
+export const notesIn = async (bytes: Uint8Array) => (await call('readExtras', [{ name: 'a.pdf', bytes }])).notes.map((n) => n.kind);
 
 /** Запомнить в библиотеке печать-образец */
 export async function stampAsset(): Promise<string> {

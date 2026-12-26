@@ -78,6 +78,7 @@ body:focus { outline: 0; }
 .blank b { font-weight: 650; font-size: 1.25rem; line-height: 1; letter-spacing: -0.01em; color: #5c5c62; }
 .blank.text { place-items: start; padding: 10px; font-size: 6px; line-height: 1.45; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; color: #4a4a4f; }
 .fname { margin-top: 12px; font-weight: 500; font-size: 0.8125rem; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; max-width: 100%; }
+.fname i { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--accent-ink); vertical-align: 0.08em; }
 .fmeta { margin-top: 2px; font-size: 0.75rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .fnote { margin-top: 5px; font-size: 0.8125rem; line-height: 1.35; color: var(--warn); }
 .fnote.calm { color: var(--ink-3); }

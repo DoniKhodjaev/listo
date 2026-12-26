@@ -3,11 +3,12 @@ import { humanSize, pagesWord } from '@/core/pages';
 import { quoted, t } from '@/i18n';
 import { Icon } from '@/ui/icons';
 import { Button, Field, Input, Modal, useMenu, type MenuItem } from '@/ui/kit';
-import { addFiles, extOf, moveFile, openDialog, pickOnly, removeFiles, toPdfFile, unpack, updateFile, type DeskFile } from './desk';
+import { addDropped, extOf, moveFile, openDialog, pickOnly, removeFiles, toPdfFile, unpack, updateFile, type DeskFile } from './desk';
 import { printPdf } from './print';
 import { desktop } from './desktop';
+import { isUnsaved } from './disk';
 import { go } from './router';
-import { saveFile } from './save';
+import { saveFile, saveOver } from './save';
 import { openPhone, Sources } from './Sources';
 import { toastError } from './toast';
 
@@ -19,8 +20,10 @@ export function FileSheet({ file, picked, onPick, active, small, extra, menu = [
   const [ask, setAsk] = useState<'password' | 'name' | null>(null);
   const [over, setOver] = useState(false);
   const ratio = file.ratio ?? 0.707;
+  const fresh = isUnsaved(file);
   const items: (MenuItem | null)[] = [
     ...(file.kind === 'pdf' ? [{ label: t('Открыть'), icon: 'bookOpen' as const, run: () => go(`/view/${file.id}`) }, { label: t('Открыть в редакторе'), icon: 'pencil' as const, run: () => go(`/editor/${file.id}`) }, { label: t('Разложить страницы'), icon: 'selection' as const, run: () => go(`/pages/${file.id}`) }] : []),
+    ...(fresh ? [{ label: t('Сохранить в исходный файл'), icon: 'floppy' as const, run: () => void saveOver(file.id).catch(toastError) }] : []),
     { label: t('Скачать'), icon: 'download', run: () => void saveFile({ name: file.name, bytes: file.bytes, mime: file.kind === 'pdf' ? 'application/pdf' : 'application/octet-stream' }).catch(toastError) },
     ...(file.kind === 'pdf' && !file.locked && !file.broken ? [{ label: t('Напечатать'), icon: 'printer' as const, run: () => void printPdf(toPdfFile(file)).catch(toastError) }] : []),
     ...(desktop ? [{ label: t('Отправить на телефон'), icon: 'phone' as const, run: () => openPhone({ files: [{ name: file.name, bytes: file.bytes }] }) }] : []),
@@ -50,7 +53,7 @@ export function FileSheet({ file, picked, onPick, active, small, extra, menu = [
           )}
           {picked && <span className="tick"><Icon name="checkBold" size={14} /></span>}
         </span>
-        <span className="fname" data-tip={file.name}>{file.name}</span>
+        <span className="fname" data-tip={file.name}>{fresh && <i role="img" aria-label={t('Есть правки, которых нет в файле на диске')} />}{file.name}</span>
         <span className="fmeta">{file.locked ? t('Нужен пароль') : file.broken ? t('Не открывается') : [file.pages && pagesWord(file.pages), humanSize(file.bytes.length)].filter(Boolean).join(', ')}</span>
         {extra}
       </button>
@@ -138,7 +141,7 @@ export function DropZone({ children, className, onFiles }: { children: ReactNode
         e.stopPropagation();
         depth.current = 0;
         set(false);
-        if (!taken) void addFiles(e.dataTransfer.files).then((f) => onFiles?.(f));
+        if (!taken) void addDropped(e.dataTransfer, !!onFiles).then((f) => onFiles?.(f));
       }}
     >
       {children}
@@ -155,7 +158,7 @@ export function Invite({ title, hint, accept, files = [], onFiles, children }: {
       {files.length > 0 && <div className="sheets">{files.map((f) => <FileSheet key={f.id} file={f} onPick={() => onFiles?.([f])} />)}</div>}
       {hint && <p>{hint}</p>}
       <div className="invite-do">
-        <Button main size="big" icon="folder" onClick={async () => { const f = await openDialog(accept); if (f.length) onFiles?.(f); }}>{t('Выбрать файлы')}</Button>
+        <Button main size="big" icon="folder" onClick={async () => { const f = await openDialog(accept, !!onFiles); if (f.length) onFiles?.(f); }}>{t('Выбрать файлы')}</Button>
         {children}
       </div>
       <Sources onFiles={onFiles} />

@@ -11,6 +11,7 @@ import { uid } from '../db';
 import { addBytes, chooseFiles, kindOf, useDesk, type DeskFile } from '../desk';
 import { desktop } from '../desktop';
 import { DropZone } from '../DeskView';
+import { brought } from '../drop';
 import { useJobs } from '../jobs';
 import { dropRun, startRun, useRuns } from '../runs';
 import { ocrLangs, setSettings, useSettings } from '../settings';
@@ -183,10 +184,18 @@ export default function Scan({ tool }: { tool: Tool }) {
   );
 }
 
+const photo = (f: File) => f.type.startsWith('image/') || /\.(heic|heif|tiff?)$/i.test(f.name);
+
 function DropFiles({ children, onFiles }: { children: React.ReactNode; onFiles: (f: Iterable<File>) => void }) {
-  // Фото здесь идут сразу в сканер, а не на общий стол
+  // Фото здесь идут сразу в сканер, а не на общий стол. Папка тоже: из неё берём одни снимки
   return (
-    <div style={{ display: 'contents' }} onDropCapture={(e) => { const f = [...e.dataTransfer.files].filter((x) => x.type.startsWith('image/') || /\.(heic|heif|tiff?)$/i.test(x.name)); if (!f.length) return; e.preventDefault(); e.stopPropagation(); onFiles(f); }}>
+    <div style={{ display: 'contents' }} onDropCapture={(e) => {
+      const { files, items } = e.dataTransfer;
+      if (![...files].some(photo) && ![...items].some((x) => x.webkitGetAsEntry?.()?.isDirectory)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void brought(e.dataTransfer).then(({ list }) => onFiles(list.map((x) => x.file).filter(photo)), toastError);
+    }}>
       <DropZone className="bench-mat mat">{children}</DropZone>
     </div>
   );

@@ -120,6 +120,46 @@ it('второй запуск не плодит окна, а отдаёт фай
   expect(app.windows()).toHaveLength(1);
 });
 
+it('повторно открытый файл остаётся одной вкладкой, чужие правки не затираются, а «Сохранить как» переносит документ', async ({ box }) => {
+  const file = await paper(path.join(box.dir, 'Договор.pdf'), 'Contract');
+  const { app, page, errors } = await box.start(file);
+  const ready = () => page.waitForSelector('.rd .page canvas[data-ready]');
+  const send = () => new Promise((ok) => spawn(electronPath, argv([file]), { env: box.env, stdio: 'ignore' }).on('exit', ok));
+  const mark = async () => {
+    await ready();
+    await page.keyboard.press('h');
+    const sheet = (await page.locator('.page-slot').first().boundingBox())!;
+    const z = sheet.width / 595;
+    await page.mouse.dblclick(sheet.x + 90 * z, sheet.y + (842 - 766) * z);
+    await expect(page.locator('.ed-tab i').first()).toBeVisible();
+  };
+  await mark();
+  await send();
+  await page.waitForTimeout(700);
+  await expect(page.locator('.ed-tab')).toHaveCount(1);
+  await expect(page.locator('.ed-tab i')).toBeVisible();
+
+  // Пока документ открыт, файл переписала другая программа
+  const other = await readFile(await paper(path.join(box.dir, 'Другой.pdf'), 'Changed', 2));
+  await writeFile(file, other);
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(page.locator('.toast').filter({ hasText: 'изменила другая программа' })).toBeVisible();
+  expect((await readFile(file)).equals(other)).toBe(true);
+
+  const next = path.join(box.dir, 'Договор с пометкой.pdf');
+  await answer(app, { save: next });
+  await page.keyboard.press('ControlOrMeta+Shift+s');
+  await expect(page.locator('.toast').filter({ hasText: 'Сохранено' })).toContainText(next);
+  await expect(page.locator('.ed-tab')).toHaveText('Договор с пометкой.pdf');
+  await expect(page.locator('.ed-tab i')).toHaveCount(0);
+  const first = await readFile(next);
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect.poll(async () => (await readFile(next)).equals(first)).toBe(false);
+  expect((await readFile(file)).equals(other)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 it('кнопка в настройках делает Listo программой для PDF', async ({ box }) => {
   const { page, errors } = await box.start();
   await page.evaluate(() => { location.hash = '#/settings'; });
