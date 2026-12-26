@@ -1,6 +1,5 @@
 appId: io.github.donikhodjaev.listo
 productName: Listo
-copyright: MIT
 directories:
   output: release
   buildResources: desktop

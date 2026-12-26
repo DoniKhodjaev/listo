@@ -13,7 +13,8 @@ Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 $out = Join-Path (Get-Location) 'test-results/setup'
 $null = New-Item -ItemType Directory -Force $out
 $guid = '3b879d99-fae6-5cfd-a2ff-5b518b91d215'
-$version = (Get-Content "$PSScriptRoot/../../package.json" -Raw | ConvertFrom-Json).version
+$package = Get-Content "$PSScriptRoot/../../package.json" -Raw | ConvertFrom-Json
+$version = $package.version
 $mine = "$env:LOCALAPPDATA\Programs"
 $forAll = "$env:ProgramFiles\Listo"
 $desk = [Environment]::GetFolderPath('Desktop')
@@ -101,7 +102,7 @@ try {
   Save-Screen 'ready'
   Assert-That (Test-Path "$mine\Listo\Listo.exe") 'Listo на месте'
   $entry = Get-Entry HKCU
-  Assert-That ($entry.DisplayName -eq 'Listo' -and $entry.DisplayVersion -eq $version) "в списке программ $($entry.DisplayName) $($entry.DisplayVersion)"
+  Assert-That ($entry.DisplayName -eq 'Listo' -and $entry.DisplayVersion -eq $version -and $entry.Publisher -eq $package.author) "в списке программ $($entry.DisplayName) $($entry.DisplayVersion), издатель $($entry.Publisher)"
   Assert-That ((Test-Path "$desk\Listo.lnk") -and (Test-Path "$start\Listo.lnk")) 'ярлыки Listo есть'
   Assert-That ((Test-Path 'HKCU:\Software\Classes\Listo.Document') -and (Test-Value 'HKCU:\Software\RegisteredApplications' 'Listo')) 'Listo есть в меню «Открыть с помощью»'
   Assert-Gone 'от Ottisk ничего не осталось' "$mine\Ottisk", "$desk\Ottisk.lnk", "$start\Ottisk.lnk", 'HKCU:\Software\Classes\Ottisk.Document', 'HKCU:\Software\Ottisk', "$env:LOCALAPPDATA\ottisk-updater"

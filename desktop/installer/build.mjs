@@ -13,7 +13,7 @@ if (!existsSync(csc)) {
   process.exit(0);
 }
 
-const { version } = JSON.parse(readFileSync(path.join(here, '..', '..', 'package.json'), 'utf8'));
+const { version, author } = JSON.parse(readFileSync(path.join(here, '..', '..', 'package.json'), 'utf8'));
 const bin = path.join(here, 'bin');
 const out = path.join(bin, 'ListoSetup.exe');
 rmSync(bin, { recursive: true, force: true });
@@ -23,7 +23,8 @@ const about = path.join(bin, 'About.cs');
 writeFileSync(about, `using System.Reflection;
 [assembly: AssemblyTitle("Listo Setup")]
 [assembly: AssemblyProduct("Listo")]
-[assembly: AssemblyCopyright("MIT")]
+[assembly: AssemblyCompany("${author}")]
+[assembly: AssemblyCopyright("Copyright © ${new Date().getFullYear()} ${author}")]
 [assembly: AssemblyVersion("${version.split('-')[0]}.0")]
 [assembly: AssemblyInformationalVersion("${version}")]
 // С этой отметкой WPF сам пересчитывает окно, когда его переносят на экран с другим масштабом
