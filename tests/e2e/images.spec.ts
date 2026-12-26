@@ -83,6 +83,28 @@ test('скрыть: рамки ставятся, двигаются и убир�
   expect(seen.colors.map((c) => (near(c, [0, 0, 0, 255], 2) ? 'скрыто' : 'видно'))).toEqual(['видно', 'скрыто', 'скрыто', 'видно']);
 });
 
+test('рамка доходит до места, где отпустили кнопку, как бы быстро её ни обвели', async ({ page }) => {
+  await page.goto('/app.html');
+  await inPage(page, 'deskPictures');
+  await goto(page, '/t/image-hide');
+  await expect(page.locator('.area')).toBeVisible();
+  // Все движения приходят разом: между ними страница ничего не успевает нарисовать
+  await page.locator('.area').evaluate((el) => {
+    el.setPointerCapture = () => {};
+    const r = el.getBoundingClientRect();
+    const send = (type: string, x: number, y: number) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: r.x + r.width * x, clientY: r.y + r.height * y }));
+    send('pointerdown', 0.2, 0.2);
+    send('pointermove', 0.4, 0.3);
+    send('pointerup', 0.6, 0.7);
+  });
+  const share = () => page.locator('.area').evaluate((el) => {
+    const [a, b] = [el, el.querySelector('.area-box')!].map((x) => x.getBoundingClientRect());
+    return [(b.x - a.x) / a.width, (b.y - a.y) / a.height, b.width / a.width, b.height / a.height].map((x) => Math.round(x * 100) / 100);
+  });
+  await expect(page.locator('.area-box')).toHaveCount(1);
+  expect(await share()).toEqual([0.2, 0.2, 0.4, 0.5]);
+});
+
 test('сжатие показывает размер до и после, укладывается в заданный и открывает точку в точку', async ({ page }) => {
   allow(40);
   await page.goto('/app.html');

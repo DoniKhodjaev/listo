@@ -132,14 +132,17 @@ export function AreasPicker({ value, onValue }: { value: Area[]; onValue: (a: Ar
     if (d.from) put(d.i, reshape(d.from, d.kind, p.x - d.x, p.y - d.y));
     else setDraft(between(d, p, 0));
   };
-  const stop = () => {
-    if (!drag.current?.from && draft && draft.w > 0.006 && draft.h > 0.006) {
-      fresh.current = true;
-      onValue([...value, draft]);
-      setActive(value.length);
-    }
+  const stop = (e: PointerEvent) => {
+    const d = drag.current;
     drag.current = null;
     setDraft(null);
+    if (!d || d.from) return;
+    // Считаем по самому отпусканию: рамка на экране могла не успеть за быстрой рукой
+    const a = between(d, point(ref.current!, e), 0);
+    if (a.w <= 0.006 || a.h <= 0.006) return;
+    fresh.current = true;
+    onValue([...value, a]);
+    setActive(value.length);
   };
   return (
     <div ref={ref} className="area many" onPointerDown={start(-1, 'new')} onPointerMove={move} onPointerUp={stop} onPointerCancel={() => { drag.current = null; setDraft(null); }}>
