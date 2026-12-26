@@ -305,7 +305,9 @@ input[type='search']::-webkit-search-cancel-button { appearance: none; width: 20
 .steps li { position: relative; display: flex; align-items: center; gap: 16px; padding: 13px 22px; font-size: 1.125rem; font-weight: 500; letter-spacing: -0.016em; }
 .steps .tile { --size: 38px; }
 .steps li + li::before { content: ''; position: absolute; left: 41px; top: -9px; width: 1.5px; height: 18px; background: var(--line-2); translate: -50% 0; }
-.flow-box table { grid-column: 1 / -1; width: 100%; font-variant-numeric: tabular-nums; }
+/* Таблица лежит в своём блоке: прямо в сетке Safari не пересчитывает её столбцы, когда телефон поворачивают */
+.flow-table { grid-column: 1 / -1; min-width: 0; }
+.flow-box table { width: 100%; font-variant-numeric: tabular-nums; }
 caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
 .flow-box th, .flow-box td { padding: 13px 0 13px 24px; border-top: 1px solid var(--line); }
 .flow-box tr > :first-child { width: 40%; padding-left: 0; }
