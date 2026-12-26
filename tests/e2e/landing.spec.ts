@@ -81,6 +81,92 @@ test('в отмеченное место ставится подпись, спи
   expect(errors).toEqual([]);
 });
 
+/** Что на листе сейчас отмечено этим цветом или этой линией */
+const marked = (page: Page, by: string) => page.locator('#read-sheet').evaluate((sheet, by) => [...sheet.querySelectorAll('i')].filter((x) => (by.startsWith('#') ? x.style.getPropertyValue('--mark') === by : x.classList.contains(by))).map((x) => x.textContent).join(''), by);
+
+test('маркером ведут по словам, щелчок отмечает предложение, ответ ложится в переписку', async ({ page }) => {
+  const errors = await open(page);
+  const sheet = page.locator('#read-sheet');
+  await sheet.scrollIntoViewIfNeeded();
+  expect(await marked(page, '#ffe066')).toBe('в течение десяти рабочих дней');
+  const undo = page.getByRole('button', { name: 'Вернуть как было' });
+  await expect(undo).toBeHidden();
+
+  // Маркер ложится ровно от слова до слова, даже если рука ушла между строк
+  await page.getByRole('radio', { name: 'Зелёный' }).check();
+  const word = async (text: string) => (await sheet.locator('i').getByText(text, { exact: true }).boundingBox())!;
+  const [a, b] = [await word('Товар'), await word('адресу:')];
+  await page.mouse.move(a.x + 4, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width - 4, b.y + b.height + 3, { steps: 6 });
+  await page.mouse.up();
+  expect(await marked(page, '#a6e3a1')).toBe('Товар доставляется по адресу:');
+
+  // Щелчок берёт предложение целиком, второй снимает
+  const line = page.getByRole('option', { name: /^Контактный телефон/ });
+  await expect(line).toHaveAttribute('aria-selected', 'false');
+  await line.click();
+  await expect(line).toHaveAttribute('aria-selected', 'true');
+  expect(await marked(page, '#a6e3a1')).toContain('sklad@example.com.');
+  await line.click();
+  await expect(line).toHaveAttribute('aria-selected', 'false');
+
+  // Ластик снимает и цвет, и линию
+  await page.getByRole('radio', { name: 'Ластик' }).check();
+  await page.getByRole('option', { name: /^3\.2\./ }).click();
+  expect(await marked(page, 'underline')).toBe('');
+
+  // Цвет есть только у маркера: выбрали цвет, значит, взяли маркер
+  await page.getByRole('radio', { name: 'Голубой' }).check();
+  await expect(page.getByRole('radio', { name: 'Маркер', exact: true })).toBeChecked();
+
+  // С клавиатуры
+  await page.getByRole('radio', { name: 'Зачеркнуть' }).check();
+  await page.getByRole('option', { name: /^2\. Сроки/ }).focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  expect(await marked(page, 'strike')).toBe('2.1. Поставка осуществляется в течение десяти рабочих дней после получения предоплаты в размере 30% от суммы Договора.');
+
+  await page.getByRole('textbox', { name: 'Ответить' }).fill('Согласен');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#talk li')).toHaveCount(3);
+  await expect(page.locator('#talk li').last()).toHaveText('ВыСогласен');
+
+  await undo.click();
+  await expect(undo).toBeHidden();
+  await expect(page.locator('#talk li')).toHaveCount(2);
+  expect([await marked(page, '#ffe066'), await marked(page, '#a6e3a1'), await marked(page, 'strike'), await marked(page, 'underline')]).toEqual(['в течение десяти рабочих дней', '', '', 'обстоятельствами непреодолимой силы.']);
+  await expect(page.getByRole('link', { name: 'Открыть свой PDF', exact: true }).first()).toHaveAttribute('href', /app\.html/);
+  expect(errors).toEqual([]);
+});
+
+test('на телефоне палец вбок ведёт маркер, а вниз листает страницу', { tag: '@chrome' }, async ({ browser }) => {
+  const page = await (await browser.newContext({ ...devices['Pixel 7'], locale: 'ru-RU' })).newPage();
+  await open(page);
+  const sheet = page.locator('#read-sheet');
+  await sheet.evaluate((x) => x.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const cdp = await page.context().newCDPSession(page);
+  const swipe = async (from: [number, number], to: [number, number]) => {
+    const at = ([x, y]: [number, number]) => [{ x, y, id: 1 }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from) });
+    for (let k = 1; k <= 8; k++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at([from[0] + ((to[0] - from[0]) * k) / 8, from[1] + ((to[1] - from[1]) * k) / 8]) });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const word = async (text: string) => (await sheet.locator('i').getByText(text, { exact: true }).boundingBox())!;
+  await page.getByRole('radio', { name: 'Зелёный' }).check({ force: true });
+  const [a, b] = [await word('Товар'), await word('доставляется')];
+  await swipe([a.x + 4, a.y + 9], [b.x + b.width - 4, b.y + 9]);
+  expect(await marked(page, '#a6e3a1')).toBe('Товар доставляется');
+
+  const [top, marks] = [await page.evaluate(() => scrollY), await marked(page, '#a6e3a1')];
+  await swipe([a.x + 40, a.y + 150], [a.x + 44, a.y - 60]);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(top + 60);
+  expect(await marked(page, '#a6e3a1')).toBe(marks);
+  // Ничего не торчит за край экрана
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.context().close();
+});
+
 test('листок и его перевод видны рядом, на телефоне второй пролистывается', async ({ page }) => {
   await open(page);
   const pair = page.getByRole('group', { name: 'Листок до перевода и после' });
@@ -92,8 +178,8 @@ test('листок и его перевод видны рядом, на теле
   expect(Math.abs(a.y - b.y)).toBeLessThan(1);
   await page.setViewportSize({ width: 390, height: 800 });
   await expect.poll(() => pair.evaluate((x) => x.scrollWidth - x.clientWidth)).toBeGreaterThan(150);
-  // Пролистывается плитка, а не страница
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  // Пролистывается плитка, а не страница. Safari пересчитывает ширину страницы не сразу после того, как окно сжали.
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 test('шапка размывает то, что под ней', async ({ page }) => {
@@ -250,7 +336,7 @@ test('тёмная тема включается кнопкой, меняет с
 
 test('снимки программы переключаются', async ({ page }) => {
   await open(page);
-  for (const [name, id] of [['Страницы', 'pages'], ['Стол', 'home'], ['Сценарий', 'workflow'], ['Редактор', 'editor']]) {
+  for (const [name, id] of [['Просмотр', 'viewer'], ['Страницы', 'pages'], ['Стол', 'home'], ['Редактор', 'editor']]) {
     await page.getByRole('radio', { name, exact: true }).check();
     await expect(page.locator(`figure[data-for=${id}] .on-light img`)).toBeVisible();
     await expect(page.locator('.show figure:visible')).toHaveCount(1);

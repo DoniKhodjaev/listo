@@ -44,6 +44,8 @@ async function open({ size = [1280, 800], theme = 'light', scale = 2, phone = fa
   page.on('pageerror', (e) => console.log('Ошибка на странице:', e.message));
   await page.goto(url);
   await page.evaluate(async () => { window.S = await import('/scripts/shots/scenes.ts'); });
+  // Под нижней панелью у телефона полоска жестов: без неё углы снимка срезают подписи
+  if (phone) await page.addStyleTag({ content: ':root { --dock: 74px !important; } .nav { padding-bottom: 18px !important; }' });
   return page;
 }
 /** Снимок сразу в WebP: PNG в четыре раза тяжелее */
@@ -66,10 +68,16 @@ const save = (file, b64) => {
 };
 const each = (run) => Promise.all(LANGS.map(run));
 
-/** Четыре экрана программы подряд: стол, страницы, сценарий и редактор с двумя документами */
+/** Экраны программы: просмотр с пометками, а после него стол, страницы, сценарий и редактор с двумя документами */
 async function screens(lang, theme, phone) {
-  const page = await open(phone ? { size: [390, 780], phone, theme, lang } : { theme, lang });
+  const look = phone ? { size: [390, 780], phone, theme, lang } : { theme, lang };
   const name = (what) => `${SITE}${lang}/${what}${phone ? '-phone' : ''}-${theme}.webp`;
+  const reader = await open(look);
+  await reader.evaluate(() => S.read());
+  await reader.waitForFunction(() => document.querySelectorAll('.page canvas[data-ready]').length >= 1);
+  await shoot(reader, name('viewer'));
+  await reader.context().close();
+  const page = await open(look);
   await page.evaluate(() => S.everything());
   await page.waitForFunction(() => document.querySelectorAll('.fsheet canvas[data-ready], .fsheet img').length >= 4);
   await shoot(page, name('home'));
@@ -77,9 +85,12 @@ async function screens(lang, theme, phone) {
   await page.waitForFunction(() => document.querySelectorAll('.pagecard canvas[data-ready], .pcard canvas[data-ready], canvas[data-ready]').length >= 6);
   await page.waitForTimeout(900);
   await shoot(page, name('pages'));
-  await page.evaluate(() => { location.hash = '/scenarios/ready-scan'; });
-  await page.waitForTimeout(1200);
-  await shoot(page, name('workflow'));
+  // Сценарий нужен только README
+  if (!phone) {
+    await page.evaluate(() => { location.hash = '/scenarios/ready-scan'; });
+    await page.waitForTimeout(1200);
+    await shoot(page, name('workflow'));
+  }
   await page.evaluate(async (phone) => { await S.pairOpen(); if (phone) S.rest(); }, phone);
   await page.waitForFunction(() => document.querySelectorAll('.page canvas[data-ready]').length >= 2);
   if (phone) { await page.evaluate(() => S.toStamps()); await page.waitForTimeout(600); }
@@ -173,7 +184,7 @@ const jobs = {
     };
     const all = (run) => Promise.all(LANGS.flatMap((l) => THEMES.flatMap((t) => [false, true].map((phone) => run(l, t, phone, `${l}-${t}${phone ? '-phone' : ''}`)))));
     await all((l, t, phone, name) => draw(`highlights-${name}`, highlights(l, t, phone, n)));
-    for (const l of LANGS) for (const t of THEMES) for (const x of ['editor', 'workflow', 'home']) {
+    for (const l of LANGS) for (const t of THEMES) for (const x of ['viewer', 'editor', 'workflow', 'home']) {
       save(`${DOCS}${x}-${l}-${t}.webp`, await app.evaluate(async ([src, edge]) => {
         const bmp = await createImageBitmap(await (await fetch(src)).blob());
         const c = new OffscreenCanvas(bmp.width, bmp.height);

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AUTHOR } from '@/author';
+import { READING } from '@/landing/reading';
 import { fill } from '@/landing/static';
 
 const html = readFileSync('index.html', 'utf8').replace(/\r\n/g, '\n');
@@ -18,6 +19,18 @@ describe('страница сайта', () => {
     // Пока адреса LinkedIn нет, нет и пустой ссылки на него
     expect(page.includes('>LinkedIn</a>')).toBe(!!AUTHOR.linkedin);
     expect(about.author.sameAs).toBe(AUTHOR.linkedin || undefined);
+  });
+
+  it.each(['en', 'ru'] as const)('%s: лист для маркера разбит на предложения, и всё, что обещано, на нём отмечено', (lang) => {
+    const page = fill(html, site, lang);
+    const sheet = /<div[^>]*id="read-sheet"[^>]*>([\s\S]*?)<\/div>/.exec(page)![1]!;
+    expect(sheet.match(/role="option"/g)).toHaveLength(7);
+    const words = [...sheet.matchAll(/<i([^>]*)>([^<]*)<\/i>/g)];
+    for (const [text, look] of Object.entries(READING[lang].marks)) {
+      const by = look.startsWith('#') ? `--mark:${look}` : `class="${look}"`;
+      expect(words.filter((w) => w[1]!.replace(/: /g, ':').includes(by)).map((w) => w[2]).join('').replace(/&nbsp;| /g, ' ')).toContain(text);
+    }
+    expect(Object.keys(READING[lang].marks)).toContain(READING[lang].about);
   });
 
   it('без адреса сайта и репозитория ссылок на них нет', () => {

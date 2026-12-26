@@ -112,7 +112,7 @@ export const timeStamp = (d = new Date()): string => `${two(d.getHours())}-${two
 /** Когда это было, как говорят о дате люди: «3 дек., 14:05». Год называем, только если он не нынешний. */
 export function dayTime(ms: number): string {
   const d = new Date(ms);
-  return d.toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
+  return d.toLocaleString(locale(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
 }
 const two = (n: number) => String(n).padStart(2, '0');
 

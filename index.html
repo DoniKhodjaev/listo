@@ -73,7 +73,7 @@
       <div class="bar-in">
         <a class="logo" href="./" aria-label="[[Listo, home||Listo, главная]]">{{logo}}<span>Listo</span></a>
         <nav id="menu" popover aria-label="[[Sections of the page||Разделы страницы]]">
-          <a href="#app">[[Documents||Документы]]</a>
+          <a href="#read">[[Viewer||Просмотр]]</a>
           <a href="#stamp">[[Stamps||Печати]]</a>
           <a href="#scan">[[Scans||Сканы]]</a>
           <a href="#translate">[[Translation||Перевод]]</a>
@@ -135,11 +135,35 @@
         <fieldset class="seg" id="screens">
           <legend class="sr">[[Screen||Экран программы]]</legend>
           <label><input type="radio" name="screen" value="editor" checked /><span>[[Editor||Редактор]]</span></label>
+          <label><input type="radio" name="screen" value="viewer" /><span>[[Viewer||Просмотр]]</span></label>
           <label><input type="radio" name="screen" value="pages" /><span>[[Pages||Страницы]]</span></label>
           <label><input type="radio" name="screen" value="home" /><span>[[Desk||Стол]]</span></label>
-          <label><input type="radio" name="screen" value="workflow" /><span>[[Workflow||Сценарий]]</span></label>
         </fieldset>
         {{screens}}
+      </section>
+
+      <!-- Просмотр: маркер, линии и переписка на полях. Всё живое, лист из договора-образца -->
+      <section class="read" id="read">
+        <div class="head">
+          <h2>[[Read with a highlighter in&nbsp;hand||Читайте с&nbsp;маркером в&nbsp;руке]]</h2>
+          <p class="lead">[[Highlight, underline, write in the margins and reply to other people’s comments. The marks are saved in the file, so Adobe Acrobat shows them too.||Выделяйте, подчёркивайте, пишите на полях и отвечайте на чужие заметки. Пометки сохраняются в самом файле, их увидят и в Adobe Acrobat.]]</p>
+        </div>
+        <div class="tile-box read-box">
+          <form class="read-kit" id="read-kit" onsubmit="return false">{{markers}}</form>
+          <div class="read-desk">
+            <div class="read-sheet sheet" id="read-sheet" role="listbox" aria-multiselectable="true" aria-label="[[Two clauses of a sample agreement. Mark the sentences||Два пункта договора-образца. Отмечайте предложения]]">{{reading}}</div>
+            <div class="read-card" role="group" aria-label="[[Comments on a mark||Переписка к пометке]]">
+              <p class="about"><mark>{{talkAbout}}</mark></p>
+              <ol id="talk">{{talk}}</ol>
+              <form id="answer"><input aria-label="[[Reply||Ответить]]" placeholder="[[Reply||Ответить]]" maxlength="120" autocomplete="off" enterkeyhint="send" /><button aria-label="[[Send the reply||Отправить ответ]]"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5.500M6 11l6-5.500 6 5.500" /></svg></button></form>
+            </div>
+          </div>
+          <div class="read-foot">
+            <p id="read-tip"><span class="mouse">[[Drag across the words or click a sentence||Проведите по словам или щёлкните предложение]]</span><span class="touch">[[Swipe across the words or tap a sentence||Проведите по словам пальцем или нажмите на предложение]]</span></p>
+            <button type="button" id="read-undo" hidden>[[Start over||Вернуть как было]]</button>
+            <a class="more" href="{{app}}#/view">[[Open your PDF||Открыть свой PDF]]</a>
+          </div>
+        </div>
       </section>
 
       <!-- Живой конструктор: название, чернила, наложение -->

@@ -189,6 +189,138 @@ $('screens').addEventListener('change', (e) => {
   });
 });
 
+/* ---------- Маркер ---------- */
+
+{
+  const sheet = $('read-sheet');
+  const kit = $<HTMLFormElement>('read-kit');
+  const talk = $('talk');
+  const undo = $('read-undo');
+  const tip = $('read-tip');
+  const cells = all('i', sheet);
+  const lines = all('[role=option]', sheet);
+  const word = (i: number) => cells[i].textContent !== ' ';
+
+  type Line = 'underline' | 'strike';
+  type Look = { mark: string } & Record<Line, boolean>;
+  const clean: Look = { mark: '', underline: false, strike: false };
+  let looks = cells.map((c): Look => ({ mark: c.style.getPropertyValue('--mark'), underline: c.classList.contains('underline'), strike: c.classList.contains('strike') }));
+  const [first, said] = [looks, talk.innerHTML];
+
+  const chosen = () => {
+    const data = new FormData(kit);
+    return { tool: data.get('tool') as 'highlight' | Line | 'erase', color: String(data.get('color')) };
+  };
+  /** Слова по одному, как их проходит маркер: от первого до последнего */
+  const show = (next: Look[], drawn?: number[]) => {
+    looks = next;
+    cells.forEach((c, i) => {
+      const x = next[i];
+      if (x.mark) c.style.setProperty('--mark', x.mark);
+      else c.style.removeProperty('--mark');
+      const turn = drawn ? drawn.indexOf(i) : -1;
+      c.className = [x.underline && 'underline', x.strike && 'strike', turn >= 0 && 'drawn'].filter(Boolean).join(' ');
+      if (turn >= 0) c.style.setProperty('--turn', String(turn));
+    });
+    for (const line of lines) line.ariaSelected = String(all('i', line).every((c) => { const i = cells.indexOf(c); return !word(i) || !!next[i].mark || next[i].underline || next[i].strike; }));
+    const same = next === first && talk.innerHTML === said;
+    undo.hidden = same;
+    tip.hidden = !same;
+  };
+  const paint = (base: Look[], from: number, to: number, off = false) => {
+    const { tool, color } = chosen();
+    return base.map((x, i) => (i < from || i > to ? x : tool === 'erase' ? clean : tool === 'highlight' ? { ...x, mark: off ? '' : color } : { ...x, [tool]: !off }));
+  };
+  /** Щелчок отмечает предложение целиком, второй такой же снимает пометку */
+  const whole = (line: Element) => {
+    const own = all('i', line).map((c) => cells.indexOf(c));
+    const { tool, color } = chosen();
+    const off = tool !== 'erase' && own.every((i) => (tool === 'highlight' ? looks[i].mark === color : looks[i][tool]));
+    show(paint(looks, own[0], own.at(-1)!, off), off || tool === 'erase' ? undefined : own);
+  };
+  /** Ближайшее слово: между строк и на полях маркер не теряет текст */
+  const near = (x: number, y: number) => {
+    let [best, least] = [0, Infinity];
+    cells.forEach((c, i) => {
+      const r = c.getBoundingClientRect();
+      const far = Math.max(r.top - y, y - r.bottom, 0) * 1000 + Math.max(r.left - x, x - r.right, 0);
+      if (far < least) [best, least] = [i, far];
+    });
+    return best;
+  };
+
+  sheet.addEventListener('pointerdown', (e) => {
+    if (e.button || !e.isPrimary) return;
+    const [base, start] = [looks, near(e.clientX, e.clientY)];
+    const line = (e.target as Element).closest('[role=option]');
+    let moved = false;
+    const till = new AbortController();
+    const on = (type: string, run: (e: PointerEvent) => void) => sheet.addEventListener(type, run as EventListener, { signal: till.signal });
+    sheet.setPointerCapture(e.pointerId);
+    on('pointermove', (ev) => {
+      if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 5) return;
+      moved = true;
+      const end = near(ev.clientX, ev.clientY);
+      let [a, b] = [Math.min(start, end), Math.max(start, end)];
+      while (a < b && !word(a)) a++;
+      while (b > a && !word(b)) b--;
+      show(paint(base, a, b));
+    });
+    on('pointerup', () => {
+      till.abort();
+      if (!moved && line) whole(line);
+    });
+    // Палец повёл страницу, а не маркер
+    on('pointercancel', () => {
+      till.abort();
+      show(base);
+    });
+  });
+
+  // С клавиатуры: стрелками по предложениям, пробелом или Enter отметить
+  let at = 0;
+  lines[0].tabIndex = 0;
+  const go = (to: number) => {
+    lines[at].tabIndex = -1;
+    at = Math.max(0, Math.min(lines.length - 1, to));
+    lines[at].tabIndex = 0;
+    lines[at].focus();
+  };
+  sheet.addEventListener('keydown', (e) => {
+    const to = ({ ArrowDown: at + 1, ArrowRight: at + 1, ArrowUp: at - 1, ArrowLeft: at - 1, Home: 0, End: lines.length } as Record<string, number>)[e.key];
+    if (to === undefined && e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    if (to === undefined) whole(lines[at]);
+    else go(to);
+  });
+
+  // Цвет есть только у маркера: выбрали цвет, значит, взяли маркер
+  kit.addEventListener('change', (e) => {
+    if ((e.target as HTMLInputElement).name === 'color') kit.querySelector<HTMLInputElement>('[value=highlight]')!.checked = true;
+  });
+
+  $<HTMLFormElement>('answer').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const field = (e.target as HTMLFormElement).querySelector('input')!;
+    const text = field.value.trim();
+    if (!text) return;
+    const [item, who, what] = ['li', 'b', 'p'].map((x) => document.createElement(x));
+    who.textContent = say('You', 'Вы');
+    what.textContent = text;
+    item.append(who, what);
+    talk.append(item);
+    // Карточке не нужно расти без конца
+    if (talk.children.length > 4) talk.children[2].remove();
+    field.value = '';
+    show(looks);
+  });
+  undo.addEventListener('click', () => {
+    talk.innerHTML = said;
+    show(first);
+    sheet.querySelector<HTMLElement>('[tabindex="0"]')!.focus({ preventScroll: true });
+  });
+}
+
 /* ---------- Конструктор ---------- */
 
 {

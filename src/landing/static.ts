@@ -10,9 +10,15 @@ import { MT_FROM, MT_TO, within } from '@/services/mt-langs';
 import { BLENDS } from '@/tools/blends';
 import { PLACES, TOOLS, toolById } from '@/tools/registry';
 import { GROUPS } from '@/tools/types';
+import { MARKERS } from '@/ui/colors';
 import { pictogramArt } from '@/ui/pictograms';
+import eraser from '@phosphor-icons/core/regular/eraser.svg?raw';
+import highlighter from '@phosphor-icons/core/regular/highlighter.svg?raw';
+import strike from '@phosphor-icons/core/regular/text-strikethrough.svg?raw';
+import underline from '@phosphor-icons/core/regular/text-underline.svg?raw';
 import chainEn from './chain.en.json';
 import chainRu from './chain.ru.json';
+import { READING } from './reading';
 import scanEn from './scan.en.json';
 import scanRu from './scan.ru.json';
 
@@ -64,6 +70,38 @@ function note(lang: Lang): string {
 }
 const signers = (lang: Lang) => [0, 1].map((i) => `<li>${PEOPLE[lang][i]}<span>${lang === 'ru' ? (i ? 'ждёт подписи' : 'подписано') : i ? 'waiting' : 'signed'}</span></li>`).join('');
 
+/** Пункты 2 и 3 договора-образца для маркера. Каждое слово и каждый пробел отдельно: пометка ложится ровно от слова до слова. */
+function reading(lang: Lang): string {
+  const { html } = SAMPLES[lang];
+  const part = html.slice(html.indexOf('<h2>2. '), html.indexOf('<h2>4. '));
+  return [...part.matchAll(/<(h2|p)[^>]*>(.*?)<\/\1>/gs)].map(([, tag, text]) => {
+    const marks = Object.entries(READING[lang].marks).map(([words, look]) => ({ from: text!.indexOf(words), length: words.length, look })).filter((m) => m.from >= 0);
+    let at = 0;
+    const cell = (word: string) => {
+      const look = marks.find((m) => at >= m.from && at < m.from + m.length)?.look;
+      at += word.length;
+      return `<i${!look ? '' : look.startsWith('#') ? ` style="--mark:${look}"` : ` class="${look}"`}>${word}</i>`;
+    };
+    const cells = (words: string) => words.split(/( )/).filter(Boolean).map(cell).join('');
+    // Предложение кончается перед заглавной буквой, но не после номера пункта и не после «г.» или «ул.»
+    const lines = text!.split(/(?<!^[\d.]+|(?:^|[ ,])\p{Ll}{1,3}\.)(?<=[.!?])( )(?=\p{Lu})/u);
+    return `<p role="presentation"${tag === 'h2' ? ' class="title"' : ''}>${lines.map((x) => (x === ' ' ? cell(x) : `<span role="option" aria-selected="false" tabindex="-1">${cells(x)}</span>`)).join('')}</p>`;
+  }).join('');
+}
+const talk = (lang: Lang) => READING[lang].talk.map((text, i) => `<li><b>${PEOPLE[lang][1 - i]}</b><p>${text}</p></li>`).join('');
+/** Инструменты и цвета те же, что в просмотре */
+const MARKING = {
+  en: { tools: { highlight: 'Highlighter', underline: 'Underline', strike: 'Strike out', erase: 'Eraser' }, colors: ['Yellow', 'Green', 'Blue', 'Pink', 'Orange'] },
+  ru: { tools: { highlight: 'Маркер', underline: 'Подчеркнуть', strike: 'Зачеркнуть', erase: 'Ластик' }, colors: ['Жёлтый', 'Зелёный', 'Голубой', 'Розовый', 'Оранжевый'] },
+};
+const MARK_ICONS = { highlight: highlighter, underline, strike, erase: eraser };
+const markers = (lang: Lang) => {
+  const { tools, colors } = MARKING[lang];
+  const tool = (Object.keys(MARK_ICONS) as (keyof typeof MARK_ICONS)[]).map((k, i) => `<label title="${tools[k]}"><input type="radio" name="tool" value="${k}"${i ? '' : ' checked'} aria-label="${tools[k]}" /><span>${MARK_ICONS[k].replace('<svg', '<svg aria-hidden="true"')}</span></label>`).join('');
+  const color = MARKERS.map((c, i) => `<label title="${colors[i]}"><input type="radio" name="color" value="${c}"${i ? '' : ' checked'} aria-label="${colors[i]}" /><span style="--dot:${c}"></span></label>`).join('');
+  return `<fieldset><legend class="sr">${lang === 'ru' ? 'Чем отмечать' : 'What to mark with'}</legend>${tool}</fieldset><fieldset><legend class="sr">${lang === 'ru' ? 'Цвет маркера' : 'Highlighter color'}</legend>${color}</fieldset>`;
+};
+
 /** Языки перевода: в обе стороны, только с этих, только на эти */
 function tongues(): Record<'both' | 'from' | 'into', string> {
   const [from, into] = [MT_FROM, MT_TO].map((l) => l.map(([c]) => c));
@@ -83,6 +121,10 @@ const SCREENS: Record<string, Record<Lang, [alt: string, caption: string, phone?
     en: ['Listo editor with a signed agreement and a stamped delivery note side by side', 'On the left, both parties have signed the agreement. On the right, a stamp is selected, and the panel shows how every blend mode will look.', 'On a phone, documents sit one above the other.'],
     ru: ['Редактор Listo: рядом открыты подписанный договор и акт с печатью', 'Слева договор подписан обеими сторонами. Справа выбрана печать, и панель показывает, как она ляжет при каждом наложении.', 'На телефоне документы встают друг под другом.'],
   },
+  viewer: {
+    en: ['Listo viewer with a highlighted agreement, the list of marks and an open comment', 'Marks on the page are listed on the left, each with its author. Click one to read the comments and reply.', 'On a phone, comments open over the page from below.'],
+    ru: ['Просмотр в Listo: договор с пометками, их список слева и открытая переписка', 'Слева все пометки документа: кто и когда их оставил. Щёлкните любую, чтобы прочитать переписку и ответить.', 'На телефоне переписка выезжает снизу поверх листа.'],
+  },
   pages: {
     en: ['Pages screen with thumbnails of several documents', 'Pages of every open file lie on one board. Drag them inside a file or into the next one.'],
     ru: ['Экран «Страницы» с миниатюрами нескольких документов', 'Страницы всех открытых файлов лежат на одной доске. Перетаскивайте их внутри файла или в соседний.'],
@@ -90,10 +132,6 @@ const SCREENS: Record<string, Record<Lang, [alt: string, caption: string, phone?
   home: {
     en: ['Desk with five files and the list of tools under them', 'Drop files on the desk first, then choose what to do with them. A tool takes all of them or only the ones you select.'],
     ru: ['Стол с пятью файлами и списком инструментов под ними', 'Сначала положите файлы на стол, потом выберите, что с ними сделать. Инструмент возьмёт все или только выбранные.'],
-  },
-  workflow: {
-    en: ['Workflow with four steps and a preview of the page after them', 'The steps run one after another over every file. The preview shows the page before and after them.'],
-    ru: ['Сценарий из четырёх шагов и просмотр страницы после них', 'Шаги выполняются один за другим над каждым файлом. В просмотре видно страницу до них и после.'],
   },
 };
 const screens = (lang: Lang) => Object.entries(SCREENS).map(([id, words], i) => {
@@ -143,6 +181,10 @@ function collect(lang: Lang) {
     engines: engines(),
     contract: contract(lang),
     note: note(lang),
+    reading: reading(lang),
+    markers: markers(lang),
+    talk: talk(lang),
+    talkAbout: READING[lang].about,
     signers: signers(lang),
     mtBoth: mt.both, mtFrom: mt.from, mtInto: mt.into,
     stamp: stampSrc(lang),

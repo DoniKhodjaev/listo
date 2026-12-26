@@ -5,10 +5,15 @@ import { saveAsset } from '@/app/library';
 import { mm } from '@/core/pages';
 import type { PdfFile } from '@/core/env';
 import { add, select, showPage, useEditor } from '@/editor/state';
+import { around } from '@/editor/geometry';
 import { placingOf } from '@/editor/pictures';
+import { lang } from '@/i18n';
+import { READING } from '@/landing/reading';
 import { ocr } from '@/services/ocr';
 import { toolById } from '@/tools/registry';
 import { presets, runChain } from '@/app/scenarios';
+import { marksOf, reveal } from '@/viewer/marks';
+import { setLook } from '@/viewer/state';
 import { call } from '@/worker/client';
 import { View } from '@/worker/views';
 import * as docs from './docs';
@@ -76,6 +81,43 @@ export async function pair(a: string, b: string): Promise<void> {
   showPage(a, 1);
   select(a, []);
   select(b, [id]);
+}
+
+/** Просмотр: договор с пометками и перепиской. Их поставили двое, в день подписания. */
+export async function read(): Promise<void> {
+  const [id] = await put(docs.contract());
+  const { marks, about, talk } = READING[lang()];
+  const [seller, buyer] = docs.words().names;
+  const at = (minute: number) => +new Date(2026, 11, 24, 14, minute);
+  location.hash = `/view/${id}`;
+  while (!useEditor.getState().docs[id]) await new Promise((r) => setTimeout(r, 50));
+  const v = await viewOf(fileById(id)!);
+  let key = '';
+  for (const [words, look] of Object.entries(marks)) {
+    const { page, boxes: found } = (await v.find(words, { matchCase: true }))[0];
+    // Поиск отдаёт каждое слово отдельно, а маркер ведут сплошной полосой по строке
+    const rows: (typeof found)[] = [];
+    for (const b of found) {
+      const row = rows.find(([x]) => Math.abs(x.y + x.h / 2 - b.y - b.h / 2) < x.h / 2);
+      if (row) row.push(b);
+      else rows.push([b]);
+    }
+    const boxes = rows.map(around);
+    const line = !look.startsWith('#');
+    const mark = { id: uid(), page, kind: 'mark' as const, style: line ? ('underline' as const) : ('highlight' as const), color: line ? '#bf3420' : look, boxes, ...around(boxes) };
+    if (words === about) key = mark.id;
+    add(id, [{ ...mark, author: buyer, date: at(5), ...(words === about && { text: talk[0], replies: [{ author: seller, date: at(20), text: talk[1] }] }) }], false);
+  }
+  setLook({ open: innerWidth > 900, tab: 'notes' });
+  const mark = marksOf(useEditor.getState().docs[id], []).find((m) => m.key === key)!;
+  await new Promise((r) => setTimeout(r, 600));
+  reveal(id, mark);
+  await new Promise((r) => setTimeout(r, 400));
+  // Пункт 2 целиком над карточкой: видны все пометки
+  const top = await box(id, mark.page, docs.words().second);
+  const [canvas, z] = [document.querySelector<HTMLElement>('.canvas')!, Number(document.querySelector<HTMLElement>('.canvas')!.dataset.z)];
+  const sheet = document.querySelectorAll<HTMLElement>('.page-slot')[mark.page].getBoundingClientRect();
+  canvas.scrollTop += sheet.top + top.y * z - canvas.getBoundingClientRect().top - 26;
 }
 
 /** Телефон: оба документа видны, выбранного нет, иначе панель займёт полэкрана */

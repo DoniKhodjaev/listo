@@ -126,6 +126,53 @@ input[type='search']::-webkit-search-cancel-button { appearance: none; width: 20
 .show figcaption { max-width: 58ch; margin: clamp(18px, 2vw, 28px) auto 0; text-align: center; color: var(--ink-2); font-size: 1rem; }
 :root[data-theme='dark'] .on-light, :root:not([data-theme='dark']) .on-dark { display: none; }
 
+/* ---------- Маркер ---------- */
+.read { display: grid; gap: clamp(32px, 4vw, 60px); padding-block: var(--gap) 0; }
+.read-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(20px, 2.2vw, 30px); justify-items: center; width: 100%; padding: clamp(18px, 1.9vw, 26px) clamp(20px, 3vw, 44px) clamp(18px, 1.9vw, 26px); }
+.read-kit { display: flex; align-items: center; padding: 5px; border-radius: 99px; background: var(--raised); box-shadow: var(--float); }
+:root:not(.js) .read-kit, :root:not(.js) #answer, :root:not(.js) .read-foot p { display: none; }
+.read-kit fieldset { display: flex; align-items: center; gap: 2px; }
+.read-kit fieldset + fieldset { gap: 0; margin-left: 7px; padding: 0 5px 0 7px; border-left: 1px solid var(--line); }
+.read-kit label { position: relative; display: grid; place-items: center; width: 42px; height: 42px; cursor: pointer; }
+.read-kit fieldset + fieldset label { width: 36px; }
+.read-kit input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.read-kit span { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; color: var(--ink); transition: background 0.16s, color 0.16s; }
+.read-kit svg { width: 21px; height: 21px; fill: currentColor; }
+.read-kit input:hover + span { background: var(--fill); }
+.read-kit input:checked + span { background: var(--accent); color: var(--on-accent); }
+.read-kit [name='color'] + span { width: 24px; height: 24px; background: var(--dot) !important; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.14); transition: box-shadow 0.16s; }
+.read-kit [name='color']:checked + span { box-shadow: 0 0 0 2.5px var(--raised), 0 0 0 4.5px var(--accent); }
+.read-kit input:focus-visible + span { outline: 3px solid color-mix(in srgb, var(--accent-ink) 75%, transparent); outline-offset: 2px; }
+.read-desk { display: grid; grid-template-columns: minmax(0, 780px) 300px; justify-content: center; width: 100%; }
+.read-sheet { padding: clamp(24px, 4.2vw, 58px) clamp(22px, 5vw, 76px); border-radius: 3px; font: clamp(1.0625rem, 0.92rem + 0.45vw, 1.25rem) / 1.62 'Times New Roman', 'Liberation Serif', Tinos, serif; letter-spacing: 0; cursor: text; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.read-sheet p { max-width: none; margin-top: 0.75em; text-wrap: wrap; }
+.read-sheet .title { margin-top: 1.5em; font-weight: 700; font-size: 1.12em; }
+.read-sheet .title:first-child { margin-top: 0; }
+.read-sheet i { font-style: normal; padding-block: 0.09em; background: linear-gradient(var(--mark, transparent) 0 0) 0 0 / 100% 100% no-repeat; text-decoration: none 2px #bf3420; text-underline-offset: 0.2em; text-decoration-skip-ink: none; }
+.read-sheet .underline { text-decoration-line: underline; }
+.read-sheet .strike { text-decoration-line: line-through; }
+.read-sheet .underline.strike { text-decoration-line: underline line-through; }
+.read-sheet .drawn { animation: draw 0.07s linear calc(var(--turn) * 16ms) backwards; }
+@keyframes draw { from { background-size: 0 100%; text-decoration-color: transparent; } }
+.read-sheet [role='option']:focus-visible { outline: 2.5px solid #0071e3; outline-offset: 3px; border-radius: 3px; }
+.read-card { align-self: end; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0 0 clamp(20px, 3vw, 44px) -46px; padding: 18px; border-radius: 18px; background: var(--raised); box-shadow: var(--float); font-size: 0.9375rem; line-height: 1.4; }
+.read-card .about { padding-bottom: 2px; line-height: 1.55; }
+.read-card mark { padding: 0.12em 0.25em; background: #ffc9de; color: #1d1d1f; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.read-card ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.read-card li { overflow-wrap: anywhere; }
+.read-card li + li { padding: 9px 12px; border-radius: 11px; background: var(--fill); }
+.read-card b { font-weight: 600; font-size: 0.8125rem; color: var(--ink-2); }
+.read-card form { display: flex; gap: 6px; }
+.read-card input { flex: 1; min-width: 0; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 11px; background: var(--fill); font-size: 1rem; }
+.read-card input:focus { outline: 3px solid color-mix(in srgb, var(--accent-ink) 60%, transparent); }
+.read-card button { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--accent-ink); }
+.read-card button:hover { background: var(--fill); }
+.read-card button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.read-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 28px; width: 100%; max-width: 1034px; min-height: 40px; font-size: 1rem; }
+.read-foot p { color: var(--ink-2); }
+.read-foot button { padding-block: 8px; color: var(--accent-ink); }
+.read-foot button:hover { text-decoration: underline; }
+
 /* ---------- Конструктор печати ---------- */
 .try { display: grid; gap: clamp(32px, 4vw, 60px); padding-block: var(--gap) 0; }
 .try-box { --cm: clamp(22px, 2.95vw, 43px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, 392px); align-items: center; width: 100%; padding: clamp(14px, 1.7vw, 22px); overflow: clip; }
@@ -340,8 +387,12 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
   .stamper { right: calc(0.3 * var(--cm)); }
   .try-box { grid-template-columns: minmax(0, 1fr); --cm: clamp(24px, 4.6vw, 46px); }
   .modes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  /* Переписка уходит под лист и держится за его край */
+  .read-desk { grid-template-columns: minmax(0, 780px); }
+  .read-card { justify-self: end; width: min(100% - 28px, 330px); margin: -18px 14px 0 0; }
 }
-@media (max-width: 860px) {
+/* Меню в русской шапке не помещается уже на планшете */
+@media (max-width: 1000px) {
   .bar-in { grid-template-columns: 1fr auto; }
   .bar .tongue { display: none; }
   .bar-side { gap: 4px; }
@@ -353,6 +404,8 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
   .bar nav a { padding-block: 13px; color: var(--ink); }
   .bar .narrow { display: block; }
   .bar nav a + a { border-top: 1px solid var(--line); }
+}
+@media (max-width: 860px) {
   .scan-box, .engines-box, .flow-box, .tools-head, .ask-box { grid-template-columns: minmax(0, 1fr); }
   .ask-box { --cm: clamp(17px, 4.3vw, 34px); }
   /* Текст, листок, под ним кто подписал: так видно, что меняется от щелчка */
@@ -376,6 +429,16 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
   .show .narrow { display: inline; }
   .show .seg span { padding: 8px 14px; }
   .show img { width: min(74vw, 330px); margin-inline: auto; border-radius: 34px; }
+  .read-box { padding: 14px 14px 16px; }
+  .read-kit { padding: 0 4px; }
+  .read-kit fieldset { gap: 0; }
+  .read-kit fieldset + fieldset { margin-left: 4px; padding: 0 2px 0 4px; }
+  .read-kit label { width: min(42px, 9.4vw); height: 46px; }
+  .read-kit fieldset + fieldset label { width: min(36px, 7.2vw); }
+  .read-kit [name='tool'] + span { width: min(38px, 9.4vw); height: min(38px, 9.4vw); }
+  .read-kit [name='color'] + span { width: 22px; height: 22px; }
+  .read-sheet { padding: 24px 22px 40px; }
+  .read-foot { justify-content: center; text-align: center; }
   .modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .try-work { padding: 10px 4px 22px; }
   .bill { width: 100%; padding: calc(0.9 * var(--cm)); font-size: clamp(0.8125rem, 2.9vw, 1.125rem); }
@@ -438,4 +501,5 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
   .flow-box table { font-size: 0.875rem; }
   .flow-box th, .flow-box td { padding-left: 8px; }
 }
+@media (max-width: 340px) { .show .seg span { padding-inline: 6px; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffe
 import { createPortal } from 'react-dom';
 import { closeToast, useToasts } from '@/app/toast';
 import { num, t, texts } from '@/i18n';
+import { INKS, MARKERS } from './colors';
 import { Icon, type IconName } from './icons';
 import { keyName } from './keys';
 
@@ -154,8 +155,7 @@ export function Check({ value, onValue, children, hint, disabled, list }: { valu
   );
 }
 
-export const INKS = ['#1b2320', '#2b3fa8', '#bf3420', '#1a6e47', '#6b3fa0', '#8a5a00'];
-export const MARKERS = ['#ffe066', '#a6e3a1', '#a5d8ff', '#ffc9de', '#ffc078'];
+export { INKS, MARKERS };
 
 export function ColorInput({ value, onValue, colors = INKS, none, label }: { value: string | undefined; onValue: (v: string) => void; colors?: string[]; none?: boolean; label: string }) {
   const custom = !!value && !colors.includes(value);
