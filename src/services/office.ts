@@ -14,9 +14,11 @@ import type { Ctx } from './ocr';
 const ATTEMPTS = 3;
 /**
  * LibreOffice упал, а не отказался читать файл: так об этом говорят Safari, Chrome и Firefox.
- * Safari на iOS 26.0–26.2 роняет его, пока не подготовит код как следует: первые попытки не удаются, потом всё работает.
+ * Safari на iOS 26.0–26.2 исполняет его код с ошибкой: таблицам и презентациям обычно хватает повтора, а Word падает каждый раз.
  */
 const FELL = /call_indirect|indirect call|unreachable|out of bounds|null function/i;
+/** Так о своей ошибке говорит один Safari. Файл тут ни при чём, даже если другие файлы открываются */
+const SAFARI = /call_indirect/;
 const BASE = () => new URL('./vendor/libreoffice/', document.baseURI).href;
 
 interface Reply {
@@ -212,7 +214,7 @@ class Office {
       if (pdf) return pdf;
     }
     if (hurt && !/^(start|memory)$/.test(why)) throw new UserError(t('Файл повреждён, и LibreOffice не смог его прочитать. Откройте его в Word или Excel: они предложат восстановить содержимое. Потом сохраните копию и повторите.'));
-    throw new UserError(WHY[why] ?? t('LibreOffice не смог прочитать этот файл. Проверьте, что он открывается в Word или Excel без пароля, сохраните его заново и повторите.'));
+    throw new UserError(WHY[SAFARI.test(why) ? 'engine' : why] ?? t('LibreOffice не смог прочитать этот файл. Проверьте, что он открывается в Word или Excel без пароля, сохраните его заново и повторите.'));
   }
 }
 
