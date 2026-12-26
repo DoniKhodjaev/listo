@@ -201,7 +201,7 @@ async function readCanvas(canvas: OffscreenCanvas, langs: string[], scale: numbe
   const rest = layout === PSM.SPARSE_TEXT;
   const { data } = await readers.use(langs, signal, async (r) => {
     // Каждый раз заново: распознаватель помнит прошлую разметку, а у нового она рассчитана на один абзац
-    await r.setParameters({ tessedit_pageseg_mode: layout });
+    await r.setParameters({ tessedit_pageseg_mode: layout, user_defined_dpi: String(Math.round(scale * 72)) });
     return r.recognize(canvas as never, {}, { blocks: true, text: true });
   });
   // Память холста возвращаем сразу, не дожидаясь сборщика мусора
@@ -262,7 +262,7 @@ async function findTurn(view: View, page: number, langs: string[], now: Read, si
   const score = (r: Read) => (r.trust / 100) ** 2 * upright(r.words);
   let best = { turn: 0, score: score(now) * 1.35 + 4 };
   for (const turn of now.sideways ? [90, 270] : [90, 270, 180]) {
-    const s = score(await readCanvas(toCanvas(bmp, turn), langs, 1, signal));
+    const s = score(await readCanvas(toCanvas(bmp, turn), langs, 130 / 72, signal));
     if (s > best.score) best = { turn, score: s };
   }
   bmp.close();
@@ -371,7 +371,7 @@ export async function readPart(view: View, page: number, region: Box, signal?: A
   try {
     // Одинокое слово разметка целого листа порой не замечает, тогда читаем кусок как один абзац
     for (const layout of [PSM.AUTO, PSM.SINGLE_BLOCK]) {
-      const { text } = await readCanvas(toCanvas(bmp), ocrLangs(), 1, signal, [], layout);
+      const { text } = await readCanvas(toCanvas(bmp), ocrLangs(), 300 / 72, signal, [], layout);
       if (text.trim()) return text.replace(/\n{3,}/g, '\n\n').trim();
     }
     return '';
