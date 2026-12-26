@@ -1,3 +1,6 @@
+/* Общее подключается здесь, а не в коде: иначе сборка выносит его в отдельный файл и ставит после, поверх своих правил */
+@import '../ui/tokens.css';
+@import '../ui/kit.css';
 /* ---------- Каркас ---------- */
 :root { --top: 52px; --dock: 0px; --gap: 16px; }
 body::-webkit-scrollbar-track { margin-block: var(--top) var(--dock); }

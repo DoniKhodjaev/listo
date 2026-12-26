@@ -4,8 +4,6 @@ import check from '@phosphor-icons/core/bold/check-bold.svg?raw';
 import download from '@phosphor-icons/core/regular/download-simple.svg?raw';
 import file from '@phosphor-icons/core/regular/file.svg?raw';
 import folder from '@phosphor-icons/core/regular/folder-open.svg?raw';
-import '@/ui/tokens.css';
-import '@/ui/kit.css';
 import './phone.css';
 import { apple } from '@/ui/system';
 import { words } from './words';

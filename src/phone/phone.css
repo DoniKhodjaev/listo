@@ -1,3 +1,6 @@
+/* Общее подключается здесь, а не в коде: иначе сборка выносит его в отдельный файл и ставит после, поверх своих правил */
+@import '../ui/tokens.css';
+@import '../ui/kit.css';
 body { min-height: 100dvh; }
 #phone { max-width: 520px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom)); }
 #phone header { display: flex; align-items: center; gap: 10px; font-size: 1.0625rem; margin-bottom: 30px; }

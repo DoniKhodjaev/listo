@@ -1,8 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { lang, onLang } from '@/i18n';
-import '@/ui/tokens.css';
-import '@/ui/kit.css';
 import './app.css';
 import { App } from './App';
 import { closeDb } from './db';
