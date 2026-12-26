@@ -386,12 +386,14 @@ it('после обновления меню Проводника возвращ
   const look = path.join(box.env.LISTO_DATA, 'window.json');
   const log = path.join(box.env.LISTO_DATA, 'registry.reg');
   const written = () => readFile(log, 'utf16le').catch(() => '');
+  const kept = () => readFile(look, 'utf8').then((s) => JSON.parse(s).menu.exe, () => '');
   // Так выглядит память версии 1.0. Её меню из реестра убрала программа удаления.
   await mkdir(box.env.LISTO_DATA, { recursive: true });
   await writeFile(look, JSON.stringify({ lang: 'ru', menu: { exe: 'C:\\Programs\\Ottisk\\Ottisk.exe', lang: 'ru' } }));
   const first = await box.start();
   await expect.poll(written).toContain('--do=merge');
-  expect(JSON.parse(await readFile(look, 'utf8')).menu.exe).toBe(electronPath);
+  // Где меню, программа запоминает лишь после того, как вписала его в реестр
+  await expect.poll(kept).toBe(electronPath);
   await first.app.close();
   // То же самое место и язык: переписывать нечего
   await rm(log);

@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error модуль главного процесса без типов
-import { PLACES, regFile } from '../../desktop/explorer.mjs';
+import { Explorer, PLACES, regFile } from '../../desktop/explorer.mjs';
 
 const EXE = 'C:\\Users\\Анна "Т"\\Listo\\Listo.exe';
 const MENU = { pdf: [{ id: 'editor', title: 'Открыть в редакторе' }, { id: 'merge', title: 'Объединить' }], image: [{ id: 'images-to-pdf', title: 'Сделать PDF' }], office: [] };
@@ -52,5 +55,23 @@ describe('меню Проводника', () => {
   it('программа удаления убирает те же ветки', () => {
     const nsh = readFileSync('desktop/installer.nsh', 'utf8');
     for (const place of Object.values(PLACES).flat()) expect(nsh).toContain(`SystemFileAssociations\\${place}\\shell\\Listo"`);
+  });
+
+  it('две программы, которые пишут меню одновременно, не портят его друг другу', async () => {
+    const folder = await mkdtemp(path.join(os.tmpdir(), 'listo меню '));
+    const put = async (exe: string) => {
+      let got = '';
+      const explorer = new Explorer(folder, async ([, file]: [string, string]) => {
+        await new Promise((r) => setTimeout(r, 20));
+        got = (await readFile(file, 'utf16le')).slice(1);
+      });
+      await explorer.set(exe, 'Listo', MENU);
+      return got;
+    };
+    const exes = ['C:\\Programs\\Listo\\Listo.exe', 'E:\\Listo\\Listo.exe', EXE];
+    expect(await Promise.all(exes.map(put))).toEqual(exes.map((exe) => regFile(exe, 'Listo', MENU)));
+    // Временных файлов после себя не оставляют
+    expect(await readdir(folder)).toEqual([]);
+    await rm(folder, { recursive: true });
   });
 });

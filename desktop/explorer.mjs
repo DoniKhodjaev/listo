@@ -3,7 +3,9 @@
  * в настройках. Пишем только в его собственный раздел реестра, права администратора для этого не нужны.
  */
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 
 const BASE = 'HKEY_CURRENT_USER\\Software\\Classes\\SystemFileAssociations\\';
 /** На каких файлах появляется меню. Те же ветки убирает программа удаления: installer.nsh */
@@ -33,8 +35,8 @@ export function regFile(exe, brand, menu) {
 const reg = (args) => new Promise((ok, no) => execFile('reg.exe', args, { windowsHide: true }, (e) => (e ? no(e) : ok())));
 
 export class Explorer {
-  constructor(temp, run = reg) {
-    this.temp = temp;
+  constructor(folder, run = reg) {
+    this.folder = folder;
     this.run = run;
   }
 
@@ -43,11 +45,13 @@ export class Explorer {
   }
 
   async set(exe, brand, menu) {
+    // У каждой записи свой файл: установленная и переносная программы могут писать одновременно, и в общий попало бы чужое меню
+    const file = path.join(this.folder, `listo-menu-${randomUUID()}.reg`);
     try {
-      await writeFile(this.temp, `\ufeff${regFile(exe, brand, menu)}`, 'utf16le');
-      await this.run(['import', this.temp]);
+      await writeFile(file, `\ufeff${regFile(exe, brand, menu)}`, 'utf16le');
+      await this.run(['import', file]);
     } finally {
-      await rm(this.temp, { force: true });
+      await rm(file, { force: true });
     }
   }
 }

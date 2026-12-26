@@ -263,7 +263,7 @@ const api = {
 let fontFiles = new Set();
 const menuFor = () => ({ exe: process.execPath, lang: lang(), version });
 // Проверки пишут в файл, а не в реестр человека за компьютером
-const explorer = new Explorer(path.join(app.getPath('temp'), 'listo-menu.reg'), process.env.LISTO_TEST ? async ([what, file]) => {
+const explorer = new Explorer(app.getPath('temp'), process.env.LISTO_TEST ? async ([what, file]) => {
   const log = path.join(data, 'registry.reg');
   if (what === 'import') await copyFile(file, log);
   else if (!(await readFile(log, 'utf16le')).includes('--do=')) throw new Error('пусто');
