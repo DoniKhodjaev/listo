@@ -4,7 +4,7 @@ import { humanSize, pagesWord } from '@/core/pages';
 import { quoted, t } from '@/i18n';
 import { Icon } from '@/ui/icons';
 import { Button, Field, Input, Modal, useMenu, type MenuItem } from '@/ui/kit';
-import { addDropped, extOf, moveFile, openDialog, pickOnly, removeFiles, toPdfFile, unpack, updateFile, type DeskFile } from './desk';
+import { addDropped, extOf, moveFile, openDialog, pickOnly, removeFiles, toPdfFile, unpack, updateFile, useDesk, type DeskFile } from './desk';
 import { printPdf } from './print';
 import { desktop } from './desktop';
 import { isUnsaved } from './disk';
@@ -162,8 +162,10 @@ export function DropZone({ children, className, onFiles }: { children: ReactNode
 
 /** Приглашение положить файлы. Если подходящие уже лежат на столе, вместо веера бумаги показывает их: files */
 export function Invite({ title, hint, accept, files = [], onFiles, children }: { title: string; hint?: ReactNode; accept?: string; files?: DeskFile[]; onFiles?: (f: DeskFile[]) => void; children?: ReactNode }) {
+  // Большой файл читается не сразу, и образец тоже. Пока его ждут, печать на верхнем листе крутится: нажатие услышали
+  const loading = useDesk((s) => s.loading > 0);
   return (
-    <div className="invite">
+    <div className="invite" aria-busy={loading || undefined}>
       {!files.length && <div className="fan" aria-hidden="true"><i /><i /><i /></div>}
       <h2>{title}</h2>
       {files.length > 0 && <div className="sheets">{files.map((f) => <FileSheet key={f.id} file={f} onPick={() => onFiles?.([f])} />)}</div>}

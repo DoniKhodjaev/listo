@@ -160,6 +160,8 @@ main:not(:has(> .ed)) { padding-inline: var(--left) var(--right); }
 .fan i:nth-child(1) { transform: rotate(-13deg); }
 .fan i:nth-child(2) { transform: rotate(13deg); }
 .fan i:nth-child(3)::after { content: ''; position: absolute; right: 8px; bottom: 9px; width: 19px; height: 19px; border: 3.5px solid var(--accent); border-radius: 50%; }
+.invite[aria-busy] .fan i:nth-child(3)::after { border-top-color: transparent; animation: spin 0.9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .invite[aria-busy] .fan i::after { animation: none !important; } }
 .dropping .fan i:nth-child(1), .invite:hover .fan i:nth-child(1) { transform: rotate(-19deg) translateY(-3px); }
 .dropping .fan i:nth-child(2), .invite:hover .fan i:nth-child(2) { transform: rotate(19deg) translateY(-3px); }
 

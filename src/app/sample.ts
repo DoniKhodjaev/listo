@@ -44,15 +44,22 @@ export const SAMPLES: Record<Lang, { title: string; html: string }> = {
 <table style="margin-top:1em"><tr><td style="border:0;width:50%;padding:0 1em 0 0"><b>Supplier</b><br>Linden Paper Workshop Ltd<br>Company No. 00000000<br><br><br>______________ / Grace Linden<br><br>Seal</td><td style="border:0;padding:0"><b>Buyer</b><br>Thomas Reed, Reed Bindery<br>Company No. 00000000<br><br><br>______________ / Thomas Reed<br><br>Seal</td></tr></table>` },
 };
 
-export async function addSample(): Promise<void> {
+async function make(): Promise<void> {
   const { title, html } = SAMPLES[lang()];
   const name = `${title}.pdf`;
   if (useDesk.getState().files.some((f) => f.name === name)) return;
+  useDesk.setState((s) => ({ loading: s.loading + 1 }));
   try {
     const { htmlToPdf } = await import('@/services/dom2pdf');
     const bytes = await htmlToPdf(html, { paper: 'A4', landscape: false, margin: 20, font: 'times', size: 12, numbers: true, title }, { progress() {} });
     addBytes([{ name, bytes }]);
   } catch (e) {
     toastError(e);
+  } finally {
+    useDesk.setState((s) => ({ loading: s.loading - 1 }));
   }
 }
+
+let making: Promise<void> | undefined;
+/** Положить образец на стол. Нажали дважды — он всё равно один. */
+export const addSample = (): Promise<void> => (making ??= make().finally(() => { making = undefined; }));

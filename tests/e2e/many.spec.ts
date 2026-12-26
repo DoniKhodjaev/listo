@@ -63,6 +63,22 @@ test('файлы встают по имени: «Скан 2» раньше «С�
   await expect.poll(names).toEqual(['Скан 10.pdf', 'Скан 2.pdf', 'акт.pdf']);
 });
 
+test('образец ложится на стол один, сколько раз ни нажми, а пока он готовится, это видно', async ({ page }) => {
+  await page.goto('/app.html');
+  const button = page.getByRole('button', { name: 'Взять образец' });
+  await button.click({ trial: true });
+  const busy = await button.evaluate(async (b: HTMLElement) => {
+    b.click();
+    b.click();
+    await new Promise((ok) => setTimeout(ok, 30));
+    return document.querySelector('.invite')?.getAttribute('aria-busy');
+  });
+  expect(busy).toBe('true');
+  await expect(page.locator('.desk .fsheet img')).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.locator('.desk .fsheet')).toHaveCount(1);
+});
+
 test('порядок файлов меняется и без перетаскивания: «Раньше» и «Позже» в меню файла', async ({ page }) => {
   await page.goto('/app.html');
   await page.evaluate(async () => {
