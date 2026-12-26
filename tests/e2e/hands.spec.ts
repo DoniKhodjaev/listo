@@ -682,8 +682,13 @@ test('курсор встаёт в поле во время самого кас�
     await expect(page.locator('.ed:not(.rd) .page canvas[data-ready]').first()).toBeVisible();
     // touchend приходит сразу за pointerup: открыть клавиатуру может только то, что получило курсор до него. Слушаем там, где
     // касание началось: ручку, на которую оно пришлось, могли уже убрать с листа, и до окна событие не дойдёт
-    await page.evaluate(() => addEventListener('touchstart', (e) => e.target!.addEventListener('touchend', () => { (window as { ready?: boolean }).ready = !!document.activeElement?.matches('textarea'); }, { once: true })));
-    const ready = () => page.evaluate(() => (window as { ready?: boolean }).ready);
+    await page.evaluate(() => {
+      const took = ((window as { took?: boolean[] }).took = [] as boolean[]);
+      addEventListener('touchstart', (e) => e.target!.addEventListener('touchend', () => took.push(!!document.activeElement?.matches('textarea')), { once: true }));
+    });
+    /** По каждому касанию с прошлого вопроса: стоял ли к его концу курсор в поле */
+    const took = () => page.evaluate(() => (window as { took?: boolean[] }).took!.splice(0));
+    const ready = async () => (await took()).at(-1);
     const tool = (name: string) => page.locator('.ed-tools').getByRole('button', { name, exact: true });
     const field = page.locator('.txt textarea');
 
@@ -709,10 +714,11 @@ test('курсор встаёт в поле во время самого кас�
     await expect(field).toHaveCount(0);
     await page.waitForTimeout(500);
     const own = (await page.locator('.page .txt').first().boundingBox())!;
+    await took();
+    // Между касаниями ничего не спрашиваем: на занятом компьютере пауза вышла бы длиннее, чем у двойного касания
     await page.touchscreen.tap(own.x + 4, own.y + own.height / 2);
-    expect(await ready(), 'одно касание').toBe(false);
     await page.touchscreen.tap(own.x + 12, own.y + own.height / 2 + 3);
-    expect(await ready(), 'два касания').toBe(true);
+    expect(await took(), 'открывает второе касание, а не первое').toEqual([false, true]);
     await expect(field).toBeFocused();
     await tool('Выбрать').tap();
     await page.locator('.insp').getByRole('button', { name: 'Изменить текст' }).tap();
