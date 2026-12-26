@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { toolById } from '@/tools/registry';
 import { Icon } from '@/ui/icons';
+import { keyName } from '@/ui/keys';
 import { Button, IconButton, Modal, Progress, Tips, Toasts, useMenu } from '@/ui/kit';
 import { Picto } from '@/ui/pictograms';
 import { dayStamp, type Lang, lang, t, texts, timeStamp } from '@/i18n';
@@ -97,7 +98,7 @@ export function App() {
           ))}
         </nav>
         <div className="top-side">
-          <button type="button" className="top-find" aria-label={t('Найти инструмент')} onClick={() => setFind(true)}><Icon name="magnifier" size={17} /><span>{t('Найти')}</span><kbd>Ctrl K</kbd></button>
+          <button type="button" className="top-find" aria-label={t('Найти инструмент')} onClick={() => setFind(true)}><Icon name="magnifier" size={17} /><span>{t('Найти')}</span><kbd>{keyName('Ctrl K')}</kbd></button>
           <Jobs />
           <Look />
           <IconButton icon="gear" label={t('Настройки')} keys="Ctrl ," pressed={place === 'settings' || undefined} onClick={() => go('/settings')} />

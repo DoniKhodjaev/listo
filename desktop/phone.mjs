@@ -16,7 +16,7 @@ import { lang, say } from './words.mjs';
 const LIMIT = 300 * 2 ** 20;
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 /** Сети виртуальных машин и VPN: телефона в них обычно нет */
-const VIRTUAL = /virtual|vmware|vbox|hyper-v|vethernet|wsl|docker|tailscale|zerotier|hamachi|radmin|\bt(ap|un)\b|vpn|wireguard|nord|bluetooth/i;
+const VIRTUAL = /virtual|virbr|vmware|vmnet|vbox|hyper-v|vethernet|\bveth|wsl|docker|\bbr-|\bbridge\d|tailscale|zerotier|hamachi|radmin|\bu?t(ap|un)\d*\b|vpn|wireguard|\bwg\d|nord|bluetooth/i;
 
 /** Адреса этого компьютера: сначала те, где скорее всего окажется телефон */
 export function networks(list = os.networkInterfaces()) {
@@ -25,7 +25,7 @@ export function networks(list = os.networkInterfaces()) {
     for (const a of all ?? []) {
       if (a.internal || a.family !== 'IPv4' || a.address.startsWith('169.254.')) continue;
       const home = /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(a.address);
-      out.push({ name, address: a.address, score: (VIRTUAL.test(name) ? 0 : 4) + (home ? 2 : 0) + (/wi-?fi|wlan|wireless|беспровод/i.test(name) ? 1 : 0) });
+      out.push({ name, address: a.address, score: (VIRTUAL.test(name) ? 0 : 4) + (home ? 2 : 0) + (/wi-?fi|\bwl|wireless|беспровод/i.test(name) ? 1 : 0) });
     }
   }
   return out.sort((a, b) => b.score - a.score).map(({ name, address }) => ({ name, address }));

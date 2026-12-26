@@ -3,6 +3,7 @@ import { humanSize } from '@/core/pages';
 import { lang, t } from '@/i18n';
 import { OCR_LANGS } from '@/services/langs';
 import { Button, Check, Field, Input, Modal, Segmented, Slider } from '@/ui/kit';
+import { systemName } from '@/ui/system';
 import { database, quietly } from '../db';
 import { forgetFiles, useDesk } from '../desk';
 import { desktop } from '../desktop';
@@ -101,7 +102,7 @@ export default function Settings() {
       <section>
         <h2>{t('О программе')}</h2>
         <div>
-          <p>{t`Listo ${desktop ? t`${desktop.version} для Windows` : __APP_VERSION__}. Бесплатный, с открытым кодом, лицензия MIT. Файлы никуда не отправляются: вся работа идёт на вашем компьютере.`}</p>
+          <p>{t`Listo ${desktop ? t`${desktop.version} для ${systemName}` : __APP_VERSION__}. Бесплатный, с открытым кодом, лицензия MIT. Файлы никуда не отправляются: вся работа идёт на вашем компьютере.`}</p>
           <p>{t('В интернет программа выходит только за новыми языками распознавания и перевода и по адресам, которые вы вставите сами.')}</p>
           <dl className="engines">
             {ENGINES.map((e) => <div key={e.name}><dt><a href={e.url} target="_blank" rel="noreferrer">{e.name}</a></dt><dd>{e.what}</dd><dd>{e.license}</dd></div>)}

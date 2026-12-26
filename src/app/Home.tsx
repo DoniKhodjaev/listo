@@ -3,6 +3,7 @@ import { perLang, t } from '@/i18n';
 import { GROUPS, type Tool } from '@/tools/types';
 import { filesWord, PLACES, TOOLS, toolById } from '@/tools/registry';
 import { Icon } from '@/ui/icons';
+import { keyName } from '@/ui/keys';
 import { Button, IconButton } from '@/ui/kit';
 import { openDialog, pickOnly, removeFiles, togglePick, useDesk, type DeskFile } from './desk';
 import { desktop } from './desktop';
@@ -78,7 +79,7 @@ export function Home() {
             </div>
           </>
         ) : (
-          <Invite title={touch ? t('Откройте файлы') : t('Перетащите файлы сюда')} hint={touch ? t('PDF, картинки, Word, Excel, письма и книги. Можно сразу несколько.') : t('PDF, картинки, Word, Excel, письма и книги. Можно сразу несколько, можно вставить через Ctrl+V.')}>
+          <Invite title={touch ? t('Откройте файлы') : t('Перетащите файлы сюда')} hint={touch ? t('PDF, картинки, Word, Excel, письма и книги. Можно сразу несколько.') : t`PDF, картинки, Word, Excel, письма и книги. Можно сразу несколько, можно вставить через ${keyName('Ctrl+V')}.`}>
             <Button size="big" onClick={() => void addSample()}>{t('Взять образец')}</Button>
           </Invite>
         )}

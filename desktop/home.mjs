@@ -16,14 +16,18 @@ function take(now, before) {
   }
 }
 
+/** Программа из архива, а не установленная: рядом с ней нет программы удаления */
+export const portable = (beside, windows = process.platform === 'win32') => windows && !readdirSync(beside).some((n) => /^Uninstall .+\.exe$/i.test(n));
+
 /**
- * Программа из архива держит свои данные рядом с собой, на той же флешке. Установленную узнаём по программе удаления.
- * @param {string} appData папка Windows для данных программ
+ * Программа из архива держит свои данные рядом с собой, на той же флешке.
+ * В macOS и Linux такой программы нет, а внутрь самой Listo.app писать нельзя: это портит её подпись.
+ * @param {string} appData папка системы для данных программ
  * @param {string} beside папка, где лежит сама программа
  */
-export function home(appData, beside, packaged) {
+export function home(appData, beside, packaged, windows = process.platform === 'win32') {
   const common = () => take(path.join(appData, packaged ? 'Listo' : 'Listo dev'), path.join(appData, packaged ? 'Ottisk' : 'Ottisk dev'));
-  if (!packaged || readdirSync(beside).some((n) => /^Uninstall .+\.exe$/i.test(n))) return common();
+  if (!packaged || !portable(beside, windows)) return common();
   const near = take(path.join(beside, 'listo-data'), path.join(beside, 'ottisk-data'));
   try {
     mkdirSync(near, { recursive: true });

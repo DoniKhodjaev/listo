@@ -507,7 +507,7 @@ export const TOOLS: Tool[] = texts([
     fields: [{ k: 'url', t: 'area', label: 'Адреса', rows: 3, placeholder: 'https://example.com', hint: 'Каждый адрес с новой строки' }, { k: 'paper', t: 'paper', label: 'Бумага' }, { k: 'landscape', t: 'check', label: 'Альбомная' }, { k: 'background', t: 'check', label: 'Печатать фон' }, mmField('margin', 'Поля', 40)],
     defaults: { url: '', paper: 'A4', landscape: false, background: true, margin: 10 },
     run: async (_f, o, ctx) => {
-      if (!desktop) throw new UserError(t('Сохранить сайт может только приложение для Windows'));
+      if (!desktop) throw new UserError(t('Сохранить сайт может только программа для компьютера'));
       const list = String(o.url).split(/\s+/).filter(Boolean).map((u) => (/^https?:/i.test(u) ? u : `https://${u}`));
       if (!list.length) throw new UserError(t('Введите адрес страницы'));
       const out: OutFile[] = [];

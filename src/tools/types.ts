@@ -90,7 +90,7 @@ export interface Tool {
   pipe?: boolean;
   /** Нужен свой экран вместо общей формы */
   screen?: string;
-  /** Работает только в приложении для Windows */
+  /** Работает только в программе для компьютера */
   desktop?: boolean;
   run?(files: PdfFile[], o: Opts, ctx: ToolCtx): Promise<OutFile[]>;
 }

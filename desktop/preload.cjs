@@ -55,5 +55,6 @@ contextBridge.exposeInMainWorld('listo', {
     ipcRenderer.on('open-files', (_e, files, act) => cb(files, act));
     ipcRenderer.send('ready');
   },
+  onMenu(cb) { ipcRenderer.on('menu', (_e, what) => cb(what)); },
   onClose(cb) { closing = cb; },
 });

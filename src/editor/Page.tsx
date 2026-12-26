@@ -206,7 +206,7 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
         }
         const picture = o.kind === 'image' || o.kind === 'pdf';
         const keep = corner && picture !== ev.shiftKey;
-        if (!o.angle && !keep && !ev.ctrlKey) {
+        if (!o.angle && !keep && !ev.ctrlKey && !ev.metaKey) {
           const ex = handle.includes('e') ? o.x + o.w + dx : handle.includes('w') ? o.x + dx : NaN;
           const ey = handle.includes('s') ? o.y + o.h + dy : handle.includes('n') ? o.y + dy : NaN;
           const s = snap({ x: ex, y: ey, w: 0, h: 0 }, xs, ys, 5 / z);

@@ -6,8 +6,10 @@ import type { Tool } from '@/tools/types';
 import { call } from '@/worker/client';
 import { Icon } from '@/ui/icons';
 import { Button, Check, Field, IconButton, Segmented, Select } from '@/ui/kit';
+import { system } from '@/ui/system';
 import { uid } from '../db';
 import { addBytes, chooseFiles, kindOf, useDesk, type DeskFile } from '../desk';
+import { desktop } from '../desktop';
 import { DropZone } from '../DeskView';
 import { useJobs } from '../jobs';
 import { dropRun, startRun, useRuns } from '../runs';
@@ -31,6 +33,15 @@ interface Shot {
 
 type Look = 'none' | 'clean' | 'gray' | 'bw';
 const LOOKS = texts([['clean', 'Чистый'], ['gray', 'Серый'], ['bw', 'Ч/б'], ['none', 'Как есть']] as const);
+
+/** Кто не пустил к камере: в браузере он сам, в программе система */
+const BLOCKED = texts({
+  browser: 'Браузер не дал доступ к камере. Разрешите его в строке адреса и попробуйте снова.',
+  windows: 'Windows не дала доступ к камере. Разрешите его в Параметрах, раздел «Конфиденциальность», «Камера», и попробуйте снова.',
+  mac: 'macOS не дала доступ к камере. Разрешите его программе Listo в Системных настройках, раздел «Конфиденциальность и безопасность», «Камера», и попробуйте снова.',
+  linux: 'Система не дала доступ к камере. Проверьте, не занята ли она другой программой.',
+  other: 'Система не дала доступ к камере. Проверьте, не занята ли она другой программой.',
+});
 
 /** Снимки переживают уход с экрана */
 let kept: Shot[] = [];
@@ -201,7 +212,7 @@ function Camera({ onShot, onClose, count }: { onShot: (b: Uint8Array) => void; o
         if (video.current) video.current.srcObject = s;
         setList((await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'));
       },
-      (e: Error) => setError(e.name === 'NotAllowedError' ? t('Браузер не дал доступ к камере. Разрешите его в строке адреса и попробуйте снова.') : e.name === 'NotFoundError' ? t('Камера не нашлась. Подключите её или выберите готовые фото.') : t`Камера не включилась: ${e.message}`),
+      (e: Error) => setError(e.name === 'NotAllowedError' ? BLOCKED[desktop ? system : 'browser'] : e.name === 'NotFoundError' ? t('Камера не нашлась. Подключите её или выберите готовые фото.') : t`Камера не включилась: ${e.message}`),
     );
     return () => {
       live = false;

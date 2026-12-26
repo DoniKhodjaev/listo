@@ -80,7 +80,7 @@ export async function applyLang(): Promise<void> {
   document.documentElement.lang = lang();
 }
 
-/** Рамка окна в Windows и её меню следуют за темой и языком страницы */
+/** Рамка окна программы и её меню следуют за темой и языком страницы */
 const tellWindow = () => {
   const s = useSettings.getState();
   desktop?.look({ theme: s.theme, lang: s.lang ?? desktop.lang, chosen: !!s.lang });

@@ -1,15 +1,16 @@
-// Listo для Windows: окно с той же программой, что и в браузере, плюс доступ к диску, шрифтам, печати и сайтам.
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, screen, session, shell } from 'electron';
+// Listo для Windows, macOS и Linux: окно с той же программой, что и в браузере, плюс доступ к диску, шрифтам, печати и сайтам.
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, screen, session, shell, systemPreferences } from 'electron';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { copyFile, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFile, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { Access } from './access.mjs';
+import { freePath, put, safeName } from './disk.mjs';
 import { Explorer } from './explorer.mjs';
 import { systemFonts } from './fonts.mjs';
-import { home } from './home.mjs';
+import { EDITOR, template } from './menu.mjs';
 import { Phone } from './phone.mjs';
 import { fetchFile, stopFetch, urlToPdf } from './web.mjs';
 import { guess, lang, say, speak } from './words.mjs';
@@ -17,19 +18,23 @@ import { guess, lang, say, speak } from './words.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
 const dist = path.join(root, 'dist');
-const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+const { version, homepage, repository } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+const repo = repository.replace('github:', '');
+const windows = process.platform === 'win32';
+const mac = process.platform === 'darwin';
+// В macOS значок окна не показывается, его берут из самой программы
+const icon = path.join(here, windows ? 'icon.ico' : 'icons/256x256.png');
 // Адрес остался от прежнего имени программы: под ним Chromium хранит файлы и настройки с версии 1.0. Человек его не видит.
 const HOST = 'ottisk';
 // npm run desktop:dev показывает страницу с сервера Vite, собранная программа только свою
 const HOME = (!app.isPackaged && process.env.LISTO_URL) || `app://${HOST}/app.html`;
 const BASE = HOME.slice(0, HOME.lastIndexOf('/') + 1);
 
-app.setAppUserModelId('io.github.donikhodjaev.listo');
-const data = process.env.LISTO_DATA || home(app.getPath('appData'), path.dirname(process.execPath), app.isPackaged);
-mkdirSync(data, { recursive: true });
-app.setPath('userData', data);
+/** Папку выбрал start.mjs */
+const data = app.getPath('userData');
 
-if (!app.requestSingleInstanceLock()) app.exit();
+// Без этого Chromium в Linux не видит голосов системы, и читать вслух некому
+if (process.platform === 'linux') app.commandLine.appendSwitch('enable-speech-dispatcher');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } }]);
 
@@ -40,6 +45,8 @@ let ready = false;
 let waiting = [];
 let act = '';
 let gather = null;
+/** macOS: программу завершают, а не просто закрывают окно. Без окна она остаётся в доке, как там принято. */
+let quitting = false;
 
 /* ---------- Вид окна ---------- */
 
@@ -56,20 +63,40 @@ const back = () => (dark() ? '#000000' : '#f5f5f7');
 /** Кнопки окна лежат поверх шапки страницы, своей полосы у них нет. Высота та же, что у --top. */
 const controls = () => ({ color: '#00000000', symbolColor: dark() ? '#f5f5f7' : '#1d1d1f', height: 52 });
 
-/** Язык, который человек выбрал в окне установщика: его записал installer.nsh */
+/** Язык, который человек выбрал в окне установщика Windows: его записал installer.nsh */
 let picked;
-try { picked = readFileSync(path.join(process.resourcesPath, 'lang'), 'utf8').trim(); } catch { /* установщик оставил язык Windows */ }
-/** Пока человек не выбрал язык в настройках, программа говорит на языке установщика, а без него на языке Windows */
+try { picked = readFileSync(path.join(process.resourcesPath, 'lang'), 'utf8').trim(); } catch { /* установщик оставил язык системы */ }
+/** Пока человек не выбрал язык в настройках, программа говорит на языке установщика, а без него на языке системы */
 const tongue = () => look.lang ?? (['ru', 'en'].includes(picked) ? picked : guess(app.getPreferredSystemLanguages()));
 
 function wear({ theme, lang }) {
   if (['system', 'light', 'dark'].includes(theme)) nativeTheme.themeSource = theme;
-  if (lang) speak(lang);
+  if (!lang) return;
+  speak(lang);
+  if (!mac) return;
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template(tell, visit)));
+  dim();
+}
+
+/* Меню macOS. У пунктов правки и вида те же клавиши, что и на странице: сначала их получает она, меню достаётся остальное. */
+let told = '';
+function tell(what) {
+  told = what;
+  show();
+  if (!ready) return;
+  win.webContents.send('menu', told);
+  told = '';
+}
+const visit = (kind) => void shell.openExternal({ site: homepage, news: `https://github.com/${repo}/releases`, problem: `https://github.com/${repo}/issues` }[kind]);
+function dim() {
+  const on = !!win && /#\/editor/.test(win.webContents.getURL());
+  for (const id of EDITOR) Menu.getApplicationMenu().getMenuItemById(id).enabled = on;
 }
 nativeTheme.on('updated', () => {
   if (!win || win.isDestroyed()) return;
   win.setBackgroundColor(back());
-  win.setTitleBarOverlay(controls());
+  // Кнопки macOS перекрашивает сама система
+  if (!mac) win.setTitleBarOverlay(controls());
 });
 
 /* ---------- Файлы программы ---------- */
@@ -123,7 +150,9 @@ async function serve(request) {
 /* ---------- Открыть файлы ---------- */
 
 const isFile = (p) => { try { return statSync(p).isFile(); } catch { return false; } };
-const fromArgs = (argv, cwd) => argv.slice(1).filter((a) => !a.startsWith('-')).map((a) => path.resolve(cwd, a)).filter(isFile);
+/** Проводник передаёт обычный путь, программы Linux и адрес вида file:// */
+const toPath = (a, cwd) => { try { return a.startsWith('file://') ? fileURLToPath(a) : path.resolve(cwd, a); } catch { return ''; } };
+const fromArgs = (argv, cwd) => argv.slice(1).filter((a) => !a.startsWith('-')).map((a) => toPath(a, cwd)).filter(isFile);
 
 async function take(paths) {
   const out = [];
@@ -131,7 +160,7 @@ async function take(paths) {
     try {
       out.push({ name: path.basename(p), path: p, bytes: new Uint8Array(await readFile(p)) });
       access.allow('files', p);
-      if (!process.env.LISTO_TEST) app.addRecentDocument(p);
+      if (!process.env.LISTO_TEST) app.addRecentDocument?.(p);
     } catch (e) {
       dialog.showErrorBox(say().notOpened, `${p}\n\n${why(e)}`);
     }
@@ -166,32 +195,10 @@ function hand() {
 /* ---------- Запись ---------- */
 
 function why(e) {
-  if (['EBUSY', 'EPERM', 'EACCES'].includes(e.code)) return say().busy;
+  if (['EBUSY', 'EPERM', 'EACCES', 'EROFS'].includes(e.code)) return say().busy;
   if (e.code === 'ENOENT') return say().gone;
   if (e.code === 'ENOSPC') return say().full;
   return e.message;
-}
-
-/** Сначала пишем рядом, потом подменяем: если свет погаснет посередине, старый файл уцелеет */
-async function put(file, bytes) {
-  const temp = `${file}.${process.pid}.tmp`;
-  await writeFile(temp, bytes);
-  try {
-    await rename(temp, file);
-  } catch (e) {
-    await rm(temp, { force: true });
-    throw e;
-  }
-}
-
-const safeName = (name) => String(name).split(/[\\/]/).pop().replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '') || say().file;
-
-function freePath(folder, name) {
-  const { name: stem, ext } = path.parse(safeName(name));
-  for (let n = 1; ; n++) {
-    const p = path.join(folder, n === 1 ? stem + ext : `${stem} (${n})${ext}`);
-    if (!existsSync(p)) return p;
-  }
 }
 
 const all = () => ({ name: say().all, extensions: ['*'] });
@@ -211,9 +218,11 @@ const api = {
     const ext = path.extname(name).slice(1).toLowerCase();
     const r = await dialog.showSaveDialog(win, { defaultPath: safeName(name), filters: ext ? [{ name: say().kinds[ext] ?? ext.toUpperCase(), extensions: [ext] }, all()] : [all()] });
     if (r.canceled || !r.filePath) return null;
-    await put(r.filePath, bytes);
-    access.allow('files', r.filePath);
-    return r.filePath;
+    // Windows и macOS дописывают расширение сами, Linux нет. Под полным именем файл уже может быть, а о замене никто не спросил
+    const file = ext && !path.extname(r.filePath) ? freePath(path.dirname(r.filePath), `${path.basename(r.filePath)}.${ext}`) : r.filePath;
+    await put(file, bytes);
+    access.allow('files', file);
+    return file;
   },
   writeFile: (p, bytes) => put(access.check(p), bytes),
   async chooseFolder() {
@@ -253,7 +262,7 @@ const api = {
   // Меню переписывается, когда программу перенесли, сменили язык или обновили: обновление стирает его вместе с прежней версией
   async explorer() {
     const stale = !isDeepStrictEqual(look.menu, menuFor());
-    return { can: app.isPackaged || !!process.env.LISTO_TEST, on: !!look.menu && (stale || await explorer.on()), stale };
+    return { can: windows && (app.isPackaged || !!process.env.LISTO_TEST), on: !!look.menu && (stale || await explorer.on()), stale };
   },
   async setExplorer(menu) {
     await explorer.set(process.execPath, say().brand, menu);
@@ -276,8 +285,7 @@ async function print(name, bytes) {
   mkdirSync(folder, { recursive: true });
   const file = freePath(folder, name);
   await writeFile(file, bytes);
-  const w = new BrowserWindow({ parent: win, width: 900, height: 1000, title: say().printing(name), icon: path.join(here, 'icon.ico'), autoHideMenuBar: true, webPreferences: { plugins: true, sandbox: true, contextIsolation: true, spellcheck: false } });
-  w.removeMenu();
+  const w = new BrowserWindow({ parent: win, width: 900, height: 1000, title: say().printing(name), icon, webPreferences: { plugins: true, sandbox: true, contextIsolation: true, spellcheck: false } });
   w.on('page-title-updated', (e) => e.preventDefault());
   w.on('closed', () => void rm(file, { force: true }).catch(() => {}));
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -308,20 +316,22 @@ ipcMain.on('look', (e, { theme, lang, chosen }) => {
 ipcMain.on('progress', (e, value) => {
   if (!mine(e)) return;
   win.setProgressBar(typeof value === 'number' ? value : -1);
-  // Работа закончилась, а человек в другом окне: кнопка в панели задач мигнёт
+  // Работа закончилась, а человек в другом окне: кнопка в панели задач мигнёт, а в macOS подпрыгнет значок
   if (value === null && !win.isFocused()) win.flashFrame(true);
 });
 ipcMain.on('ready', (e) => {
   if (!mine(e)) return;
   ready = true;
   hand();
+  if (told) tell(told);
 });
 
 /* ---------- Окно ---------- */
 
 function place() {
-  const { theme: _t, lang: _l, menu: _m, ...s } = look;
-  if (s.width) {
+  const { x, y, width: w, height: h, max } = look;
+  const s = { x, y, width: w, height: h, max };
+  if (w) {
     // Монитор могли отключить: окно не должно открыться за краем
     const seen = screen.getAllDisplays().some(({ workArea: a }) => s.x < a.x + a.width - 80 && s.x + s.width > a.x + 80 && s.y >= a.y - 10 && s.y < a.y + a.height - 60);
     return seen ? s : { width: s.width, height: s.height, max: s.max };
@@ -330,14 +340,20 @@ function place() {
   return { width: Math.min(1440, width), height: Math.min(940, height) };
 }
 
+/** Показать окно: открыть закрытое, развернуть свёрнутое */
+function show() {
+  if (!win) return create();
+  if (win.isMinimized()) win.restore();
+  if (!process.env.LISTO_HIDDEN) win.focus();
+}
+
 function create() {
   const { max, ...bounds } = place();
   win = new BrowserWindow({
-    ...bounds, minWidth: 380, minHeight: 480, show: false, title: 'Listo', icon: path.join(here, 'icon.ico'),
-    titleBarStyle: 'hidden', titleBarOverlay: controls(), backgroundColor: back(),
+    ...bounds, minWidth: 380, minHeight: 480, show: false, title: 'Listo', icon,
+    titleBarStyle: 'hidden', titleBarOverlay: controls(), trafficLightPosition: { x: 19, y: 18 }, backgroundColor: back(),
     webPreferences: { preload: path.join(here, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false, additionalArguments: [`--listo-version=${version}`, `--listo-lang=${tongue()}`] },
   });
-  win.removeMenu();
   if (max) win.maximize();
   win.once('ready-to-show', () => { if (!process.env.LISTO_HIDDEN) win.show(); });
 
@@ -353,13 +369,19 @@ function create() {
     setTimeout(bye, 3000);
     win.webContents.send('closing');
   });
-  win.on('closed', () => { win = null; ready = false; phone.close(); });
+  win.on('closed', () => {
+    win = null;
+    ready = false;
+    phone.close();
+    if (mac) dim();
+  });
+  if (mac) for (const e of ['did-navigate', 'did-navigate-in-page']) win.webContents.on(e, dim);
   // Страница перезагрузилась: окна с кодом на ней уже нет
   win.webContents.on('did-start-loading', () => phone.close());
   win.webContents.on('will-prevent-unload', (e) => {
     const leave = dialog.showMessageBoxSync(win, { type: 'question', message: say().leave, detail: say().leaveWhy, buttons: say().leaveButtons, defaultId: 1, cancelId: 1, noLink: true }) === 0;
     if (leave) e.preventDefault();
-    else asked = false;
+    else asked = quitting = false;
   });
   win.webContents.on('render-process-gone', (_e, d) => {
     if (d.reason === 'clean-exit') return;
@@ -394,21 +416,27 @@ app.on('web-contents-created', (_e, c) => {
   });
   c.setWindowOpenHandler(({ url }) => {
     // Лицензии показываем в своём окне, остальное уходит в браузер
-    if (url === `${BASE}licenses.txt`) return { action: 'allow', overrideBrowserWindowOptions: { width: 820, height: 860, title: say().licenses, autoHideMenuBar: true, icon: path.join(here, 'icon.ico') } };
+    if (url === `${BASE}licenses.txt`) return { action: 'allow', overrideBrowserWindowOptions: { width: 820, height: 860, title: say().licenses, icon } };
     out(url);
     return { action: 'deny' };
   });
 });
 
 app.on('second-instance', (_e, argv, cwd) => {
-  if (!win) create();
-  else {
-    if (win.isMinimized()) win.restore();
-    win.focus();
-  }
+  show();
   open(fromArgs(argv, cwd), wanted(argv));
 });
-app.on('window-all-closed', () => app.quit());
+app.on('before-quit', () => { quitting = true; });
+app.on('window-all-closed', () => { if (!mac || quitting) app.quit(); });
+// Finder отдаёт файлы событием, и первое приходит раньше, чем программа готова
+app.on('open-file', (e, p) => {
+  e.preventDefault();
+  if (app.isReady()) show();
+  open([p]);
+});
+// Щёлкнули по значку в доке, а окна нет
+app.on('activate', (_e, seen) => { if (!seen && app.isReady()) show(); });
+if (!mac) Menu.setApplicationMenu(null);
 
 void app.whenReady().then(() => {
   // Копии документов, которые печатали в прошлый раз
@@ -417,7 +445,12 @@ void app.whenReady().then(() => {
   wear({ theme: look.theme, lang: tongue() });
   // Камера нужна сканеру, буфер обмена редактору. Остальное программе ни к чему.
   const fine = new Set(['media', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen', 'persistent-storage', 'local-fonts']);
-  session.defaultSession.setPermissionRequestHandler((_w, p, done, d) => done(fine.has(p) && !(p === 'media' && d.mediaTypes?.includes('audio'))));
+  session.defaultSession.setPermissionRequestHandler((_w, p, done, d) => {
+    const yes = fine.has(p) && !(p === 'media' && d.mediaTypes?.includes('audio'));
+    // В macOS камеру даёт ещё и сама система
+    if (yes && mac && p === 'media') void systemPreferences.askForMediaAccess('camera').then(done);
+    else done(yes);
+  });
   session.defaultSession.setPermissionCheckHandler((_w, p) => fine.has(p));
   open(fromArgs(process.argv, process.cwd()), wanted(process.argv));
   create();

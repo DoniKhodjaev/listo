@@ -179,7 +179,7 @@ export function officeToPdf(file: PdfFile, o: OfficeOptions, ctx: Ctx): Promise<
   const run = async () => {
     ctx.signal?.throwIfAborted();
     if (!globalThis.crossOriginIsolated) {
-      throw new UserError(t('Браузер не дал LibreOffice общую память. Обновите страницу; если не поможет, откройте файл в приложении для Windows.'));
+      throw new UserError(t('Браузер не дал LibreOffice общую память. Обновите страницу; если не поможет, откройте файл в программе для компьютера.'));
     }
     clearTimeout(sleeper);
     let ext = (/\.([^.]+)$/.exec(file.name)?.[1] ?? 'docx').toLowerCase();

@@ -3,6 +3,7 @@ import { t } from '@/i18n';
 import { call } from '@/worker/client';
 import { Button, Check, ColorInput, Field, Input, Modal, Segmented, Slider } from '@/ui/kit';
 import { Icon } from '@/ui/icons';
+import { keyName } from '@/ui/keys';
 import type { Asset } from '../db';
 import { chooseFiles } from '../desk';
 import { saveAsset } from '../library';
@@ -76,7 +77,7 @@ export function CleanPane({ onChange, ink }: { onChange: (r: Cleaned | null) => 
     return (
       <button type="button" className="filebox" style={{ minHeight: 150, justifyContent: 'center', flexDirection: 'column' }} onClick={async () => take((await chooseFiles('image/*,.heic', false))[0])} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); void take(e.dataTransfer.files[0]); }}>
         <Icon name="camera" size={28} />
-        <span style={{ flex: 'none', whiteSpace: 'normal', textAlign: 'center' }}>{t('Выберите фото или вставьте его через Ctrl+V.')}<br />{t('Лучше всего выходит тёмная ручка на белом листе.')}</span>
+        <span style={{ flex: 'none', whiteSpace: 'normal', textAlign: 'center' }}>{t`Выберите фото или вставьте его через ${keyName('Ctrl+V')}.`}<br />{t('Лучше всего выходит тёмная ручка на белом листе.')}</span>
       </button>
     );
   }

@@ -307,7 +307,7 @@ function Folders({ s, onClose }: { s: Scenario; onClose: () => void }) {
   const [error, setError] = useState('');
   if (!canPickFolder()) return (
     <Modal title={t('Следить за папкой')} onClose={onClose} foot={<Button main onClick={onClose}>{t('Понятно')}</Button>}>
-      <p>{t('Этот браузер не даёт сайтам доступ к папкам. Откройте Listo в Chrome или Edge либо поставьте приложение для Windows.')}</p>
+      <p>{t('Этот браузер не даёт сайтам доступ к папкам. Откройте Listo в Chrome или Edge либо поставьте программу для компьютера.')}</p>
     </Modal>
   );
   const begin = async () => {

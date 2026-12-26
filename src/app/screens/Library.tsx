@@ -4,6 +4,7 @@ import { t, texts } from '@/i18n';
 import { filesWord } from '@/tools/registry';
 import { Icon } from '@/ui/icons';
 import { Button, Field, IconButton, Input, Modal, useMenu, type MenuItem } from '@/ui/kit';
+import { systemName } from '@/ui/system';
 import { AssetImage, importAsset } from '../AssetField';
 import type { Asset } from '../db';
 import { chooseFiles, extOf } from '../desk';
@@ -58,7 +59,7 @@ export default function Library() {
     if (type === 'signature') return [plus('signature', t('Создать подпись'), () => setMaker({ kind: 'signature' })), plus('camera', t('Снять с бумаги'), () => setMaker({ kind: 'clean' }))];
     if (type === 'stamp') return [plus('stamp', t('Создать печать'), () => setMaker({ kind: 'stamp' })), plus('upload', t('Из файла'), () => void add(type).catch(toastError))];
     if (type === 'clip') return [];
-    if (type === 'font' && desktop) return [plus('folder', t('Взять из Windows'), () => setSystem(true)), plus('upload', t('Из файла'), () => void add(type).catch(toastError))];
+    if (type === 'font' && desktop) return [plus('folder', t`Взять из ${systemName}`, () => setSystem(true)), plus('upload', t('Из файла'), () => void add(type).catch(toastError))];
     return [plus('upload', type === 'font' ? t('Добавить шрифт') : type === 'certificate' ? t('Добавить сертификат') : t('Добавить картинку'), () => void add(type).catch(toastError))];
   };
 
@@ -127,7 +128,7 @@ function SystemFonts({ onClose }: { onClose: () => void }) {
     toast(t`«${a.name}» в библиотеке`, { kind: 'good' });
   };
   return (
-    <Modal title={t('Шрифты Windows')} onClose={onClose} foot={<Button main onClick={onClose}>{t('Готово')}</Button>}>
+    <Modal title={t`Шрифты ${systemName}`} onClose={onClose} foot={<Button main onClick={onClose}>{t('Готово')}</Button>}>
       <p className="hint">{t('Встраивать в документы можно не всякий шрифт: условия указаны в его лицензии.')}</p>
       <Field><Input autoFocus value={q} onValue={setQ} placeholder={t('Название шрифта')} aria-label={t('Название шрифта')} /></Field>
       <div className="finder">

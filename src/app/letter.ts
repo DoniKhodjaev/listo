@@ -49,7 +49,7 @@ export function eml({ to, subject, text, file }: Letter): Uint8Array {
   return utf8.encode(`${head}${base64(file.bytes)}\r\n--${edge}--\r\n`);
 }
 
-/** Адрес, по которому получатель откроет программу. У программы для Windows и у копии на своём компьютере он есть, только если сайт назвали при сборке. */
+/** Адрес, по которому получатель откроет программу. У программы для компьютера и у копии на своём компьютере он есть, только если сайт назвали при сборке. */
 export function appLink(route = 't/sign-request'): string {
   const { protocol, hostname, origin, pathname } = location;
   const own = !desktop && /^https?:$/.test(protocol) && !/^(localhost|127\.|\[::1\])/.test(hostname);

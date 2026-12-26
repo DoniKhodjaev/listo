@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { closeToast, useToasts } from '@/app/toast';
 import { num, t, texts } from '@/i18n';
 import { Icon, type IconName } from './icons';
+import { keyName } from './keys';
 
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { main?: boolean; quiet?: boolean; bad?: boolean; size?: 'small' | 'big'; wide?: boolean; icon?: IconName; busy?: boolean };
 
@@ -20,7 +21,7 @@ type IBtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { icon: IconName; lab
 
 export function IconButton({ icon, label, pressed, small, keys, className, ...rest }: IBtnProps) {
   return (
-    <button type="button" className={['ibtn', small && 'small', className].filter(Boolean).join(' ')} aria-label={label} data-tip={keys ? `${label} (${keys})` : label} aria-pressed={pressed} {...rest}>
+    <button type="button" className={['ibtn', small && 'small', className].filter(Boolean).join(' ')} aria-label={label} data-tip={keys ? `${label} (${keyName(keys)})` : label} aria-pressed={pressed} {...rest}>
       <Icon name={icon} size={small ? 16 : 19} />
     </button>
   );
@@ -273,7 +274,7 @@ export function Menu({ at, items, onClose }: { at: { x: number; y: number; w?: n
             {m.on !== undefined && <Icon name="checkBold" size={14} style={{ visibility: m.on ? 'visible' : 'hidden' }} />}
             {m.icon && <Icon name={m.icon} />}
             {m.label}
-            {m.keys && <kbd>{m.keys}</kbd>}
+            {m.keys && <kbd>{keyName(m.keys)}</kbd>}
           </button>
         ) : <hr key={i} />,
       )}

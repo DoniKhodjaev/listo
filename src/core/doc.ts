@@ -188,7 +188,7 @@ export class FontBook {
     return this.load(name, () => fontBytes(name));
   }
 
-  /** custom — шрифт пользователя из Windows, если он выбран */
+  /** custom — шрифт пользователя из системы, если он выбран */
   async face(familyId?: string, style: FontStyle = {}, custom?: { name: string; bytes: Uint8Array }): Promise<Face> {
     const main = custom ? await this.load('custom:' + custom.name, async () => custom.bytes) : await this.file(fontFile(familyId, style));
     return { main, chain: [main] };

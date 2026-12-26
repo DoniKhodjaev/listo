@@ -8,15 +8,22 @@ import { say } from './words.mjs';
  * указал в диалоге. Список переживает перезапуск, чтобы работали слежение за папкой и Ctrl+S.
  */
 export class Access {
-  constructor(file) {
+  /** @param {boolean} strict «Акт» и «акт» это разные файлы: так в Linux, но не в Windows и macOS */
+  constructor(file, strict = process.platform === 'linux') {
     this.file = file;
+    this.strict = strict;
     let old = {};
     try { old = JSON.parse(readFileSync(file, 'utf8')); } catch { /* первый запуск */ }
-    this.files = new Map(old.files ?? []);
-    this.folders = new Map(old.folders ?? []);
+    const known = (list) => new Map((list ?? []).map(([p, at]) => [this.key(p), at]));
+    this.files = known(old.files);
+    this.folders = known(old.folders);
   }
 
-  key(p) { return path.resolve(p).toLowerCase(); }
+  key(p) {
+    const at = path.resolve(p);
+    // macOS отдаёт «й» то одним знаком, то двумя
+    return this.strict ? at : at.normalize('NFC').toLowerCase();
+  }
 
   allow(kind, p) {
     const map = this[kind];

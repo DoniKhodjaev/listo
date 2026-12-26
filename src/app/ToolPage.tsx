@@ -136,7 +136,7 @@ function Bench({ tool }: { tool: Tool }) {
         {result ? (
           <Results tool={tool} run={last!} result={result} onBack={() => dropRun(tool.id)} />
         ) : none ? (
-          onlyApp ? <div className="invite"><h2>{t('Нужно приложение для Windows')}</h2><p>{tool.lead}</p></div> : tool.preview ? <Preview tool={tool} opts={opts} onOpts={change} /> : <div className="invite quiet"><Tile id={tool.id} /></div>
+          onlyApp ? <div className="invite"><h2>{t('Нужна программа для компьютера')}</h2><p>{tool.lead}</p></div> : tool.preview ? <Preview tool={tool} opts={opts} onOpts={change} /> : <div className="invite quiet"><Tile id={tool.id} /></div>
         ) : (
           <BenchFiles files={files} chosen={chosen} current={current} accept={acceptOf(tool)} pdf={tool.takes.includes('pdf')} onActive={setActive}>
             {tool.preview && (current && !current.locked && !busy ? (

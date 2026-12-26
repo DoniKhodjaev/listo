@@ -3,6 +3,7 @@ import { pagesWord, plural } from '@/core/pages';
 import { t } from '@/i18n';
 import type { View } from '@/worker/views';
 import { Icon } from '@/ui/icons';
+import { keyName } from '@/ui/keys';
 import { Button, IconButton, Modal, Slider, useMenu, type MenuItem } from '@/ui/kit';
 import { PageCanvas, useView } from '@/ui/PageCanvas';
 import { bringBack, buildStack, closeStack, copyLeaves, dropLeaves, editStack, isChanged, joinStacks, moveLeaves, moveStack, pasteLeaves, redoBoard, restBoard, stackToDesk, syncBoard, turnLeaves, undoBoard, useBoard, type Leaf, type Stack } from '../board';
@@ -176,7 +177,7 @@ export default function Pages({ fileId }: { fileId?: string }) {
   };
   const copy = () => {
     clipboard = stacks.flatMap((s) => s.leaves.filter((l) => chosen.has(l.id)));
-    toast(t`Скопировано: ${pagesWord(clipboard.length)}. Нажмите Ctrl+V, чтобы вставить после выбранного листа.`);
+    toast(t`Скопировано: ${pagesWord(clipboard.length)}. Нажмите ${keyName('Ctrl+V')}, чтобы вставить после выбранного листа.`);
   };
   const paste = () => {
     const p = insertAt();

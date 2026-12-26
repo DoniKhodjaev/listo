@@ -1,4 +1,4 @@
-/** Мост к приложению для Windows. В браузере его нет, и всё работает без него. */
+/** Мост к программе для компьютера. В браузере его нет, и всё работает без него. */
 export interface DiskFile {
   name: string;
   path: string;
@@ -13,7 +13,7 @@ export type PhoneEvent = { kind: 'seen' } | { kind: 'load'; share: number } | { 
 
 export interface DesktopApi {
   version: string;
-  /** Язык Windows, если человек не выбрал свой */
+  /** Язык системы, если человек не выбрал свой */
   lang: 'ru' | 'en';
   pathOf(file: File): string;
   openFiles(): Promise<DiskFile[]>;
@@ -46,6 +46,8 @@ export interface DesktopApi {
   progress(value: number | null): void;
   /** Тема и язык: их повторяют рамка окна, меню правой кнопки и окна выбора файлов */
   look(o: { theme: 'system' | 'light' | 'dark'; lang: 'ru' | 'en'; chosen: boolean }): void;
+  /** Пункт из строки меню macOS */
+  onMenu(cb: (what: string) => void): void;
   /** Окно закрывают: последний шанс дописать черновики */
   onClose(cb: () => Promise<void>): void;
 }

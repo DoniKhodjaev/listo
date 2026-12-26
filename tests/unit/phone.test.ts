@@ -98,8 +98,8 @@ describe('обмен с телефоном', () => {
     expect((await ask(base, { headers: { Host: 'evil.example' } })).code).toBe(404);
     expect(events).toHaveLength(1);
     expect((await ask(`${base}assets/phone-1.js`, { headers: { Host: host } })).code).toBe(200);
-    // Первый открывший код занял место: второму устройству отказ
-    expect((await ask(base, { localAddress: '127.0.0.2' })).code).toBe(403);
+    // Первый открывший код занял место: второму устройству отказ. В macOS второго внутреннего адреса у компьютера нет
+    if (process.platform !== 'darwin') expect((await ask(base, { localAddress: '127.0.0.2' })).code).toBe(403);
     // Чужой ключ, испорченный пакет, неизвестная длина
     const wrong = pack(crypto.getRandomValues(new Uint8Array(32)), 'a.jpg', new Uint8Array(40));
     const post = (body: Uint8Array, headers = {}) => ask(`${base}in`, { method: 'POST', headers: { 'Content-Length': body.length, ...headers } }, body);
@@ -129,5 +129,11 @@ describe('обмен с телефоном', () => {
       Loopback: at('127.0.0.1', { internal: true }), 'vEthernet (WSL)': at('172.20.16.1'), Ethernet: [...at('192.168.1.10'), { address: 'fe80::1', family: 'IPv6', internal: false }],
       'Беспроводная сеть': at('192.168.1.11'), NordLynx: at('10.5.0.2'), 'Ethernet 2': at('169.254.7.7'),
     }).map((n: { address: string }) => n.address)).toEqual(['192.168.1.11', '192.168.1.10', '172.20.16.1', '10.5.0.2']);
+  });
+
+  it('то же с именами сетей в macOS и Linux', () => {
+    const first = (list: Record<string, string>) => networks(Object.fromEntries(Object.entries(list).map(([n, address]) => [n, [{ address, family: 'IPv4', internal: false }]]))).map((n: { name: string }) => n.name);
+    expect(first({ bridge100: '192.168.64.1', utun4: '10.8.0.2', en0: '192.168.1.20' })[0]).toBe('en0');
+    expect(first({ docker0: '172.17.0.1', virbr0: '192.168.122.1', 'br-1f2e3d': '172.18.0.1', veth12ab: '172.17.0.9', tailscale0: '100.64.0.1', wg0: '10.6.0.2', enp3s0: '192.168.1.30', wlp2s0: '192.168.1.31' }).slice(0, 2)).toEqual(['wlp2s0', 'enp3s0']);
   });
 });

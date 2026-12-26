@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { create } from 'zustand';
 import { extOf } from '@/core/kinds';
-import { t } from '@/i18n';
+import { t, texts } from '@/i18n';
 import { fromLink } from '@/services/links';
 import { Icon } from '@/ui/icons';
 import { Button, Field, IconButton, Input, Modal, Progress, Select, useMenu, type MenuItem } from '@/ui/kit';
+import { system } from '@/ui/system';
 import { call } from '@/worker/client';
 import { addBytes, sortFiles, type DeskFile } from './desk';
 import { desktop } from './desktop';
@@ -32,6 +33,14 @@ export const openLink = (url = '', take?: Ask['take']) => open({ way: 'link', ur
 /** Телефон или планшет: перетаскивать на нём нечем */
 export const touch = matchMedia('(hover: none)').matches;
 export const phoneScans = () => !touch && (!!desktop || !!appLink());
+
+/** Что на этом компьютере могло не пустить к себе телефон */
+const WALL = texts({
+  windows: 'Если Windows спрашивала про доступ к сети, разрешите Listo частные сети.',
+  mac: 'Если macOS спрашивала про входящие подключения, разрешите их программе Listo.',
+  linux: 'Если на компьютере включён брандмауэр, он мог не пустить телефон.',
+  other: '',
+});
 
 export function SourceDialogs() {
   const ask = useAsk((s) => s.ask);
@@ -137,7 +146,7 @@ function PhoneDialog({ ask, onClose }: { ask: Ask; onClose: () => void }) {
         <Code text={appLink('t/scan')} />
         <div>
           <p>{t('Наведите камеру телефона на код: на нём откроется этот же сканер.')}</p>
-          <p className="hint">{t('Снимите листы, соберите PDF и отправьте его себе кнопкой «Поделиться». Сайт сам файлы между устройствами не передаёт, это умеет программа для Windows.')}</p>
+          <p className="hint">{t('Снимите листы, соберите PDF и отправьте его себе кнопкой «Поделиться». Сайт сам файлы между устройствами не передаёт, это умеет программа для компьютера.')}</p>
         </div>
       </div>
     </Modal>
@@ -204,7 +213,7 @@ function Exchange({ ask, onClose }: { ask: Ask; onClose: () => void }) {
         </div>
       )}
       {got.length > 0 && <ul className="phone-got">{got.map((g, i) => <li key={i} data-tip={g.name}>{g.url ? <img src={g.url} alt={g.name} /> : <b>{extOf(g.name).toUpperCase().slice(0, 4)}</b>}</li>)}</ul>}
-      {!seen && slow && !error && <p className="note">{t('Страница на телефоне не открывается? Если Windows спрашивала про доступ к сети, разрешите Listo частные сети. Гостевой Wi-Fi часто не пускает устройства друг к другу.')}</p>}
+      {!seen && slow && !error && <p className="note">{t('Страница на телефоне не открывается?')} {WALL[system]} {t('Гостевой Wi-Fi часто не пускает устройства друг к другу.')}</p>}
       {!error && <p className="hint">{t('Файлы идут напрямую по вашей сети, без интернета, и шифруются ключом из кода. Когда окно закроется, связь прервётся.')}</p>}
     </Modal>
   );

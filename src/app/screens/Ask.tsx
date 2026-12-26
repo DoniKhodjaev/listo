@@ -5,6 +5,7 @@ import { t, texts } from '@/i18n';
 import { answer, findModels, MARK, retell, type Model, type RetellSize, type Turn } from '@/services/ollama';
 import { Icon } from '@/ui/icons';
 import { Button, IconButton, Segmented, Select, TextArea } from '@/ui/kit';
+import { system, type System } from '@/ui/system';
 import { desktop } from '../desktop';
 import { setSettings, useSettings } from '../settings';
 import { explain, isAbort, toast, toastError } from '../toast';
@@ -20,6 +21,14 @@ interface Said extends Turn {
 /** Разговор о документе живёт, пока открыта программа */
 const talks = new WeakMap<Digest, Said[]>();
 const SIZES: [RetellSize, string][] = texts([['short', 'Абзац'], ['medium', 'Тезисы'], ['long', 'Подробно']]);
+
+/** Как разрешить сайту обращаться к Ollama. В Linux она работает службой, и настройки берёт у systemd. */
+const ALLOW: Record<System, (site: string) => string> = {
+  windows: (site) => `setx OLLAMA_ORIGINS ${site}`,
+  mac: (site) => `launchctl setenv OLLAMA_ORIGINS ${site}`,
+  linux: (site) => `sudo mkdir -p /etc/systemd/system/ollama.service.d && printf '[Service]\\nEnvironment=OLLAMA_ORIGINS=${site}\\n' | sudo tee /etc/systemd/system/ollama.service.d/listo.conf && sudo systemctl daemon-reload && sudo systemctl restart ollama`,
+  other: (site) => `OLLAMA_ORIGINS=${site} ollama serve`,
+};
 
 /** Пересказ и вопросы: отвечает языковая модель, которая стоит на компьютере человека */
 export function Ask({ d, onPage }: { d: Digest; onPage: (page: number, said: string) => void }) {
@@ -77,7 +86,7 @@ export function Ask({ d, onPage }: { d: Digest; onPage: (page: number, said: str
       <ol className="steps">
         <li>{t('Установите Ollama с сайта')} <a href="https://ollama.com/download" target="_blank" rel="noreferrer">ollama.com</a>.</li>
         <li>{t('Скачайте модель. Эта занимает 5 ГБ и понимает русский и английский:')} <Command text="ollama pull qwen2.5:7b" /></li>
-        {!desktop && location.hostname !== 'localhost' && <li>{t('Разрешите этому сайту обращаться к Ollama и перезапустите её:')} <Command text={`setx OLLAMA_ORIGINS ${location.origin}`} /> {t('Программе Listo для Windows разрешение не нужно.')}</li>}
+        {!desktop && location.hostname !== 'localhost' && <li>{t('Разрешите этому сайту обращаться к Ollama и перезапустите её:')} <Command text={ALLOW[system](location.origin)} /> {t('Программе для компьютера разрешение не нужно.')}</li>}
       </ol>
       <Button main busy={state === 'wait'} onClick={connect}>{state === 'off' || models ? t('Проверить ещё раз') : t('Подключить Ollama')}</Button>
     </div>

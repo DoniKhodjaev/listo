@@ -1,4 +1,4 @@
-/** Что говорит сама программа, а не её страница: окна Windows, меню правой кнопки, ошибки диска. */
+/** Что говорит сама программа, а не её страница: окна системы, меню, ошибки диска. */
 const RU = {
   documents: 'Документы, картинки и книги', all: 'Все файлы', file: 'Файл',
   kinds: { pdf: 'PDF', docx: 'Документ Word', xlsx: 'Книга Excel', pptx: 'Презентация PowerPoint', txt: 'Текст', html: 'Страница HTML', md: 'Markdown', epub: 'Книга EPUB', csv: 'Таблица CSV', json: 'JSON', zip: 'Архив ZIP', png: 'Картинка PNG', jpg: 'Картинка JPEG', webp: 'Картинка WebP', p12: 'Сертификат', xfdf: 'Данные анкеты' },
@@ -31,6 +31,15 @@ const RU = {
   noNetwork: 'Компьютер не подключён к сети. Включите Wi-Fi или подключите кабель и попробуйте снова.',
   tooMuch: 'За один раз на телефон уходит до 300 МБ. Выберите меньше файлов.',
   otherPhone: 'Этот код уже открыт на другом устройстве. Закройте окно с кодом на компьютере и откройте его снова.',
+  // Строка меню macOS. Названия те же, что в программах Apple
+  menu: {
+    about: 'О программе Listo', settings: 'Настройки…', services: 'Службы', hide: 'Скрыть Listo', hideOthers: 'Скрыть остальные', unhide: 'Показать все', quit: 'Завершить Listo',
+    file: 'Файл', open: 'Открыть…', recentDocuments: 'Открыть недавние', clearRecentDocuments: 'Очистить меню', close: 'Закрыть', save: 'Сохранить', saveAs: 'Сохранить как…', print: 'Напечатать…',
+    edit: 'Правка', undo: 'Отменить', redo: 'Вернуть', selectAll: 'Выделить всё',
+    view: 'Вид', find: 'Найти инструмент', zoomIn: 'Крупнее', zoomOut: 'Мельче', zoomFit: 'По размеру окна', togglefullscreen: 'Во весь экран',
+    window: 'Окно', minimize: 'Свернуть', zoom: 'Изменить масштаб', front: 'Все окна — на передний план',
+    help: 'Справка', site: 'Сайт Listo', news: 'Что нового', problem: 'Сообщить об ошибке',
+  },
 };
 
 /** @type {typeof RU} */
@@ -66,6 +75,14 @@ const EN = {
   noNetwork: 'This computer is not connected to a network. Turn on Wi-Fi or plug in a cable and try again.',
   tooMuch: 'You can send up to 300 MB to a phone at once. Choose fewer files.',
   otherPhone: 'This code is already open on another device. Close the code window on the computer and open it again.',
+  menu: {
+    about: 'About Listo', settings: 'Settings…', services: 'Services', hide: 'Hide Listo', hideOthers: 'Hide Others', unhide: 'Show All', quit: 'Quit Listo',
+    file: 'File', open: 'Open…', recentDocuments: 'Open Recent', clearRecentDocuments: 'Clear Menu', close: 'Close', save: 'Save', saveAs: 'Save As…', print: 'Print…',
+    edit: 'Edit', undo: 'Undo', redo: 'Redo', selectAll: 'Select All',
+    view: 'View', find: 'Find a Tool', zoomIn: 'Zoom In', zoomOut: 'Zoom Out', zoomFit: 'Fit to Window', togglefullscreen: 'Full Screen',
+    window: 'Window', minimize: 'Minimize', zoom: 'Zoom', front: 'Bring All to Front',
+    help: 'Help', site: 'Listo Website', news: "What's New", problem: 'Report a Problem',
+  },
 };
 
 let now = EN;

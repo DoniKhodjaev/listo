@@ -10,6 +10,7 @@ import { desktop } from './desktop';
 import { freshenMenu, fromExplorer } from './explorer';
 import { takeIncoming } from './incoming';
 import { restoreLibrary } from './library';
+import { fromMenu } from './menu';
 import { moveCaches } from './moved';
 import { startOffline } from './offline';
 import { restoreScenarios } from './scenarios';
@@ -21,6 +22,7 @@ void moveCaches().catch(console.warn);
 const onDesk = restoreDesk().then(takeIncoming);
 void restoreLibrary();
 void restoreScenarios().then(restoreWatch);
+desktop?.onMenu(fromMenu);
 // Сначала стол, потом файл из Проводника: так он ляжет поверх вчерашних
 void onDesk.finally(() => desktop?.onOpen(fromExplorer));
 
