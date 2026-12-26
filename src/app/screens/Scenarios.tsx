@@ -51,7 +51,7 @@ function Index() {
     go(`/scenarios/${s.id}`);
   };
   return (
-    <main className="scn">
+    <div className="scn">
       <header className="scn-head">
         <div>
           <h1>{t('Сценарии')}</h1>
@@ -63,7 +63,7 @@ function Index() {
       {own.length > 0 && <div className="slips">{own.map((s) => <Card key={s.id} s={s} own />)}</div>}
       <h2>{t('Готовые маршруты')}</h2>
       <div className="slips">{presets().map((s) => <Card key={s.id} s={s} />)}</div>
-    </main>
+    </div>
   );
 }
 

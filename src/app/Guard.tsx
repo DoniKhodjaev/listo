@@ -18,14 +18,14 @@ export class Guard extends Component<{ place: string; children: ReactNode }, { f
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <main className="screen-wait failed">
+      <div className="screen-wait failed">
         <h1>{t('Раздел не открылся')}</h1>
         <p>{t('Файлы на столе целы, остальные разделы работают. Обновите страницу, чтобы открыть этот.')}</p>
         <div>
           <Button main onClick={() => location.reload()}>{t('Обновить страницу')}</Button>
           <Button onClick={() => go('/')}>{t('Вернуться к столу')}</Button>
         </div>
-      </main>
+      </div>
     );
   }
 }

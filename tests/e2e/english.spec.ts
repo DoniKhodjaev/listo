@@ -36,6 +36,8 @@ for (let part = 0; part < PARTS; part++) {
       await page.evaluate((h) => { location.hash = `#/${h}`; }, r);
       await page.waitForTimeout(250);
       expect.soft(await leftovers(page), r || 'начальный экран').toEqual([]);
+      // По главной области программа чтения с экрана перескакивает через шапку
+      expect.soft(await page.locator('main').count(), r || 'начальный экран').toBe(1);
     }
   });
 

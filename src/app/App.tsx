@@ -103,9 +103,11 @@ export function App() {
           <IconButton icon="gear" label={t('Настройки')} keys="Ctrl ," pressed={place === 'settings' || undefined} onClick={() => go('/settings')} />
         </div>
       </header>
-      <Guard place={`${place}/${arg ?? ''}`}>
-        <Suspense fallback={<div className="screen-wait"><Icon name="spinner" size={30} className="spin" /></div>}>{screen}</Suspense>
-      </Guard>
+      <main>
+        <Guard place={`${place}/${arg ?? ''}`}>
+          <Suspense fallback={<div className="screen-wait"><Icon name="spinner" size={30} className="spin" /></div>}>{screen}</Suspense>
+        </Guard>
+      </main>
       {find && <Finder onClose={() => setFind(false)} />}
       <SourceDialogs />
       <Tips />

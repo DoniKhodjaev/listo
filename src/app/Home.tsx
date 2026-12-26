@@ -52,7 +52,7 @@ export function Home() {
   const quick = [...new Set([...favorites, ...recent])].map(toolById).filter((t): t is Tool => !!t).slice(0, 8);
 
   return (
-    <main className="home">
+    <div className="home">
       {!files.length && (
         <header className="home-head">
           <h1>{t('Всё для PDF')}</h1>
@@ -120,7 +120,7 @@ export function Home() {
           </>
         )}
       </section>
-    </main>
+    </div>
   );
 }
 
