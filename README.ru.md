@@ -238,4 +238,4 @@ npm run desktop:build
 
 ## Лицензия
 
-[MIT](LICENSE) — Copyright 2026 The Listo authors. Проекты внутри остаются под своими лицензиями.
+[MIT](LICENSE) — Copyright 2026 [Doniyor Khodjaev](https://github.com/DoniKhodjaev). Проекты внутри остаются под своими лицензиями.

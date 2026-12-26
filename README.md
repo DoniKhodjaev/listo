@@ -238,4 +238,4 @@ Full list with versions: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## License
 
-[MIT](LICENSE) — Copyright 2026 The Listo authors. The projects inside keep their own licenses.
+[MIT](LICENSE) — Copyright 2026 [Doniyor Khodjaev](https://github.com/DoniKhodjaev). The projects inside keep their own licenses.
