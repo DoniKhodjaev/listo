@@ -14,7 +14,7 @@ You need [Node.js](https://nodejs.org/) 22 or newer. After `npm install`:
 | `npm run desktop:dev` | the same in a window of its own, as the desktop app |
 | `npm run desktop:build` | builds the app for your system into `release` |
 | `npm run typecheck`, `npm test` | types and engine tests |
-| `npm run test:e2e` | the app in the browser: editor, every tool, workflows. Needs Chrome |
+| `npm run test:e2e` | the app in the browser: editor, every tool, workflows. Needs Chrome. `BROWSER=firefox` and `BROWSER=webkit` check the engines of Firefox and Safari, `PORT=5180` helps when port 5173 is taken |
 | `npm run test:build` | the built site without the internet. Run `npm run build` first |
 | `npm run test:desktop` | the desktop app. Run `npm run build` first |
 | `npm run i18n -- --check` | finds interface texts without an English translation |

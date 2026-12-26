@@ -238,7 +238,7 @@ test('шрифт с компьютера попадает в библиотек�
 });
 
 test('в слишком старом браузере вместо пустого окна сказано, что делать', async ({ browser }) => {
-  for (const [locale, title, link] of [['ru-RU', 'Для Listo нужен браузер поновее', /\/ru\/#download$/], ['en-US', 'Listo needs a newer browser', /5173\/#download$/]] as const) {
+  for (const [locale, title, link] of [['ru-RU', 'Для Listo нужен браузер поновее', /\/ru\/#download$/], ['en-US', 'Listo needs a newer browser', /:\d+\/#download$/]] as const) {
     const context = await browser.newContext({ locale });
     await context.addInitScript(() => { delete (window as { OffscreenCanvas?: unknown }).OffscreenCanvas; });
     const page = await context.newPage();

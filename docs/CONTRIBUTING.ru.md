@@ -14,7 +14,7 @@
 | `npm run desktop:dev` | то же в отдельном окне, как программа для компьютера |
 | `npm run desktop:build` | собирает программу для вашей системы в папку `release` |
 | `npm run typecheck`, `npm test` | типы и проверки движков |
-| `npm run test:e2e` | программа в браузере: редактор, все инструменты, сценарии. Нужен Chrome |
+| `npm run test:e2e` | программа в браузере: редактор, все инструменты, сценарии. Нужен Chrome. `BROWSER=firefox` и `BROWSER=webkit` проверяют движки Firefox и Safari, `PORT=5180` выручает, когда порт 5173 занят |
 | `npm run test:build` | собранный сайт без интернета. Сначала `npm run build` |
 | `npm run test:desktop` | программа для компьютера. Сначала `npm run build` |
 | `npm run i18n -- --check` | ищет тексты без перевода на английский |
