@@ -64,7 +64,7 @@ function looks(id: string, look: Look, turned: boolean): (MenuItem | null)[] {
     { label: t('Повернуть показ влево'), icon: 'arrowCounter', run: () => turnView(id, -90) },
     ...(turned ? [{ label: t('Вернуть как было'), icon: 'undo' as const, run: () => useReader.setState((s) => ({ turn: { ...s.turn, [id]: 0 } })) }] : []),
     // На телефоне этой кнопке нет места в строке
-    ...(innerWidth <= 560 ? [null, { label: t('Редактировать'), icon: 'pencil' as const, run: () => go(`/editor/${id}`) }] : []),
+    ...(innerWidth <= 560 ? [null, { label: t('На весь экран'), icon: 'cornersOut' as const, run: openFull }] : []),
   ];
 }
 
@@ -173,7 +173,7 @@ export default function Viewer({ fileId, page }: { fileId?: string; page?: strin
       <Tabs {...shell} side={look.open} onSide={() => setLook({ open: !look.open })}>
         <IconButton icon="magnifier" label={t('Найти в документе')} keys="Ctrl F" pressed={find} onClick={() => useEditor.setState({ find: !find, found: null })} />
         <IconButton icon="printer" className="wide-only" label={t('Напечатать')} keys="Ctrl P" disabled={!d} onClick={() => id && void print(id).catch(toastError)} />
-        <IconButton icon="cornersOut" label={t('На весь экран')} keys="F" disabled={!d} onClick={openFull} />
+        <IconButton icon="cornersOut" className="to-full" label={t('На весь экран')} keys="F" disabled={!d} onClick={openFull} />
       </Tabs>
       <div className="ed-tools rd-tools" role="toolbar" aria-label={t('Инструменты просмотра')} onPointerUp={(e) => { if (e.pointerType === 'mouse' && (e.target as Element).closest('.ed-tool')) requestAnimationFrame(() => canvas()?.focus({ preventScroll: true })); }}>
         {id && v && <PageField key={id} id={id} count={v.pages.length} />}

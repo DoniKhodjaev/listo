@@ -237,6 +237,26 @@ test('форму заполняют прямо в просмотре, а «Ре�
   expect(e.errors).toEqual([]);
 });
 
+test('на телефоне «Редактировать» на виду, а «На весь экран» лежит в меню «Вид»', async ({ page }) => {
+  const e = await read(page, 'pdf');
+  await page.setViewportSize({ width: 360, height: 740 });
+  const edit = page.getByRole('button', { name: 'Редактировать' });
+  await expect(edit).toBeVisible();
+  const row = await page.locator('.rd-tools > :visible, .rd > .ed-tabs > :visible').evaluateAll((all) => all.filter((x) => !x.closest('.rd-kit') && !x.matches('.rd-kit, .grow')).map((x) => x.getBoundingClientRect()).map((r) => [Math.round(r.left), Math.round(r.right)]).sort((a, b) => a[0] - b[0]));
+  // Кнопки стоят в одну строку, не налезают друг на друга и не выходят за край
+  expect(row.at(-1)![1]).toBeLessThanOrEqual(360);
+  for (let i = 1; i < row.length; i++) expect(row[i][0]).toBeGreaterThanOrEqual(row[i - 1][1] - 1);
+  await page.getByRole('button', { name: 'Вид', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'На весь экран' }).click();
+  await expect(page.locator('.rd.full')).toBeVisible();
+  await page.getByRole('button', { name: 'Выйти из полного экрана' }).click();
+  await expect(page.locator('.rd.full')).toHaveCount(0);
+  await edit.click();
+  await expect(page).toHaveURL(/#\/editor\//);
+  await page.waitForSelector('.ed:not(.rd) .page canvas[data-ready]');
+  expect(e.errors).toEqual([]);
+});
+
 test('на скане нечего выделять: маркер ложится прямоугольником, а про распознавание подскажут', async ({ page }) => {
   const e = await read(page, 'scan');
   await e.pull(0, [100, 200], [400, 260]);
