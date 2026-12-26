@@ -69,9 +69,10 @@ export async function stills(lang: Lang): Promise<Record<string, Still>> {
   };
   const note = (root: HTMLElement, text: string, top: number, size: number, color = '') => { const n = el(root, 'div.note', text); Object.assign(n.style, { top: `${top}px`, fontSize: `${size}px`, ...(color ? { color } : {}) }); return n; };
 
+  // Имя картинки станет именем файла. Записи пронумерованы в том порядке, в каком их выкладывают
   return {
     /** Чужие окна вокруг надписи */
-    one: {
+    '1a-five-sites': {
       size: POST,
       draw(root) {
         paint(root, '#f5f5f7');
@@ -94,7 +95,7 @@ export async function stills(lang: Lang): Promise<Record<string, Still>> {
       },
     },
     /** И одна программа вместо них */
-    listo: {
+    '1b-one-app': {
       size: POST,
       draw(root) {
         paint(root, '#f5f5f7');
@@ -109,7 +110,7 @@ export async function stills(lang: Lang): Promise<Record<string, Still>> {
       },
     },
     /** Маркер по надписи и по договору */
-    marker: {
+    '2-marker': {
       size: POST,
       async draw(root) {
         paint(root, '#fff');
@@ -120,23 +121,8 @@ export async function stills(lang: Lang): Promise<Record<string, Still>> {
         await panel(root, marker, [60, 600, 960, 800], marker.mark('typed') + 20, ru ? [513, 472, 1.5] : [752, 463, 1.55]);
       },
     },
-    /** Росчерк и печать прямо на словах */
-    sign: {
-      size: POST,
-      async draw(root) {
-        paint(root, '#fff');
-        const w = say(root, T.sign, ru ? 118 : 92, ru ? 112 : 172);
-        const first = w.lines[0];
-        if (ru) Object.assign(first.style, { fontSize: '176px', lineHeight: '1.1' });
-        const r = inside(first.firstElementChild!);
-        pose(autograph(root, 760), { x: r.x + (ru ? 60 : -10), y: r.y - 66, r: -4 });
-        await stamp(root, 330, 716, ru ? 262 : 250);
-        const [x, y] = spot(sign, 'stamped', 26, -48);
-        await panel(root, sign, [60, 640, 960, 760], sign.length - 1, [x, y, 2.1]);
-      },
-    },
     /** Опечатка в слове «опечатка» */
-    fix: {
+    '3-typo': {
       size: POST,
       async draw(root) {
         paint(root, '#fff');
@@ -152,7 +138,7 @@ export async function stills(lang: Lang): Promise<Record<string, Still>> {
       },
     },
     /** Слева уже текст, справа ещё скан */
-    scan: {
+    '4-scan': {
       size: POST,
       async draw(root) {
         const cut = 560;
@@ -182,7 +168,7 @@ export async function stills(lang: Lang): Promise<Record<string, Still>> {
       },
     },
     /** Слова на листах, а ниже те же листы в программе */
-    pages: {
+    '5-pages': {
       size: POST,
       async draw(root) {
         paint(root, '#f5f5f7');
@@ -195,7 +181,7 @@ export async function stills(lang: Lang): Promise<Record<string, Still>> {
       },
     },
     /** Свет погас, программа работает */
-    offline: {
+    '6-offline': {
       size: POST,
       async draw(root) {
         paint(root, '#000', '#fff');
@@ -207,7 +193,7 @@ export async function stills(lang: Lang): Promise<Record<string, Still>> {
       },
     },
     /** Число и список, из которого оно взялось */
-    tools: {
+    '7-tools': {
       size: POST,
       async draw(root) {
         paint(root, '#f5f5f7');
@@ -218,7 +204,7 @@ export async function stills(lang: Lang): Promise<Record<string, Still>> {
         await panel(root, tools, [60, 780, 960, 640], 150, [414, 316, 1.25]);
       },
     },
-    free: {
+    '8-free': {
       size: POST,
       draw(root) {
         paint(root, '#0071e3', '#fff');
@@ -230,6 +216,21 @@ export async function stills(lang: Lang): Promise<Record<string, Still>> {
         const kinds = note(root, T.where, 1184, 46, '#fff');
         for (const n of [where, kinds]) Object.assign(n.style, { textAlign: 'left', left: '96px' });
         where.style.fontWeight = '640';
+      },
+    },
+    /** Росчерк и печать прямо на словах */
+    'story-sign': {
+      size: POST,
+      async draw(root) {
+        paint(root, '#fff');
+        const w = say(root, T.sign, ru ? 118 : 92, ru ? 112 : 172);
+        const first = w.lines[0];
+        if (ru) Object.assign(first.style, { fontSize: '176px', lineHeight: '1.1' });
+        const r = inside(first.firstElementChild!);
+        pose(autograph(root, 760), { x: r.x + (ru ? 60 : -10), y: r.y - 66, r: -4 });
+        await stamp(root, 330, 716, ru ? 262 : 250);
+        const [x, y] = spot(sign, 'stamped', 26, -48);
+        await panel(root, sign, [60, 640, 960, 760], sign.length - 1, [x, y, 2.1]);
       },
     },
     /** Круг обрежет углы, поэтому значок без своей плитки */

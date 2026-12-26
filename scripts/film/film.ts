@@ -22,7 +22,7 @@ if (q.get('film') === 'stills') {
     await document.fonts.ready;
   };
   Object.assign(window, { stills: Object.entries(all).map(([name, s]) => ({ name, size: s.size })), show });
-  await show(q.get('name') ?? 'one');
+  await show(q.get('name') ?? '2-marker');
   document.documentElement.dataset.ready = '';
 } else await movie();
 

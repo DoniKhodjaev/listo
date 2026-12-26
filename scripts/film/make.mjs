@@ -1,5 +1,5 @@
 // Собрать ролики: npm run film [pc,phone] [ru,en]. Сначала программу снимает по кадрам takes.mjs
-// Обложки, записи для Instagram и значок: node scripts/film/make.mjs stills [ru,en] [--only one,sign]
+// Обложки, записи для Instagram и значок: node scripts/film/make.mjs stills [ru,en] [--only 2-marker,cover-pc]
 // Посмотреть кадры, не собирая: node scripts/film/make.mjs pc ru --look 0.5,4.2,9 (или --look 24 — столько кадров поровну)
 import { chromium } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
@@ -44,14 +44,12 @@ async function stills(lang) {
   const all = await f.page.evaluate(() => stills);
   const posts = path.join(OUT, 'instagram', lang);
   mkdirSync(posts, { recursive: true });
-  let n = 0;
   for (const { name, size: [width, height] } of all) {
     const cover = name.startsWith('cover-');
-    const number = cover || name === 'avatar' ? '' : `${++n}-`;
     if (only && !only.includes(name)) continue;
     await f.page.setViewportSize({ width, height });
     await f.page.evaluate((x) => show(x), name);
-    const file = cover ? path.join(OUT, `listo-${name.slice(6)}-${lang}.jpg`) : path.join(name === 'avatar' ? path.dirname(posts) : posts, `${number}${name}.jpg`);
+    const file = cover ? path.join(OUT, `listo-${name.slice(6)}-${lang}.jpg`) : path.join(name === 'avatar' ? path.dirname(posts) : posts, `${name}.jpg`);
     await f.page.screenshot({ path: file, type: 'jpeg', quality: 94 });
     console.log(path.relative(process.cwd(), file));
   }
