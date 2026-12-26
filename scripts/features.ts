@@ -60,6 +60,17 @@ async function features(lang: Lang): Promise<string> {
     ['Поле', 'F', 'Creates a form field: one line, several lines, check box, radio button, list, date, number, place for a signature, button.', 'Создаёт поле анкеты: строку, несколько строк, галочку, кружок, список, дату, число, место для подписи, кнопку.'],
   ];
 
+  const reader: [string, string, string, string][] = [
+    ['Курсор', 'V', 'Selects text, from one page to the next as well. Next to the selection there are buttons to copy it, highlight it, underline it, strike it out or add a note.', 'Выделяет текст, в том числе с листа на лист. Рядом с выделенным кнопки: скопировать, выделить маркером, подчеркнуть, зачеркнуть, написать заметку.'],
+    ['Рука', 'G', 'Moves the page without selecting text.', 'Двигает лист и не выделяет текст.'],
+    ['Маркер', 'H', 'Highlights the text you draw over. On a scan it covers a rectangle.', 'Выделяет текст, по которому провели. На скане кладёт прямоугольник.'],
+    ['Подчеркнуть', 'U', 'Underlines the text.', 'Проводит линию под текстом.'],
+    ['Зачеркнуть', 'S', 'Strikes the text out.', 'Зачёркивает текст.'],
+    ['Заметка', 'N', 'Puts a note on the page.', 'Ставит на лист заметку.'],
+    ['Перо', 'P', 'Draws freehand and follows the pressure.', 'Рисует от руки и учитывает нажим.'],
+    ['Ластик', 'D', 'Removes comments you drag over, including those made in other programs.', 'Стирает пометки, по которым провели, в том числе сделанные в других программах.'],
+  ];
+
   const parts: [title: string, body: string][] = [
     [say('Bring files in', 'Как открыть файлы'), `${say(
       'Drag files onto the window, choose them, paste them with Ctrl+V or drop a whole folder. There are other ways too:',
@@ -70,6 +81,30 @@ ${table([say('Way', 'Способ'), say('Browser', 'Браузер'), say('App'
   [bold(t('С телефона')), say('the scanner opens on the phone itself', 'сканер открывается на самом телефоне'), say('scan the QR code, and photos and files go straight to the desk over your Wi-Fi, encrypted. Files can be sent back to the phone the same way', 'наведите камеру на QR-код, и фото с файлами придут на стол по вашему Wi-Fi в зашифрованном виде. Так же файлы уходят обратно на телефон')],
   [bold(say('With a double click', 'Двойным щелчком')), say('no', 'нет'), say('on a PDF in File Explorer, Finder or your file manager. In Windows, a right-click can also offer to edit, merge, split, compress, recognize or protect a file: turn this on in Settings', 'по PDF в Проводнике, Finder или файловом менеджере. В Windows правая кнопка мыши тоже может предложить править, объединить, разделить, сжать, распознать и защитить файл: это включается в настройках')],
   [bold(say('From a folder', 'Из папки')), say('in Chrome and Edge while the tab is open', 'в Chrome и Edge, пока открыта вкладка'), say('a workflow watches the folder and handles new files by itself', 'сценарий следит за папкой и сам обрабатывает новые файлы')],
+])}`],
+
+    [place.view.title, `${place.view.lead} ${say(
+      'A document opens where you stopped reading.',
+      'Документ открывается там, где вы остановились.')}
+
+${table([say('Tool', 'Инструмент'), say('Key', 'Клавиша'), say('What it does', 'Что делает')], reader.map(([n, key, en, rus]) => [bold(t(n)), key, say(en, rus)]))}
+
+${say(
+      'Comments are saved in the file itself, so Adobe Acrobat and other programs show them too. Comments from other people are listed next to yours: you can recolor them, answer them or delete them. Fields of a ready form are filled in right here.',
+      'Пометки записываются в сам файл, и их видят Adobe Acrobat и другие программы. Чужие пометки стоят в одном списке с вашими: их можно перекрасить, удалить и ответить на них. Поля готовой анкеты заполняются прямо здесь.')}
+
+${say(
+      'The panel on the left shows the pages, the table of contents and all comments. The view can be changed without touching the file: whole page or full width, two pages side by side, rotation, warm or dark paper, full screen.',
+      'Слева открывается панель: листы, оглавление и все пометки. Показ меняется, а файл остаётся прежним: лист целиком или по ширине, разворотами, с поворотом, на тёплой или тёмной бумаге, на весь экран.')}
+
+${table([say('Keys', 'Клавиши'), say('Action', 'Действие')], [
+  [say('Space, Page Down', 'Пробел, Page Down'), say('next screen, with Shift or Page Up the previous one', 'следующий экран, с Shift или Page Up предыдущий')],
+  [say('← and →', '← и →'), say('previous and next page', 'предыдущий и следующий лист')],
+  ['Home, End', say('beginning and end of the document', 'начало и конец документа')],
+  ['F', say('full screen', 'на весь экран')],
+  ['Ctrl+F, Ctrl+C, Ctrl+A', say('find, copy the selected text, select everything', 'найти, скопировать выделенное, выделить весь текст')],
+  ['Alt+←', say('back after a jump by a link', 'обратно после перехода по ссылке')],
+  ['Esc', say('put the tool down', 'убрать инструмент')],
 ])}`],
 
     [place.editor.title, `${place.editor.lead} ${say(
@@ -189,8 +224,8 @@ ${name(toolById('redact')!.title)} ${say('finds on the pages by itself:', 'са�
 ${say('[Русский](FEATURES.ru.md)', '[English](FEATURES.md)')}
 
 ${say(
-    `This list is built from the app itself with \`npm run features\`. There are ${TOOLS.length} tools and three large screens: ${PLACES.map((p) => p.title).join(', ')}.`,
-    `Список собран из самой программы командой \`npm run features\`. Инструментов ${TOOLS.length}, и ещё три больших экрана: ${PLACES.map((p) => `«${p.title}»`).join(', ')}.`)}
+    `This list is built from the app itself with \`npm run features\`. There are ${TOOLS.length} tools and four large screens: ${PLACES.map((p) => p.title).join(', ')}.`,
+    `Список собран из самой программы командой \`npm run features\`. Инструментов ${TOOLS.length}, и ещё четыре больших экрана: ${PLACES.map((p) => `«${p.title}»`).join(', ')}.`)}
 
 ${parts.map(([title]) => `- [${title}](#${anchor(title)})`).join('\n')}
 

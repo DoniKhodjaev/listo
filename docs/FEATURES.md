@@ -2,9 +2,10 @@
 
 [Русский](FEATURES.ru.md)
 
-This list is built from the app itself with `npm run features`. There are 95 tools and three large screens: Editor, Arrange pages, Workflows.
+This list is built from the app itself with `npm run features`. There are 95 tools and four large screens: Viewer, Editor, Arrange pages, Workflows.
 
 - [Bring files in](#bring-files-in)
+- [Viewer](#viewer)
 - [Editor](#editor)
 - [Arrange pages](#arrange-pages)
 - [Workflows](#workflows)
@@ -26,6 +27,35 @@ Drag files onto the window, choose them, paste them with Ctrl+V or drop a whole 
 | **From phone** | the scanner opens on the phone itself | scan the QR code, and photos and files go straight to the desk over your Wi-Fi, encrypted. Files can be sent back to the phone the same way |
 | **With a double click** | no | on a PDF in File Explorer, Finder or your file manager. In Windows, a right-click can also offer to edit, merge, split, compress, recognize or protect a file: turn this on in Settings |
 | **From a folder** | in Chrome and Edge while the tab is open | a workflow watches the folder and handles new files by itself |
+
+## Viewer
+
+Read a document with a highlighter, notes in the margins, search, contents and full screen. A document opens where you stopped reading.
+
+| Tool | Key | What it does |
+| --- | --- | --- |
+| **Select** | V | Selects text, from one page to the next as well. Next to the selection there are buttons to copy it, highlight it, underline it, strike it out or add a note. |
+| **Hand** | G | Moves the page without selecting text. |
+| **Highlighter** | H | Highlights the text you draw over. On a scan it covers a rectangle. |
+| **Underline** | U | Underlines the text. |
+| **Strike through** | S | Strikes the text out. |
+| **Note** | N | Puts a note on the page. |
+| **Pen** | P | Draws freehand and follows the pressure. |
+| **Eraser** | D | Removes comments you drag over, including those made in other programs. |
+
+Comments are saved in the file itself, so Adobe Acrobat and other programs show them too. Comments from other people are listed next to yours: you can recolor them, answer them or delete them. Fields of a ready form are filled in right here.
+
+The panel on the left shows the pages, the table of contents and all comments. The view can be changed without touching the file: whole page or full width, two pages side by side, rotation, warm or dark paper, full screen.
+
+| Keys | Action |
+| --- | --- |
+| Space, Page Down | next screen, with Shift or Page Up the previous one |
+| ← and → | previous and next page |
+| Home, End | beginning and end of the document |
+| F | full screen |
+| Ctrl+F, Ctrl+C, Ctrl+A | find, copy the selected text, select everything |
+| Alt+← | back after a jump by a link |
+| Esc | put the tool down |
 
 ## Editor
 

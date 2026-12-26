@@ -32,7 +32,7 @@
 
 ## What is Listo?
 
-Listo is a free, open source app for PDF: 95 tools, an editor, signatures and stamps, text recognition and translation. It runs in the browser, on Windows, macOS and Linux, in English and in Russian, with a light and a dark theme.
+Listo is a free, open source app for PDF: a viewer with a highlighter and notes, an editor and 95 tools, among them signatures and stamps, text recognition and translation. It runs in the browser, on Windows, macOS and Linux, in English and in Russian, with a light and a dark theme.
 
 Your documents stay on your computer. The site only delivers the app, and your own processor does the work. There is no account to create and nothing to pay for.
 
@@ -53,6 +53,7 @@ Your documents stay on your computer. The site only delivers the app, and your o
 
 | Area | What’s inside |
 | --- | --- |
+| **Viewer** | Read a document from where you stopped, highlight text, write notes and answer other people’s, search, open the contents or go full screen |
 | **Editor** | Rewrite text on the page, add a signature or a stamp with 16 blend modes, cut a piece out of one file and place it in another, black out data, fill in forms |
 | **Pages** | Merge, split, rotate, move pages between documents, make a booklet or a poster |
 | **Scans** | Recognize text in 50 languages, straighten the page, remove shadows and blank pages, scan with a camera |
@@ -159,7 +160,7 @@ Download [Listo-Setup.exe](../../releases/latest/download/Listo-Setup.exe) and r
 
 The app has no paid publisher signature, so Windows shows “Windows protected your PC”. Choose “More info”, then “Run anyway”.
 
-To open PDFs in Listo with a double click, right-click any PDF, choose “Open with”, “Choose another app”, select Listo and tick the box that makes it the default.
+To open PDFs in Listo with a double click, go to Settings in the app and press “Open PDFs in Listo” under “PDF files”. Windows shows its own list: choose Listo there for `.pdf`. If you run Listo from the archive, without installation, right-click any PDF, choose “Open with”, “Choose another app” and select Listo.
 
 ### Install on a Mac
 

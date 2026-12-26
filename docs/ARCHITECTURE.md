@@ -17,6 +17,7 @@ Comments in the code are in Russian. Names of files and functions are in English
 | `src/tools` | The list of tools with their settings |
 | `src/app` | The desk with files, screens, workflows, library, settings |
 | `src/editor` | The page editor |
+| `src/viewer` | The viewer: text selection, comments, page view |
 | `src/ui` | Buttons, fields, icons, colors of both themes |
 | `src/i18n` | Russian and English |
 | `src/landing`, `index.html`, `ru/index.html` | The page about the app in two languages |
@@ -69,7 +70,7 @@ A PDF page is more than letters and pictures. Links and bookmarks lead to it, pa
 
 ## Many files and heavy files
 
-Two separate threads from `src/worker/views.ts` draw the pages. Each keeps up to 16 documents and up to 300 MB open. It unloads the rest and opens them again when they are needed. One file is opened once, even if the desk, the editor and the page view all show it: `viewOf()` in `src/app/desk.ts` does that.
+Two separate threads from `src/worker/views.ts` draw the pages. Each keeps up to 16 documents and up to 300 MB open. It unloads the rest and opens them again when they are needed. One file is opened once, even if the desk, the viewer, the editor and the page view all show it: `viewOf()` in `src/app/desk.ts` does that.
 
 Threads from `src/worker/client.ts` run the operations. Together they take up to 400 MB of files, so light documents go at the same time and heavy ones in turn. The memory of an engine only grows, so a thread that took more than 128 MB is closed as soon as its job is done.
 
@@ -167,6 +168,14 @@ Edits are kept apart from the pages: `Doc` in `src/editor/state.ts` holds the or
 Edits get into the file in `settle()` in `src/editor/files.ts`. It calls the `bake` operation in `src/core/ops/bake.ts`, which writes the objects into the pages. The other tools wait for it to finish, so they always take the file with the edits.
 
 What is erased is really gone: the letters and the pieces of pictures leave the page, not just their appearance.
+
+## Viewer
+
+The viewer works with the same `Doc` as the editor: a comment made in one is seen in the other, and they share undo. `src/editor/Stage.tsx` scrolls the pages on both screens. Rotation and two-page view change only what you see: `src/viewer/spread.ts` recalculates the coordinates, the file stays as it was.
+
+Text selection is our own, not the browser’s: `src/viewer/pick.ts` takes the words from PDFium, so a selection can run from page to page even if some of the pages are not drawn yet.
+
+`readExtras()` in `src/core/ops/reading.ts` reads the comments of other programs together with the answers to them. When you change such a comment, it becomes an ordinary object, and the old one leaves the file on saving. `src/editor/reading.ts` remembers where you stopped.
 
 ## Add a tool
 
