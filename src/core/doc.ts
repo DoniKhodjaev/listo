@@ -146,6 +146,13 @@ export function userToVisual(g: Geometry): Mat {
   }
 }
 
+/** Точка страницы → видимая: ноль слева сверху, y вниз */
+export function visible(page: PDFPage): (x: number, y: number) => [number, number] {
+  const g = geometry(page);
+  const m = userToVisual(g);
+  return (x, y) => [m[0] * x + m[2] * y + m[4], g.vh - (m[1] * x + m[3] * y + m[5])];
+}
+
 /** Видимый прямоугольник (y вниз) → Rect страницы [x0 y0 x1 y1] */
 export function visualRect(g: Geometry, x: number, y: number, w: number, h: number): [number, number, number, number] {
   const m = visualToUser(g);

@@ -1,6 +1,6 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRef, PDFString, type PDFDocument } from '@cantoo/pdf-lib';
 import { t } from '@/i18n';
-import { geometry, userToVisual } from './doc';
+import { visible } from './doc';
 import { isPage, pairs, walk } from './graph';
 import type { Box } from './pdfium';
 
@@ -8,6 +8,8 @@ export interface OutlineNode {
   title: string;
   /** Номер страницы с нуля */
   page: number;
+  /** Место на странице, на которое показывает закладка: сколько от верха */
+  y?: number;
   children: OutlineNode[];
 }
 
@@ -70,8 +72,18 @@ export function inlineNames(doc: PDFDocument): boolean {
   return true;
 }
 
-/** Куда ведёт назначение: номер страницы с нуля или −1 */
-function destinations(doc: PDFDocument): (dest: unknown) => number {
+/** Где на странице верх нужного места. В записи стоит точка листа, а человеку нужно расстояние сверху. */
+function topOf(doc: PDFDocument, dest: PDFArray, page: number): { y?: number } {
+  const how = String(dest.lookup(1)).slice(1);
+  const [left, top] = ({ XYZ: [2, 3], FitH: [0, 2], FitBH: [0, 2], FitR: [2, 5] } as Record<string, number[]>)[how] ?? [];
+  const v = (i: number | undefined) => { const x = i && dest.lookup(i); return x instanceof PDFNumber ? x.asNumber() : undefined; };
+  const y = v(top);
+  if (y === undefined || page < 0 || page >= doc.getPageCount()) return {};
+  return { y: Math.max(0, visible(doc.getPage(page))(v(left) ?? 0, y)[1]) };
+}
+
+/** Куда ведёт назначение: номер страницы с нуля или −1 и место на ней */
+function destinations(doc: PDFDocument): (dest: unknown) => { page: number; y?: number } {
   const pageIndex = new Map(doc.getPages().map((p, i) => [p.ref.toString(), i]));
   let names: Map<string, unknown> | null = null;
   return (dest) => {
@@ -84,10 +96,10 @@ function destinations(doc: PDFDocument): (dest: unknown) => number {
     }
     if (dest instanceof PDFArray && dest.size()) {
       const target = dest.get(0);
-      if (target instanceof PDFRef) return pageIndex.get(target.toString()) ?? -1;
-      if (target instanceof PDFNumber) return target.asNumber();
+      const page = target instanceof PDFRef ? pageIndex.get(target.toString()) ?? -1 : target instanceof PDFNumber ? target.asNumber() : -1;
+      return { page, ...topOf(doc, dest, page) };
     }
-    return -1;
+    return { page: -1 };
   };
 }
 
@@ -98,6 +110,8 @@ export interface PageLink {
   url?: string;
   /** Ведёт на страницу этого же документа, с нуля */
   target?: number;
+  /** Сколько там от верха страницы до нужного места */
+  y?: number;
 }
 
 /** Все ссылки документа по порядку страниц */
@@ -107,8 +121,7 @@ export function readLinks(doc: PDFDocument): PageLink[] {
   doc.getPages().forEach((page, i) => {
     const annots = page.node.Annots();
     if (!annots) return;
-    const g = geometry(page);
-    const m = userToVisual(g);
+    const pt = visible(page);
     const here: PageLink[] = [];
     for (let k = 0; k < annots.size(); k++) {
       const a = annots.lookup(k);
@@ -116,7 +129,6 @@ export function readLinks(doc: PDFDocument): PageLink[] {
       const rect = a.lookup(N('Rect'));
       if (!(rect instanceof PDFArray) || rect.size() < 4) continue;
       const v = [0, 1, 2, 3].map((n) => (rect.lookup(n) as PDFNumber).asNumber());
-      const pt = (x: number, y: number) => [m[0] * x + m[2] * y + m[4], g.vh - (m[1] * x + m[3] * y + m[5])];
       const [ax, ay] = pt(v[0], v[1]);
       const [bx, by] = pt(v[2], v[3]);
       const box = { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(ax - bx), h: Math.abs(ay - by) };
@@ -124,8 +136,8 @@ export function readLinks(doc: PDFDocument): PageLink[] {
       const uri = act instanceof PDFDict ? act.lookup(N('URI')) : undefined;
       if (uri instanceof PDFString || uri instanceof PDFHexString) here.push({ page: i, box, url: uri.decodeText() });
       else {
-        const target = resolve(a.lookup(N('Dest')) ?? (act instanceof PDFDict ? act.lookup(N('D')) : undefined));
-        if (target >= 0) here.push({ page: i, box, target });
+        const to = resolve(a.lookup(N('Dest')) ?? (act instanceof PDFDict ? act.lookup(N('D')) : undefined));
+        if (to.page >= 0) here.push({ page: i, box, target: to.page, ...(to.y !== undefined && { y: to.y }) });
       }
     }
     // Ссылки одной строки бывают чуть разной высоты: сравниваем с запасом
@@ -150,12 +162,12 @@ export function readOutline(doc: PDFDocument): OutlineNode[] {
       if (!(item instanceof PDFDict)) break;
       const t = item.lookup(N('Title'));
       const title = t instanceof PDFString || t instanceof PDFHexString ? t.decodeText() : '';
-      let page = resolve(item.lookup(N('Dest')));
-      if (page < 0) {
+      let to = resolve(item.lookup(N('Dest')));
+      if (to.page < 0) {
         const a = item.lookup(N('A'));
-        if (a instanceof PDFDict && String(a.lookup(N('S'))) === '/GoTo') page = resolve(a.lookup(N('D')));
+        if (a instanceof PDFDict && String(a.lookup(N('S'))) === '/GoTo') to = resolve(a.lookup(N('D')));
       }
-      out.push({ title: title.replace(/[\u0000-\u001f]/g, ' ').trim(), page, children: walk(item.get(N('First')), depth + 1) });
+      out.push({ title: title.replace(/[\u0000-\u001f]/g, ' ').trim(), ...to, children: walk(item.get(N('First')), depth + 1) });
       ref = item.get(N('Next'));
     }
     return out;

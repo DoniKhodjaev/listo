@@ -18,10 +18,11 @@ import * as digester from '@/core/ops/digest';
 import * as requests from '@/core/ops/request';
 import * as archiver from '@/core/ops/archive';
 import * as imager from '@/core/ops/images';
+import * as reading from '@/core/ops/reading';
 import * as session from './session';
 
 /** Всё, что можно попросить у движка по имени */
-export const ops = { ...organize, ...decorate, ...optimize, ...security, ...officeLock, ...text, ...convertOut, ...convertIn, ...forms, ...baker, ...stamps, ...composer, ...scanner, ...translator, ...digester, ...requests, ...archiver, ...imager, ...session };
+export const ops = { ...organize, ...decorate, ...optimize, ...security, ...officeLock, ...text, ...convertOut, ...convertIn, ...forms, ...baker, ...stamps, ...composer, ...scanner, ...translator, ...digester, ...requests, ...archiver, ...imager, ...reading, ...session };
 
 export type Ops = typeof ops;
 type Fn = (...a: never[]) => unknown;

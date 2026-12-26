@@ -159,10 +159,11 @@ export interface Box {
   h: number;
 }
 
-/** Что убрать со страницы: надписи под рамками и картинки по номерам */
+/** Что убрать со страницы: надписи под рамками, картинки по номерам и пометки по их местам в списке страницы */
 export interface Erase {
   text?: Box[];
   images?: number[];
+  notes?: number[];
 }
 
 export interface ImageRef {
@@ -309,7 +310,9 @@ export class PdfiumDoc {
       const fw = Math.round(vw * s);
       const fh = Math.round(vh * s);
       const flags = (annots ? RENDER_ANNOTS : 0) | RENDER_REVERSE_BYTES | (print ? RENDER_PRINTING : 0);
+      const show = annots && opts.erase?.notes?.length ? this.hideNotes(page, opts.erase.notes) : undefined;
       m.FPDF_RenderPageBitmap(bmp, page, x, y, fw, fh, 0, flags);
+      show?.();
       if (annots) {
         const form = this.formEnv();
         if (form) {
@@ -325,6 +328,22 @@ export class PdfiumDoc {
       mem.free(buf);
       return { width: W, height: H, data };
     });
+  }
+
+  /** Прячет пометки страницы, пока её рисуем. Возвращает, как было. */
+  private hideNotes(page: number, places: number[]): () => void {
+    const { m } = this;
+    const count = m.FPDFPage_GetAnnotCount(page);
+    const back = places.filter((i) => i < count).map((i) => {
+      const a = m.FPDFPage_GetAnnot(page, i);
+      const was = m.FPDFAnnot_GetFlags(a);
+      m.FPDFAnnot_SetFlags(a, was | 2);
+      return () => {
+        m.FPDFAnnot_SetFlags(a, was);
+        m.FPDFPage_CloseAnnot(a);
+      };
+    });
+    return () => back.forEach((f) => f());
   }
 
   /** Прячет поля с такими именами, пока рисуем страницу. Возвращает, как было. */

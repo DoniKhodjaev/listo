@@ -6,6 +6,7 @@ import { embedImage, FontBook, geometry, loadPdf, newPdf, pagesToForms, placeFor
 import { baseline, fontBytes, layLines, startsPara, stretchGap } from '../fonts';
 import { Painter } from '../painter';
 import { sniffImage } from '../light';
+import { dropNotes } from '../notes';
 import { withPdfium, type Box, type Erase } from '../pdfium';
 import { cropRaster, removeBackground, trimAlpha } from '../pixels';
 import { rework } from '../rework';
@@ -36,6 +37,9 @@ interface Base {
   flipY?: boolean;
   locked?: boolean;
   hidden?: boolean;
+  /** Кто и когда оставил пометку. Не сказано — человек за этой программой и сейчас. */
+  author?: string;
+  date?: number;
 }
 
 export interface TextObj extends Base {
@@ -96,6 +100,9 @@ export interface InkObj extends Base {
   /** Штрихи: точки в долях рамки подряд x, y, нажим */
   strokes: number[][];
   marker?: boolean;
+  /** Пометка, а не часть страницы: другие программы увидят её как рисунок рецензента и смогут убрать */
+  note?: boolean;
+  text?: string;
 }
 
 export interface MarkObj extends Base {
@@ -163,13 +170,15 @@ const N = (k: string) => PDFName.of(k);
 export async function bake(file: PdfFile, o: BakeInput, ctx: OpCtx): Promise<Uint8Array> {
   const src = await plain(file);
   const erase = Object.entries(o.erase).filter(([, e]) => e.text?.length || e.images?.length);
+  const notes = Object.entries(o.erase).filter(([, e]) => e.notes?.length);
   const objects = o.objects.filter((x) => !x.hidden);
   const areas = objects.filter((x): x is RedactObj => x.kind === 'redact');
   const rest = objects.filter((x) => x.kind !== 'redact');
   let out = src;
-  if (erase.length || rest.length) {
+  if (erase.length || notes.length || rest.length) {
     const doc = await loadPdf({ name: file.name, bytes: src });
     const pages = doc.getPages();
+    for (const [i, e] of notes) if (pages[+i]) dropNotes(pages[+i], e.notes!);
     await rework(doc, erase.map(([i]) => +i).filter((i) => i < pages.length), (d, at, i) => {
       d.erase(at, o.erase[i]);
       return true;
@@ -221,7 +230,7 @@ class Baker {
       case 'image': return put(await this.image(o));
       case 'pdf': return put(await this.pdf(o));
       case 'shape': return this.shape(o, put);
-      case 'ink': return this.ink(o, put);
+      case 'ink': return this.ink(page, o, put);
       case 'mark': return this.mark(page, o);
       case 'note': return this.note(page, o);
       case 'link': {
@@ -292,15 +301,21 @@ class Baker {
     put(p.toForm(), grow);
   }
 
-  private ink(o: InkObj, put: (f: PageForm, grow?: number) => void): void {
+  private ink(page: PDFPage, o: InkObj, put: (f: PageForm, grow?: number) => void): void {
     const grow = o.width * 2 + 2;
     const p = new Painter(this.doc, o.w + grow * 2, o.h + grow * 2);
-    for (const s of o.strokes) p.path(inkPath(s, o.w, o.h, o.width, !!o.marker, grow), { fill: o.color });
-    put(p.toForm(), grow);
+    const blend = o.note ? o.blend : undefined;
+    for (const s of o.strokes) p.path(inkPath(s, o.w, o.h, o.width, !!o.marker, grow), { fill: o.color, blend, opacity: o.note ? o.opacity : undefined });
+    if (!o.note) return put(p.toForm(), grow);
+    const g = geometry(page);
+    const list = o.strokes.map((s) => Array.from({ length: Math.floor(s.length / 3) }, (_, i) => visualRect(g, o.x + s[i * 3] * o.w, o.y + s[i * 3 + 1] * o.h, 0, 0).slice(0, 2)).flat());
+    this.annotation(page, { x: o.x - grow, y: o.y - grow, w: o.w + grow * 2, h: o.h + grow * 2 }, p.toForm(0, true), o, {
+      Subtype: 'Ink', C: rgb(o.color), InkList: list, BS: { W: o.width }, CA: o.opacity ?? 1, ...(o.text ? { Contents: PDFHexString.fromText(o.text) } : {}),
+    });
   }
 
   /** Пометка по стандарту: её видят и могут убрать другие программы */
-  private annotation(page: PDFPage, box: Box, form: PageForm, dict: Record<string, unknown>): PDFRef {
+  private annotation(page: PDFPage, box: Box, form: PageForm, { author = this.input.author, date }: { author?: string; date?: number }, dict: Record<string, unknown>): PDFRef {
     const g = geometry(page);
     if (g.rot) {
       const [a, b, c, d] = visualToUser(g);
@@ -309,7 +324,7 @@ class Baker {
     const { context } = this.doc;
     const ref = context.register(context.obj({
       Type: 'Annot', F: 4, Rect: visualRect(g, box.x, box.y, box.w, box.h), P: page.ref, AP: { N: form.ref },
-      M: PDFString.fromDate(new Date()), ...(this.input.author ? { T: PDFHexString.fromText(this.input.author) } : {}), ...dict,
+      M: PDFString.fromDate(date ? new Date(date) : new Date()), ...(author ? { T: PDFHexString.fromText(author) } : {}), ...dict,
     } as never));
     const annots = page.node.Annots();
     if (annots) annots.push(ref);
@@ -326,13 +341,14 @@ class Baker {
     for (const b of o.boxes) {
       const [x, y] = [b.x - box.x, b.y - box.y];
       const w = Math.max(0.7, b.h * 0.07);
-      if (o.style === 'highlight') p.rect(x, y, b.w, b.h, { fill: o.color, blend: 'multiply' });
-      else if (o.style === 'strike') p.line(x, y + b.h * 0.55, x + b.w, y + b.h * 0.55, { stroke: o.color, lineWidth: w });
-      else if (o.style === 'underline') p.line(x, y + b.h * 0.97, x + b.w, y + b.h * 0.97, { stroke: o.color, lineWidth: w });
+      const { opacity } = o;
+      if (o.style === 'highlight') p.rect(x, y, b.w, b.h, { fill: o.color, blend: 'multiply', opacity });
+      else if (o.style === 'strike') p.line(x, y + b.h * 0.55, x + b.w, y + b.h * 0.55, { stroke: o.color, lineWidth: w, opacity });
+      else if (o.style === 'underline') p.line(x, y + b.h * 0.97, x + b.w, y + b.h * 0.97, { stroke: o.color, lineWidth: w, opacity });
       else {
         const step = Math.max(1.5, b.h * 0.14);
         const n = Math.max(2, Math.round(b.w / step));
-        p.path(Array.from({ length: n + 1 }, (_, i) => `${i ? 'L' : 'M'}${x + (b.w * i) / n} ${y + b.h - (i % 2 ? step * 0.7 : 0)}`).join(''), { stroke: o.color, lineWidth: w * 0.8 });
+        p.path(Array.from({ length: n + 1 }, (_, i) => `${i ? 'L' : 'M'}${x + (b.w * i) / n} ${y + b.h - (i % 2 ? step * 0.7 : 0)}`).join(''), { stroke: o.color, lineWidth: w * 0.8, opacity });
       }
     }
     const g = geometry(page);
@@ -340,7 +356,7 @@ class Baker {
       const [x0, y0, x1, y1] = visualRect(g, b.x, b.y, b.w, b.h);
       return [x0, y1, x1, y1, x0, y0, x1, y0];
     });
-    this.annotation(page, box, p.toForm(0, true), {
+    this.annotation(page, box, p.toForm(0, true), o, {
       Subtype: { highlight: 'Highlight', underline: 'Underline', strike: 'StrikeOut', squiggly: 'Squiggly' }[o.style],
       C: rgb(o.color), QuadPoints: quads, CA: o.opacity ?? 1, ...(o.text ? { Contents: PDFHexString.fromText(o.text) } : {}),
     });
@@ -351,7 +367,7 @@ class Baker {
     const p = new Painter(this.doc, s, s);
     p.path('M3 2.5 L17 2.5 Q18.5 2.5 18.5 4 L18.5 13 Q18.5 14.5 17 14.5 L9 14.5 L5 18.5 L5 14.5 L3 14.5 Q1.5 14.5 1.5 13 L1.5 4 Q1.5 2.5 3 2.5 Z', { fill: o.color, stroke: '#1d2321', lineWidth: 0.8 });
     for (const y of [6, 8.7, 11.4]) p.line(4.6, y, y > 11 ? 11 : 15.4, y, { stroke: '#1d2321', lineWidth: 0.9 });
-    this.annotation(page, { x: o.x, y: o.y, w: s, h: s }, p.toForm(), { Subtype: 'Text', Name: 'Comment', C: rgb(o.color), Contents: PDFHexString.fromText(o.text), Open: false });
+    this.annotation(page, { x: o.x, y: o.y, w: s, h: s }, p.toForm(), o, { Subtype: 'Text', Name: 'Comment', C: rgb(o.color), Contents: PDFHexString.fromText(o.text), Open: false });
   }
 
   /* ---------------- Поля формы ---------------- */
