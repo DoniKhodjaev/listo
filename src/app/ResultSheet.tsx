@@ -3,10 +3,11 @@ import type { OutFile } from '@/core/env';
 import { humanSize, pagesWord } from '@/core/pages';
 import { t } from '@/i18n';
 import { View } from '@/worker/views';
+import { bitmapUrl } from '@/ui/bitmap';
 import { Icon } from '@/ui/icons';
 import { Button, IconButton, Modal } from '@/ui/kit';
 import { PageCanvas } from '@/ui/PageCanvas';
-import { bitmapUrl, extOf } from './desk';
+import { extOf } from './desk';
 import { canShare, saveFile, shareFiles } from './save';
 import { toast, toastError } from './toast';
 
@@ -18,6 +19,8 @@ export function ResultSheet({ file }: { file: OutFile }) {
   const [ratio, setRatio] = useState(0.707);
   const [pages, setPages] = useState(0);
   const [open, setOpen] = useState(false);
+  /** Сколько раз картинка не удалась. На третий показываем вместо неё название формата. */
+  const [missed, setMissed] = useState(0);
   const pdf = file.mime === 'application/pdf';
   const image = file.mime.startsWith('image/');
   const text = TEXT.test(file.name);
@@ -25,6 +28,7 @@ export function ResultSheet({ file }: { file: OutFile }) {
     let live = true;
     let url = '';
     const done = (u: string) => { url = u; if (live) setThumb(u); else URL.revokeObjectURL(u); };
+    if (missed > 2) return;
     if (pdf) {
       void View.open({ name: file.name, bytes: file.bytes }).then(async (v) => {
         const p = v.pages[0];
@@ -32,7 +36,7 @@ export function ResultSheet({ file }: { file: OutFile }) {
         const bmp = await v.render(0, Math.min(3, 360 / Math.max(p.width, p.height)), {}, 0);
         v.close();
         done(await bitmapUrl(bmp));
-      }).catch(() => {});
+      }).catch(() => { if (live) setMissed(3); });
     } else if (image) {
       const u = URL.createObjectURL(new Blob([file.bytes as BlobPart], { type: file.mime }));
       const img = new Image();
@@ -40,13 +44,13 @@ export function ResultSheet({ file }: { file: OutFile }) {
       img.src = u;
     }
     return () => { live = false; if (url) URL.revokeObjectURL(url); };
-  }, [file]); // eslint-disable-line
+  }, [file, missed]); // eslint-disable-line
   const can = pdf || image || text;
   return (
     <div className="fsheet result" style={{ '--ratio': ratio } as CSSProperties}>
       <button type="button" className="fsheet-hit" aria-label={t`Посмотреть ${file.name}`} disabled={!can} onClick={() => setOpen(true)}>
         <span className="sheet">
-          {thumb ? <img src={thumb} alt="" draggable={false} /> : text ? <span className="blank text">{new TextDecoder().decode(file.bytes.subarray(0, 700))}</span> : <span className="blank">{pdf ? <Icon name="spinner" size={24} className="spin" /> : <b>{extOf(file.name).toUpperCase()}</b>}</span>}
+          {thumb ? <img src={thumb} alt="" draggable={false} onError={() => { setThumb(''); setMissed(missed + 1); }} /> : text ? <span className="blank text">{new TextDecoder().decode(file.bytes.subarray(0, 700))}</span> : <span className="blank">{pdf && missed < 3 ? <Icon name="spinner" size={24} className="spin" /> : <b>{extOf(file.name).toUpperCase()}</b>}</span>}
         </span>
         <span className="fname" data-tip={file.name}>{file.name}</span>
         <span className="fmeta">{[pages && pagesWord(pages), humanSize(file.bytes.length)].filter(Boolean).join(', ')}</span>

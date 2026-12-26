@@ -4,7 +4,7 @@ import { humanSize, pagesWord } from '@/core/pages';
 import { quoted, t } from '@/i18n';
 import { Icon } from '@/ui/icons';
 import { Button, Field, Input, Modal, useMenu, type MenuItem } from '@/ui/kit';
-import { addDropped, extOf, moveFile, openDialog, pickOnly, removeFiles, toPdfFile, unpack, updateFile, useDesk, type DeskFile } from './desk';
+import { addDropped, extOf, moveFile, openDialog, pickOnly, redraw, removeFiles, toPdfFile, unpack, updateFile, useDesk, type DeskFile } from './desk';
 import { printPdf } from './print';
 import { desktop } from './desktop';
 import { isUnsaved } from './disk';
@@ -57,7 +57,7 @@ export function FileSheet({ file, picked, onPick, active, small, extra, among }:
     >
       <button type="button" className="fsheet-hit" aria-pressed={picked} aria-label={file.name} onClick={(e) => (file.locked ? setAsk('password') : onPick?.(e))} onDoubleClick={() => file.kind === 'pdf' && !file.locked && !file.broken && go(`/view/${file.id}`)}>
         <span className="sheet">
-          {file.thumb ? <img src={file.thumb} alt="" draggable={false} /> : (
+          {file.thumb ? <img src={file.thumb} alt="" draggable={false} onError={() => redraw(file.id)} /> : (
             <span className="blank">
               {file.locked ? <Icon name="lock" size={30} /> : file.broken ? <Icon name="warning" size={30} /> : file.kind === 'pdf' && !file.bare ? <Icon name="spinner" size={24} className="spin" /> : <b>{extOf(file.name).toUpperCase().slice(0, 5) || t('ФАЙЛ')}</b>}
             </span>

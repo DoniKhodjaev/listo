@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
 import { allow, plainPicker, within } from './bench';
 
@@ -21,6 +21,33 @@ test('повреждённый PDF чинится прямо на столе и 
   await page.locator('.bench-do .btn').click();
   await expect(page.locator('.results h2')).toContainText('Готово', within(15));
 });
+
+// Телефону под нагрузкой не хватает памяти: вместо картинки он отдаёт пустоту или забывает уже готовую
+for (const [what, empty, lost, drawn] of [['не отдал с первого раза', 1, 0, true], ['потерял', 0, 1, true], ['не отдаёт совсем', 1e3, 0, false], ['теряет каждый раз', 0, 1e3, false]] as const) {
+  test(`картинку страницы браузер ${what}: битой её никто не увидит`, async ({ page }) => {
+    await page.addInitScript((left) => {
+      const make = URL.createObjectURL.bind(URL);
+      const can = HTMLCanvasElement.prototype.toBlob;
+      HTMLCanvasElement.prototype.toBlob = function (ok, ...rest) { if (left.empty-- > 0) ok(null); else can.call(this, ok, ...rest); };
+      URL.createObjectURL = (x) => {
+        const url = make(x);
+        if (x instanceof Blob && x.type.startsWith('image/') && left.lost-- > 0) URL.revokeObjectURL(url);
+        return url;
+      };
+    }, { empty, lost });
+    await open(page);
+    await page.evaluate(async (h) => (await import(h)).deskSamples('pdf'), H);
+    const fine = async (sheet: Locator) => {
+      if (drawn) await expect.poll(() => sheet.locator('img').evaluateAll((all: HTMLImageElement[]) => all.map((x) => x.complete && x.naturalWidth > 0)), within(15)).toEqual([true]);
+      else await expect(sheet.locator('.blank')).toHaveText('PDF', within(15));
+    };
+    await fine(page.locator('.desk .fsheet'));
+    await expect(page.locator('.desk .fmeta')).toContainText('стр');
+    await page.evaluate(() => { location.hash = '/t/rotate'; });
+    await page.locator('.bench-do .btn').click();
+    await fine(page.locator('.results .fsheet'));
+  });
+}
 
 test('раздел, который не загрузился, не гасит остальную программу', async ({ page }) => {
   await page.route('**/screens/Settings*', (r) => r.abort());

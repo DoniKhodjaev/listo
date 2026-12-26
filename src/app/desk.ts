@@ -6,6 +6,7 @@ import { sniffImage } from '@/core/light';
 import { hasRequest } from '@/core/marks';
 import { waiting } from '@/core/signing';
 import { lang, quoted, t } from '@/i18n';
+import { bitmapUrl } from '@/ui/bitmap';
 import { View, type Haste } from '@/worker/views';
 import { call, rasterizeSvg } from '@/worker/client';
 import { quietly, stay, uid } from './db';
@@ -112,7 +113,7 @@ async function examine(f: DeskFile, place = 0): Promise<void> {
       const p = view.pages[0];
       if (!p) return patch(f.id, { broken: t('В файле нет страниц') });
       patch(f.id, { pages: view.pages.length, ratio: p.width / p.height, locked: false, broken: undefined });
-      await view.render(0, Math.min(THUMB / p.width, THUMB / p.height, 4), {}, rank).then(async (bmp) => setThumb(f.id, await bitmapUrl(bmp)), () => patch(f.id, { bare: true }));
+      await view.render(0, Math.min(THUMB / p.width, THUMB / p.height, 4), {}, rank).then(bitmapUrl).then((url) => setThumb(f.id, url), () => patch(f.id, { bare: true }));
     } else if (f.kind === 'image') await imageThumb(f);
     else if (f.kind === 'office') {
       // Под паролем DOCX и XLSX лежат в контейнере старого образца, а без пароля это обычный архив
@@ -144,7 +145,7 @@ async function imageThumb(f: DeskFile): Promise<void> {
     const r = await rasterizeSvg(f.bytes, THUMB);
     const bmp = await createImageBitmap(new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, r.width, r.height));
     patch(f.id, { ratio: r.width / r.height });
-    return setThumb(f.id, await bitmapUrl(bmp));
+    return bitmapUrl(bmp).then((url) => setThumb(f.id, url), () => {});
   }
   const open = (b: Uint8Array) => createImageBitmap(new Blob([b as BlobPart]));
   try {
@@ -153,7 +154,7 @@ async function imageThumb(f: DeskFile): Promise<void> {
     const k = Math.min(1, THUMB / Math.max(full.width, full.height));
     patch(f.id, { ratio: full.width / full.height });
     // Уменьшаем рисованием: у готовой картинки Chrome при уменьшении забывает, что снимок с телефона лежит на боку
-    setThumb(f.id, await bitmapUrl(full, Math.max(1, Math.round(full.width * k)), Math.max(1, Math.round(full.height * k))));
+    setThumb(f.id, await bitmapUrl(full, { size: [Math.max(1, Math.round(full.width * k)), Math.max(1, Math.round(full.height * k))] }));
   } catch {
     // TIFF и HEIC браузер сам не покажет: просим движок. Архив с картинками останется листом с названием формата.
     if (extOf(f.name) === 'cbz') return;
@@ -164,24 +165,23 @@ async function imageThumb(f: DeskFile): Promise<void> {
   }
 }
 
-export async function bitmapUrl(bmp: ImageBitmap, width?: number, height?: number): Promise<string> {
-  const c = document.createElement('canvas');
-  [c.width, c.height] = [width ?? bmp.width, height ?? bmp.height];
-  if (width) {
-    const g = c.getContext('2d')!;
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(bmp, 0, 0, c.width, c.height);
-    bmp.close();
-  } else c.getContext('bitmaprenderer')!.transferFromImageBitmap(bmp);
-  const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/webp', 0.86));
-  return URL.createObjectURL(blob ?? new Blob());
-}
-
 function setThumb(id: string, url: string): void {
   const old = fileById(id);
   if (!old) return URL.revokeObjectURL(url);
   if (old.thumb) URL.revokeObjectURL(old.thumb);
   patch(id, { thumb: url });
+}
+
+const redrawn = new WeakMap<Uint8Array, number>();
+/** Браузер потерял уже готовую картинку. Рисуем её заново, а если и со второго раза не вышло, на листе остаётся название формата. */
+export function redraw(id: string): void {
+  const f = fileById(id);
+  if (!f) return;
+  const n = (redrawn.get(f.bytes) ?? 0) + 1;
+  redrawn.set(f.bytes, n);
+  if (f.thumb) URL.revokeObjectURL(f.thumb);
+  patch(id, { thumb: undefined, bare: n > 2 });
+  if (n <= 2) void examine(f);
 }
 
 /* ---------- Правки, которые редактор ещё не дописал в файл ---------- */

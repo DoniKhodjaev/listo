@@ -1,9 +1,9 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import type { Obj } from '@/core/ops/bake';
 import type { Blend } from '@/core/light';
-import { bitmapUrl } from '@/app/desk';
 import { perLang, t } from '@/i18n';
 import { BLENDS } from '@/tools/blends';
+import { bitmapUrl } from '@/ui/bitmap';
 import { viewNow } from './files';
 import { outer } from './geometry';
 import { ObjectView } from './ObjectView';
@@ -31,8 +31,7 @@ export function BlendGrid({ d, o: now, onValue }: { d: Doc; o: Obj; onValue: (v:
     if (!view || !area) return;
     const stop = new AbortController();
     const t = setTimeout(() => {
-      view.render(o.page, (SIZE * Math.min(2, devicePixelRatio)) / area.w, { region: area, erase: d.erase[o.page] }, 3, stop.signal).then(async (bmp) => {
-        const url = await bitmapUrl(bmp);
+      view.render(o.page, (SIZE * Math.min(2, devicePixelRatio)) / area.w, { region: area, erase: d.erase[o.page] }, 3, stop.signal).then(bitmapUrl).then((url) => {
         if (stop.signal.aborted) URL.revokeObjectURL(url);
         else setBack(url);
       }, () => {});

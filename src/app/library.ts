@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { t } from '@/i18n';
+import { bitmapUrl } from '@/ui/bitmap';
 import { quietly, stay, uid, type Asset } from './db';
 import { hear, tell } from './tabs';
 
@@ -57,11 +58,7 @@ async function draw(a: { bytes: Uint8Array; mime: string }): Promise<string> {
   try {
     const p = v.pages[0];
     const bmp = await v.render(0, Math.min(6, 1400 / Math.max(p.width, p.height)), { transparent: true }, 4);
-    const c = document.createElement('canvas');
-    [c.width, c.height] = [bmp.width, bmp.height];
-    c.getContext('bitmaprenderer')!.transferFromImageBitmap(bmp);
-    const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'));
-    return URL.createObjectURL(blob ?? new Blob());
+    return await bitmapUrl(bmp, { type: 'image/png' });
   } finally {
     v.close();
   }
