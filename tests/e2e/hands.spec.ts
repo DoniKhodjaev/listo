@@ -297,6 +297,22 @@ test('после касания на телефоне кнопка не оста
   await page.context().close();
 });
 
+test('на телефоне листы переставляют кнопкой под листом: она на виду и под неё хватает пальца', { tag: '@chrome' }, async ({ browser }) => {
+  const { page, id, errors } = await phone(browser, 'openEditor');
+  await page.getByRole('button', { name: 'Показать листы' }).tap();
+  const more = page.getByRole('button', { name: 'Действия с листом 1' });
+  await expect(more).toHaveCSS('opacity', '1');
+  const r = (await more.boundingBox())!;
+  expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(32);
+  const first = () => page.evaluate((id) => window.H.saved(id).then((x) => x.text.slice(0, 40)), id);
+  const was = await first();
+  await more.tap();
+  await page.getByRole('menuitem', { name: 'Опустить' }).tap();
+  await expect.poll(first).not.toBe(was);
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
 test('клавиатура на экране не закрывает заметку: над ней и карточка, и сам значок', { tag: '@chrome' }, async ({ browser }) => {
   const { page, errors, span, above, tool } = await phone(browser, 'openViewer');
   const [top, bottom] = await span('.canvas');
