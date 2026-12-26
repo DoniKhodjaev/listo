@@ -11,12 +11,12 @@ You need [Node.js](https://nodejs.org/) 22 or newer. After `npm install`:
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | the app in the browser with live reload |
-| `npm run desktop:dev` | the same in the window of the Windows app |
-| `npm run desktop:build` | builds the installer and the archive into `release` |
+| `npm run desktop:dev` | the same in a window of its own, as the desktop app |
+| `npm run desktop:build` | builds the app for your system into `release` |
 | `npm run typecheck`, `npm test` | types and engine tests |
 | `npm run test:e2e` | the app in the browser: editor, every tool, workflows. Needs Chrome |
 | `npm run test:build` | the built site without the internet. Run `npm run build` first |
-| `npm run test:desktop` | the Windows app. Run `npm run build` first |
+| `npm run test:desktop` | the desktop app. Run `npm run build` first |
 | `npm run i18n -- --check` | finds interface texts without an English translation |
 | `npm run features` | updates the lists of features in `docs` |
 | `npm run shots` | takes new pictures for the site and the README. `npm run shots chain` measures the sample scans again |
@@ -40,4 +40,8 @@ GitHub runs all these checks on every pull request. A few rules save time:
    git push origin v1.2.0
    ```
 
-3. GitHub builds the installer and the archive, installs the app over the previous version on a clean Windows, removes it, and only then puts both files into Releases.
+3. GitHub builds the app on Windows, macOS and Linux. On each system it installs the app from the finished file, starts it, opens a document with it and removes it, and on Windows it also updates the previous version. The six files get into Releases only if all of this worked.
+
+   On macOS, `npm run test:desktop` runs here too, not on every pull request: GitHub often has no Mac to spare. If the build stopped because there was no Mac, open it in Actions and click Re-run failed jobs.
+
+The files have the same names in every release: the site links to them, and so does the app when a new version comes out. If you change a name, also change `desktop/latest.mjs`, `index.html`, `README.md` and `README.ru.md`.

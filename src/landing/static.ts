@@ -19,7 +19,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const picto = (id: string) => `<span class="tile"><svg class="picto" viewBox="0 0 32 32" aria-hidden="true">${pictogramArt(id)}</svg></span>`;
 
 const row = (app: string, lang: Lang, e: { id: string; title: string; lead: string; words?: string; desktop?: boolean }, href: string) =>
-  `<li><a href="${app}${href}" data-words="${esc(e.words ?? '')}" data-lead="${esc(e.lead)}">${picto(e.id)}<span>${esc(e.title)}${e.desktop ? ` <small>${lang === 'ru' ? 'для Windows' : 'for Windows'}</small>` : ''}</span></a></li>`;
+  `<li><a href="${app}${href}" data-words="${esc(e.words ?? '')}" data-lead="${esc(e.lead)}">${picto(e.id)}<span>${esc(e.title)}${e.desktop ? ` <small>${lang === 'ru' ? 'в программе' : 'in the app'}</small>` : ''}</span></a></li>`;
 
 // На телефоне разделы свёрнуты и показывают число инструментов, на широком экране всегда открыты
 const group = (id: string, title: string, rows: string[]) =>

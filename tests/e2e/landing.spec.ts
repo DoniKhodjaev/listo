@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
 import { within } from './bench';
 
 const open = async (page: Page, at = '/ru/') => {
@@ -121,6 +121,32 @@ test('поиск по скану подсвечивает слова, инстр
   await find.fill('пароль');
   await find.press('Enter');
   await expect(page).toHaveURL(/app\.html#\/t\/(protect|unlock)$/);
+});
+
+test('в разделе «Скачать» выделен файл для своей системы', async ({ browser }) => {
+  const computers = [
+    ['Win32', 'x86', 'Установщик', 'Listo-Setup.exe'],
+    ['MacIntel', 'arm', 'Чип Apple', 'Listo-Mac-arm64.dmg'],
+    ['MacIntel', 'x86', 'Intel', 'Listo-Mac-x64.dmg'],
+    ['Linux x86_64', 'x86', 'Ubuntu, Debian', 'Listo-Linux.deb'],
+  ] as const;
+  const context = await browser.newContext({ locale: 'ru-RU' });
+  for (const [platform, architecture, name, file] of computers) {
+    const page = await context.newPage();
+    await page.addInitScript(([platform, architecture]) => {
+      Object.defineProperty(navigator, 'platform', { get: () => platform });
+      Object.defineProperty(navigator, 'userAgentData', { get: () => ({ getHighEntropyValues: async () => ({ architecture }) }) });
+    }, [platform, architecture]);
+    const errors = await open(page);
+    const best = page.locator('.files .go');
+    await expect(best).toHaveText(name);
+    await expect(best).toHaveAttribute('href', `https://github.com/DoniKhodjaev/listo/releases/latest/download/${file}`);
+    expect(errors).toEqual([]);
+  }
+  // Телефону программу не предлагаем
+  const phone = await (await browser.newContext({ ...devices['iPhone 15'], locale: 'ru-RU' })).newPage();
+  await open(phone);
+  await expect(phone.locator('.files .go')).toHaveText('Открыть Listo');
 });
 
 test('файл с сайта оказывается на столе программы', async ({ page }) => {

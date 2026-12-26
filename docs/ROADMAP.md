@@ -6,12 +6,6 @@ What is planned for the next versions of Listo. There are no dates: a version co
 
 Missing a tool, or would you change the order? [Open an issue](../../../issues).
 
-## 1.2: macOS and Linux
-
-- **An app for macOS** — one for Macs with an Apple chip and one for Macs with an Intel processor.
-- **An app for Linux** — a `.deb` package for Ubuntu, Debian and Mint, an AppImage for the rest.
-- **A notice about a new version** — once a day the app checks whether a new version is out and offers to download it. You will be able to turn this off.
-
 ## 1.3: phones and other browsers
 
 - **iPhone and Android** — try every tool on real phones and fix what is awkward there.

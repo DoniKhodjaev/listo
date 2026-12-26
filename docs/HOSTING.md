@@ -29,4 +29,4 @@ Word and Excel files need them. If you can’t change the headers, the app adds 
 
 ## The address of the site in emails
 
-Signature requests sent from the Windows app contain a link to the site. A release build takes the address from GitHub Pages. If the site is hosted elsewhere, add its address as a repository variable named `SITE_URL`: Settings, Secrets and variables, Actions, Variables.
+Signature requests sent from the desktop app contain a link to the site. A release build takes the address from GitHub Pages. If the site is hosted elsewhere, add its address as a repository variable named `SITE_URL`: Settings, Secrets and variables, Actions, Variables.

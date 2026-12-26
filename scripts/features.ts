@@ -37,7 +37,7 @@ async function features(lang: Lang): Promise<string> {
   const settings = (x: Tool) => OWN[x.id] ?? ([...new Set(x.fields.filter((f) => f.t !== 'note' && 'label' in f && f.label).map((f) => label(f as Label)))].join(', ') || nothing);
   const group = ([id, title]: readonly [string, string]) => {
     const list = TOOLS.filter((x) => x.group === id);
-    return `### ${t(title)}\n\n${table([say('Tool', 'Инструмент'), say('What it does', 'Что делает'), say('Settings', 'Что настраивается')], list.map((x) => [bold(x.title) + (x.desktop ? say(' (Windows only)', ' (для Windows)') : ''), x.lead, settings(x)]))}`;
+    return `### ${t(title)}\n\n${table([say('Tool', 'Инструмент'), say('What it does', 'Что делает'), say('Settings', 'Что настраивается')], list.map((x) => [bold(x.title) + (x.desktop ? say(' (app only)', ' (только в программе)') : ''), x.lead, settings(x)]))}`;
   };
   const place = Object.fromEntries(PLACES.map((p) => [p.id, p]));
   const from = MT_FROM.map(([c]) => c);
@@ -65,10 +65,10 @@ async function features(lang: Lang): Promise<string> {
       'Drag files onto the window, choose them, paste them with Ctrl+V or drop a whole folder. There are other ways too:',
       'Перетащите файлы в окно, выберите их, вставьте через Ctrl+V или положите сразу папку. Есть и другие способы:')}
 
-${table([say('Way', 'Способ'), say('Browser', 'Браузер'), 'Windows'], [
+${table([say('Way', 'Способ'), say('Browser', 'Браузер'), say('App', 'Программа')], [
   [bold(t('По ссылке')), say('if the site allows it', 'если сайт это разрешает'), say('direct links and files shared by link in Google Drive, Dropbox, Yandex Disk or SharePoint, up to 1 GB', 'прямые ссылки и файлы, открытые по ссылке в Google Диске, Dropbox, Яндекс Диске и SharePoint, до 1 ГБ')],
   [bold(t('С телефона')), say('the scanner opens on the phone itself', 'сканер открывается на самом телефоне'), say('scan the QR code, and photos and files go straight to the desk over your Wi-Fi, encrypted. Files can be sent back to the phone the same way', 'наведите камеру на QR-код, и фото с файлами придут на стол по вашему Wi-Fi в зашифрованном виде. Так же файлы уходят обратно на телефон')],
-  [bold(say('From File Explorer', 'Из Проводника')), say('no', 'нет'), say('double-click a PDF. If you turn it on in Settings, a right-click also offers to edit, merge, split, compress, recognize or protect a file', 'двойной щелчок по PDF. Если включить это в настройках, правая кнопка мыши тоже предложит править, объединить, разделить, сжать, распознать и защитить файл')],
+  [bold(say('With a double click', 'Двойным щелчком')), say('no', 'нет'), say('on a PDF in File Explorer, Finder or your file manager. In Windows, a right-click can also offer to edit, merge, split, compress, recognize or protect a file: turn this on in Settings', 'по PDF в Проводнике, Finder или файловом менеджере. В Windows правая кнопка мыши тоже может предложить править, объединить, разделить, сжать, распознать и защитить файл: это включается в настройках')],
   [bold(say('From a folder', 'Из папки')), say('in Chrome and Edge while the tab is open', 'в Chrome и Edge, пока открыта вкладка'), say('a workflow watches the folder and handles new files by itself', 'сценарий следит за папкой и сам обрабатывает новые файлы')],
 ])}`],
 
@@ -95,7 +95,9 @@ ${table([say('Keys', 'Клавиши'), say('Action', 'Действие')], [
   [say('Arrows', 'Стрелки'), say('nudge the object', 'подвинуть объект')],
   [say('[ and ]', '[ и ]'), say('send back or bring forward, with Shift all the way', 'опустить или поднять объект, с Shift сразу до края')],
   ['Shift', say('straight line, equal sides', 'ровная линия, равные стороны')],
-])}`],
+])}
+
+${say('On a Mac, press ⌘ instead of Ctrl, and ⇧⌘Z to redo.', 'На Mac вместо Ctrl нажимайте ⌘, а чтобы вернуть отменённое, ⇧⌘Z.')}`],
 
     [place.pages.title, `![${say('Pages of five documents on one desk', 'Листы пяти документов на одном столе')}](../src/landing/img/${lang}/pages-light.webp)
 

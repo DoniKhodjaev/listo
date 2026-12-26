@@ -274,15 +274,22 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
 .home th, .home td { width: 50%; padding: 14px 24px 14px 0; border-top: 1px solid var(--line); vertical-align: top; }
 .home td { padding-right: 0; color: var(--ink-2); }
 
-/* ---------- Браузер или Windows ---------- */
+/* ---------- Браузер или программа ---------- */
 .two-ways { display: grid; gap: clamp(28px, 3.4vw, 52px); padding-block: var(--gap) 0; }
 .two-ways .head h2 { max-width: none; }
-.ways { width: min(100%, 1040px); }
+.files, .ways { width: min(100%, 1040px); }
+.files :is(th, td) { padding: 18px 28px 18px 0; border-top: 1px solid var(--line); }
+.files tr:first-child :is(th, td) { border: 0; }
+.files th { width: 28%; font-weight: 650; font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.022em; }
+.files small { color: var(--ink-3); font-size: 1.0625rem; font-weight: 400; letter-spacing: -0.012em; white-space: nowrap; }
+.files td { width: 36%; }
+.files td:last-child { padding-right: 0; color: var(--ink-2); }
+.files p { display: flex; flex-wrap: wrap; gap: 8px; }
+.files :is(.go, .ghost) { min-height: 40px; padding: 8px 18px; font-size: 1rem; }
 .ways th, .ways td { width: 36%; padding: 15px 28px 15px 0; border-top: 1px solid var(--line); vertical-align: top; }
 .ways tr > :first-child { width: 28%; }
 .ways thead :is(th, td) { border: 0; font-weight: 650; font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.022em; }
 .ways tbody th { color: var(--ink-2); font-weight: 400; }
-.ways tfoot td { padding-block: 26px; }
 
 /* ---------- Движки ---------- */
 .engines { padding-block: var(--gap) 0; }
@@ -390,17 +397,20 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
   .flow-box th, .flow-box td { padding-left: 10px; }
   .flow-box tr > :first-child { width: auto; }
   .ways thead { display: none; }
-  .ways, .ways tbody, .ways tfoot, .ways tr, .ways th, .ways td { display: block; width: auto; }
+  .files, .ways { display: block; }
+  :is(.files, .ways) :is(tbody, tr, th, td) { display: block; width: auto; }
+  .files tr { display: grid; gap: 12px; padding-block: 18px; border-top: 1px solid var(--line); }
+  .files tr:first-child { border: 0; }
+  .files tr > :is(th, td) { padding: 0; border: 0; }
   .ways tr > :first-child { width: auto; }
   .ways tr { padding-block: 14px; border-top: 1px solid var(--line); }
   .ways th, .ways td { padding: 2px 0; border: 0; }
   .ways tbody th { font-weight: 650; font-size: 1.125rem; color: var(--ink); margin-bottom: 4px; }
-  .ways tbody td { display: grid; grid-template-columns: 88px 1fr; }
-  .ways tbody td::before { content: 'Windows'; color: var(--ink-3); }
+  .ways tbody td { display: grid; grid-template-columns: 104px 1fr; }
+  .ways tbody td::before { content: 'App'; color: var(--ink-3); }
+  :lang(ru) .ways tbody td::before { content: 'Программа'; }
   .ways tbody td:nth-of-type(1)::before { content: 'Browser'; }
   :lang(ru) .ways tbody td:nth-of-type(1)::before { content: 'Браузер'; }
-  .ways tfoot td:empty { display: none; }
-  .ways tfoot td { padding-block: 6px; }
   .engines-box { padding: 32px 22px; }
   .engines tr { display: grid; grid-template-columns: 1fr auto; padding-block: 10px; border-bottom: 1px solid var(--line); }
   .engines :is(th, td) { padding: 0; border: 0; }

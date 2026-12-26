@@ -5,7 +5,7 @@
   <h1>Listo</h1>
 </div>
 
-<p align="center">A free, open source app for PDF, in the browser and on Windows</p>
+<p align="center">A free, open source app for PDF: in the browser, on Windows, macOS and Linux</p>
 
 <p align="center">
   <a href="https://github.com/DoniKhodjaev/listo/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/DoniKhodjaev/listo?style=flat-square" /></a>
@@ -15,6 +15,8 @@
 </p>
 <p align="center">
   <a href="#what-you-need"><img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-blue.svg" /></a>
+  <a href="#what-you-need"><img alt="macOS 13 or later" src="https://img.shields.io/badge/macOS-13%2B-blue.svg" /></a>
+  <a href="#what-you-need"><img alt="Linux: deb and AppImage" src="https://img.shields.io/badge/Linux-deb%20%7C%20AppImage-blue.svg" /></a>
   <a href="#what-you-need"><img alt="Chrome supported" src="https://img.shields.io/badge/Chrome-supported-blue.svg" /></a>
   <a href="#what-you-need"><img alt="Edge supported" src="https://img.shields.io/badge/Edge-supported-blue.svg" /></a>
   <a href="#built-on"><img alt="PDFium inside" src="https://img.shields.io/badge/PDFium-inside-blueviolet.svg" /></a>
@@ -30,11 +32,11 @@
 
 ## What is Listo?
 
-Listo is a free, open source app for PDF: 95 tools, an editor, signatures and stamps, text recognition and translation. It runs in the browser and on Windows, in English and in Russian, with a light and a dark theme.
+Listo is a free, open source app for PDF: 95 tools, an editor, signatures and stamps, text recognition and translation. It runs in the browser, on Windows, macOS and Linux, in English and in Russian, with a light and a dark theme.
 
 Your documents stay on your computer. The site only delivers the app, and your own processor does the work. There is no account to create and nothing to pay for.
 
-[Open Listo in the browser](https://donikhodjaev.github.io/listo/) or [download it for Windows](../../releases/latest).
+[Open Listo in the browser](https://donikhodjaev.github.io/listo/) or [download the app](#choose-how-to-run-it) for Windows, macOS or Linux.
 
 <p><picture>
   <source media="(prefers-color-scheme: dark) and (max-width: 640px)" srcset="docs/img/highlights-en-dark-phone.webp">
@@ -96,7 +98,7 @@ Here it is the other way round. The app comes to your computer, and the document
 
 - **No server takes your files** — the site hands out the app and does nothing else. This is easy to check: open the app, turn off the internet and keep working.
 - **No account and no paid plan** — every tool is open from the start. How much you can process depends on the memory of your computer.
-- **It works offline** — in the browser after the first visit, on Windows right after installation. Dictionaries for more languages are downloaded once.
+- **It works offline** — in the browser after the first visit, in the app right after installation. Dictionaries for more languages are downloaded once.
 
 **Real engines do the work**
 
@@ -116,24 +118,37 @@ How this is built inside: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - **In the browser:** Chrome, Edge or another browser based on Chromium. We have not tested Firefox and Safari.
 - **On Windows:** Windows 10 or 11, 64-bit, and about 430 MB of disk space.
+- **On a Mac:** macOS 13 or later, an Apple chip or an Intel processor, and about 400 MB of disk space.
+- **On Linux:** Ubuntu 22.04, Debian 12 or another 64-bit system that is not older, and about 400 MB of disk space.
 - **To run from source:** [Node.js](https://nodejs.org/) 22 or newer.
 
 ### Choose how to run it
 
-| | In the browser | Listo-Setup | Listo-Portable |
-| --- | --- | --- | --- |
-| **Get started** | [open the app](https://donikhodjaev.github.io/listo/app.html) | [download](../../releases/latest) and install | [download](../../releases/latest), unpack, run `Listo.exe` |
-| **Files and settings** | in the browser | in `%APPDATA%\Listo` | next to the app, in `listo-data` |
-| **Photos and files from a phone** | the scanner opens on the phone itself | over your Wi-Fi, encrypted | over your Wi-Fi, encrypted |
-| **Saving** | to downloads or a folder you choose | also over the original file | also over the original file |
-| **Web page to PDF** | from a saved page | also by its address | also by its address |
-| **Choose it when** | you want to start right away | you work with PDF often | you carry the app on a USB drive |
+| Where | What to download | What to do |
+| --- | --- | --- |
+| **Browser** | nothing | [open the app](https://donikhodjaev.github.io/listo/app.html) |
+| **Windows** | [Listo-Setup.exe](../../releases/latest/download/Listo-Setup.exe) | [install](#install-on-windows) |
+| **Windows without installation** | [Listo-Portable.zip](../../releases/latest/download/Listo-Portable.zip) | unpack it, a USB drive will do, and run `Listo.exe` |
+| **Mac with an Apple chip** | [Listo-Mac-arm64.dmg](../../releases/latest/download/Listo-Mac-arm64.dmg) | [drag it to Applications](#install-on-a-mac) |
+| **Mac with an Intel processor** | [Listo-Mac-x64.dmg](../../releases/latest/download/Listo-Mac-x64.dmg) | [drag it to Applications](#install-on-a-mac) |
+| **Ubuntu, Debian, Mint** | [Listo-Linux.deb](../../releases/latest/download/Listo-Linux.deb) | [install](#install-on-linux) |
+| **Other Linux** | [Listo-Linux.AppImage](../../releases/latest/download/Listo-Linux.AppImage) | [allow it to run and open it](#install-on-linux) |
 
-**Not sure? Start in the browser.** The tools are the same, the Windows app adds what a browser does not allow. You can erase all files and settings with one button in Settings.
+**Not sure? Start in the browser.** The tools are the same, the app adds what a browser does not allow:
+
+| | In the browser | In the app |
+| --- | --- | --- |
+| **Open a PDF** | drop it on the desk | also with a double click |
+| **Saving** | to downloads or a folder you choose | also over the original file |
+| **Photos and files from a phone** | the scanner opens on the phone itself | over your Wi-Fi, encrypted |
+| **Web page to PDF** | from a saved page | also by its address |
+| **A new version** | appears by itself | the app tells you and gives you the link |
+
+Your files and settings are kept in the browser itself, in `%APPDATA%\Listo` on Windows, in `~/Library/Application Support/Listo` on a Mac, in `~/.config/Listo` on Linux, and next to the app, in `listo-data`, if you run it from the archive. You can erase all of it with one button in Settings.
 
 ### Install on Windows
 
-Download `Listo-Setup` from [Releases](../../releases/latest) and run it. The folder and a desktop shortcut are under “Options”. Listo also appears in the Start menu.
+Download [Listo-Setup.exe](../../releases/latest/download/Listo-Setup.exe) and run it. The folder and a desktop shortcut are under “Options”. Listo also appears in the Start menu.
 
 <p><picture>
   <source media="(prefers-color-scheme: dark) and (max-width: 640px)" srcset="docs/img/setup-en-dark-phone.webp">
@@ -146,11 +161,32 @@ The app has no paid publisher signature, so Windows shows “Windows protected y
 
 To open PDFs in Listo with a double click, right-click any PDF, choose “Open with”, “Choose another app”, select Listo and tick the box that makes it the default.
 
+### Install on a Mac
+
+Download [the file for an Apple chip](../../releases/latest/download/Listo-Mac-arm64.dmg) or [for an Intel processor](../../releases/latest/download/Listo-Mac-x64.dmg): the Apple menu, “About This Mac”, says which one you have. Open it and drag Listo to the Applications folder.
+
+The app has no paid signature from Apple, so macOS blocks the first launch. In its message click “Done”, not “Move to Trash”. Then open System Settings, “Privacy & Security”, click “Open Anyway” at the bottom and enter your Mac password. After that Listo opens as usual. You will need to do this again after an update.
+
+### Install on Linux
+
+For Ubuntu, Debian, Mint and similar systems, download [Listo-Linux.deb](../../releases/latest/download/Listo-Linux.deb) and open it in your software manager. The same with a command:
+
+```sh
+sudo apt install ./Listo-Linux.deb
+```
+
+For other systems there is [Listo-Linux.AppImage](../../releases/latest/download/Listo-Linux.AppImage), which runs without installation. Allow it to run in the properties of the file or with a command:
+
+```sh
+chmod +x Listo-Linux.AppImage
+./Listo-Linux.AppImage
+```
+
 ### Quick start
 
 **1. Put your files on the desk**
 
-Drag them onto the window, paste them with Ctrl+V or drop a whole folder. PDFs, images, Word, Excel, emails and ebooks can lie side by side. No file at hand? Press “Try a sample”.
+Drag them onto the window, paste them with Ctrl+V (⌘V on a Mac) or drop a whole folder. PDFs, images, Word, Excel, emails and ebooks can lie side by side. No file at hand? Press “Try a sample”.
 
 **2. Say what you need**
 
@@ -173,13 +209,13 @@ npm install
 # The page about it: http://localhost:5173
 npm run dev
 
-# The same app in its own window on Windows
+# The same in a window of its own, as the desktop app
 npm run desktop:dev
 
 # The site as plain files for any hosting, in dist
 npm run build
 
-# The installer and the archive for Windows, in release
+# The app for your system, in release
 npm run desktop:build
 ```
 
@@ -190,13 +226,14 @@ You can host your own copy of the site for free, on GitHub Pages or anywhere els
 | When | What is downloaded |
 | --- | --- |
 | You open Listo in the browser for the first time | the app itself |
-| You convert from Word, Excel or PowerPoint in the browser for the first time | LibreOffice, 74 MB. The Windows app already has it inside |
+| You convert from Word, Excel or PowerPoint in the browser for the first time | LibreOffice, 74 MB. The desktop app already has it inside |
 | You choose a new recognition language | its dictionary, from `cdn.jsdelivr.net` |
 | You choose a new pair of languages for translation | its dictionary, 20 to 55 MB, from the same place |
 | You open a file from a link | the file, straight from its site |
 | You turn a web page into PDF by its address | that page |
+| Once a day in the desktop app | the number of the latest version, from GitHub. You can turn this off in Settings |
 
-Files between a phone and the Windows app travel over your Wi-Fi, encrypted and with no server in between. A language model, if you want one, runs in [Ollama](https://ollama.com/) on the same computer.
+Files between a phone and the app on your computer travel over your Wi-Fi, encrypted and with no server in between. A language model, if you want one, runs in [Ollama](https://ollama.com/) on the same computer.
 
 ## What it can’t do
 

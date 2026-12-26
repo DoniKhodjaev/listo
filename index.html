@@ -61,7 +61,7 @@
           <a href="#scan">[[Scans||Сканы]]</a>
           <a href="#translate">[[Translation||Перевод]]</a>
           <a href="#tools">[[Tools||Инструменты]]</a>
-          <a href="#windows">Windows</a>
+          <a href="#download">[[Download||Скачать]]</a>
           <!--repo--><a href="{{repo}}">GitHub</a><!--/repo-->
           <a class="narrow" href="{{other}}" lang="[[ru||en]]" hreflang="[[ru||en]]" data-lang="[[ru||en]]">[[Русский||English]]</a>
         </nav>
@@ -85,7 +85,7 @@
         <p class="lead">[[Edit, sign, stamp, recognize and translate. Word and Excel both ways. Free and open source, no account needed.||Правка, подписи, печати, распознавание и перевод. Word и Excel туда и обратно. Бесплатно, с открытым кодом и без регистрации.]]</p>
         <div class="do">
           <a class="go" href="{{app}}">[[Open Listo||Открыть Listo]]</a>
-          <a class="ghost" href="#windows">[[Windows app||Программа для Windows]]</a>
+          <a class="ghost" href="#download">[[Get the app||Скачать программу]]</a>
         </div>
         <div class="hero-work">
           <p class="sr">[[The last page of a sample agreement with both signatures and a round blue stamp.||Последний лист договора-образца с подписями сторон и синей круглой печатью.]]</p>
@@ -260,43 +260,68 @@
             <tr><th scope="row">[[A new recognition language||Новый язык распознавания]]</th><td>[[its dictionary downloads||загрузится его словарь]]</td></tr>
             <tr><th scope="row">[[A new pair of languages for translation||Новая пара языков для перевода]]</th><td>[[its language pack downloads, 20 to 55 MB||загрузится её словарь, от 20 до 55 МБ]]</td></tr>
             <tr><th scope="row">[[Opening a file from a link||Файл по ссылке]]</th><td>[[your computer gets it straight from that site||ваш компьютер возьмёт его прямо с того сайта]]</td></tr>
-            <tr><th scope="row">[[Turning a web page into PDF by its address||Сайт в PDF по адресу]]</th><td>[[the Windows app opens that address||программа для Windows откроет этот адрес]]</td></tr>
+            <tr><th scope="row">[[Turning a web page into PDF by its address||Сайт в PDF по адресу]]</th><td>[[the app on your computer opens that address||программа на компьютере откроет этот адрес]]</td></tr>
+            <tr><th scope="row">[[Learning about a new version||Сообщение о новой версии]]</th><td>[[once a day the app on your computer asks GitHub for its number, and you can turn this off||раз в день программа на компьютере спросит у GitHub её номер, это можно выключить]]</td></tr>
           </tbody>
         </table>
       </section>
 
-      <!-- Браузер или приложение -->
-      <section class="two-ways" id="windows">
+      <!-- Браузер или программа -->
+      <section class="two-ways" id="download">
         <div class="head">
-          <h2>[[In the browser or on&nbsp;Windows||В браузере или на&nbsp;Windows]]</h2>
+          <h2>[[In the browser or on&nbsp;your&nbsp;computer||В браузере или на&nbsp;компьютере]]</h2>
           <p class="lead">[[The tools are the same. The app adds what a browser does not allow.||Инструменты одни и те же. Программа добавляет то, чего браузер не разрешает.]]</p>
         </div>
+        <table class="files">
+          <caption class="sr">[[Where to run Listo||Где запустить Listo]]</caption>
+          <tbody>
+            <tr data-system="other">
+              <th scope="row">[[Browser||Браузер]]</th>
+              <td><p><a class="ghost" href="{{app}}">[[Open Listo||Открыть Listo]]</a></p></td>
+              <td>[[Nothing to install. Works on a phone too.||Ничего не нужно ставить. Работает и на телефоне.]]</td>
+            </tr>
+            <!--repo-->
+            <tr data-system="windows">
+              <th scope="row">Windows <small>[[10 and 11||10 и 11]]</small></th>
+              <td><p><a class="ghost" href="{{repo}}/releases/latest/download/Listo-Setup.exe">[[Installer||Установщик]]</a><a class="ghost" href="{{repo}}/releases/latest/download/Listo-Portable.zip">[[Zip archive||Архив]]</a></p></td>
+              <td>[[The archive runs without installation, even from a USB drive.||Архив работает без установки, хоть с флешки.]]</td>
+            </tr>
+            <tr data-system="mac">
+              <th scope="row">macOS <small>[[13 or later||13 и новее]]</small></th>
+              <td><p><a class="ghost" href="{{repo}}/releases/latest/download/Listo-Mac-arm64.dmg">[[Apple chip||Чип Apple]]</a><a class="ghost" href="{{repo}}/releases/latest/download/Listo-Mac-x64.dmg">Intel</a></p></td>
+              <td>[[macOS blocks the first launch. Click Done, go to System Settings, Privacy &amp; Security, and click Open Anyway.||Первый запуск macOS остановит. Нажмите «Готово», зайдите в «Системные настройки», раздел «Конфиденциальность и&nbsp;безопасность», и нажмите «Все равно открыть».]]</td>
+            </tr>
+            <tr data-system="linux">
+              <th scope="row">Linux <small>[[64-bit||64-разрядный]]</small></th>
+              <td><p><a class="ghost" href="{{repo}}/releases/latest/download/Listo-Linux.deb">[[Ubuntu or Debian||Ubuntu, Debian]]</a><a class="ghost" href="{{repo}}/releases/latest/download/Listo-Linux.AppImage">[[Any other||Остальные]]</a></p></td>
+              <td>[[The second file is an AppImage. Allow it to run in its properties.||Второй файл это AppImage. Разрешите ему запуск в свойствах файла.]]</td>
+            </tr>
+            <!--/repo-->
+            <!--no-repo-->
+            <tr>
+              <th scope="row">[[Computer||Компьютер]]</th>
+              <td><code>npm run desktop:build</code></td>
+              <td>[[Builds the app for the system you run this on: Windows, macOS or Linux.||Соберёт программу для системы, на которой вы это запустите: Windows, macOS или Linux.]]</td>
+            </tr>
+            <!--/no-repo-->
+          </tbody>
+        </table>
         <table class="ways">
+          <caption class="sr">[[What the app adds||Что добавляет программа]]</caption>
           <thead>
-            <tr><td></td><th scope="col">[[Browser||Браузер]]</th><th scope="col">Windows</th></tr>
+            <tr><td></td><th scope="col">[[Browser||Браузер]]</th><th scope="col">[[App||Программа]]</th></tr>
           </thead>
           <tbody>
-            <tr><th scope="row">[[Get started||Начать]]</th><td>[[open the page||открыть страницу]]</td><td>[[install, or run from a zip||установить или запустить из архива]]</td></tr>
-            <tr><th scope="row">[[Open a PDF||Открыть PDF]]</th><td>[[drop it on the desk||перетащить на стол]]</td><td>[[also straight from Explorer||ещё и прямо из Проводника]]</td></tr>
+            <tr><th scope="row">[[Open a PDF||Открыть PDF]]</th><td>[[drop it on the desk||перетащить на стол]]</td><td>[[also straight from its folder||ещё и прямо из папки]]</td></tr>
             <tr><th scope="row">[[Take a file from a phone||Взять файл с телефона]]</th><td>[[the scanner opens on the phone itself||сканер открывается прямо на телефоне]]</td><td>[[over your Wi-Fi, straight to the desk||по вашему Wi-Fi, сразу на стол]]</td></tr>
-            <tr><th scope="row">[[Right-click a file in Explorer||Правая кнопка в Проводнике]]</th><td>[[no||нет]]</td><td>[[merge, compress and more, once you turn it on in Settings||склеить, сжать и другое, если включить это в настройках]]</td></tr>
             <tr><th scope="row">[[Save||Сохранить]]</th><td>[[to downloads or a folder you choose||в загрузки или выбранную папку]]</td><td>[[also over the original file||ещё и поверх исходного файла]]</td></tr>
             <tr><th scope="row">[[Watch a folder||Следить за папкой]]</th><td>[[in Chrome and Edge while the tab is open||в Chrome и Edge, пока открыта вкладка]]</td><td>[[while the app is running||пока запущена программа]]</td></tr>
             <tr><th scope="row">[[Print||Напечатать]]</th><td>[[pictures of the pages||снимки листов]]</td><td>[[the document itself||сам документ]]</td></tr>
             <tr><th scope="row">[[Web page to PDF||Сайт в PDF]]</th><td>[[from a saved page||из сохранённой страницы]]</td><td>[[also by address||ещё и по адресу]]</td></tr>
-            <tr><th scope="row">[[Fonts||Шрифты]]</th><td>[[built-in ones and your files||встроенные и ваши файлы]]</td><td>[[also everything installed in Windows||ещё и все, что стоят в системе]]</td></tr>
+            <tr><th scope="row">[[Fonts||Шрифты]]</th><td>[[built-in ones and your files||встроенные и ваши файлы]]</td><td>[[also everything installed on the computer||ещё и все, что стоят на компьютере]]</td></tr>
             <tr><th scope="row">[[LibreOffice for Word and Excel||LibreOffice для Word и Excel]]</th><td>[[downloads on the first conversion||загрузится при первом преобразовании]]</td><td>[[already inside||лежит внутри]]</td></tr>
+            <tr><th scope="row">[[Right-click a file in Explorer||Правая кнопка в Проводнике]]</th><td>[[no||нет]]</td><td>[[in Windows: merge, compress and more, once you turn it on in Settings||в Windows: склеить, сжать и другое, если включить это в настройках]]</td></tr>
           </tbody>
-          <tfoot>
-            <tr>
-              <td></td>
-              <td><a class="ghost" href="{{app}}">[[Open in the browser||Открыть в браузере]]</a></td>
-              <td>
-                <!--repo--><a class="go" href="{{repo}}/releases/latest">[[Download for Windows||Скачать для Windows]]</a><!--/repo-->
-                <!--no-repo-->[[Build the installer with||Установщик собирается командой]] <code>npm run desktop:build</code><!--/no-repo-->
-              </td>
-            </tr>
-          </tfoot>
         </table>
       </section>
 

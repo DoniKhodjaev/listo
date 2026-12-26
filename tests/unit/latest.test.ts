@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { newer } from '@/app/news';
 // @ts-expect-error модуль главного процесса без типов
@@ -29,6 +30,19 @@ describe('новая версия', () => {
     expect(fileFor({ platform: 'darwin', arch: 'x64' })).toBe('Listo-Mac-x64.dmg');
     expect(fileFor({ platform: 'linux', arch: 'x64' })).toBe('Listo-Linux.deb');
     expect(fileFor({ platform: 'linux', arch: 'x64', appImage: true })).toBe('Listo-Linux.AppImage');
+  });
+
+  it('те же имена стоят в ссылках сайта и README и в описании выпуска', () => {
+    const names = [
+      fileFor({ platform: 'win32' }), fileFor({ platform: 'win32', portable: true }), fileFor({ platform: 'darwin', arch: 'arm64' }),
+      fileFor({ platform: 'darwin', arch: 'x64' }), fileFor({ platform: 'linux' }), fileFor({ platform: 'linux', appImage: true }),
+    ].sort();
+    for (const page of ['index.html', 'README.md', 'README.ru.md']) {
+      const links = [...readFileSync(page, 'utf8').matchAll(/releases\/latest\/download\/([\w.-]+)/g)].map((m) => m[1]);
+      expect([...new Set(links)].sort(), page).toEqual(names);
+    }
+    const notes = readFileSync('.github/workflows/release.yml', 'utf8');
+    for (const name of names) expect(notes.split(`| \`${name}\` |`), name).toHaveLength(3);
   });
 
   it('узнаёт у GitHub последнюю версию и адрес своего файла', async () => {

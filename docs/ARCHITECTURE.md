@@ -2,7 +2,7 @@
 
 [Русский](ARCHITECTURE.ru.md)
 
-Listo runs entirely on the user's computer. There is no server: the hosting only serves ready files, and engines compiled to WebAssembly process the documents. The Windows app shows the same program in its own window and adds access to the disk.
+Listo runs entirely on the user's computer. There is no server: the hosting only serves ready files, and engines compiled to WebAssembly process the documents. The desktop app shows the same program in its own window and adds access to the disk.
 
 Comments in the code are in Russian. Names of files and functions are in English.
 
@@ -22,9 +22,9 @@ Comments in the code are in Russian. Names of files and functions are in English
 | `src/landing`, `index.html`, `ru/index.html` | The page about the app in two languages |
 | `src/phone`, `phone.html` | The page a phone opens to exchange files |
 | `src/offline` | Work without the internet |
-| `desktop` | The Windows app |
+| `desktop` | The app for Windows, macOS and Linux |
 | `scripts` | Engines from `node_modules`, licenses, icons, pictures for the site, lists of features, translation check |
-| `tests` | Tests of the engine, the browser app, the built site and the Windows app |
+| `tests` | Tests of the engine, the browser app, the built site and the desktop app |
 
 ## The path of a file
 
@@ -114,13 +114,13 @@ The file arrives by email, so `readRequest()` only trusts what looks like a real
 
 ## Where else files come from
 
-**A link.** `src/services/links.ts` turns a sharing link from Google Drive, Dropbox, Yandex Disk or SharePoint into the address of the file itself. In the browser, the site has to allow such requests. The Windows app does not have this limit.
+**A link.** `src/services/links.ts` turns a sharing link from Google Drive, Dropbox, Yandex Disk or SharePoint into the address of the file itself. In the browser, the site has to allow such requests. The desktop app does not have this limit.
 
-**A phone.** The Windows app shows a QR code, and the phone opens the page `phone.html` with it. The key is in the address after the hash sign, and the browser never sends that part over the network. The content is encrypted both ways with AES-256-GCM. The server in `desktop/phone.mjs` lives only while the window with the code is open and answers one phone.
+**A phone.** The desktop app shows a QR code, and the phone opens the page `phone.html` with it. The key is in the address after the hash sign, and the browser never sends that part over the network. The content is encrypted both ways with AES-256-GCM. The server in `desktop/phone.mjs` lives only while the window with the code is open and answers one phone.
 
 **File Explorer.** The user turns on the right-click menu in Settings. `desktop/explorer.mjs` writes it to this user's part of the registry, administrator rights are not needed. The same setting and the uninstaller remove it.
 
-## The installer
+## The Windows installer
 
 electron-builder makes an ordinary NSIS installer, but the window that people see is a separate small program from `desktop/installer`. It is written in C# with WPF, both are part of every Windows 10 and 11, so there is nothing to install for a build. `desktop/installer.nsh` starts it, and the window asks what is needed and runs the same installer with the `/S` key. Files, shortcuts and the registry stay the installer’s job, the window only shows how far it has got. The uninstaller works the same way. Both windows use the language chosen in the app’s settings, or else the one chosen at installation, or else the one of Windows.
 
@@ -152,7 +152,7 @@ The Russian text itself is the key of a translation. The English strings are in 
 | `plural(n, 'файл', 'файла', 'файлов')` | numbers |
 | `t('Поля\|\|на странице')` | one word that needs different translations in different places |
 
-`npm run i18n -- --check` finds strings without a translation, unused strings in the dictionary and Russian text that nobody wrapped. If a string is Russian on purpose, put `/* ru */` before it. The texts of the Windows app's own dialogs are in `desktop/words.mjs`, the texts of the phone page in `src/phone/words.ts`.
+`npm run i18n -- --check` finds strings without a translation, unused strings in the dictionary and Russian text that nobody wrapped. If a string is Russian on purpose, put `/* ru */` before it. The texts of the app's own dialogs are in `desktop/words.mjs`, the texts of the phone page in `src/phone/words.ts`.
 
 The page about the app is built from one `index.html`: `[[English||Русский]]` becomes the language you need, and `src/landing/static.ts` fills in `{{…}}`.
 
@@ -177,13 +177,24 @@ What is erased is really gone: the letters and the pieces of pictures leave the 
 5. Add a test to `tests/unit`. The test `tests/e2e/options.spec.ts` turns on every setting by itself and makes sure that the result changes.
 6. Run `npm run features` to update the lists of features.
 
-## The Windows app
+## The desktop app
 
 `desktop/main.mjs` opens the program at the internal address `app://ottisk/`, so headers and security rules work the same way as on the site. The address keeps the name the app had before version 1.1: Chromium stores files and settings under it, and nobody sees it. The page sees neither Node nor the disk. Everything it may do is listed in `desktop/preload.cjs`.
 
-The program can only read or write what the user chose: in a dialog, by dragging or by a double click in File Explorer. `desktop/access.mjs` keeps the list.
+The program can only read or write what the user chose: in a dialog, by dragging or by a double click in its folder. `desktop/access.mjs` keeps the list.
 
 Web pages for "Web page to PDF" open in a separate window without access to the program and its data: `desktop/web.mjs`.
+
+Almost all of the code is shared by the three systems. This is what differs:
+
+| | Windows | macOS | Linux |
+| --- | --- | --- | --- |
+| **How a document arrives from its folder** | as a path on the command line | as an `open-file` event | as a path or a `file://` address on the command line |
+| **Menu** | none, everything is in the window | at the top of the screen, `desktop/menu.mjs` | none, everything is in the window |
+| **When the window is closed** | the app quits | it stays in the Dock | the app quits |
+| **Signature** | none | its own, without a certificate from Apple: the app would not start on an Apple chip without one | not needed |
+
+Once a day `desktop/latest.mjs` asks GitHub for the number of the latest version. It says nothing about the user or the files. A link to the file is only shown if it leads to the Releases of this repository, and the user downloads it themselves.
 
 | Variable | What for |
 | --- | --- |

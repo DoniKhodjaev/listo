@@ -20,11 +20,11 @@ This list is built from the app itself with `npm run features`. There are 95 too
 
 Drag files onto the window, choose them, paste them with Ctrl+V or drop a whole folder. There are other ways too:
 
-| Way | Browser | Windows |
+| Way | Browser | App |
 | --- | --- | --- |
 | **From a link** | if the site allows it | direct links and files shared by link in Google Drive, Dropbox, Yandex Disk or SharePoint, up to 1 GB |
 | **From phone** | the scanner opens on the phone itself | scan the QR code, and photos and files go straight to the desk over your Wi-Fi, encrypted. Files can be sent back to the phone the same way |
-| **From File Explorer** | no | double-click a PDF. If you turn it on in Settings, a right-click also offers to edit, merge, split, compress, recognize or protect a file |
+| **With a double click** | no | on a PDF in File Explorer, Finder or your file manager. In Windows, a right-click can also offer to edit, merge, split, compress, recognize or protect a file: turn this on in Settings |
 | **From a folder** | in Chrome and Edge while the tab is open | a workflow watches the folder and handles new files by itself |
 
 ## Editor
@@ -61,6 +61,8 @@ Fields of a ready form are filled in right on the page. Edits survive a reload a
 | Arrows | nudge the object |
 | [ and ] | send back or bring forward, with Shift all the way |
 | Shift | straight line, equal sides |
+
+On a Mac, press ⌘ instead of Ctrl, and ⇧⌘Z to redo.
 
 ## Arrange pages
 
@@ -159,7 +161,7 @@ Your own workflows can be saved to a file and given to someone else.
 | **HTML, Markdown and text to PDF** | Typesets a page, notes or a CSV table with bookmarks and working links. | paper, landscape, margins, font, font size, page numbers, keep the HTML file's own styling, text files in a monospaced font |
 | **EPUB and FB2 books to PDF** | Typesets an ebook page by page, with a cover, chapters and bookmarks. | paper, landscape, margins, font, font size, page numbers |
 | **EML email to PDF** | Saves an email with its addresses, date and attachments inside a PDF. | paper, landscape, margins, font, font size, page numbers, attach the email's files to the PDF |
-| **Website to PDF** (Windows only) | Opens an address and saves the whole page. Browsers don't allow this, so it only works in the app. | addresses, paper, landscape, print the background, margins |
+| **Website to PDF** (app only) | Opens an address and saves the whole page. Browsers don't allow this, so it only works in the app. | addresses, paper, landscape, print the background, margins |
 | **Scan with camera** | Photographs a document or takes a photo, finds the corners of the page and straightens it. | page corners, page look, page size |
 | **Printable paper** | Grid, ruled, graph paper, sheet music, a calendar and other pages in any size. | what to print, paper, landscape, year or month, week starts, title, step, margins, line color, number of sheets |
 

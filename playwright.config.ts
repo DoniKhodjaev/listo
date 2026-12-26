@@ -10,5 +10,5 @@ export default defineConfig({
   expect: { timeout: process.env.CI ? 20_000 : 5_000 },
   reporter: [['list']],
   use: { baseURL: 'http://localhost:5173', channel: 'chrome', locale: 'ru-RU' },
-  webServer: { command: 'node node_modules/vite/bin/vite.js --strictPort', url: 'http://localhost:5173/app.html', reuseExistingServer: true },
+  webServer: { command: 'node node_modules/vite/bin/vite.js --strictPort', url: 'http://localhost:5173/app.html', reuseExistingServer: true, env: { ...process.env, SITE_REPO: 'DoniKhodjaev/listo' } as Record<string, string> },
 });

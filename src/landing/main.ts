@@ -1,4 +1,5 @@
 import { rank } from '@/app/find';
+import { system } from '@/ui/system';
 
 const ru = document.documentElement.lang === 'ru';
 /** Сайт говорит на языке страницы, а не программы */
@@ -52,6 +53,17 @@ const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
       if (location.hash) a.href = a.href.split('#')[0] + location.hash;
     } else if (a.href.includes('app.html') && !read().lang) keep({ lang: ru ? 'ru' : 'en' });
   });
+}
+
+/* ---------- Файл для своей системы ---------- */
+
+{
+  const row = document.querySelector(`.files [data-system="${system}"]`);
+  const mark = (mine: number) => row && all('a', row).forEach((a, i) => { a.className = i === mine ? 'go' : 'ghost'; });
+  mark(0);
+  // Mac с процессором Intel узнают только Chrome и Edge
+  const about = (navigator as { userAgentData?: { getHighEntropyValues(x: string[]): Promise<{ architecture?: string }> } }).userAgentData;
+  if (system === 'mac') about?.getHighEntropyValues(['architecture']).then((x) => { if (x.architecture === 'x86') mark(1); }, () => {});
 }
 
 /* ---------- Печать на первом экране ---------- */
