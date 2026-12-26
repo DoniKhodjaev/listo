@@ -285,6 +285,7 @@ button.sheet.closer { cursor: zoom-in; }
 .hand[aria-checked='true'] { box-shadow: inset 0 0 0 3px var(--accent); }
 .pad { position: relative; border-radius: var(--r-m); overflow: hidden; background: #fff; box-shadow: inset 0 0 0 1px var(--line-2); }
 .pad svg { width: 100%; touch-action: none; cursor: crosshair; }
+.pad-hint { position: absolute; inset: 0 0 18%; display: grid; place-items: center; color: #646469; pointer-events: none; }
 .pad-tools { position: absolute; right: 8px; top: 8px; display: flex; gap: 4px; }
 .pad-tools .ibtn { color: #515154; background: #efeff2; }
 .pad-tools .ibtn:hover:not(:disabled) { color: #1d1d1f; background: #e2e2e7; }

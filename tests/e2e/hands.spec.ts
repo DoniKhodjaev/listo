@@ -79,7 +79,7 @@ test('подпись снимается с фотографии и ложитс�
   const e = await start(page, 'pdf');
   await e.tool('Подпись');
   await page.getByRole('button', { name: 'Создать подпись' }).click();
-  await page.getByRole('radio', { name: 'Взять с фотографии' }).click();
+  await page.getByRole('radio', { name: 'С фотографии' }).click();
   const photo = Buffer.from(await page.evaluate(() => window.H.signaturePhoto()), 'base64');
   await give(page, () => page.locator('dialog[open]').getByRole('button', { name: /фото/i }).first().click(), { name: 'Подпись.jpg', mimeType: 'image/jpeg', buffer: photo });
   const done = page.getByRole('button', { name: 'Сохранить подпись' });

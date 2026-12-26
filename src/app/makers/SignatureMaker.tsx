@@ -48,7 +48,7 @@ export function SignatureMaker({ onClose, onDone }: { onClose: () => void; onDon
 
   return (
     <Modal wide title={t('Подпись')} onClose={onClose} foot={<><Button onClick={onClose}>{t('Отмена')}</Button><Button main busy={busy} disabled={!ready} onClick={save}>{t('Сохранить подпись')}</Button></>}>
-      <Segmented label={t('Способ')} value={mode} onValue={setMode} options={[['draw', t('Нарисовать')], ['type', t('Написать шрифтом')], ['photo', t('Взять с фотографии')]]} />
+      <Segmented label={t('Способ')} value={mode} onValue={setMode} options={[['draw', t('Нарисовать')], ['type', t('Шрифтом')], ['photo', t('С фотографии')]]} />
       {mode === 'draw' && <Pad strokes={strokes} onStrokes={setStrokes} width={width} color={color} />}
       {mode === 'type' && (
         <>
@@ -112,8 +112,8 @@ export function Pad({ strokes, onStrokes, width, color }: { strokes: number[][];
           for (let k = 0; k + 2 < s.length; k += 3) pts.push([s[k], s[k + 1], s[k + 2]]);
           return <path key={i} d={strokeOutline(pts, width, false)} fill={color} />;
         })}
-        {!all.length && <text x="400" y="150" textAnchor="middle" fill="#65706c" fontSize="19">{t('Распишитесь мышью, пальцем или пером')}</text>}
       </svg>
+      {!all.length && <span className="pad-hint">{t('Распишитесь здесь')}</span>}
       {strokes.length > 0 && (
         <span className="pad-tools">
           <IconButton small icon="undo" label={t('Убрать последний штрих')} keys="Ctrl+Z" onClick={() => onStrokes(strokes.slice(0, -1))} />

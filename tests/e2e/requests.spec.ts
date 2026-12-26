@@ -61,7 +61,7 @@ test('договор подписывают двое: места находят�
   await main(page, 'Дальше');
   await expect(page.getByText('Выберите картинку или создайте её здесь же.')).toBeVisible();
   await page.getByRole('button', { name: 'Создать подпись' }).click();
-  await page.locator('dialog[open] .seg label', { hasText: 'Написать шрифтом' }).click();
+  await page.locator('dialog[open] .seg label', { hasText: 'Шрифтом' }).click();
   await page.locator('dialog[open]').getByLabel('Имя').fill('Петрова');
   await page.getByRole('button', { name: 'Сохранить подпись' }).click();
   await expect(page.locator('.spot-box.done')).toHaveCount(1);

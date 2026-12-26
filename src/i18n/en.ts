@@ -190,8 +190,7 @@ export const EN: Record<string, string> = {
   'Сохранить подпись': 'Save signature',
   'Способ': 'Method',
   'Нарисовать': 'Draw',
-  'Написать шрифтом': 'Type',
-  'Взять с фотографии': 'From a photo',
+  'Шрифтом': 'Type',
   'И. Иванов': 'J. Smith',
   'Почерк': 'Handwriting',
   'Росчерк под подписью': 'Flourish under the signature',
@@ -200,7 +199,7 @@ export const EN: Record<string, string> = {
   'Толщина': 'Width',
   'Название в библиотеке': 'Name in the library',
   'Поле для подписи': 'Signature area',
-  'Распишитесь мышью, пальцем или пером': 'Sign with a mouse, finger or stylus',
+  'Распишитесь здесь': 'Sign here',
   'Убрать последний штрих': 'Undo last stroke',
   'Начать заново': 'Start over',
   // app/makers/StampMaker.tsx
