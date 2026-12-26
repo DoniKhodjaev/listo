@@ -1,4 +1,4 @@
-import { defineConfig, runnerImport, type Plugin } from 'vite';
+import { defineConfig, runnerImport, type CSSOptions, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -98,11 +98,35 @@ const offline: Plugin = {
   },
 };
 
+/**
+ * Телефон считает, что палец «навёлся» на кнопку, и оставляет её подсвеченной, пока не коснутся другого места.
+ * Если экран сменился, загорается то, что оказалось под пальцем потом. Поэтому правила с :hover работают только там, где есть мышь.
+ */
+const mouseOnly: CSSOptions['postcss'] = {
+  plugins: [{
+    postcssPlugin: 'mouse-only',
+    OnceExit(root, { AtRule }) {
+      const params = '(any-hover: hover)';
+      root.walkRules(/:hover/, (r) => {
+        if (r.parent && 'params' in r.parent && r.parent.params === params) return;
+        if (/:(is|not|where|has)\([^()]*:hover/.test(r.selector)) throw r.error('Внутри скобок :hover быть не должно: без мыши правило пропадёт целиком');
+        const media = new AtRule({ name: 'media', params, source: r.source });
+        media.append(r.clone({ selectors: r.selectors.filter((s) => s.includes(':hover')) }));
+        r.after(media);
+        const rest = r.selectors.filter((s) => !s.includes(':hover'));
+        if (rest.length) r.selectors = rest;
+        else r.remove();
+      });
+    },
+  }],
+};
+
 export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(version), __SITE_URL__: JSON.stringify(site(process.env).url ?? '') },
   plugins: [react(), isolated, rawGzip, landing, shots, offline],
   resolve: { alias },
+  css: { postcss: mouseOnly },
   server: { headers: isolation, port: 5173 },
   preview: { headers: isolation, port: 4173 },
   worker: { format: 'es' },

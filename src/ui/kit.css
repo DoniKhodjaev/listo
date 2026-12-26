@@ -155,10 +155,10 @@ dialog.modal::backdrop { background: var(--veil); animation: fade-in 0.2s; }
 .menu button, .menu a { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 5px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; line-height: 1.25; }
 .menu button:hover, .menu button:focus-visible, .menu a:hover, .menu a:focus-visible { background: var(--accent); color: var(--on-accent); outline: none; }
 .menu button.bad { color: var(--bad); }
-.menu button.bad:is(:hover, :focus-visible) { background: #d70015; color: #fff; }
+.menu button.bad:hover, .menu button.bad:focus-visible { background: #d70015; color: #fff; }
 .menu button:disabled { color: var(--ink-3); background: none; cursor: default; }
 .menu .icon { color: var(--ink-2); flex: none; }
-.menu :is(button.bad, button:hover, button:focus-visible, a:hover) .icon { color: inherit; }
+.menu button.bad .icon, .menu button:hover .icon, .menu button:focus-visible .icon, .menu a:hover .icon { color: inherit; }
 .menu .on { margin-left: auto; color: inherit; }
 .menu kbd { margin-left: auto; font: inherit; font-size: 0.8125rem; opacity: 0.62; padding-left: 16px; }
 /* На телефоне клавиш нет, и говорить о них незачем */

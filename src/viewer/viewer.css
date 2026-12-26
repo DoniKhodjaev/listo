@@ -121,7 +121,8 @@
 .full-bar .ibtn { color: #fff; }
 .full-bar .ibtn:hover:not(:disabled) { background: rgb(255 255 255 / 0.16); color: #fff; }
 .full-bar > span { padding: 0 8px; }
-.full-bar.quiet:not(:hover, :focus-within) { opacity: 0; }
+.full-bar.quiet:not(:focus-within) { opacity: 0; }
+.full-bar.quiet:hover { opacity: 1; }
 
 @media (max-width: 900px) {
   .rd-body { grid-template-columns: minmax(0, 1fr); }

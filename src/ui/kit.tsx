@@ -313,7 +313,9 @@ export function Tips() {
       if (!el) return set(null);
       timer = window.setTimeout(() => el.isConnected && set({ text: el.dataset.tip!, r: el.getBoundingClientRect() }), wait);
     };
-    const over = (e: PointerEvent) => { if (e.pointerType === 'mouse') show(e, 420); };
+    // Вслед за касанием iPhone шлёт движение мыши, которой у него нет
+    const mouse = matchMedia('(any-hover: hover)');
+    const over = (e: PointerEvent) => { if (e.pointerType === 'mouse' && mouse.matches) show(e, 420); };
     const focus = (e: FocusEvent) => { if ((e.target as Element).matches?.(':focus-visible')) show(e, 200); };
     const hide = () => { clearTimeout(timer); set(null); };
     addEventListener('pointerover', over);

@@ -122,6 +122,18 @@ test('второе нажатие подряд открывает надпись
   expect(e.errors).toEqual([]);
 });
 
+test('под мышью кнопка подсвечивается и называет себя и свою клавишу', async ({ page }) => {
+  await start(page, 'pdf');
+  const button = page.locator('.ed-tools').getByRole('button', { name: 'Текст', exact: true });
+  const back = () => button.evaluate((x) => getComputedStyle(x).backgroundColor);
+  const was = await back();
+  await button.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Текст (T)');
+  expect(await back()).not.toBe(was);
+  await button.click();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+});
+
 test('второе нажатие на картинку открывает обрезку', async ({ page }) => {
   const e = await start(page, 'scan');
   await e.tool('Править');

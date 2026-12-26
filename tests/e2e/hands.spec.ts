@@ -281,6 +281,22 @@ async function phone(browser: Browser, open: 'openViewer' | 'openEditor') {
   return { page, id, errors, span, above, tool: (name: string) => page.locator('.ed-tools').getByRole('button', { name, exact: true }).tap() };
 }
 
+test('после касания на телефоне кнопка не остаётся подсвеченной и подсказка сама не всплывает', { tag: '@chrome' }, async ({ browser }) => {
+  const { page, errors } = await phone(browser, 'openEditor');
+  const button = page.locator('.ed-tools').getByRole('button', { name: 'Текст', exact: true });
+  const back = () => button.evaluate((x) => getComputedStyle(x).backgroundColor);
+  const was = await back();
+  // Вслед за касанием iPhone шлёт движение мыши, которой нет. Кнопка под ним может быть уже другая: экран успел смениться
+  const r = (await button.boundingBox())!;
+  await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+  expect(await button.evaluate((x) => x.matches(':hover'))).toBe(true);
+  await page.waitForTimeout(900);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  expect(await back()).toBe(was);
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
 test('клавиатура на экране не закрывает заметку: над ней и карточка, и сам значок', { tag: '@chrome' }, async ({ browser }) => {
   const { page, errors, span, above, tool } = await phone(browser, 'openViewer');
   const [top, bottom] = await span('.canvas');
