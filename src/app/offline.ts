@@ -18,7 +18,10 @@ export async function startOffline(desk: Promise<unknown>): Promise<void> {
   });
   const worker = await navigator.serviceWorker.register('./sw.js').catch(() => null);
   if (!worker) return;
+  let met = false;
   const ready = async () => {
+    if (met) return;
+    met = true;
     await desk.catch(() => {});
     // Общую память для LibreOffice браузер даёт только после перезагрузки. Делаем её сразу, пока человек ничего не начал, и только если всё со стола вернётся.
     if (!crossOriginIsolated && !sessionStorage.getItem('listo.isolated') && !started && deskLasts()) {
@@ -31,6 +34,9 @@ export async function startOffline(desk: Promise<unknown>): Promise<void> {
   };
   if (navigator.serviceWorker.controller) return void ready();
   navigator.serviceWorker.addEventListener('controllerchange', () => void ready(), { once: true });
+  if (!worker.active) return;
   // Мог включиться, пока эта страница ещё ехала с сервера: такую он сам не заметит
-  worker.active?.postMessage({ claim: true });
+  worker.active.postMessage({ claim: true });
+  // А Safari её не отдаст, сколько ни проси: там помогает только перезагрузка
+  setTimeout(() => void ready(), 1500);
 }
