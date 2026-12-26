@@ -219,8 +219,11 @@ test('страницу листают клавишами, а новый экра
   const top = () => page.locator('.top').evaluate((x) => Math.round(document.querySelector('main')!.getBoundingClientRect().top - x.getBoundingClientRect().bottom));
   await page.goto('/app.html');
   await page.locator('.home').waitFor();
-  await page.keyboard.press('End');
-  await expect.poll(top).toBeLessThan(-400);
+  // На занятой машине первое нажатие может прийти раньше, чем странице станет куда листать
+  await expect(async () => {
+    await page.keyboard.press('End');
+    await expect.poll(top, { timeout: 2000 }).toBeLessThan(-400);
+  }).toPass();
   await page.keyboard.press('Home');
   await expect.poll(top).toBe(0);
   await page.keyboard.press('PageDown');

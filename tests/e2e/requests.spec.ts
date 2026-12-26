@@ -120,7 +120,8 @@ test('«Найти места» срабатывает, даже если док
   let give = () => {};
   const engine = new Promise<void>((ok) => { give = ok; });
   await page.route('**/pdfium.wasm*', async (r) => { await engine; await r.continue(); });
-  await page.reload();
+  // Firefox считает страницу загруженной, только когда придёт и движок, а его мы держим
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Найти места' }).click();
   await expect(page.locator('.pv')).toHaveCount(0);
   give();
