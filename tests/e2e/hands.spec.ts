@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { start, within } from './bench';
+import { softKeys, start, within } from './bench';
 
 /** Диалог выбора файла отвечает сам */
 async function give(page: Page, press: () => Promise<unknown>, file: { name: string; mimeType: string; buffer: Buffer } | string) {
@@ -253,6 +253,95 @@ test('если приблизили саму страницу, щипок по �
   await expect.poll(() => zoomOf(page)).toBeLessThan(z * 0.5);
   expect(await scale()).toBe(1);
   await context.close();
+});
+
+/* ---------- Экранная клавиатура ---------- */
+
+const KEYS = 340;
+/** Телефон с открытым образцом: окно высотой 760 точек, из них клавиатура закроет 340 */
+async function phone(browser: Browser, open: 'openViewer' | 'openEditor') {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 760 } });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/app.html');
+  const [id] = await page.evaluate(async (open) => {
+    window.H = (await import('/tests/e2e/harness.ts' as string)) as typeof window.H;
+    window.E = await window.H.editor();
+    return window.H[open]('pdf');
+  }, open);
+  await page.waitForSelector('.page canvas[data-ready]');
+  /** Верх и низ предмета на экране */
+  const span = (what: string) => page.locator(what).evaluate((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; });
+  /** Предмет целиком между верхом листа и клавиатурой */
+  const above = async (what: string, top: number, line = 760 - KEYS) => {
+    await expect.poll(async () => (await span(what))[1]).toBeLessThanOrEqual(line);
+    expect((await span(what))[0]).toBeGreaterThanOrEqual(top);
+  };
+  return { page, id, errors, span, above, tool: (name: string) => page.locator('.ed-tools').getByRole('button', { name, exact: true }).tap() };
+}
+
+test('клавиатура на экране не закрывает заметку: над ней и карточка, и сам значок', { tag: '@chrome' }, async ({ browser }) => {
+  const { page, errors, span, above, tool } = await phone(browser, 'openViewer');
+  const [top, bottom] = await span('.canvas');
+  await tool('Заметка');
+  await page.touchscreen.tap(200, (top + bottom) / 2 + 130);
+  await expect(page.locator('.nc textarea')).toBeFocused();
+  await softKeys(page, KEYS);
+  await above('.nc', top);
+  await above('.frame.thin', top, (await span('.nc'))[0]);
+  await page.locator('.nc').getByRole('button', { name: 'Закрыть' }).tap();
+  await softKeys(page, 0);
+  await expect.poll(() => span('.canvas')).toEqual([top, bottom]);
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+test('текст, который набирают внизу листа, поднимается над клавиатурой, а масштаб прежний', { tag: '@chrome' }, async ({ browser }) => {
+  const { page, id, errors, span, above, tool } = await phone(browser, 'openEditor');
+  await page.evaluate(() => window.E.useEditor.setState((s) => ({ zoom: s.zoom.map(() => 'page' as const) as typeof s.zoom })));
+  await tool('Текст');
+  const [top, bottom] = await span('.canvas');
+  const z = await zoomOf(page);
+  await page.touchscreen.tap(200, bottom - 60);
+  await expect(page.locator('.txt textarea')).toBeFocused();
+  await softKeys(page, KEYS);
+  await above('.txt textarea', 52);
+  expect(await zoomOf(page)).toBe(z);
+  await page.keyboard.insertText('Согласовано');
+  await softKeys(page, 0);
+  await expect.poll(() => span('.canvas')).toEqual([top, expect.any(Number)]);
+  expect(await page.evaluate((id) => window.E.docOf(id)!.objects.map((o) => o.kind === 'text' && o.text), id)).toEqual(['Согласовано']);
+
+  // Свойства внизу экрана: поле адреса открыто для ввода и видно
+  await page.keyboard.press('Escape');
+  await tool('Ссылка');
+  await page.touchscreen.tap(120, top + 160);
+  const url = '.insp input[aria-label="Адрес ссылки"]';
+  await expect(page.locator(url)).toBeFocused();
+  await softKeys(page, KEYS);
+  await above(url, 52);
+  await softKeys(page, 0);
+
+  // У заметки в редакторе курсор тоже остаётся в поле, хотя вслед за касанием приходит «нажатие мыши» по листу
+  await page.keyboard.press('Escape');
+  await tool('Заметка');
+  await page.touchscreen.tap(120, top + 90);
+  await expect(page.getByRole('textbox', { name: 'Текст заметки' })).toBeFocused();
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+test('окно с полем встаёт над клавиатурой, и под полем видно, что нашлось', { tag: '@chrome' }, async ({ browser }) => {
+  const { page, errors, above, span } = await phone(browser, 'openViewer');
+  await page.getByRole('button', { name: 'Найти инструмент' }).tap();
+  await expect(page.getByRole('textbox', { name: 'Поиск инструмента' })).toBeFocused();
+  await softKeys(page, KEYS);
+  await above('dialog[open]', 0);
+  await above('dialog[open] input', 0);
+  expect(760 - KEYS - (await span('dialog[open] input'))[1]).toBeGreaterThan(110);
+  expect(errors).toEqual([]);
+  await page.context().close();
 });
 
 test('фото листа превращается в ровную страницу', async ({ page }) => {

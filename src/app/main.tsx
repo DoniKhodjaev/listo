@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { lang, onLang } from '@/i18n';
+import { watchKeyboard } from '@/ui/keyboard';
 import './app.css';
 import { App } from './App';
 import { closeDb } from './db';
@@ -20,6 +21,7 @@ import './install';
 import { applyLang, startSettings } from './settings';
 
 startSettings();
+watchKeyboard();
 void moveCaches().catch(console.warn);
 const onDesk = restoreDesk().then(takeIncoming).then(look);
 void restoreLibrary();

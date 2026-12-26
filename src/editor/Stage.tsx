@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
+import { keysNow } from '@/ui/keyboard';
 import { apple, touch } from '@/ui/system';
 import type { View } from '@/worker/views';
 import { dropGesture, track } from './gesture';
@@ -127,7 +128,11 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
 
   useLayoutEffect(() => {
     const el = box.current!;
-    const measure = () => setRoom((r) => (r.w === el.clientWidth && r.h === el.clientHeight ? r : { w: el.clientWidth, h: el.clientHeight }));
+    const measure = () => setRoom((r) => {
+      // Клавиатура на экране занимает место, но лист от этого мельче не становится
+      const h = keysNow() && r.h ? r.h : el.clientHeight;
+      return r.w === el.clientWidth && r.h === h ? r : { w: el.clientWidth, h };
+    });
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     measure();

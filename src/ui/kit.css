@@ -131,7 +131,7 @@ input[type='number']::-webkit-inner-spin-button { display: none; }
 .asset.add:hover { border-color: var(--accent-ink); background: var(--accent-wash); }
 
 /* ---------- Окна, меню, подсказки ---------- */
-dialog.modal { border: 0; padding: 0; background: var(--panel, var(--bg)); color: var(--ink); border-radius: var(--r-l); box-shadow: var(--float); width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow: hidden; }
+dialog.modal { border: 0; padding: 0; background: var(--panel, var(--bg)); color: var(--ink); border-radius: var(--r-l); box-shadow: var(--float); width: min(560px, calc(100vw - 32px)); bottom: var(--keys, 0px); max-height: calc(100dvh - 48px - var(--keys, 0px)); overflow: hidden; }
 :root[data-theme='dark'] dialog.modal { --panel: #1c1c1e; --surface: #2c2c2e; --raised: #48484a; }
 dialog.modal:focus { outline: none; }
 dialog.modal[open] { display: flex; flex-direction: column; animation: sheet-in 0.32s var(--ease); }

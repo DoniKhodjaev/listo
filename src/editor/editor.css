@@ -1,7 +1,7 @@
 /* ---------- Каркас редактора ---------- */
 /* Цвет рамок на листе один и тот же в обеих темах: лист всегда белый */
 .ed, .page, .item { --sel: #0a74e6; }
-.ed { display: grid; grid-template-rows: auto auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); height: calc(100dvh - var(--top) - var(--dock)); background: var(--bg); }
+.ed { display: grid; grid-template-rows: auto auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); height: calc(100dvh - var(--top) - max(var(--dock), var(--keys))); background: var(--bg); }
 :root[data-theme='dark'] .ed { background: #1c1c1e; }
 .ed-tabs { display: flex; align-items: center; gap: 4px; padding: 7px 12px 2px; }
 /* Долгое нажатие выделяет слово на листе. Подписи кнопок телефон в это выделение брать не должен. */
@@ -197,6 +197,13 @@
   .ed-tools > .btn { margin-left: auto; }
   .insp.idle { max-height: 92px; }
   .page-no { display: none; }
+  /* Над экранной клавиатурой мало места: инструменты ждут, а пока набирают прямо на листе, ждут и свойства */
+  [data-keys] .ed:not(.rd) > .ed-tools:not(:focus-within) { display: none; }
+  [data-keys] .ed > .ed-body { grid-row: 3; }
+  [data-keys] .ed-body > .insp { max-height: none; }
+  [data-keys] .ed-body:not(.split, .wide) { grid-template-rows: minmax(0, 1fr) minmax(0, 2fr); }
+  [data-keys] .ed-body:has(.canvas textarea:focus) { grid-template-rows: minmax(0, 1fr); }
+  [data-keys] .ed-body:has(.canvas textarea:focus) > :is(.insp, .thumbs) { display: none; }
 }
 @media (max-width: 560px) {
   /* Масштаб меняют двумя пальцами */

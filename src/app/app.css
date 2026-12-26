@@ -2,7 +2,7 @@
 @import '../ui/tokens.css';
 @import '../ui/kit.css';
 /* ---------- Каркас ---------- */
-:root { --top: 52px; --dock: 0px; --gap: 16px; }
+:root { --top: 52px; --dock: 0px; --keys: 0px; --gap: 16px; }
 body::-webkit-scrollbar-track { margin-block: var(--top) var(--dock); }
 /* Там, где есть мышь, страницу прокручивает body, а не окно. Полосу прокрутки самого окна шапка закрыть не может, и рядом с кнопкой закрытия
    торчал бы кусок голого фона. На телефоне прокручивает окно: иначе браузер не спрячет адресную строку. */
@@ -363,7 +363,7 @@ button.sheet.closer { cursor: zoom-in; }
   .nav a.wide { display: none; }
   .nav a:is([aria-current], .near) { background: none; color: var(--accent-ink); }
   .nav .picto { display: block; --picto-bg: var(--surface); }
-  .toasts { bottom: calc(var(--dock) + 10px); }
+  .toasts { bottom: calc(max(var(--dock), var(--keys)) + 10px); }
   .home { padding-inline: 14px; }
   .home-head { padding: 26px 4px 20px; }
   .home > .desk { margin-top: 14px; }
@@ -387,7 +387,7 @@ button.sheet.closer { cursor: zoom-in; }
   .maker-view { position: static; }
   .page-screen { padding: 24px 16px 40px; }
   .page-screen h1 { font-size: 1.75rem; }
-  dialog.modal, dialog.modal.wide { width: 100vw; max-width: none; margin: auto 0 0; border-radius: var(--r-l) var(--r-l) 0 0; max-height: 92dvh; }
+  dialog.modal, dialog.modal.wide { width: 100vw; max-width: none; margin: auto 0 0; border-radius: var(--r-l) var(--r-l) 0 0; max-height: calc(92dvh - var(--keys)); }
   dialog.modal[open] { animation-name: sheet-up; }
   .modal-head { padding-left: 18px; }
   .modal-body, .modal-foot { padding-inline: 18px; }

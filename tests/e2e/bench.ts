@@ -17,6 +17,12 @@ export const within = (seconds: number) => ({ timeout: seconds * 1000 * slower }
 /** Выбирать файлы по-старому, как в Firefox и Safari: новым окном выбора проверка управлять не умеет */
 export const plainPicker = (page: Page) => page.addInitScript(() => { delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker; });
 
+/** Экранной клавиатуры у проверки нет. Страница узнаёт о ней только от visualViewport, его и подменяем: клавиатура закрыла столько точек снизу */
+export const softKeys = (page: Page, height: number) => page.evaluate((h) => {
+  Object.defineProperty(visualViewport!, 'height', { configurable: true, get: () => innerHeight - h });
+  visualViewport!.dispatchEvent(new Event('resize'));
+}, height);
+
 /** Нажать и забрать то, что программа отдала как скачанный файл */
 export async function taken(page: Page, press: () => Promise<unknown>) {
   const [d] = await Promise.all([page.waitForEvent('download'), press()]);

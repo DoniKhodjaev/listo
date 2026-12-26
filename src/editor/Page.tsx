@@ -452,11 +452,15 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
         const b = line ? { x: line.x - 1, y: line.y - 1, w: line.w + 2, h: line.h + 2 } : box;
         if (b.w > 4 && b.h > 4) { add(doc, [{ id: uid(), page: index, kind: 'link', url: '', ...b }]); setTool('select'); }
       });
-      case 'note': {
-        const q = at(e);
-        add(doc, [{ id: uid(), page: index, kind: 'note', text: '', color: style.note, x: q[0] - 2, y: q[1] - 18, w: 20, h: 20 }]);
-        return setTool('select');
-      }
+      // Значок встаёт, когда нажатие отпустили: первый из двух пальцев щипка ничего не ставит, а телефон открывает клавиатуру
+      case 'note': return track(e, {
+        up(ev, moved) {
+          if (moved) return;
+          const q = at(ev);
+          add(doc, [{ id: uid(), page: index, kind: 'note', text: '', color: style.note, x: q[0] - 2, y: q[1] - 18, w: 20, h: 20 }]);
+          setTool('select');
+        },
+      }, { slack: 8 });
       case 'field': return rect(e, (box, moved) => add(doc, [newField(docOf(doc)!, index, at(e), moved ? box : undefined)]));
     }
   };

@@ -451,7 +451,8 @@ $('screens').addEventListener('change', (e) => {
     if (!b) return;
     input.value = b.textContent!;
     find();
-    input.focus({ preventScroll: true });
+    // На телефоне вместе с курсором открылась бы клавиатура и закрыла найденное
+    if (matchMedia('(hover: hover)').matches) input.focus({ preventScroll: true });
   });
   find();
   new IntersectionObserver((list, me) => { if (list.some((x) => x.isIntersecting)) { me.disconnect(); lay(); } }, { rootMargin: '400px' }).observe(layer);

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import type { MarkObj } from '@/core/ops/bake';
 import type { Box } from '@/core/pdfium';
 import type { View } from '@/worker/views';
@@ -7,6 +7,7 @@ import { setSettings, useSettings } from '@/app/settings';
 import { toast, toastError } from '@/app/toast';
 import { dayTime, t } from '@/i18n';
 import { Icon } from '@/ui/icons';
+import { keysNow, onKeys } from '@/ui/keyboard';
 import { ColorInput, IconButton, INKS, MARKERS } from '@/ui/kit';
 import { around } from '@/editor/geometry';
 import { add } from '@/editor/state';
@@ -55,7 +56,16 @@ export function Card({ doc, mark, write, box, z, size, onDrop }: { doc: string; 
   const me = useSettings((s) => s.author);
   const [answer, setAnswer] = useState('');
   const can = canChange(mark);
-  useLayoutEffect(() => { ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [mark.page, mark.box.y]);
+  const keys = useSyncExternalStore(onKeys, keysNow);
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    const desk = el.closest('.canvas');
+    if (!desk || getComputedStyle(el).position !== 'fixed') return void el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // На телефоне карточка лежит у нижнего края экрана или над клавиатурой. Лист сдвигаем так, чтобы пометка осталась над ней
+    const y = el.parentElement!.getBoundingClientRect().top + box.y * z;
+    const extra = y + box.h * z - el.getBoundingClientRect().top + 14;
+    if (extra > 0) desk.scrollBy(0, Math.min(extra, Math.max(0, y - desk.getBoundingClientRect().top - 14)));
+  }, [mark.page, mark.box.y, keys]); // eslint-disable-line
   useEffect(() => { if (write) ref.current?.querySelector('textarea')?.focus({ preventScroll: true }); }, [write]);
 
   const set = (p: Parameters<typeof editMark>[2]) => {

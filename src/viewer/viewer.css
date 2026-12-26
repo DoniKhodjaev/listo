@@ -143,8 +143,10 @@
   .side .th .mini { zoom: 1; }
   .side .toc-go, .nt { padding-block: 9px; }
   .side .toc-flip { height: 38px; width: 28px; }
-  .nc, .pick-bar { position: fixed; z-index: 10; left: 8px !important; right: 8px; top: auto !important; bottom: calc(var(--dock) + 10px); width: auto; }
-  .nc { max-width: 560px; margin-inline: auto; max-height: 70dvh; overflow: auto; }
+  .nc, .pick-bar { position: fixed; z-index: 10; left: 8px !important; right: 8px; top: auto !important; bottom: calc(max(var(--dock), var(--keys)) + 10px); width: auto; }
+  .nc { max-width: 560px; margin-inline: auto; max-height: min(70dvh, 100dvh - var(--top) - var(--keys) - 20px); overflow: auto; }
+  /* Пометка у самого конца документа тоже должна подняться над карточкой */
+  .rd:has(.nc) .canvas::after { content: ''; display: block; height: 60vh; }
   .pick-bar { justify-content: center; width: fit-content; margin-inline: auto; }
   .palette { top: auto; bottom: 72px; }
   .findbar ~ .palette { top: auto; }
