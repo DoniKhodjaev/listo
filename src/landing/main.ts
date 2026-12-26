@@ -521,7 +521,11 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.service
     const i = document.createElement('input');
     i.type = 'file';
     i.multiple = true;
-    i.addEventListener('change', () => void open([...(i.files ?? [])].map((file) => ({ file }))));
+    i.hidden = true;
+    i.addEventListener('change', () => { i.remove(); void open([...(i.files ?? [])].map((file) => ({ file }))); });
+    i.addEventListener('cancel', () => i.remove());
+    // Поле, которого нет на странице, браузер может убрать из памяти, пока человек выбирает, и выбор пропадёт
+    document.body.append(i);
     i.click();
   });
   let depth = 0;
