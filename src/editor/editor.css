@@ -202,8 +202,8 @@
   [data-keys] .ed > .ed-body { grid-row: 3; }
   [data-keys] .ed-body > .insp { max-height: none; }
   [data-keys] .ed-body:not(.split, .wide) { grid-template-rows: minmax(0, 1fr) minmax(0, 2fr); }
-  [data-keys] .ed-body:has(.canvas textarea:focus) { grid-template-rows: minmax(0, 1fr); }
-  [data-keys] .ed-body:has(.canvas textarea:focus) > :is(.insp, .thumbs) { display: none; }
+  [data-keys] .ed-body:has(:is(.canvas textarea, .findbar input):focus) { grid-template-rows: minmax(0, 1fr); }
+  [data-keys] .ed-body:has(:is(.canvas textarea, .findbar input):focus) > :is(.insp, .thumbs) { display: none; }
 }
 @media (max-width: 560px) {
   /* Масштаб меняют двумя пальцами */

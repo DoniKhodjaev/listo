@@ -4,6 +4,7 @@ import { Icon } from '@/ui/icons';
 import { IconButton } from '@/ui/kit';
 import { go } from '@/app/router';
 import { t } from '@/i18n';
+import { touch } from '@/ui/system';
 import { settle } from './files';
 import { showPage, useEditor } from './state';
 
@@ -16,7 +17,8 @@ export function FindBar({ doc, view, plain }: { doc: string; view: View; plain?:
   const input = useRef<HTMLInputElement>(null);
   const reveal = (h: { page: number; boxes: { x: number; y: number }[] }) => showPage(doc, h.page, h.boxes[0]?.y, { x: h.boxes[0]?.x });
 
-  useEffect(() => { input.current?.focus(); input.current?.select(); }, []);
+  // Поиск перешёл сюда вместе с документом: курсор на телефоне сразу поднял бы клавиатуру
+  useEffect(() => { if (touch && found) return; input.current?.focus(); input.current?.select(); }, []);
   useEffect(() => {
     if (!q.trim()) return useEditor.setState({ found: null });
     let live = true;

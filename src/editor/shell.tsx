@@ -98,6 +98,8 @@ export function useShell(place: 'view' | 'editor', name: string, fileId?: string
   }, []);
 
   useEffect(() => { if (ready) void sweepDrafts(); }, [ready]);
+  // Пустой поиск закрывается вместе с документом: иначе следующий открылся бы на телефоне сразу с клавиатурой
+  useEffect(() => () => { if (!useEditor.getState().found) useEditor.setState({ find: false }); }, []);
   // Адрес показывает документ перед глазами: ссылку можно обновить или отправить в закладки.
   // Пока открывается тот, который попросил адрес, не трогаем его: иначе прежний документ перетянул бы адрес к себе.
   const tell = useCallback(() => {

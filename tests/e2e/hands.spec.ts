@@ -349,6 +349,30 @@ test('окно с полем встаёт над клавиатурой, и по
   await page.context().close();
 });
 
+test('пустой поиск на телефоне закрывается вместе с документом, а с запросом переходит следом и клавиатуру сам не поднимает', { tag: '@chrome' }, async ({ browser }) => {
+  const { page, id, errors, span } = await phone(browser, 'openViewer');
+  const field = page.getByRole('search').getByRole('textbox');
+  const to = async (place: 'view' | 'editor') => { await page.evaluate((h) => { location.hash = h; }, `#/${place}/${id}`); await page.waitForSelector(`.ed${place === 'view' ? '.rd' : ':not(.rd)'} .page canvas[data-ready]`); };
+  await page.getByRole('button', { name: 'Найти в документе' }).tap();
+  await expect(field).toBeFocused();
+  await to('editor');
+  await expect(field).toHaveCount(0);
+  // Пока ищут, свойства не отнимают место у листа
+  await page.getByRole('button', { name: 'Найти в документе' }).tap();
+  await expect(field).toBeFocused();
+  await softKeys(page, KEYS);
+  await expect(page.locator('.insp')).toBeHidden();
+  await expect.poll(async () => { const [top, bottom] = await span('.canvas'); return bottom - top; }).toBeGreaterThan(200);
+  await field.fill('Поставщик');
+  await expect(page.locator('.findbar .num')).toContainText('1 из');
+  await softKeys(page, 0);
+  await to('view');
+  await expect(field).toHaveValue('Поставщик');
+  await expect(field).not.toBeFocused();
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
 test('фото листа превращается в ровную страницу', async ({ page }) => {
   await page.goto('/app.html#/t/scan');
   const photo = Buffer.from(await page.evaluate(async () => ((await import('/tests/e2e/harness.ts' as string)) as typeof import('./harness')).deskPhoto()), 'base64');
