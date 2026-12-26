@@ -37,6 +37,35 @@ test('лист переезжает из одного документа в др
   await expect.poll(() => sizes(page)).toEqual({ 'Договор.pdf': 1, 'Анкета.pdf': 3 });
 });
 
+test('под рукой едет сам лист, а не пустая бумага', async ({ page }) => {
+  await board(page, 'pdf', 'form');
+  const held = () => page.evaluate(() => {
+    const c = document.querySelector<HTMLCanvasElement>('.ghost canvas');
+    if (!c?.width) return null;
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let ink = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] < 200) ink++;
+    const r = c.getBoundingClientRect();
+    return { tall: r.height > r.width, ink: ink > 100, count: document.querySelector('.ghost b')!.textContent };
+  });
+  const pull = async () => {
+    const r = (await leaves(page, 0).nth(0).locator('.sheet').boundingBox())!;
+    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(r.x + r.width / 2 + 60, r.y + r.height / 2 + 40, { steps: 4 });
+  };
+  await pull();
+  await expect.poll(held).toEqual({ tall: true, ink: true, count: '1' });
+  await expect(leaves(page, 0).nth(0)).toHaveClass(/ghosted/);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  // Повёрнутый лист и под рукой лежит набок
+  await page.keyboard.press(']');
+  await pull();
+  await expect.poll(held).toEqual({ tall: false, ink: true, count: '1' });
+  await page.mouse.up();
+});
+
 test('листы собираются в новый документ, поворот и удаление попадают в файл', async ({ page }) => {
   await board(page, 'long');
   await leaves(page, 0).nth(1).locator('.leaf-hit').click();

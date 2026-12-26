@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { pagesWord, plural } from '@/core/pages';
 import { t } from '@/i18n';
 import type { View } from '@/worker/views';
@@ -36,6 +36,7 @@ export default function Pages({ fileId }: { fileId?: string }) {
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const last = useRef<string | null>(null);
   const ghost = useRef<HTMLDivElement>(null);
+  const held = useRef<{ el: HTMLElement | null; x: number; y: number }>({ el: null, x: 0, y: 0 });
   const root = useRef<HTMLDivElement>(null);
   const menu = useMenu();
 
@@ -53,6 +54,8 @@ export default function Pages({ fileId }: { fileId?: string }) {
   const order = useMemo(() => stacks.flatMap((s) => s.leaves.map((l) => l.id)), [stacks]);
   const alive = useMemo(() => new Set(order), [order]);
   const chosen = useMemo(() => new Set([...picked].filter((x) => alive.has(x))), [picked, alive]);
+  const now = useRef(chosen);
+  useLayoutEffect(() => { now.current = chosen; }, [chosen]);
   const total = order.length;
   const changed = stacks.filter(isChanged);
 
@@ -74,6 +77,22 @@ export default function Pages({ fileId }: { fileId?: string }) {
   }, []);
 
   /* ---------- Перетаскивание листов ---------- */
+  // Лист под рукой рисуем, когда он уже появился на экране: раньше рисовать негде
+  useLayoutEffect(() => {
+    const { el, x, y } = held.current;
+    const c = ghost.current?.querySelector('canvas');
+    if (!el || !c) return;
+    ghost.current!.style.translate = `${x}px ${y}px`;
+    const from = el.querySelector('canvas');
+    const k = from?.width ? 96 / Math.max(from.width, from.height) : 0;
+    const [w, h] = k ? [from!.width * k, from!.height * k] : [68, 96];
+    [c.width, c.height] = [Math.round(w * devicePixelRatio), Math.round(h * devicePixelRatio)];
+    Object.assign(c.style, { width: `${w}px`, height: `${h}px`, rotate: `${parseFloat(el.querySelector<HTMLElement>('.turned')?.style.rotate || '0') - 3}deg` });
+    if (!k) return;
+    const g = c.getContext('2d')!;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(from!, 0, 0, c.width, c.height);
+  }, [!!drag]);
   const start = useCallback((id: string, e: React.PointerEvent) => {
     if (e.button !== 0) return;
     const el = e.currentTarget as HTMLElement;
@@ -88,23 +107,10 @@ export default function Pages({ fileId }: { fileId?: string }) {
     let hold = 0;
     const begin = (x: number, y: number) => {
       on = true;
-      setPicked((old) => {
-        ids = old.has(id) ? new Set([...old]) : new Set([id]);
-        return ids;
-      });
-      const canvas = el.querySelector('canvas');
-      requestAnimationFrame(() => {
-        setDrag({ ids, copy: false });
-        const box = ghost.current;
-        if (!box) return;
-        box.style.translate = `${x}px ${y}px`;
-        const c = box.querySelector('canvas')!;
-        if (canvas?.width) {
-          const k = 96 / Math.max(canvas.width, canvas.height);
-          [c.width, c.height] = [canvas.width * k, canvas.height * k];
-          c.getContext('2d')!.drawImage(canvas, 0, 0, c.width, c.height);
-        } else [c.width, c.height] = [68, 96];
-      });
+      ids = now.current.has(id) ? now.current : new Set([id]);
+      held.current = { el, x, y };
+      setPicked(ids);
+      setDrag({ ids, copy: false });
       const step = () => {
         if (speed) scrollPage(speed);
         frame = requestAnimationFrame(step);
@@ -120,6 +126,7 @@ export default function Pages({ fileId }: { fileId?: string }) {
         if (touch) return stop();
         begin(ev.clientX, ev.clientY);
       }
+      [held.current.x, held.current.y] = [ev.clientX, ev.clientY];
       if (ghost.current) ghost.current.style.translate = `${ev.clientX}px ${ev.clientY}px`;
       speed = ev.clientY < 110 ? -(110 - ev.clientY) / 5 : ev.clientY > innerHeight - 90 ? (ev.clientY - innerHeight + 90) / 5 : 0;
       target = findDrop(ev.clientX, ev.clientY);
