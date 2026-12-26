@@ -11,7 +11,7 @@ import { findEntries, Home } from './Home';
 import { clearJobs, stopJob, useJobs } from './jobs';
 import { Logo } from './Logo';
 import { useNews } from './news';
-import { go, useRoute } from './router';
+import { go, scrollTop, useRoute } from './router';
 import { addSample } from './sample';
 import { setSettings, useSettings } from './settings';
 import { openLink, SourceDialogs } from './Sources';
@@ -36,6 +36,8 @@ export function App() {
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      // Клавиши прокрутки действуют там, где фокус. Если его нет ни у чего, они относятся к странице
+      if (document.activeElement === document.body) document.body.focus({ preventScroll: true });
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') {
         e.preventDefault();
         setFind(true);
@@ -76,7 +78,7 @@ export function App() {
     };
   }, []);
 
-  useEffect(() => void scrollTo(0, 0), [place, arg]);
+  useEffect(scrollTop, [place, arg]);
   // Ссылка «Открыть пример» с сайта. Сначала на стол вернутся файлы с прошлого раза: образец может быть уже там
   const ready = useDesk((s) => s.ready);
   useEffect(() => { if (place === 'sample' && ready) void addSample().then(() => go('/')); }, [place, ready]);

@@ -94,3 +94,111 @@ test('окна прокручиваются, а страницы в просмо
   }));
   expect(Math.max(...off)).toBeLessThan(0.02);
 });
+
+/* ---------- Рамка окна ---------- */
+
+test('пустые экраны занимают всё окно, и приглашение везде стоит на одной высоте', async ({ page }) => {
+  for (const size of [{ width: 1920, height: 1040 }, LOW, PHONE]) {
+    await page.setViewportSize(size);
+    const middles: number[] = [];
+    // На телефоне у инструмента под приглашением лежат настройки, сравнивать его не с чем
+    for (const place of size === PHONE ? ['editor', 'pages'] : ['editor', 'pages', 't/compress']) {
+      await page.goto(`/app.html#/${place}`);
+      await expect(page.locator('main .invite')).toBeVisible();
+      const r = await page.evaluate(() => {
+        const [mat, invite, top] = ['main .mat', 'main .invite', '.top'].map((s) => document.querySelector(s)!.getBoundingClientRect());
+        const dock = parseFloat(getComputedStyle(document.querySelector('.shell')!).paddingBottom);
+        return { above: mat.top - top.bottom, left: mat.left, below: innerHeight - dock - mat.bottom, round: getComputedStyle(document.querySelector('main .mat')!).borderRadius, middle: invite.top + invite.height / 2 };
+      });
+      expect.soft({ ...r, middle: 0 }, `${place}, ${size.width}×${size.height}`).toEqual({ above: 0, left: 0, below: 0, round: '0px', middle: 0 });
+      middles.push(r.middle);
+    }
+    expect(Math.max(...middles) - Math.min(...middles), `${size.width}×${size.height}: ${middles}`).toBeLessThan(3);
+  }
+});
+
+test('шапка закрывает полосу прокрутки до самого края окна', async ({ playwright, baseURL }) => {
+  // В проверках Chrome обычно прячет полосы прокрутки, а здесь дело именно в них
+  const own = await playwright.chromium.launch({ channel: 'chrome', ignoreDefaultArgs: ['--hide-scrollbars'] });
+  try {
+    for (const colorScheme of ['dark', 'light'] as const) {
+      const page = await own.newPage({ baseURL, viewport: { width: 1400, height: 700 }, colorScheme });
+      await page.goto('/app.html');
+      await expect(page.locator('.home')).toBeVisible();
+      expect(await page.locator('main').evaluate((m) => innerWidth - m.getBoundingClientRect().width), 'полоса прокрутки').toBeGreaterThan(5);
+      expect(await page.locator('.top').evaluate((x) => x.getBoundingClientRect().right)).toBe(1400);
+      await page.mouse.move(700, 500);
+      await page.mouse.wheel(0, 900);
+      await expect.poll(() => page.locator('.home').evaluate((x) => x.getBoundingClientRect().top)).toBeLessThan(-400);
+      // Над значками шапки, у самого края: там сходятся страница, полоса прокрутки и стекло
+      const png = (await page.screenshot({ clip: { x: 1350, y: 2, width: 50, height: 5 } })).toString('base64');
+      const spread = await page.evaluate(async (b64) => {
+        const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        const c = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d')!;
+        c.drawImage(bmp, 0, 0);
+        const d = c.getImageData(0, 0, bmp.width, bmp.height).data;
+        const of = (k: number) => d.filter((_, i) => i % 4 === k);
+        return [0, 1, 2].map((k) => Math.max(...of(k)) - Math.min(...of(k)));
+      }, png);
+      expect(Math.max(...spread), `${colorScheme}: ${spread}`).toBeLessThanOrEqual(2);
+      await page.close();
+    }
+  } finally {
+    await own.close();
+  }
+});
+
+test('стекло шапки есть на рабочих экранах всегда, а там, где читают, появляется при прокрутке', async ({ page }) => {
+  await page.setViewportSize(LOW);
+  const glass = () => page.evaluate(() => +getComputedStyle(document.querySelector('.top')!, '::before').opacity);
+  for (const place of ['editor', 'pages', 't/compress']) {
+    await page.goto(`/app.html#/${place}`);
+    await page.locator('main .mat').first().waitFor();
+    expect.soft(await glass(), place).toBe(1);
+  }
+  for (const place of ['', 'scenarios', 'library', 'settings']) {
+    await page.goto(`/app.html#/${place}`);
+    await page.locator('main h1').waitFor();
+    expect.soft(await glass(), place).toBe(0);
+  }
+  await page.goto('/app.html');
+  await page.locator('.home').waitFor();
+  await page.mouse.move(600, 400);
+  await page.mouse.wheel(0, 400);
+  await expect.poll(glass).toBe(1);
+});
+
+test('страницу листают клавишами, а новый экран открывается сверху', async ({ page }) => {
+  await page.setViewportSize(LOW);
+  const top = () => page.locator('.top').evaluate((x) => Math.round(document.querySelector('main')!.getBoundingClientRect().top - x.getBoundingClientRect().bottom));
+  await page.goto('/app.html');
+  await page.locator('.home').waitFor();
+  await page.keyboard.press('End');
+  await expect.poll(top).toBeLessThan(-400);
+  await page.keyboard.press('Home');
+  await expect.poll(top).toBe(0);
+  await page.keyboard.press('PageDown');
+  await expect.poll(top).toBeLessThan(-300);
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Настройки');
+  await expect.poll(top).toBe(0);
+  // Нажатая кнопка исчезла вместе с экраном: клавиши всё равно должны слушаться
+  await page.goBack();
+  await page.locator('.home').waitFor();
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press('Space');
+  await expect.poll(top).toBeLessThan(-300);
+});
+
+test.describe('на телефоне', () => {
+  test.use({ viewport: PHONE, isMobile: true, hasTouch: true });
+  test('страницу прокручивает само окно: только так браузер прячет адресную строку', async ({ page }) => {
+    await page.goto('/app.html');
+    await page.locator('.home').waitFor();
+    await page.evaluate(() => scrollTo(0, 600));
+    expect(await page.evaluate(() => Math.round(scrollY))).toBe(600);
+    await page.getByRole('link', { name: 'Библиотека' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Библиотека');
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  });
+});

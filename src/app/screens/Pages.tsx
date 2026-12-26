@@ -11,7 +11,7 @@ import { uid } from '../db';
 import { fileById, openDialog, useDesk, type DeskFile } from '../desk';
 import { DropZone, Invite, NameDialog } from '../DeskView';
 import { runJob } from '../jobs';
-import { go } from '../router';
+import { go, scrollPage } from '../router';
 import { saveAll } from '../save';
 import { MoreSources } from '../Sources';
 import { toast, toastError } from '../toast';
@@ -106,7 +106,7 @@ export default function Pages({ fileId }: { fileId?: string }) {
         } else [c.width, c.height] = [68, 96];
       });
       const step = () => {
-        if (speed) scrollBy(0, speed);
+        if (speed) scrollPage(speed);
         frame = requestAnimationFrame(step);
       };
       step();
@@ -233,7 +233,7 @@ export default function Pages({ fileId }: { fileId?: string }) {
   const locked = files.filter((f) => f.kind === 'pdf' && f.locked);
   if (!stacks.length) {
     return (
-      <DropZone className="board mat">
+      <DropZone className="empty mat">
         <Invite title={t('Разложите страницы на столе')} hint={t('Откройте один PDF или сразу несколько. Листы можно переставлять, поворачивать, убирать и перекладывать из одного документа в другой.')} accept=".pdf">
           {hidden.length > 0 && <Button size="big" onClick={() => bringBack(hidden.map((f) => f.id))}>{t`Вернуть на доску: ${hidden.length}`}</Button>}
         </Invite>

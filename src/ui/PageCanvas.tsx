@@ -24,7 +24,7 @@ export function PageCanvas({ view, page, width, erase, hide, transparent, rank =
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: '500px' });
+    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: '500px', scrollMargin: '500px' });
     io.observe(el);
     return () => io.disconnect();
   }, []);

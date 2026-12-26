@@ -1,5 +1,4 @@
 .board { min-height: calc(100dvh - var(--top) - var(--dock)); padding: 0 24px 90px; display: grid; align-content: start; }
-.board > .invite { margin-block: 12vh auto; }
 .board-bar { position: sticky; top: var(--top); z-index: 12; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-height: 54px; padding: 10px 24px; margin: 0 -24px 10px; background: color-mix(in srgb, var(--canvas) 80%, transparent); backdrop-filter: saturate(180%) blur(24px); }
 .board-bar .grow { flex: 1; }
 .board-size { display: grid; align-items: center; width: 130px; margin-left: 8px; }

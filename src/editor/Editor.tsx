@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { addFiles, fileById, kindOf, openDialog, useDesk, type DeskFile } from '@/app/desk';
-import { DropZone, FileSheet, Invite } from '@/app/DeskView';
+import { DropZone, Invite } from '@/app/DeskView';
 import { desktop } from '@/app/desktop';
 import { printPdf } from '@/app/print';
 import { go } from '@/app/router';
@@ -206,13 +206,9 @@ export default function Editor({ fileId, page }: { fileId?: string; page?: strin
   const pdfs = files.filter((f) => f.kind === 'pdf');
   if (!tabs.length && !id) {
     return (
-      <DropZone className="desk mat bare" onFiles={(f) => open(f)}>
-        {pdfs.length ? (
-          <div>
-            <div className="bench-bar"><h1>{t('Какой документ открыть?')}</h1></div>
-            <div className="sheets">{pdfs.map((f) => <FileSheet key={f.id} file={f} onPick={() => open([f])} />)}</div>
-          </div>
-        ) : <Invite title={t('Положите документ на стол')} hint={t('Подпишите его, поставьте печать, поправьте текст или вырежьте нужное.')} onFiles={(f) => open(f)} />}
+      <DropZone className="empty mat" onFiles={(f) => open(f)}>
+        {pdfs.length ? <Invite title={t('Какой документ открыть?')} files={pdfs} onFiles={(f) => open(f)} />
+          : <Invite title={t('Положите документ на стол')} hint={t('Подпишите его, поставьте печать, поправьте текст или вырежьте нужное.')} onFiles={(f) => open(f)} />}
       </DropZone>
     );
   }

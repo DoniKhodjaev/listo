@@ -253,11 +253,11 @@ it('на английском говорит и окно, и сама прогр
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Всё для PDF');
   expect(await denied()).toBe('нет доступа к файлу report.pdf. Откройте его ещё раз.');
 
-  // Шапка служит заголовком окна и оставляет место его кнопкам: справа, а в macOS слева
+  // Шапка служит заголовком окна и оставляет место его кнопкам: справа, а в macOS слева. Полоса прокрутки уходит под неё.
   const room = () => page.evaluate(() => {
     const free = (navigator as unknown as { windowControlsOverlay: { getTitlebarAreaRect(): DOMRect } }).windowControlsOverlay.getTitlebarAreaRect();
     const [logo, side] = ['.logo', '.top-side'].map((s) => document.querySelector(s)!.getBoundingClientRect());
-    return { buttons: Math.round(innerWidth - free.width), left: logo.left - free.left, right: free.right - side.right, wide: document.documentElement.scrollWidth <= innerWidth };
+    return { buttons: Math.round(innerWidth - free.width), left: logo.left - free.left, right: free.right - side.right, wide: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) <= innerWidth, edge: !!document.elementFromPoint(innerWidth - 2, 26)?.closest('.top') };
   });
   for (const width of [1200, 380]) {
     await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setContentSize(w, 700), width);
@@ -270,6 +270,7 @@ it('на английском говорит и окно, и сама прогр
       expect(r.left, JSON.stringify(r)).toBeGreaterThanOrEqual(0);
       expect(r.right, JSON.stringify(r)).toBeGreaterThanOrEqual(0);
       expect(r.wide).toBe(true);
+      expect(r.edge, 'шапка доходит до края окна').toBe(true);
     }).toPass({ timeout: 5000 });
   }
   expect(errors).toEqual([]);

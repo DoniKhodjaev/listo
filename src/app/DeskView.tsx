@@ -146,11 +146,13 @@ export function DropZone({ children, className, onFiles }: { children: ReactNode
   );
 }
 
-export function Invite({ title, hint, accept, onFiles, children }: { title: string; hint?: ReactNode; accept?: string; onFiles?: (f: DeskFile[]) => void; children?: ReactNode }) {
+/** Приглашение положить файлы. Если подходящие уже лежат на столе, вместо веера бумаги показывает их: files */
+export function Invite({ title, hint, accept, files = [], onFiles, children }: { title: string; hint?: ReactNode; accept?: string; files?: DeskFile[]; onFiles?: (f: DeskFile[]) => void; children?: ReactNode }) {
   return (
     <div className="invite">
-      <div className="fan" aria-hidden="true"><i /><i /><i /></div>
+      {!files.length && <div className="fan" aria-hidden="true"><i /><i /><i /></div>}
       <h2>{title}</h2>
+      {files.length > 0 && <div className="sheets">{files.map((f) => <FileSheet key={f.id} file={f} onPick={() => onFiles?.([f])} />)}</div>}
       {hint && <p>{hint}</p>}
       <div className="invite-do">
         <Button main size="big" icon="folder" onClick={async () => { const f = await openDialog(accept); if (f.length) onFiles?.(f); }}>{t('Выбрать файлы')}</Button>

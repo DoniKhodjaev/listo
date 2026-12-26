@@ -1,6 +1,14 @@
 /* ---------- Каркас ---------- */
 :root { --top: 52px; --dock: 0px; --gap: 16px; }
-body::-webkit-scrollbar-track { margin-top: var(--top); }
+body::-webkit-scrollbar-track { margin-block: var(--top) var(--dock); }
+/* Там, где есть мышь, страницу прокручивает body, а не окно. Полосу прокрутки самого окна шапка закрыть не может, и рядом с кнопкой закрытия
+   торчал бы кусок голого фона. На телефоне прокручивает окно: иначе браузер не спрячет адресную строку. */
+@media screen and (hover: hover) and (pointer: fine) {
+  html { overflow: hidden; }
+  body { position: relative; height: 100dvh; overflow: auto; scroll-timeline: --page block; }
+  .shell { --scroller: --page; }
+}
+body:focus { outline: 0; }
 #root { min-height: 100dvh; }
 .shell { min-height: 100dvh; padding-top: var(--top); padding-bottom: var(--dock); }
 
@@ -15,9 +23,11 @@ body::-webkit-scrollbar-track { margin-top: var(--top); }
 .top > :not(.logo), .logo > *, dialog, .menu, .jobs, .toasts { -webkit-app-region: no-drag; }
 /* Стекло лежит отдельным слоем: размытие на самой шапке сдвинуло бы нижнее меню телефона наверх */
 .top::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--glass); backdrop-filter: saturate(180%) blur(24px); box-shadow: 0 0.5px 0 var(--line); }
-/* Пока страницу не прокрутили, шапка сливается с фоном. Стекло появляется, когда под неё что-то заезжает. */
-@supports (animation-timeline: scroll()) { .top::before { animation: glass linear both; animation-timeline: scroll(root); animation-range: 0 28px; } }
-@keyframes glass { from { opacity: 0; } }
+/* На рабочих экранах стекло есть всегда. На остальных шапка сливается с фоном, пока под неё ничего не заехало. */
+@supports (animation-timeline: scroll()) {
+  .shell:not(:has(main > :is(.bench, .board, .ed, .empty))) .top::before { opacity: 0; animation: glass linear both; animation-timeline: var(--scroller, scroll(root)); animation-range: 0 28px; }
+}
+@keyframes glass { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-transparency: reduce) { .top::before { backdrop-filter: none; } }
 .logo { justify-self: start; display: flex; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; font-weight: 650; font-size: 1.0625rem; letter-spacing: -0.02em; border-radius: 8px; }
 .logo svg { width: 26px; height: 26px; }
@@ -94,6 +104,10 @@ body::-webkit-scrollbar-track { margin-top: var(--top); }
 .invite p { color: var(--ink-2); max-width: 46ch; font-size: 1.0625rem; line-height: 1.42; text-wrap: balance; }
 .invite-do { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 12px; }
 .invite.quiet { place-items: center; }
+.invite:has(> .sheets) { width: min(1080px, 100%); }
+.invite > .sheets { justify-content: center; padding: 22px 0 14px; }
+/* Раздел, в котором ещё ничего не открыто: поле во всё окно, приглашение посередине */
+.empty { display: grid; grid-template: 1fr / minmax(0, 1fr); min-height: calc(100dvh - var(--top) - var(--dock)); padding: 16px 22px; }
 .sources { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 4px; }
 .sources button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border-radius: 99px; color: var(--accent-ink); font-weight: 500; }
 .sources button:hover { background: var(--accent-wash); }
@@ -134,8 +148,8 @@ body::-webkit-scrollbar-track { margin-top: var(--top); }
 .fan i:nth-child(1) { transform: rotate(-13deg); }
 .fan i:nth-child(2) { transform: rotate(13deg); }
 .fan i:nth-child(3)::after { content: ''; position: absolute; right: 8px; bottom: 9px; width: 19px; height: 19px; border: 3.5px solid var(--accent); border-radius: 50%; }
-.desk.dropping .fan i:nth-child(1), .desk.bare:hover .fan i:nth-child(1) { transform: rotate(-19deg) translateY(-3px); }
-.desk.dropping .fan i:nth-child(2), .desk.bare:hover .fan i:nth-child(2) { transform: rotate(19deg) translateY(-3px); }
+.dropping .fan i:nth-child(1), .invite:hover .fan i:nth-child(1) { transform: rotate(-19deg) translateY(-3px); }
+.dropping .fan i:nth-child(2), .invite:hover .fan i:nth-child(2) { transform: rotate(19deg) translateY(-3px); }
 
 .bench-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 34px; }
 .bench-bar h1, .bench-bar h2 { font-size: 1.25rem; }
