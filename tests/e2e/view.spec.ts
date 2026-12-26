@@ -188,6 +188,29 @@ test('в панели слева листы, оглавление и помет�
   expect(e.errors).toEqual([]);
 });
 
+test('кнопка возврата видна и на весь экран, а на телефоне её надпись стоит в одну строку', async ({ page }) => {
+  const e = await read(page, 'book');
+  const [id] = e.ids;
+  const back = page.getByRole('button', { name: 'Вернуться на лист 1' });
+  const jump = async () => { await page.locator('.lk').first().click(); await expect.poll(() => at(page, id)).toBeGreaterThan(3); };
+  await page.locator('.canvas').press('f');
+  await expect(page.locator('.rd.full')).toBeVisible();
+  await jump();
+  const [a, b] = [(await back.boundingBox())!, (await page.locator('.full-bar').boundingBox())!];
+  expect(a.y + a.height).toBeLessThan(b.y);
+  await back.click();
+  await expect.poll(() => at(page, id)).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.rd.full')).toHaveCount(0);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await jump();
+  const line = (await back.boundingBox())!;
+  expect(line.height).toBeLessThan(40);
+  expect(line.x).toBeGreaterThan(8);
+  expect(line.x + line.width).toBeLessThan(352);
+  expect(e.errors).toEqual([]);
+});
+
 test('развороты, поворот и весь экран меняют показ, а не файл', async ({ page }) => {
   const e = await read(page, 'book');
   const [id] = e.ids;

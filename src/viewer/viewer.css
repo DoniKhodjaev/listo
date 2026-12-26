@@ -106,7 +106,7 @@
 .nibs i { border-radius: 50%; background: currentColor; }
 /* Поиск и настройки инструмента не должны закрывать друг друга */
 .findbar ~ .palette { top: 64px; }
-.rd-back.btn { position: absolute; z-index: 6; left: 50%; bottom: 18px; translate: -50%; background: color-mix(in srgb, var(--raised) 88%, transparent); backdrop-filter: blur(24px) saturate(180%); box-shadow: var(--float); }
+.rd-back.btn { position: absolute; z-index: 6; left: 50%; bottom: 18px; translate: -50%; width: max-content; background: color-mix(in srgb, var(--raised) 88%, transparent); backdrop-filter: blur(24px) saturate(180%); box-shadow: var(--float); }
 
 /* ---------- На весь экран ---------- */
 .rd.full { position: fixed; inset: 0; z-index: 60; height: auto; grid-template-rows: minmax(0, 1fr); }
@@ -118,6 +118,7 @@
 .canvas.slides { scroll-snap-type: y mandatory; }
 .slides .spread { align-items: center; scroll-snap-align: start; }
 .full-bar { position: absolute; z-index: 7; left: 50%; bottom: max(18px, var(--home)); display: flex; align-items: center; gap: 2px; padding: 5px; translate: -50%; border-radius: 99px; background: rgb(44 44 46 / 0.84); backdrop-filter: blur(24px) saturate(180%); color: #fff; font-size: 0.875rem; transition: opacity 0.35s; }
+.rd.full .rd-back { bottom: calc(max(18px, var(--home)) + 54px); }
 .full-bar .ibtn { color: #fff; }
 .full-bar .ibtn:hover:not(:disabled) { background: rgb(255 255 255 / 0.16); color: #fff; }
 .full-bar > span { padding: 0 8px; }
