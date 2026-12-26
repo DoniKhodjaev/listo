@@ -1,0 +1,221 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { within } from './bench';
+
+/** То, чем сайт в браузере похож на программу: установка, несколько вкладок, «Поделиться», шрифты компьютера */
+
+const names = (page: Page) => page.locator('.fsheet .fname').allTextContents();
+const lay = (page: Page, list: [name: string, text: string][]) => page.evaluate(async (list) => {
+  const h = await import('/tests/e2e/harness.ts' as string);
+  const desk = await h.desk();
+  desk.addBytes(list.map(([name, text]) => ({ name, bytes: new TextEncoder().encode(text) })));
+  await desk.whenStored();
+}, list);
+const sheet = (page: Page, kind = 'pdf') => page.evaluate(async (kind) => {
+  const h = await import('/tests/e2e/harness.ts' as string);
+  const desk = await h.desk();
+  const [f] = desk.addBytes([await h.sample(kind)]);
+  await desk.whenStored();
+  return f.id as string;
+}, kind);
+
+/** Chrome предлагает установку только настоящему сайту: здесь говорим за него */
+const offer = (page: Page) => page.evaluate(() => {
+  const e = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+    prompt: async () => { (window as { asked?: boolean }).asked = true; }, userChoice: Promise.resolve({ outcome: 'accepted' }),
+  });
+  dispatchEvent(e);
+  return e.defaultPrevented;
+});
+
+/** Вкладку спрятали или снова открыли */
+const away = (page: Page, hidden: boolean) => page.evaluate((hidden) => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+  document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+}, hidden);
+
+async function other(browser: Browser, o: { agent: string; platform: string; phone?: boolean }): Promise<Page> {
+  const context = await browser.newContext({ userAgent: o.agent, locale: 'ru-RU', ...(o.phone ? { viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true } : {}) });
+  await context.addInitScript((platform) => Object.defineProperty(navigator, 'platform', { get: () => platform }), o.platform);
+  return context.newPage();
+}
+const IPHONE = { agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1', platform: 'iPhone', phone: true };
+const SAFARI = { agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15', platform: 'MacIntel' };
+
+test('сайт предлагает поставить себя как программу, а после установки говорит, что всё в порядке', async ({ page }) => {
+  await page.goto('/app.html#/settings');
+  const part = page.locator('.settings section', { hasText: 'Установка' });
+  await expect(part).toContainText('Отдельная программа для');
+  await expect(part.getByRole('button', { name: 'Установить' })).toHaveCount(0);
+  expect(await offer(page)).toBe(true);
+  await part.getByRole('button', { name: 'Установить' }).click();
+  expect(await page.evaluate(() => (window as { asked?: boolean }).asked)).toBe(true);
+  await page.evaluate(() => dispatchEvent(new Event('appinstalled')));
+  await expect(part).toContainText('Listo установлен');
+});
+
+test('подсказка об установке видна тому, кто вернулся к своим файлам, и закрывается навсегда', async ({ page }) => {
+  await page.goto('/app.html');
+  await offer(page);
+  await lay(page, [['Записка.txt', 'раз']]);
+  await expect(page.locator('.fsheet')).toHaveCount(1);
+  await expect(page.locator('.tip-line')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.fsheet')).toHaveCount(1);
+  await offer(page);
+  await expect(page.locator('.tip-line')).toContainText('можно поставить как программу');
+  await page.getByRole('button', { name: 'Больше не показывать' }).click();
+  await expect(page.locator('.tip-line')).toHaveCount(0);
+  await page.reload();
+  await offer(page);
+  await expect(page.locator('.fsheet')).toHaveCount(1);
+  await expect(page.locator('.tip-line')).toHaveCount(0);
+});
+
+test('на iPhone и в Safari на Mac сказано, где нажать', async ({ browser }) => {
+  const phone = await other(browser, IPHONE);
+  await phone.goto('/app.html#/settings');
+  const part = phone.locator('.settings section', { hasText: 'Установка' });
+  await expect(part).toContainText('«На экран „Домой“»');
+  await expect(part).not.toContainText('Отдельная программа');
+  const mac = await other(browser, SAFARI);
+  await mac.goto('/app.html#/settings');
+  await expect(mac.locator('.settings section', { hasText: 'Установка' })).toContainText('«Добавить в Dock»');
+  await phone.context().close();
+  await mac.context().close();
+});
+
+test('две вкладки показывают один и тот же стол, а спрятанная догоняет, когда к ней вернулись', async ({ page, context }) => {
+  await page.goto('/app.html');
+  const second = await context.newPage();
+  await second.goto('/app.html');
+  await lay(page, [['Первый.txt', 'раз'], ['Второй.txt', 'два']]);
+  await expect(second.locator('.fsheet')).toHaveCount(2);
+  await away(second, true);
+  await lay(page, [['Третий.txt', 'три']]);
+  await page.evaluate(async () => {
+    const desk = await (await import('/tests/e2e/harness.ts' as string)).desk();
+    const f = desk.useDesk.getState().files;
+    desk.removeFiles([f[0].id]);
+    desk.updateFile(f[1].id, { name: 'Другое имя.txt' });
+  });
+  await page.waitForTimeout(400);
+  expect(await names(second)).toEqual(['Первый.txt', 'Второй.txt']);
+  await away(second, false);
+  await expect.poll(() => names(second)).toEqual(['Другое имя.txt', 'Третий.txt']);
+  // Сценарии и настройки тоже одни на всех
+  await second.goto('/app.html#/settings');
+  await page.goto('/app.html#/settings');
+  await page.getByLabel('Ваше имя').fill('Анна');
+  await expect(second.getByLabel('Ваше имя')).toHaveValue('Анна');
+  await page.getByRole('button', { name: 'Стереть всё' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Стереть всё' }).click();
+  await second.goto('/app.html');
+  await expect(second.getByText('Перетащите файлы сюда')).toBeVisible();
+});
+
+test('правки из одной вкладки видны в другой, а недописанное здесь не пропадает', async ({ page, context }) => {
+  await page.goto('/app.html');
+  const id = await sheet(page);
+  const second = await context.newPage();
+  for (const p of [page, second]) {
+    await p.goto(`/app.html#/editor/${id}`);
+    await expect(p.locator('.page canvas[data-ready]').first()).toBeVisible(within(10));
+  }
+  const add = (p: Page, text: string) => p.evaluate(async ([id, text]) => {
+    const e = await (await import('/tests/e2e/harness.ts' as string)).editor();
+    e.add(id, [{ id: text, kind: 'text', page: 0, x: 60, y: 60, w: 200, h: 30, angle: 0, text, font: 'arial', size: 14, color: '#000000' }]);
+  }, [id, text] as const);
+  const objects = (p: Page) => p.evaluate(async (id) => (await (await import('/tests/e2e/harness.ts' as string)).editor()).docOf(id)?.objects.map((o: { id: string }) => o.id), id);
+  await add(page, 'из первой');
+  await page.evaluate(() => { location.hash = '/'; });
+  await expect.poll(() => objects(second), within(10)).toEqual(['из первой']);
+  // Во второй начали править и не закончили, а в первой документ снова поменялся
+  await add(second, 'из второй');
+  await page.evaluate(async (id) => {
+    const h = await import('/tests/e2e/harness.ts' as string);
+    (await h.desk()).updateFile(id, { bytes: (await h.sample('long')).bytes });
+  }, id);
+  await expect(second.locator('.toast')).toContainText('Здесь остались ваши правки');
+  expect(await objects(second)).toEqual(['из первой', 'из второй']);
+});
+
+test('стёртое в одной вкладке исчезает и из спрятанной', async ({ page, context }) => {
+  await page.goto('/app.html');
+  await lay(page, [['Тайна.txt', 'никому']]);
+  const second = await context.newPage();
+  await second.goto('/app.html');
+  await expect(second.locator('.fsheet')).toHaveCount(1);
+  await away(second, true);
+  await page.goto('/app.html#/settings');
+  await page.getByRole('button', { name: 'Стереть всё' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Стереть всё' }).click();
+  await expect(second.getByText('Перетащите файлы сюда')).toBeVisible();
+});
+
+test('порядок файлов на столе переживает перезагрузку', async ({ page }) => {
+  await page.goto('/app.html');
+  await lay(page, [['Б.txt', '2'], ['А.txt', '1'], ['В.txt', '3']]);
+  await page.evaluate(async () => (await (await import('/tests/e2e/harness.ts' as string)).desk()).sortFiles('name'));
+  await expect.poll(() => names(page)).toEqual(['А.txt', 'Б.txt', 'В.txt']);
+  await lay(page, [['0.txt', '0']]);
+  await page.reload();
+  await expect.poll(() => names(page)).toEqual(['А.txt', 'Б.txt', 'В.txt', '0.txt']);
+});
+
+test('с телефона готовый файл уходит в другую программу, даже если собирали его долго', async ({ browser }) => {
+  const page = await other(browser, IPHONE);
+  await page.addInitScript(() => {
+    const w = window as { sent?: string[]; late?: boolean };
+    Object.assign(navigator, {
+      canShare: () => true,
+      share: async (d: ShareData) => {
+        if (w.late) { w.late = false; throw new DOMException('Must be handling a user gesture', 'NotAllowedError'); }
+        w.sent = d.files!.map((f) => `${f.name} ${f.type}`);
+      },
+    });
+  });
+  const sent = () => page.evaluate(() => (window as { sent?: string[] }).sent);
+  await page.goto('/app.html');
+  await sheet(page);
+  await page.getByRole('button', { name: 'Действия с файлом' }).click();
+  await page.getByRole('menuitem', { name: 'Поделиться' }).click();
+  await expect.poll(sent).toEqual(['Договор.pdf application/pdf']);
+  await page.goto('/app.html#/t/scan-effect');
+  await page.locator('.btn.main').last().click();
+  await expect(page.locator('.results h2')).toBeVisible(within(20));
+  await page.evaluate(() => { (window as { late?: boolean; sent?: string[] }).late = true; });
+  await page.locator('.results-do').getByRole('button', { name: 'Поделиться' }).click();
+  await page.locator('.toast').getByRole('button', { name: 'Поделиться' }).click();
+  await expect.poll(sent).toEqual([expect.stringMatching(/\.pdf application\/pdf$/)]);
+  await page.context().close();
+});
+
+test('пока смотрят другую вкладку, ход работы виден в названии', async ({ page }) => {
+  await page.goto('/app.html');
+  await sheet(page, 'long');
+  await page.goto('/app.html#/t/scan-effect');
+  await expect(page).toHaveTitle(/^Эффект скана — Listo$|— Listo$/);
+  const title = await page.title();
+  await away(page, true);
+  await page.evaluate(() => {
+    const w = window as { seen?: string[] };
+    w.seen = [];
+    new MutationObserver(() => w.seen!.push(document.title)).observe(document.querySelector('title')!, { childList: true, characterData: true, subtree: true });
+    [...document.querySelectorAll<HTMLButtonElement>('.btn.main')].at(-1)!.click();
+  });
+  await expect(page).toHaveTitle(`(готово) ${title}`, within(30));
+  expect(await page.evaluate(() => (window as { seen?: string[] }).seen!.some((x) => /^\(\d+ %\) /.test(x)))).toBe(true);
+  await away(page, false);
+  await expect(page).toHaveTitle(title);
+});
+
+test('шрифт с компьютера попадает в библиотеку прямо из браузера', async ({ page, context }) => {
+  await context.grantPermissions(['local-fonts']);
+  await page.goto('/app.html#/library');
+  await page.getByRole('button', { name: /^Взять (из|с)/ }).click();
+  const rows = page.getByRole('dialog').locator('.finder .row');
+  await expect(rows.first()).toBeVisible(within(10));
+  await rows.first().click();
+  await expect(page.locator('.toast')).toContainText('в библиотеке');
+  await expect(page.locator('.lib-card .lib-font')).toHaveCount(1);
+});

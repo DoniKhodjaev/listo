@@ -8,9 +8,9 @@ import { systemName } from '@/ui/system';
 import { AssetImage, importAsset } from '../AssetField';
 import type { Asset } from '../db';
 import { chooseFiles, extOf } from '../desk';
-import { desktop } from '../desktop';
 import { NameDialog } from '../DeskView';
 import { customCss, fontName, useCustomFonts } from '../custom-fonts';
+import { hasSystemFonts, systemFonts, type SystemFont } from '../fonts';
 import { removeAsset, renameAsset, saveAsset, useLibrary } from '../library';
 import { Maker, type MakerKind } from '../makers/Maker';
 import { saveFile } from '../save';
@@ -59,7 +59,7 @@ export default function Library() {
     if (type === 'signature') return [plus('signature', t('Создать подпись'), () => setMaker({ kind: 'signature' })), plus('camera', t('Снять с бумаги'), () => setMaker({ kind: 'clean' }))];
     if (type === 'stamp') return [plus('stamp', t('Создать печать'), () => setMaker({ kind: 'stamp' })), plus('upload', t('Из файла'), () => void add(type).catch(toastError))];
     if (type === 'clip') return [];
-    if (type === 'font' && desktop) return [plus('folder', t`Взять из ${systemName}`, () => setSystem(true)), plus('upload', t('Из файла'), () => void add(type).catch(toastError))];
+    if (type === 'font' && hasSystemFonts()) return [plus('folder', systemName ? t`Взять из ${systemName}` : t('Взять с компьютера'), () => setSystem(true)), plus('upload', t('Из файла'), () => void add(type).catch(toastError))];
     return [plus('upload', type === 'font' ? t('Добавить шрифт') : type === 'certificate' ? t('Добавить сертификат') : t('Добавить картинку'), () => void add(type).catch(toastError))];
   };
 
@@ -119,21 +119,21 @@ function Card({ asset: a, onEdit }: { asset: Asset; onEdit?: () => void }) {
 }
 
 function SystemFonts({ onClose }: { onClose: () => void }) {
-  const [list, setList] = useState<{ family: string; file: string }[] | null>(null);
+  const [list, setList] = useState<SystemFont[] | null>(null);
   const [q, setQ] = useState('');
-  useEffect(() => void desktop!.fonts().then(setList, toastError), []);
+  useEffect(() => void systemFonts().then(setList, (e) => { toastError(e); onClose(); }), []); // eslint-disable-line
   const shown = (list ?? []).filter((f) => f.family.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 300);
-  const take = async (f: { family: string; file: string }) => {
-    const a = await importFont(f.family, await desktop!.readFile(f.file));
+  const take = async (f: SystemFont) => {
+    const a = await importFont(f.family, await f.read());
     toast(t`«${a.name}» в библиотеке`, { kind: 'good' });
   };
   return (
-    <Modal title={t`Шрифты ${systemName}`} onClose={onClose} foot={<Button main onClick={onClose}>{t('Готово')}</Button>}>
+    <Modal title={systemName ? t`Шрифты ${systemName}` : t('Шрифты компьютера')} onClose={onClose} foot={<Button main onClick={onClose}>{t('Готово')}</Button>}>
       <p className="hint">{t('Встраивать в документы можно не всякий шрифт: условия указаны в его лицензии.')}</p>
       <Field><Input autoFocus value={q} onValue={setQ} placeholder={t('Название шрифта')} aria-label={t('Название шрифта')} /></Field>
       <div className="finder">
         {!list && <p><Icon name="spinner" className="spin" />{' '}{t('Читаю список')}</p>}
-        {shown.map((f) => <button key={f.file} type="button" className="row" style={{ fontFamily: `'${f.family}'`, fontSize: '1.125rem' }} onClick={() => void take(f).catch(toastError)}>{f.family}</button>)}
+        {shown.map((f) => <button key={f.family} type="button" className="row" style={{ fontFamily: `'${f.family}'`, fontSize: '1.125rem' }} onClick={() => void take(f).catch(toastError)}>{f.family}</button>)}
         {list && !shown.length && <p className="note">{t('Такого шрифта нет.')}</p>}
       </div>
     </Modal>

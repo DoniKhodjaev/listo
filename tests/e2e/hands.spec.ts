@@ -108,7 +108,7 @@ test('картинка берётся с компьютера, свой шриф
   await expect.poll(async () => (await e.objects()).length).toBe(1);
   expect((await e.objects())[0]).toMatchObject({ kind: 'image' });
   await page.evaluate(() => { location.hash = '#/library'; });
-  await give(page, () => page.getByRole('button', { name: 'Добавить шрифт' }).click(), 'public/fonts/pdf/Pacifico-Regular.ttf');
+  await give(page, () => page.locator('.lib section', { hasText: 'Свои шрифты' }).getByRole('button', { name: 'Из файла' }).click(), 'public/fonts/pdf/Pacifico-Regular.ttf');
   await expect(page.locator('.lib-card')).toContainText(['Pacifico']);
   await page.evaluate((id) => { location.hash = `#/editor/${id}`; }, e.ids[0]);
   await page.waitForSelector('.page canvas[data-ready]');
