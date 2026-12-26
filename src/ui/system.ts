@@ -16,5 +16,12 @@ export const system = guessSystem(platform, userAgent, maxTouchPoints);
 export const systemName = { windows: 'Windows', mac: 'macOS', linux: 'Linux', other: '' }[system];
 /** Телефон или планшет: перетаскивать на нём нечем */
 export const touch = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
+const under = typeof matchMedia === 'function' ? matchMedia('(max-width: 760px), (max-width: 900px) and (max-height: 599px)') : null;
+/** Настройки стоят под образцом, а не справа от него: так на телефоне. То же условие записано в стилях */
+export const stacked = () => !!under?.matches;
+export const onStacked = (f: () => void) => {
+  under?.addEventListener('change', f);
+  return () => under?.removeEventListener('change', f);
+};
 /** Клавиатура Apple с клавишей ⌘: у Mac и у iPad */
 export const apple = /mac|iphone|ipad/i.test(platform);

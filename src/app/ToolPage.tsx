@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import type { OutFile } from '@/core/env';
 import type { FileKind } from '@/core/kinds';
 import { humanSize } from '@/core/pages';
@@ -7,7 +7,7 @@ import { filesWord, TOOLS } from '@/tools/registry';
 import type { Opts, Tool } from '@/tools/types';
 import { Icon } from '@/ui/icons';
 import { Button, IconButton, Progress, useMenu } from '@/ui/kit';
-import { touch } from '@/ui/system';
+import { onStacked, stacked, touch } from '@/ui/system';
 import { addOutputs, fileById, openDialog, pickOnly, removeFiles, updateFile, useDesk, type DeskFile } from './desk';
 import { desktop } from './desktop';
 import { DropZone, FileSheet, Invite, LeftOut } from './DeskView';
@@ -97,6 +97,23 @@ export function ToolHead({ tool }: { tool: Tool }) {
   );
 }
 
+/** На телефоне настройки стоят под образцом, и с первого взгляда их не видно: кнопка ведёт к ним и обратно */
+function Between({ bench, fields, sample }: { bench: RefObject<HTMLElement | null>; fields: RefObject<HTMLElement | null>; sample: boolean }) {
+  const under = useSyncExternalStore(onStacked, stacked);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (!under) return;
+    // Настройки уже перед глазами, если начинаются выше нижней трети экрана
+    const eye = new IntersectionObserver(([e]) => setSeen(e.isIntersecting || e.boundingClientRect.top < 0), { rootMargin: '0px 0px -35% 0px' });
+    eye.observe(fields.current!);
+    return () => eye.disconnect();
+  }, [under, fields]);
+  if (!under || (seen && !sample)) return null;
+  const move = () => (seen ? bench.current!.querySelector('.pv') ?? bench.current! : fields.current!)
+    .scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  return <Button icon={seen ? 'eye' : 'sliders'} onClick={move}>{seen ? t('Образец') : t('Настройки')}</Button>;
+}
+
 function Bench({ tool }: { tool: Tool }) {
   const all = useDesk((s) => s.files);
   const picked = useDesk((s) => s.picked);
@@ -111,6 +128,7 @@ function Bench({ tool }: { tool: Tool }) {
   const last = useRuns((s) => s.map[tool.id]);
   const result = last?.result;
   const top = useRef<HTMLDivElement>(null);
+  const fields = useRef<HTMLDivElement>(null);
   const job = useJobs((s) => s.list.find((j) => j.id === last?.jobId));
   const busy = job?.state === 'run';
   const none = tool.mode === 'none';
@@ -152,7 +170,7 @@ function Bench({ tool }: { tool: Tool }) {
       </DropZone>
       <aside className="bench-panel">
         <ToolHead tool={tool} />
-        <div className="bench-fields">
+        <div className="bench-fields" ref={fields}>
           <Fields fields={tool.fields} value={opts} onChange={change} file={current} />
           {!tool.fields.length && <p className="note">{t('Настроек нет: нажмите кнопку.')}</p>}
         </div>
@@ -161,9 +179,12 @@ function Bench({ tool }: { tool: Tool }) {
           {locked.length > 0 && <p className="note warn">{locked.length === 1 ? t`«${locked[0].name}» закрыт паролем: нажмите на его лист и введите пароль.` : t`Закрыты паролем: ${locked.length}. Нажмите на лист, чтобы ввести пароль.`}</p>}
           {tool.id === 'make-form' && current && !current.locked && !busy && !result && <Button wide onClick={() => void byHand(current.id, opts).catch(toastError)}>{t('Проверить и поправить в редакторе')}</Button>}
           {!none && !enough && files.length > 0 && <p className="note">{t`Нужно хотя бы ${filesWord(need)}.`}</p>}
-          <Button main size="big" wide busy={busy} disabled={!enough || busy || onlyApp} onClick={run}>
-            {tool.action}{!none && usable.length > 1 ? `: ${filesWord(usable.length)}` : ''}
-          </Button>
+          <div className="bench-go">
+            {tool.fields.length > 0 && !result && <Between bench={top} fields={fields} sample={!!tool.preview} />}
+            <Button main size="big" wide busy={busy} disabled={!enough || busy || onlyApp} onClick={run}>
+              {tool.action}{!none && usable.length > 1 ? `: ${filesWord(usable.length)}` : ''}
+            </Button>
+          </div>
         </div>
       </aside>
     </div>

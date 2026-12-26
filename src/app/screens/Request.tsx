@@ -10,6 +10,7 @@ import { call } from '@/worker/client';
 import { Icon } from '@/ui/icons';
 import { Button, Check, Field, IconButton, Input, Select, TextArea } from '@/ui/kit';
 import { useView } from '@/ui/PageCanvas';
+import { stacked } from '@/ui/system';
 import { uid } from '../db';
 import { addOutputs, pickOnly, toPdfFile, viewOf } from '../desk';
 import { DropZone, Invite } from '../DeskView';
@@ -107,7 +108,7 @@ export default function Request({ tool }: { tool: Tool }) {
     if (!more) setKind(null);
   };
   /** На телефоне лист стоит над полями и уезжает за край */
-  const lookUp = () => { if (innerWidth <= 900) sheet.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const lookUp = () => { if (stacked()) sheet.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const take = (k: SpotKind) => {
     setKind(kind === k ? null : k);
     setActive('');

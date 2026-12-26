@@ -24,6 +24,35 @@ const squashed = (page: Page) => page.evaluate(() => {
   return out;
 });
 
+/** Что вылезло за край своей панели вбок */
+const beyond = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.tool-head > *, .bench-fields *, .bench-do *')].filter((x) => {
+  const [r, own] = [x, x.closest('.tool-head, .bench-fields, .bench-do')!].map((e) => e.getBoundingClientRect());
+  return r.width && x.checkVisibility() && !x.closest('svg') && (r.right > own.right + 1 || r.left < own.left - 1);
+}).map((x) => `${x.className || x.tagName} «${x.textContent!.trim().slice(0, 40)}»`));
+
+for (const locale of ['ru-RU', 'en-US']) {
+  test.describe(locale, () => {
+    test.use({ locale, viewport: { width: 820, height: 1180 } });
+    test('на планшете настройки стоят рядом с образцом, а на узком телефоне под ним, и ничего не вылезает за край', async ({ page }) => {
+      allow(60);
+      await page.goto('/app.html');
+      await page.evaluate(async (h) => (await import(h)).deskSamples('pdf', 'form'), '/tests/e2e/harness.ts');
+      const ids: string[] = await page.evaluate(async () => (await import('/src/tools/registry.ts' as string)).TOOLS.filter((x: { screen?: string }) => !x.screen).map((x: { id: string }) => x.id));
+      expect(ids.length).toBeGreaterThan(75);
+      for (const [width, height, side] of [[820, 1180, true], [320, 640, false]] as const) {
+        await page.setViewportSize({ width, height });
+        for (const id of ids) {
+          await page.evaluate((h) => { location.hash = h; }, `#/t/${id}`);
+          await page.waitForTimeout(50);
+          expect.soft(await beyond(page), `${id}, ${width}`).toEqual([]);
+          const [mat, head] = await Promise.all(['.bench-mat', '.tool-head'].map((s) => page.locator(s).evaluate((x) => { const r = x.getBoundingClientRect(); return [r.right, r.left, r.top].map(Math.round); })));
+          expect.soft(head[1] >= mat[0] && head[2] < 100, `${id}, ${width}: рядом`).toBe(side);
+        }
+      }
+    });
+  });
+}
+
 for (const locale of ['ru-RU', 'en-US']) {
   test.describe(locale, () => {
     test.use({ locale, viewport: LOW });

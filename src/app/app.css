@@ -258,6 +258,13 @@ main:not(:has(> .ed)) { padding-inline: var(--left) var(--right); }
 .tool-head p { margin-top: 5px; color: var(--ink-2); font-size: 0.875rem; line-height: 1.42; }
 .bench-fields { --check-gap: 18px; flex: 1; overflow: auto; padding: 4px 22px 24px; display: grid; grid-auto-rows: max-content; gap: 18px; align-content: start; }
 .bench-do { display: grid; gap: 10px; padding: 14px 22px 20px; box-shadow: 0 -0.5px 0 var(--line); }
+/* Рядом с главной кнопкой на телефоне стоит переход к настройкам. Если места мало, слово уходит на вторую строку, которой не видно, и остаётся значок. */
+.bench-go { display: flex; align-items: center; gap: 8px; }
+.bench-go .btn.main { flex: 1 0 auto; width: auto; max-width: calc(100% - 56px); }
+.bench-go .btn.main:only-child { max-width: 100%; }
+.bench-go .btn.main:not(:only-child) { padding-inline: 14px; }
+.bench-go .btn:not(.main) { flex: 0 1 auto; min-width: 48px; height: 44px; padding: 0 14px; flex-wrap: wrap; align-content: flex-start; overflow: hidden; line-height: 44px; }
+.bench-go .btn:not(.main) .icon { height: 44px; }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 
 .working { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--canvas) 78%, transparent); backdrop-filter: blur(18px); animation: fade-in 0.25s; }
@@ -277,7 +284,7 @@ main:not(:has(> .ed)) { padding-inline: var(--left) var(--right); }
 .pv-page { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
 .pv-page .sheet { width: min(100cqw - 8px, (100cqh - 16px) * var(--ratio)); }
 .pv-wait { flex: 1; display: grid; place-items: center; color: var(--ink-3); }
-.pv-note { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; max-width: 90%; padding: 8px 16px; border-radius: 99px; background: rgb(44 44 46 / 0.94); color: #fff; font-size: 0.875rem; box-shadow: 0 8px 24px rgb(0 0 0 / 0.24); }
+.pv-note { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; width: max-content; max-width: 90%; text-align: center; padding: 8px 16px; border-radius: 99px; background: rgb(44 44 46 / 0.94); color: #fff; font-size: 0.875rem; box-shadow: 0 8px 24px rgb(0 0 0 / 0.24); }
 .pv-sheets { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; padding: 6px 4px 20px; }
 .pv-sheets figure { width: clamp(150px, calc(230px * max(1, var(--ratio))), 360px); }
 .pv-sheets figcaption { text-align: center; margin-top: 8px; font-size: 0.8125rem; color: var(--ink-3); }
@@ -358,7 +365,10 @@ button.sheet.closer { cursor: zoom-in; }
 @container top (max-width: 665px) { .nav a.wide { display: none; } }
 
 @media (max-width: 1120px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 900px) {
+/* На планшете, который стоит, настройки помещаются рядом с образцом */
+@media (max-width: 900px) { .bench { grid-template-columns: minmax(0, 1fr) 344px; } }
+/* То же условие в src/ui/system.ts */
+@media (max-width: 760px), (max-width: 900px) and (max-height: 599px) {
   .bench { display: flex; flex-direction: column; height: auto; min-height: calc(100dvh - var(--top) - var(--dock)); }
   .bench-mat { min-height: 46vh; overflow: visible; box-shadow: calc(-1 * var(--left)) 0 0 var(--canvas), var(--right) 0 0 var(--canvas); }
   .bench:has(.results) > .bench-mat { flex: 1; }
@@ -366,6 +376,7 @@ button.sheet.closer { cursor: zoom-in; }
   .bench-panel { display: contents; }
   .bench-panel > :not(.bench-do) { background: var(--panel); box-shadow: calc(-1 * var(--left)) 0 0 var(--panel), var(--right) 0 0 var(--panel); }
   .bench-fields { overflow: visible; }
+  .bench-fields, .pv { scroll-margin-top: var(--top); }
   .bench-do { position: sticky; bottom: var(--dock); margin-inline: calc(-1 * var(--left)) calc(-1 * var(--right)); padding: 14px calc(22px + var(--right)) max(14px, var(--home)) calc(22px + var(--left)); background: var(--glass); backdrop-filter: saturate(180%) blur(24px); z-index: 6; }
   /* Высота задана точно: от неё считается размер листа, а «сколько останется» при первом проходе даёт ноль */
   .pv:has(> .pv-page) { flex: none; height: 72vh; }
@@ -412,6 +423,7 @@ button.sheet.closer { cursor: zoom-in; }
   .tip-line .btn { grid-area: 2 / 1; }
   .desk .bench-bar { gap: 6px 4px; }
   .bench-mat { padding-inline: 14px; }
+  .bench-bar .split > .btn:has(> .long) { padding-inline: 10px 8px; }
   .invite { padding: 26px 6px; }
   .phone-box { flex-direction: column; align-items: stretch; }
   .phone-box .qr { align-self: center; }
@@ -423,7 +435,6 @@ button.sheet.closer { cursor: zoom-in; }
   .maker-view { position: static; }
   .page-screen { padding: 24px 16px 40px; }
   .page-screen h1 { font-size: 1.75rem; }
-  .bench-bar .split > .btn:has(> .long) { padding-inline: 10px 8px; }
   dialog.modal, dialog.modal.wide { width: 100vw; max-width: none; margin: auto 0 0; border-radius: var(--r-l) var(--r-l) 0 0; max-height: calc(92dvh - var(--keys)); }
   dialog.modal[open] { animation-name: sheet-up; }
   .modal-head { padding-inline: calc(18px + var(--left)) calc(16px + var(--right)); }

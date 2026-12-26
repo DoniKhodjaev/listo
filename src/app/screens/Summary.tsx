@@ -8,6 +8,7 @@ import type { Tool } from '@/tools/types';
 import { call } from '@/worker/client';
 import { Button, Progress, Segmented, useMenu } from '@/ui/kit';
 import { useView } from '@/ui/PageCanvas';
+import { stacked } from '@/ui/system';
 import { pickOnly, toPdfFile } from '../desk';
 import { DropZone, Invite } from '../DeskView';
 import { go } from '../router';
@@ -76,7 +77,7 @@ export default function Summary({ tool }: { tool: Tool }) {
     reveal();
   };
   // На телефоне страница стоит над списком и уезжает за край
-  const reveal = () => { if (innerWidth <= 900) sheet.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const reveal = () => { if (stacked()) sheet.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const toPage = (n: number) => {
     setNow(null);
     setPage(n);
@@ -165,7 +166,7 @@ export default function Summary({ tool }: { tool: Tool }) {
             </div>
             <div className="hits">
               {by === 'sections' ? d.sections.map((s, i) => <section key={i}><h3>{s.title}</h3>{item(d.extra[s.pick], `part-${i}`)}</section>) : picks.map((x) => item(x, `pick-${x.at}`))}
-              {!picks.length && <p className="note">{t('Связного текста в документе нет: в нём одни таблицы или короткие строки.')}</p>}
+              {!picks.length && <p className="note digest-foot">{t('Связного текста в документе нет: в нём одни таблицы или короткие строки.')}</p>}
               {d.terms.length > 0 && (
                 <section className="digest-words">
                   <h3>{t('Ключевые слова')}</h3>

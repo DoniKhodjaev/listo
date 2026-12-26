@@ -12,6 +12,7 @@ export const EN: Record<string, string> = {
   'Найти инструмент': 'Find a tool',
   'Найти': 'Find',
   'Настройки': 'Settings',
+  'Образец': 'Preview',
   'Что нужно сделать?': 'What do you need to do?',
   'Склеить, сжать, поставить печать': 'Merge, compress, add a stamp',
   'Поиск инструмента': 'Search tools',

@@ -484,6 +484,31 @@ test('телефон лежит на боку: набирают над клав�
   await page.context().close();
 });
 
+test('на телефоне кнопка ведёт к настройкам инструмента и обратно к образцу', { tag: '@chrome' }, async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 700 } });
+  try {
+    const page = await context.newPage();
+    await page.goto('/app.html');
+    await page.evaluate(async (h) => (await import(h)).deskSamples('pdf'), '/tests/e2e/harness.ts');
+    await page.goto('/app.html#/t/stamp');
+    await expect(page.locator('.pv-page canvas')).toBeVisible();
+    const top = (s: string) => page.locator(s).evaluate((x) => Math.round(x.getBoundingClientRect().top));
+    const header = await page.locator('.top').evaluate((x) => x.getBoundingClientRect().height);
+    const button = (name: string) => page.locator('.bench-go').getByRole('button', { name });
+    // Настройки начинаются ниже края экрана: без кнопки о них не догадаться
+    expect(await top('.bench-fields')).toBeGreaterThan(700);
+    await button('Настройки').tap();
+    await expect(button('Образец')).toBeVisible();
+    await expect.poll(() => top('.bench-fields')).toBe(header);
+    await button('Образец').tap();
+    await expect(button('Настройки')).toBeVisible();
+    await expect.poll(() => top('.pv')).toBeGreaterThanOrEqual(header);
+    expect(await top('.pv')).toBeLessThan(300);
+  } finally {
+    await context.close();
+  }
+});
+
 test('фото листа превращается в ровную страницу', async ({ page }) => {
   await page.goto('/app.html#/t/scan');
   const photo = Buffer.from(await page.evaluate(async () => ((await import('/tests/e2e/harness.ts' as string)) as typeof import('./harness')).deskPhoto()), 'base64');

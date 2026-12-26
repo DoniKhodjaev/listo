@@ -19,13 +19,14 @@
 /* ---------- Кратко о документе ---------- */
 .digest-tabs { flex: none; padding: 0 22px 12px; }
 .digest-tabs .seg { width: 100%; }
+.digest-tabs .seg span { padding-inline: 8px; }
 .digest-opts { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0 22px 10px; }
 .digest-note { margin: 0 22px 12px; }
 .digest-foot { padding: 10px; }
 .digest-words .tokens { padding: 0 10px 6px; }
 .token[aria-pressed='true'] { background: var(--accent-wash); color: var(--accent-ink); }
 .digest-do { display: flex; gap: 8px; }
-.digest-do .btn { flex: 1; }
+.digest-do .btn { flex: 1 1 auto; padding-inline: 10px; }
 .ask-off { align-content: start; }
 .steps { display: grid; gap: 14px; padding-left: 20px; font-size: 0.875rem; line-height: 1.45; color: var(--ink-2); }
 .steps a { color: var(--accent-ink); }
@@ -115,6 +116,15 @@
 .change del { display: block; color: var(--bad); text-decoration-thickness: 1px; }
 .change ins { display: block; color: var(--good); text-decoration: none; }
 @media (max-width: 760px) { .pair, .pair-names { gap: 10px; } }
+/* Окно выше, чем шире: друг под другом два листа помещаются крупнее, чем рядом */
+@media (min-width: 761px) and (max-aspect-ratio: 9/10) {
+  .pv:has(> .pair) { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto minmax(0, 1fr); }
+  .pv:has(> .pair) > :is(.pair, .pair-names) { display: contents; }
+  .pair > :first-child { order: 1; }
+  .pv:has(> .pair) > .pair-names > :last-child { order: 2; }
+  .pair > :last-child { order: 3; }
+  .pair > div { min-height: 0; }
+}
 
 /* ---------- Сведения, подписи, суммы ---------- */
 .info-mat { padding: 16px 24px; }
@@ -245,7 +255,7 @@
 .lib-new:hover { background: color-mix(in srgb, var(--surface), var(--ink) 4%); }
 @media (max-width: 760px) { .lib-in { padding: 24px 16px 40px; } .lib header h1 { font-size: 1.75rem; } }
 
-@media (max-width: 900px) {
+@media (max-width: 760px), (max-width: 900px) and (max-height: 599px) {
   /* Точная высота: лист считает свой размер от неё */
   .reader, .overlap { flex: none; height: 62vh; min-height: 0; }
   /* За пересказом и пришли: он сверху, страница под ним. Нажатие на строку прокручивает к странице */

@@ -9,6 +9,7 @@ import { call } from '@/worker/client';
 import { Icon } from '@/ui/icons';
 import { Button, Check, IconButton, Input, TextArea } from '@/ui/kit';
 import { useView } from '@/ui/PageCanvas';
+import { stacked } from '@/ui/system';
 import { AssetField, AssetImage } from '../AssetField';
 import type { Asset } from '../db';
 import { addOutputs, dropView, pickOnly, toPdfFile, useDesk, type DeskFile } from '../desk';
@@ -99,7 +100,7 @@ export default function SignRequestScreen({ tool }: { tool: Tool }) {
     setAt(i);
     setPage(mine[i].page);
     // На телефоне лист стоит над полями: подвигаем их под палец
-    if (innerWidth <= 900) setTimeout(() => form.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    if (stacked()) setTimeout(() => form.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   };
   const put = (s: SignSpot, v: Value) => setValues((all) => {
     const next = { ...all, [s.id]: v };
