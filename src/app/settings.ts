@@ -19,6 +19,8 @@ export interface Settings {
   remember: boolean;
   /** Программа сама узнаёт о новых версиях */
   news: boolean;
+  /** Предложение поставить сайт как программу закрыли */
+  noTip?: boolean;
   favorites: string[];
   recentTools: string[];
   /** Последние настройки каждого инструмента */

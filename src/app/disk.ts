@@ -1,6 +1,7 @@
 import { UserError } from '@/core/env';
 import { extOf } from '@/core/kinds';
 import { t } from '@/i18n';
+import { touch } from '@/ui/system';
 import { desktop } from './desktop';
 import type { Brought } from './drop';
 import { allowed } from './folders';
@@ -50,7 +51,7 @@ const kinds = (accept: string) => {
 /** Выбрать файлы так, чтобы браузер рассказал и об их месте. null — такого окна в этом браузере нет. */
 export async function pickFiles(accept = ''): Promise<Brought[] | null> {
   // На телефоне обычный выбор удобнее: в нём есть камера и галерея
-  if (desktop || !pickers().showOpenFilePicker || matchMedia('(hover: none)').matches) return null;
+  if (desktop || !pickers().showOpenFilePicker || touch) return null;
   try {
     const list = await pickers().showOpenFilePicker!({ multiple: true, ...(accept && { types: [{ accept: kinds(accept) }] }) });
     return await Promise.all(list.map(async (handle) => ({ file: await handle.getFile(), handle })));

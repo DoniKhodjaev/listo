@@ -18,6 +18,7 @@ import { startOffline } from './offline';
 import { restoreScenarios } from './scenarios';
 import { hear } from './tabs';
 import { restoreWatch } from './watch';
+import './install';
 import { applyLang, startSettings } from './settings';
 
 startSettings();

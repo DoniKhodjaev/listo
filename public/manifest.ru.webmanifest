@@ -3,9 +3,18 @@
   "short_name": "Listo",
   "description": "Редактор, распознавание, подписи, печати и ещё десятки инструментов для PDF. Всё работает на вашем компьютере.",
   "lang": "ru",
+  "categories": [
+    "productivity",
+    "utilities",
+    "business"
+  ],
   "start_url": "./app.html",
   "scope": "./",
   "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone"
+  ],
   "background_color": "#f5f5f7",
   "theme_color": "#f5f5f7",
   "icons": [
@@ -29,6 +38,58 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Открыть PDF",
+      "short_name": "Открыть",
+      "url": "./app.html#/view"
+    },
+    {
+      "name": "Править PDF",
+      "short_name": "Править",
+      "url": "./app.html#/editor"
+    },
+    {
+      "name": "Объединить файлы",
+      "short_name": "Объединить",
+      "url": "./app.html#/t/merge"
+    },
+    {
+      "name": "Скан с камеры",
+      "short_name": "Скан",
+      "url": "./app.html#/t/scan"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "./img/home-light.ru.webp",
+      "sizes": "2560x1600",
+      "type": "image/webp",
+      "form_factor": "wide",
+      "label": "Ваши файлы и все инструменты на одном экране"
+    },
+    {
+      "src": "./img/home-phone-light.ru.webp",
+      "sizes": "780x1560",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Ваши файлы и все инструменты на одном экране"
+    },
+    {
+      "src": "./img/editor-light.ru.webp",
+      "sizes": "2560x1600",
+      "type": "image/webp",
+      "form_factor": "wide",
+      "label": "Текст, подписи и печати прямо на странице"
+    },
+    {
+      "src": "./img/editor-phone-light.ru.webp",
+      "sizes": "780x1560",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Текст, подписи и печати прямо на странице"
     }
   ],
   "share_target": {
@@ -69,6 +130,5 @@
         ]
       }
     }
-  ],
-  "id": "./app.html"
+  ]
 }

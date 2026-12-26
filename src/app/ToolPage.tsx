@@ -7,6 +7,7 @@ import { filesWord, TOOLS } from '@/tools/registry';
 import type { Opts, Tool } from '@/tools/types';
 import { Icon } from '@/ui/icons';
 import { Button, IconButton, Progress, useMenu } from '@/ui/kit';
+import { touch } from '@/ui/system';
 import { addOutputs, fileById, openDialog, pickOnly, removeFiles, updateFile, useDesk, type DeskFile } from './desk';
 import { desktop } from './desktop';
 import { DropZone, FileSheet, Invite, LeftOut } from './DeskView';
@@ -21,7 +22,7 @@ import type { RunResult } from './run';
 import { dropRun, startRun, useRuns, type Run } from './runs';
 import { canPickFolder, saveAll, saveOver, saveToFolder } from './save';
 import { rememberTool, setSettings, toggleFavorite, useSettings } from './settings';
-import { MoreSources, openPhone, SortFiles, touch } from './Sources';
+import { MoreSources, openPhone, SortFiles } from './Sources';
 import { Tile } from './Tile';
 import { toast, toastError } from './toast';
 

@@ -14,5 +14,7 @@ export function guessSystem(platform: string, agent: string, fingers = 0): Syste
 const { platform = '', userAgent = '', maxTouchPoints = 0 } = (typeof navigator === 'undefined' ? {} : navigator) as Partial<Navigator>;
 export const system = guessSystem(platform, userAgent, maxTouchPoints);
 export const systemName = { windows: 'Windows', mac: 'macOS', linux: 'Linux', other: '' }[system];
+/** Телефон или планшет: перетаскивать на нём нечем */
+export const touch = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
 /** Клавиатура Apple с клавишей ⌘: у Mac и у iPad */
 export const apple = /mac|iphone|ipad/i.test(platform);

@@ -5,7 +5,7 @@ import { t, texts } from '@/i18n';
 import { fromLink } from '@/services/links';
 import { Icon } from '@/ui/icons';
 import { Button, Field, IconButton, Input, Modal, Progress, Select, useMenu, type MenuItem } from '@/ui/kit';
-import { system } from '@/ui/system';
+import { system, touch } from '@/ui/system';
 import { call } from '@/worker/client';
 import { addBytes, sortFiles, type DeskFile } from './desk';
 import { desktop } from './desktop';
@@ -30,8 +30,6 @@ export const openPhone = (o: Omit<Ask, 'way'> = {}) => open({ way: 'phone', ...o
 export const openLink = (url = '', take?: Ask['take']) => open({ way: 'link', url, take });
 
 /** Сам телефон в телефоне не нуждается. На сайте код ведёт к сканеру, а если адреса у программы нет, показывать нечего. */
-/** Телефон или планшет: перетаскивать на нём нечем */
-export const touch = matchMedia('(hover: none)').matches;
 export const phoneScans = () => !touch && (!!desktop || !!appLink());
 
 /** Что на этом компьютере могло не пустить к себе телефон */

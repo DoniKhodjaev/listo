@@ -158,6 +158,8 @@ body:focus { outline: 0; }
 .desk .bench-bar { margin-bottom: 18px; }
 .desk .sheets { max-height: 58vh; overflow: auto; padding: 14px 14px 16px; margin: -14px; }
 
+.tip-line { display: flex; align-items: center; justify-content: center; gap: 6px 10px; margin: 16px 0 -8px; color: var(--ink-2); font-size: 0.875rem; line-height: 1.4; }
+.tip-line .btn { flex: none; }
 .index { display: grid; gap: 28px; padding-top: 28px; }
 .find { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 18px; border-radius: 99px; background: var(--surface); color: var(--ink-3); box-shadow: var(--card-shadow); transition: box-shadow 0.2s; }
 .find:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-ink) 55%, transparent); }
@@ -349,6 +351,8 @@ button.sheet.closer { cursor: zoom-in; }
   .home-head { padding: 26px 4px 20px; }
   .home > .desk { margin-top: 14px; }
   .desk { padding: 14px 14px 20px; border-radius: var(--r-l); }
+  .tip-line { display: grid; grid-template-columns: 1fr auto; justify-items: start; margin: 16px 0 -8px 14px; }
+  .tip-line .btn { grid-area: 2 / 1; }
   .desk .bench-bar { gap: 6px; }
   .desk .bench-bar h1 { flex: 1 0 100%; }
   .desk .bench-bar .grow { display: none; }

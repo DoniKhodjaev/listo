@@ -57,6 +57,16 @@ const landing: Plugin = {
   },
 };
 
+/** Снимки, которые браузер покажет, когда предложит поставить сайт как программу. Те же, что на сайте, но под постоянными именами: их знает manifest.webmanifest. */
+const shots: Plugin = {
+  name: 'shots',
+  apply: 'build',
+  generateBundle() {
+    for (const lang of ['en', 'ru']) for (const what of ['home', 'editor']) for (const size of ['', '-phone'])
+      this.emitFile({ type: 'asset', fileName: `img/${what}${size}-light.${lang}.webp`, source: readFileSync(new URL(`./src/landing/img/${lang}/${what}${size}-light.webp`, import.meta.url)) });
+  },
+};
+
 /** После сборки пишет sw.js со списком файлов программы: по нему она докачивает себя и работает без интернета. Картинки сайта и страница для телефона ей не нужны. */
 const offline: Plugin = {
   name: 'offline',
@@ -80,7 +90,7 @@ const offline: Plugin = {
 export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(version), __SITE_URL__: JSON.stringify(site(process.env).url ?? '') },
-  plugins: [react(), rawGzip, landing, offline],
+  plugins: [react(), rawGzip, landing, shots, offline],
   resolve: { alias },
   server: { headers: isolation, port: 5173 },
   preview: { headers: isolation, port: 4173 },

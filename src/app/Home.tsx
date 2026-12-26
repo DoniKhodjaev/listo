@@ -5,6 +5,8 @@ import { filesWord, PLACES, TOOLS, toolById } from '@/tools/registry';
 import { Icon } from '@/ui/icons';
 import { keyName } from '@/ui/keys';
 import { Button, IconButton } from '@/ui/kit';
+import { touch } from '@/ui/system';
+import { AsAppTip } from './AsApp';
 import { openDialog, pickOnly, removeFiles, togglePick, useDesk, type DeskFile } from './desk';
 import { desktop } from './desktop';
 import { DropZone, FileSheet, Invite } from './DeskView';
@@ -12,7 +14,7 @@ import { rank } from './find';
 import { go } from './router';
 import { saveAll } from './save';
 import { useSettings } from './settings';
-import { MoreSources, SortFiles, touch } from './Sources';
+import { MoreSources, SortFiles } from './Sources';
 import { toastError } from './toast';
 import { addSample } from './sample';
 import { Tile } from './Tile';
@@ -36,8 +38,6 @@ export const findEntries = (q: string): Entry[] => rank(entries(), q);
 /** С чего начинает большинство: крупные карточки над общим списком */
 const POPULAR = ['view', 'editor', 'merge', 'compress', 'to-word', 'office-to-pdf', 'ocr', 'stamp'];
 
-/** На телефоне файл не перетащишь: приглашение говорит о том, что там возможно */
-
 export function Home() {
   const files = useDesk((s) => s.files);
   const picked = useDesk((s) => s.picked);
@@ -58,7 +58,7 @@ export function Home() {
       {!files.length && (
         <header className="home-head">
           <h1>{t('Всё для PDF')}</h1>
-          <p>{desktop ? t('Откройте файл или выберите, что нужно сделать.') : t('Откройте файл или выберите, что нужно сделать. Файлы остаются на вашем компьютере.')}</p>
+          <p>{desktop ? t('Откройте файл или выберите, что нужно сделать.') : t('Откройте файл или выберите, что нужно сделать. Файлы остаются у вас.')}</p>
         </header>
       )}
       <DropZone className={files.length ? 'desk' : 'desk bare'}>
@@ -81,11 +81,13 @@ export function Home() {
             </div>
           </>
         ) : (
+          // На телефоне файл не перетащишь: приглашение говорит о том, что там возможно
           <Invite title={touch ? t('Откройте файлы') : t('Перетащите файлы сюда')} hint={touch ? t('PDF, картинки, Word, Excel, письма и книги. Можно сразу несколько.') : t`PDF, картинки, Word, Excel, письма и книги. Можно сразу несколько, можно вставить через ${keyName('Ctrl+V')}.`}>
             <Button size="big" onClick={() => void addSample()}>{t('Взять образец')}</Button>
           </Invite>
         )}
       </DropZone>
+      <AsAppTip />
 
       <section className="index" aria-label={t('Инструменты')}>
         <div className="index-top">

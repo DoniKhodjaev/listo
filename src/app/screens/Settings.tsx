@@ -5,6 +5,7 @@ import { OCR_LANGS } from '@/services/langs';
 import { Button, Check, Field, Input, Modal, Segmented, Slider } from '@/ui/kit';
 import { Icon } from '@/ui/icons';
 import { system, systemName } from '@/ui/system';
+import { AsApp } from '../AsApp';
 import { database, quietly } from '../db';
 import { forgetFiles, useDesk } from '../desk';
 import { desktop } from '../desktop';
@@ -103,13 +104,14 @@ export default function Settings() {
       <section>
         <h2>{t('Память')}</h2>
         <div>
-          <Check value={s.remember} onValue={(remember) => { setSettings({ remember }); if (!remember) void forgetFiles().then(refresh); }} hint={t`Файлы хранятся только ${desktop ? '' : t('в этом браузере ')}на этом компьютере. Файлы тяжелее 150 МБ не запоминаются. Выключите, если за компьютером работают другие.`}>{t('Оставлять файлы на столе до следующего раза')}</Check>
+          <Check value={s.remember} onValue={(remember) => { setSettings({ remember }); if (!remember) void forgetFiles().then(refresh); }} hint={`${desktop ? t('Файлы хранятся только на этом компьютере.') : t('Файлы хранятся только в этом браузере.')} ${t('Файлы тяжелее 150 МБ не запоминаются. Выключите, если вы здесь не один.')}`}>{t('Оставлять файлы на столе до следующего раза')}</Check>
           <div className="screen-do" style={{ alignItems: 'center', marginTop: 10 }}>
             <Button bad icon="trash" onClick={() => setAsk(true)}>{t('Стереть всё')}</Button>
             {size !== null && <span className="hint">{t`Занято ${humanSize(size)}`}</span>}
           </div>
         </div>
       </section>
+      {!desktop && <AsApp />}
       {desktop && <Opener />}
       {desktop && <Explorer />}
       {desktop && <Versions />}
@@ -117,7 +119,7 @@ export default function Settings() {
       <section>
         <h2>{t('О программе')}</h2>
         <div>
-          <p>{t`Listo ${desktop ? t`${desktop.version} для ${systemName}` : __APP_VERSION__}. Бесплатный, с открытым кодом, лицензия MIT. Файлы никуда не отправляются: вся работа идёт на вашем компьютере.`}</p>
+          <p>{t`Listo ${desktop ? t`${desktop.version} для ${systemName}` : __APP_VERSION__}. Бесплатный, с открытым кодом, лицензия MIT. Файлы никуда не отправляются: вся работа идёт на вашем устройстве.`}</p>
           <p>{desktop && s.news
             ? t('В интернет программа выходит за новыми языками распознавания и перевода, по адресам, которые вы вставите сами, и за номером последней версии.')
             : t('В интернет программа выходит только за новыми языками распознавания и перевода и по адресам, которые вы вставите сами.')}</p>
