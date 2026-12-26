@@ -174,8 +174,8 @@ test('образец открывается по ссылке', async ({ page })
   await expect(page.locator('.fsheet')).toHaveCount(1);
 });
 
-test('на телефоне меню открывается и ведёт к разделу, разделы инструментов свёрнуты', async ({ browser }) => {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
+test('на телефоне меню открывается и ведёт к разделу, разделы инструментов свёрнуты', async ({ browser, browserName }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: browserName !== 'firefox' })).newPage();
   await open(page);
   await expect(page.getByRole('link', { name: 'Сканы' })).toBeHidden();
   await page.getByRole('button', { name: 'Меню' }).click();

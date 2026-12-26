@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { read, within } from './bench';
+import { copied, read, within } from './bench';
 
 const at = (page: Page, id: string) => page.evaluate((id) => window.E.useEditor.getState().at[id] ?? 0, id);
 /** Строка листа: рамка и слова */
@@ -10,9 +10,9 @@ const line = (page: Page, id: string, n: number, i: number) => page.evaluate(asy
 const notes = (page: Page, id: string) => page.evaluate((id) => window.H.savedNotes(id), id);
 const dirty = (page: Page, id: string) => page.evaluate((id) => window.E.isEdited(window.E.docOf(id)!), id);
 
-test('текст выделяется с листа на лист, копируется и остаётся выделенным маркером', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('текст выделяется с листа на лист, копируется и остаётся выделенным маркером', async ({ page }) => {
   const e = await read(page, 'book');
+  const words = await copied(page);
   const [a, b] = [await line(page, e.ids[0], 0, -2), await line(page, e.ids[0], 1, 1)];
   const from = await e.spot(0, a.x + 1, a.mid);
   // Второй лист может стоять ниже края окна: выделение само прокручивает документ
@@ -24,7 +24,7 @@ test('текст выделяется с листа на лист, копиру�
   await page.mouse.up();
   await expect(page.locator('.pick-bar')).toBeVisible();
   await page.keyboard.press('Control+c');
-  const text = await page.evaluate(() => navigator.clipboard.readText());
+  const text = await words();
   expect(text.startsWith(a.text)).toBe(true);
   expect(text.trimEnd().endsWith(b.words.slice(0, 2).map((w) => w.text).join(' '))).toBe(true);
   await page.locator('.pick-bar .swatch').nth(1).click();
@@ -268,7 +268,7 @@ test('документ открывается двойным щелчком и �
   expect(e.errors).toEqual([]);
 });
 
-test('на телефоне слово выделяют удержанием, границу тянут за ручку', async ({ browser }) => {
+test('на телефоне слово выделяют удержанием, границу тянут за ручку', { tag: '@chrome' }, async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
   const page = await context.newPage();
   const errors: string[] = [];

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { start } from './bench';
+import { copied, start } from './bench';
 
 test('печать ложится на текст с наложением, и это попадает в файл', async ({ page }) => {
   const e = await start(page, 'pdf');
@@ -170,9 +170,9 @@ test('листы поворачиваются и переставляются в
   expect(e.errors).toEqual([]);
 });
 
-test('поиск, выделение и копирование текста страницы', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('поиск, выделение и копирование текста страницы', async ({ page }) => {
   const e = await start(page, 'pdf');
+  const words = await copied(page);
   await page.keyboard.press('Control+f');
   await page.getByLabel('Найти в документе').last().fill('Поставщик');
   await expect(page.locator('.findbar .num')).toContainText('1 из');
@@ -184,6 +184,6 @@ test('поиск, выделение и копирование текста ст
   await page.keyboard.press('Control+a');
   await expect(page.locator('.page i.picked').first()).toBeVisible();
   await page.keyboard.press('Control+c');
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Договор поставки № 18');
+  expect(await words()).toContain('Договор поставки № 18');
   expect(e.errors).toEqual([]);
 });

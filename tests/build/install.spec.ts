@@ -3,7 +3,7 @@ import { host } from './static';
 
 type Manifest = { icons: { src: string; sizes: string }[]; screenshots: { src: string; sizes: string }[]; shortcuts: { url: string }[] };
 
-test('Chrome считает сайт программой: описание без ошибок, картинки на месте и нужного размера', async () => {
+test('Chrome считает сайт программой: описание без ошибок, картинки на месте и нужного размера', { tag: '@chrome' }, async () => {
   const site = await host();
   // В гостевом окне Chrome ничего не ставит, поэтому открываем обычный профиль. Пустой путь — временная папка
   const context = await chromium.launchPersistentContext('', { channel: 'chrome' });

@@ -41,7 +41,7 @@ async function other(browser: Browser, o: { agent: string; platform: string; pho
 const IPHONE = { agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1', platform: 'iPhone', phone: true };
 const SAFARI = { agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15', platform: 'MacIntel' };
 
-test('сайт предлагает поставить себя как программу, а после установки говорит, что всё в порядке', async ({ page }) => {
+test('сайт предлагает поставить себя как программу, а после установки говорит, что всё в порядке', { tag: '@chrome' }, async ({ page }) => {
   await page.goto('/app.html#/settings');
   const part = page.locator('.settings section', { hasText: 'Установка' });
   await expect(part).toContainText('Отдельная программа для');
@@ -53,7 +53,7 @@ test('сайт предлагает поставить себя как прог�
   await expect(part).toContainText('Listo установлен');
 });
 
-test('подсказка об установке видна тому, кто вернулся к своим файлам, и закрывается навсегда', async ({ page }) => {
+test('подсказка об установке видна тому, кто вернулся к своим файлам, и закрывается навсегда', { tag: '@chrome' }, async ({ page }) => {
   await page.goto('/app.html');
   await offer(page);
   await lay(page, [['Записка.txt', 'раз']]);
@@ -71,7 +71,7 @@ test('подсказка об установке видна тому, кто в�
   await expect(page.locator('.tip-line')).toHaveCount(0);
 });
 
-test('на iPhone и в Safari на Mac сказано, где нажать', async ({ browser }) => {
+test('на iPhone и в Safari на Mac сказано, где нажать', { tag: '@chrome' }, async ({ browser }) => {
   const phone = await other(browser, IPHONE);
   await phone.goto('/app.html#/settings');
   const part = phone.locator('.settings section', { hasText: 'Установка' });
@@ -162,7 +162,7 @@ test('порядок файлов на столе переживает пере�
   await expect.poll(() => names(page)).toEqual(['А.txt', 'Б.txt', 'В.txt', '0.txt']);
 });
 
-test('с телефона готовый файл уходит в другую программу, даже если собирали его долго', async ({ browser }) => {
+test('с телефона готовый файл уходит в другую программу, даже если собирали его долго', { tag: '@chrome' }, async ({ browser }) => {
   const page = await other(browser, IPHONE);
   await page.addInitScript(() => {
     const w = window as { sent?: string[]; late?: boolean };
@@ -209,7 +209,7 @@ test('пока смотрят другую вкладку, ход работы �
   await expect(page).toHaveTitle(title);
 });
 
-test('шрифт с компьютера попадает в библиотеку прямо из браузера', async ({ page, context }) => {
+test('шрифт с компьютера попадает в библиотеку прямо из браузера', { tag: '@chrome' }, async ({ page, context }) => {
   await context.grantPermissions(['local-fonts']);
   await page.goto('/app.html#/library');
   await page.getByRole('button', { name: /^Взять (из|с)/ }).click();

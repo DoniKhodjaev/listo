@@ -139,7 +139,7 @@ test('лист переставляется мышью в полосе лист�
   expect(e.errors).toEqual([]);
 });
 
-test('два пальца приближают лист', async ({ browser }) => {
+test('два пальца приближают лист', { tag: '@chrome' }, async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
   const page = await context.newPage();
   const errors: string[] = [];

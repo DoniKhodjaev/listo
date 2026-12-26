@@ -16,6 +16,12 @@ export const within = (seconds: number) => ({ timeout: seconds * 1000 * slower }
 /** Выбирать файлы по-старому, как в Firefox и Safari: новым окном выбора проверка управлять не умеет */
 export const plainPicker = (page: Page) => page.addInitScript(() => { delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker; });
 
+/** Запомнить, что программа кладёт в буфер обмена. Сам буфер Firefox и Safari проверке не показывают. */
+export async function copied(page: Page): Promise<() => Promise<string>> {
+  await page.evaluate(() => addEventListener('copy', (e) => { (window as { copied?: string }).copied = (e as ClipboardEvent).clipboardData!.getData('text/plain'); }));
+  return () => page.evaluate(() => (window as { copied?: string }).copied ?? '');
+}
+
 /** Открыть редактор с образцами и получить руки, которые работают в координатах страницы */
 export const start = (page: Page, ...files: string[]) => sit(page, 'openEditor', files);
 /** То же самое в просмотре */

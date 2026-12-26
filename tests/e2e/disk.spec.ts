@@ -54,7 +54,7 @@ async function mark(page: Page, nth: number) {
 }
 const dot = (page: Page) => page.locator('.ed-tab i');
 
-test('правки ложатся поверх исходного файла, а повторное открытие показывает тот же документ', async ({ page }) => {
+test('правки ложатся поверх исходного файла, а повторное открытие показывает тот же документ', { tag: '@chrome' }, async ({ page }) => {
   const errors = await sit(page);
   const id = await lay(page, 'Книга.pdf');
   await mark(page, 0);
@@ -79,7 +79,7 @@ test('правки ложатся поверх исходного файла, а
   expect(errors).toEqual([]);
 });
 
-test('чужие правки в файле на диске не затираются без спроса', async ({ page }) => {
+test('чужие правки в файле на диске не затираются без спроса', { tag: '@chrome' }, async ({ page }) => {
   await sit(page);
   await lay(page, 'Договор.pdf');
   await mark(page, 0);
@@ -93,7 +93,7 @@ test('чужие правки в файле на диске не затираю�
   expect(await notes(page, 'Договор.pdf')).toEqual(['highlight']);
 });
 
-test('файл, который поменяли на диске, открывается новым, а правки с прежнего остаются рядом', async ({ page }) => {
+test('файл, который поменяли на диске, открывается новым, а правки с прежнего остаются рядом', { tag: '@chrome' }, async ({ page }) => {
   await sit(page);
   const id = await lay(page, 'Отчёт.pdf');
   await expect(page.locator('.page canvas[data-ready]').first()).toBeVisible(within(10));
@@ -108,7 +108,7 @@ test('файл, который поменяли на диске, открыва�
   expect(await page.evaluate(async (id) => (await (await import('/tests/e2e/harness.ts' as string)).savedNotes(id)).length, id)).toBe(1);
 });
 
-test('«Сохранить как» спрашивает место, и дальше документ живёт там', async ({ page }) => {
+test('«Сохранить как» спрашивает место, и дальше документ живёт там', { tag: '@chrome' }, async ({ page }) => {
   await sit(page);
   await lay(page, 'Черновик.pdf');
   await mark(page, 0);
@@ -124,7 +124,7 @@ test('«Сохранить как» спрашивает место, и даль
   expect(await notes(page, 'Черновик.pdf')).toEqual([]);
 });
 
-test('браузер не дал записать: предлагаем скачать копию', async ({ page }) => {
+test('браузер не дал записать: предлагаем скачать копию', { tag: '@chrome' }, async ({ page }) => {
   await sit(page);
   await lay(page, 'Чужой.pdf');
   await mark(page, 0);
@@ -136,7 +136,7 @@ test('браузер не дал записать: предлагаем скач
   expect(await notes(page, 'Чужой.pdf')).toEqual([]);
 });
 
-test('закрытая вкладка напоминает о правках, которых нет на диске, и на столе они отмечены', async ({ page }) => {
+test('закрытая вкладка напоминает о правках, которых нет на диске, и на столе они отмечены', { tag: '@chrome' }, async ({ page }) => {
   await sit(page);
   await lay(page, 'Акт.pdf');
   await mark(page, 0);
@@ -151,7 +151,7 @@ test('закрытая вкладка напоминает о правках, к
   expect(await notes(page, 'Акт.pdf')).toEqual(['highlight']);
 });
 
-test('папка, брошенная в окно, раскрывается вместе с вложенными, а лишнее остаётся в стороне', async ({ page }, info) => {
+test('папка, брошенная в окно, раскрывается вместе с вложенными, а лишнее остаётся в стороне', { tag: '@chrome' }, async ({ page }, info) => {
   await sit(page);
   const pdf = Buffer.from(await page.evaluate(async () => [...(await window.D.sample('book'))]));
   const root = info.outputPath('Договоры');
@@ -170,7 +170,7 @@ test('папка, брошенная в окно, раскрывается вм�
   await expect(page.locator('.fsheet')).toHaveCount(3);
 });
 
-test('папка, о которой браузер рассказал сам, приносит файлы вместе с их местом на диске', async ({ page }) => {
+test('папка, о которой браузер рассказал сам, приносит файлы вместе с их местом на диске', { tag: '@chrome' }, async ({ page }) => {
   await sit(page);
   const got = await page.evaluate(async () => {
     const root = await navigator.storage.getDirectory();
@@ -189,7 +189,7 @@ test('папка, о которой браузер рассказал сам, п
   expect(got).toEqual({ folders: 1, files: [['Счёт 7.pdf', 'Счёт 7.pdf'], ['Счёт 1.pdf', 'Счёт 1.pdf']] });
 });
 
-test('окно выбора файлов приносит и их место на диске', async ({ page }) => {
+test('окно выбора файлов приносит и их место на диске', { tag: '@chrome' }, async ({ page }) => {
   await sit(page);
   await page.evaluate(async () => {
     await window.D.write('Выбранный.pdf', await window.D.sample('book'));
@@ -201,7 +201,7 @@ test('окно выбора файлов приносит и их место н�
   await expect(page.getByRole('button', { name: 'Сохранить', exact: true })).toBeVisible();
 });
 
-test('окно выбора понимает списки файлов всех инструментов', async ({ page }) => {
+test('окно выбора понимает списки файлов всех инструментов', { tag: '@chrome' }, async ({ page }) => {
   await sit(page);
   const said = await page.evaluate(async () => {
     const h = await import('/tests/e2e/harness.ts' as string);

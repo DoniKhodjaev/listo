@@ -162,7 +162,7 @@ for (const locale of ['ru-RU', 'en-US']) {
   });
 }
 
-test('шапка закрывает полосу прокрутки до самого края окна', async ({ playwright, baseURL }) => {
+test('шапка закрывает полосу прокрутки до самого края окна', { tag: '@chrome' }, async ({ playwright, baseURL }) => {
   // В проверках Chrome обычно прячет полосы прокрутки, а здесь дело именно в них
   const own = await playwright.chromium.launch({ channel: 'chrome', ignoreDefaultArgs: ['--hide-scrollbars'] });
   try {
@@ -236,7 +236,8 @@ test('страницу листают клавишами, а новый экра
 });
 
 test.describe('на телефоне', () => {
-  test.use({ viewport: PHONE, isMobile: true, hasTouch: true });
+  // Firefox притворяться телефоном не умеет, но узкое окно с касаниями открывает
+  test.use({ viewport: PHONE, isMobile: ({ browserName }, use) => use(browserName !== 'firefox'), hasTouch: true });
   test('страницу прокручивает само окно: только так браузер прячет адресную строку', async ({ page }) => {
     await page.goto('/app.html');
     await page.locator('.home').waitFor();
