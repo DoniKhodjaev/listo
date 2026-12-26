@@ -77,7 +77,7 @@ fs.writeFileSync(path.join(root, 'THIRD_PARTY_NOTICES.md'), `# Third-party proje
 | --- | --- | --- |
 ${inside.map((x) => `| [${cell(x.name)}](${x.repo}) | ${cell(x.license)} | ${cell(x.where)} |`).join('\n')}
 
-LibreOffice, Bergamot (MPL 2.0) and libheif (LGPL 3.0) are used unchanged as separate files, their source code is open at the links above. The Windows app is built on [Electron](https://github.com/electron/electron) (MIT), and the licenses of Electron and Chromium are next to it.
+LibreOffice, Bergamot (MPL 2.0) and libheif (LGPL 3.0) are used unchanged as separate files, their source code is open at the links above. The desktop app is built on [Electron](https://github.com/electron/electron) (MIT), and the licenses of Electron and Chromium are next to it.
 
 ## npm packages
 

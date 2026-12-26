@@ -20,7 +20,7 @@
 | [DejaVu Sans](https://dejavu-fonts.github.io/) | Bitstream Vera, public domain | rare characters |
 | [Bad Script, Great Vibes, Marck Script, Neucha, Pacifico](https://fonts.google.com/) | OFL-1.1 | handwritten signatures |
 
-LibreOffice, Bergamot (MPL 2.0) and libheif (LGPL 3.0) are used unchanged as separate files, their source code is open at the links above. The Windows app is built on [Electron](https://github.com/electron/electron) (MIT), and the licenses of Electron and Chromium are next to it.
+LibreOffice, Bergamot (MPL 2.0) and libheif (LGPL 3.0) are used unchanged as separate files, their source code is open at the links above. The desktop app is built on [Electron](https://github.com/electron/electron) (MIT), and the licenses of Electron and Chromium are next to it.
 
 ## npm packages
 

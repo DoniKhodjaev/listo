@@ -18,7 +18,6 @@ files:
   - desktop/*.mjs
   - '!desktop/dev.mjs'
   - desktop/preload.cjs
-  - desktop/icon.ico
   - package.json
 asar: true
 compression: normal
@@ -29,11 +28,14 @@ electronFuses:
   enableNodeCliInspectArguments: false
   enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
+# В именах файлов нет версии: по ссылке releases/latest/download/<имя> сайт и программа всегда отдают последнюю.
+# Те же имена стоят в desktop/latest.mjs, index.html и README, за этим следит tests/unit/latest.test.ts
 win:
   executableName: Listo
   icon: desktop/icon.ico
+  files: [desktop/icon.ico]
   target: [nsis, zip]
-  artifactName: Listo-Portable-${version}.${ext}
+  artifactName: Listo-Portable.${ext}
 nsis:
   # По этому номеру установщик узнаёт прежнюю версию. Он остался от имени Ottisk, поэтому Listo ставится на её место, а не рядом
   guid: 3b879d99-fae6-5cfd-a2ff-5b518b91d215
@@ -46,5 +48,71 @@ nsis:
   # Установщик говорит на языке Windows
   installerLanguages: [en_US, ru_RU]
   include: desktop/installer.nsh
-  artifactName: Listo-Setup-${version}.${ext}
+  artifactName: Listo-Setup.${ext}
+mac:
+  icon: desktop/icon.icns
+  category: public.app-category.productivity
+  target: [dmg]
+  artifactName: Listo-Mac-${arch}.${ext}
+  # Платной подписи разработчика у программы нет. Совсем без подписи чипы Apple её не запустят,
+  # поэтому стоит бесплатная: она отвечает за целость файлов, но не называет автора
+  identity: '-'
+  hardenedRuntime: false
+  # Почему система спрашивает разрешение, по-русски сказано в desktop/mac
+  extraResources: [{ from: desktop/mac, to: . }]
+  extendInfo:
+    NSCameraUsageDescription: Listo uses the camera to take pictures of documents. They stay on this computer.
+    NSLocalNetworkUsageDescription: Listo exchanges files with your phone over your own network.
+    NSDesktopFolderUsageDescription: Listo saves your edits here and watches the folders you choose.
+    NSDocumentsFolderUsageDescription: Listo saves your edits here and watches the folders you choose.
+    NSDownloadsFolderUsageDescription: Listo saves your edits here and watches the folders you choose.
+    CFBundleDocumentTypes:
+      # Listo есть в «Открыть в программе», но главным для PDF сам себя не назначает
+      - CFBundleTypeName: PDF
+        CFBundleTypeRole: Editor
+        LSHandlerRank: Alternate
+        LSItemContentTypes: [com.adobe.pdf]
+      # Остальные файлы можно бросить на значок в доке, и только
+      - CFBundleTypeName: File
+        CFBundleTypeRole: Viewer
+        LSHandlerRank: None
+        LSItemContentTypes: [public.data]
+dmg:
+  title: Listo
+  # Рядом лежит dmg@2x.png для экранов Retina. Обе картинки рисует npm run icons
+  background: desktop/dmg.png
+  iconSize: 112
+  iconTextSize: 13
+  contents:
+    - { x: 160, y: 196 }
+    - { x: 480, y: 196, type: link, path: /Applications }
+  writeUpdateInfo: false
+linux:
+  executableName: listo
+  icon: desktop/icons
+  files: [desktop/icons/256x256.png]
+  target: [deb, AppImage]
+  artifactName: Listo-Linux.${ext}
+  category: Office
+  maintainer: Doniyor Khodjaev <157858886+DoniKhodjaev@users.noreply.github.com>
+  synopsis: Everything for PDF, right on your computer
+  mimeTypes: [application/pdf]
+  syncDesktopName: true
+  desktop:
+    entry:
+      GenericName: PDF Editor
+      'GenericName[ru]': Редактор PDF
+      'Comment[ru]': Бесплатная открытая программа для PDF. Всё делает на вашем компьютере.
+      Keywords: pdf;scan;ocr;sign;merge;split;convert;
+      'Keywords[ru]': пдф;скан;распознать;подписать;объединить;разделить;
+deb:
+  packageCategory: text
+  # Обычный список electron-builder и две библиотеки, которые он забывает. У libasound2 важен номер:
+  # без него в новых Ubuntu под тем же именем подходит посторонний пакет
+  depends: [libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0, libgbm1, libasound2 (>= 1.0.17)]
+  # Голос для инструмента «Прочитать вслух»
+  recommends: [speech-dispatcher-espeak-ng]
+toolsets:
+  # Со старым набором для запуска AppImage нужна библиотека FUSE 2, которой в свежих системах уже нет
+  appimage: 1.0.3
 publish: null
