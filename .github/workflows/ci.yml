@@ -8,8 +8,10 @@ on:
 permissions:
   contents: read
 
+# Новая правка в pull request отменяет проверку прежней. В main каждая проверяется до конца:
+# отменённый запуск бейдж в README показал бы как сбой
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
