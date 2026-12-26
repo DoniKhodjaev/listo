@@ -319,6 +319,13 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
 .drop > .drop-state { min-height: 1.5em; margin-bottom: -1.5em; font-weight: 550; }
 .dropping .drop { background: var(--accent-wash); box-shadow: inset 0 0 0 3px var(--accent); }
 
+/* ---------- Автор и низ страницы ---------- */
+.foot-by { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 34px; max-width: 1240px; margin: clamp(28px, 4vw, 56px) auto clamp(32px, 4vw, 56px); }
+.foot-by b, .foot-by span { display: block; }
+.foot-by b { color: var(--ink); font-weight: 650; font-size: clamp(1.75rem, 3vw, 2.5rem); line-height: 1.1; letter-spacing: -0.032em; }
+.foot-by span { margin-top: 8px; font-size: 1.0625rem; letter-spacing: -0.014em; }
+.foot .foot-by .ghost { padding: 10px 24px; color: var(--ink); }
+.foot .foot-by .ghost:hover { text-decoration: none; }
 .foot { padding: 0 var(--side) 36px; color: var(--ink-2); font-size: 0.875rem; letter-spacing: -0.004em; }
 .foot-in { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 34px; max-width: 1240px; margin-inline: auto; padding-top: 24px; border-top: 1px solid var(--line); }
 .foot nav { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-right: auto; }

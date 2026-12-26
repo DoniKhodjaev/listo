@@ -1,6 +1,7 @@
 // Списки на сайте собираются из тех же данных, что и сама программа: число инструментов и лицензии не разойдутся с правдой.
 import { ENGINES } from '@/app/engines';
 import { SAMPLES } from '@/app/sample';
+import { AUTHOR } from '@/author';
 import { SIGNATURES } from '../../scripts/shots/signature';
 import { strokeOutline } from '@/core/shapes';
 import { setLang, type Lang } from '@/i18n';
@@ -167,12 +168,15 @@ export function fill(html: string, site: Site, lang: Lang): string {
     version: site.version,
     repo: site.repo ? `https://github.com/${site.repo}` : '',
     url: site.url ? site.url.replace(/\/?$/, '/') : FACTS[lang].root,
+    author: AUTHOR.name,
+    linkedin: AUTHOR.linkedin,
+    github: AUTHOR.github,
   };
   // Куски для одного языка и куски, которым нужен адрес репозитория или сайта. Без него убираем их целиком
-  const keep: Record<string, boolean> = { ru: lang === 'ru', url: !!site.url, repo: !!site.repo, 'no-repo': !site.repo };
-  return html
-    .replace(/^(<!doctype html>\s*)<!--[\s\S]*?-->\s*/, '$1')
-    .replace(/<!--(ru|url|repo|no-repo)-->([\s\S]*?)<!--\/\1-->/g, (_, k: string, inner: string) => (keep[k] ? inner : ''))
+  const keep: Record<string, boolean> = { ru: lang === 'ru', url: !!site.url, repo: !!site.repo, 'no-repo': !site.repo, linkedin: !!AUTHOR.linkedin };
+  // Кусок бывает и внутри другого куска
+  const cut = (s: string): string => s.replace(/<!--(ru|url|repo|no-repo|linkedin)-->([\s\S]*?)<!--\/\1-->/g, (_, k: string, inner: string) => (keep[k] ? cut(inner) : ''));
+  return cut(html.replace(/^(<!doctype html>\s*)<!--[\s\S]*?-->\s*/, '$1'))
     .replace(/\[\[([\s\S]*?)\|\|([\s\S]*?)\]\]/g, lang === 'ru' ? '$2' : '$1')
     .replace(/\{\{(\w+)\}\}/g, (all, k: string) => values[k] ?? all);
 }

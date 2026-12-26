@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AUTHOR } from '@/author';
 import { humanSize } from '@/core/pages';
 import { lang, t, texts } from '@/i18n';
 import { OCR_LANGS } from '@/services/langs';
@@ -127,6 +128,7 @@ export default function Settings() {
             {ENGINES.map((e) => <div key={e.name}><dt><a href={e.url} target="_blank" rel="noreferrer">{e.name}</a></dt><dd>{e.what}</dd><dd>{e.license}</dd></div>)}
           </dl>
           <p><a href="./licenses.txt" target="_blank" rel="noreferrer">{t('Полный список и тексты лицензий')}</a></p>
+          <p>{t('Автор Listo')}: <a href={AUTHOR.linkedin || AUTHOR.github} target="_blank" rel="noreferrer">{AUTHOR.name}</a></p>
         </div>
       </section>
       {ask && (

@@ -9,6 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>[[Listo: {{countTools}} for PDF on your own computer||Listo: {{countTools}} для PDF на вашем компьютере]]</title>
     <meta name="description" content="[[A free, open source PDF app: edit, sign, stamp, recognize scans, translate, convert to Word and Excel. Your files stay with you.||Бесплатная программа для PDF с открытым кодом: правка, подписи и печати, распознавание сканов, перевод на другие языки, преобразование в Word и Excel. Файлы остаются у вас.]]" />
+    <meta name="author" content="{{author}}" />
     <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <meta property="og:type" content="website" />
@@ -22,7 +23,23 @@
     <!--url--><link rel="canonical" href="{{url}}[[||ru/]]" />
     <link rel="alternate" hreflang="en" href="{{url}}" />
     <link rel="alternate" hreflang="ru" href="{{url}}ru/" />
-    <link rel="alternate" hreflang="x-default" href="{{url}}" /><!--/url-->
+    <link rel="alternate" hreflang="x-default" href="{{url}}" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Listo",
+        "url": "{{url}}[[||ru/]]",
+        "image": "{{url}}og.{{lang}}.jpg",
+        "inLanguage": "{{lang}}",
+        "softwareVersion": "{{version}}",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web, Windows, macOS, Linux",
+        "license": "https://opensource.org/license/mit",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": { "@type": "Person", "name": "{{author}}", "url": "{{github}}"<!--linkedin-->, "sameAs": "{{linkedin}}"<!--/linkedin--> }
+      }
+    </script><!--/url-->
     <link rel="icon" href="{{root}}favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="{{root}}apple-touch-icon.png" />
     <link rel="manifest" href="{{root}}manifest[[||.ru]].webmanifest" />
@@ -369,6 +386,13 @@
     </main>
 
     <footer class="foot">
+      <div class="foot-by" id="author">
+        <p><b>{{author}}</b> <span>[[The author of Listo||Автор Listo]]</span></p>
+        <p class="do">
+          <!--linkedin--><a class="ghost" href="{{linkedin}}" rel="me noopener">LinkedIn</a><!--/linkedin-->
+          <a class="ghost" href="{{github}}" rel="me noopener">GitHub</a>
+        </p>
+      </div>
       <div class="foot-in">
         <p>[[Listo {{version}}, MIT license||Listo {{version}}, лицензия MIT]]</p>
         <nav aria-label="[[Links at the bottom of the page||Ссылки внизу страницы]]">

@@ -647,6 +647,7 @@ export const EN: Record<string, string> = {
   'Образ скачает браузер. Закройте Listo, откройте образ и перетащите новую программу в «Программы» с заменой. Файлы и настройки останутся. macOS снова остановит первый запуск: разрешите его в «Системных настройках», в разделе «Конфиденциальность и безопасность».': 'Your browser downloads the disk image. Quit Listo, open the image, drag the new app to Applications and choose Replace. Your files and settings stay. macOS will block the first launch again: allow it in System Settings, under Privacy & Security.',
   'Пакет скачает браузер. Откройте его и установите поверх прежней программы. Файлы и настройки останутся.': 'Your browser downloads the package. Open it and install it over the old version. Your files and settings stay.',
   'Файл скачает браузер. Положите его на место прежнего и разрешите запуск. Файлы и настройки останутся.': 'Your browser downloads the file. Put it in place of the old one and make it executable. Your files and settings stay.',
+  'Автор Listo': 'The author of Listo',
   'Полный список и тексты лицензий': 'Full list and license texts',
   'Стереть всё?': 'Erase everything?',
   'Без интернета': 'Offline',
