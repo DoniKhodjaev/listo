@@ -120,7 +120,7 @@ function fresh(doc: PDFDocument, req: SignRequest): SignRequest {
 const pale = (c: string, k = 0.12) => `#${[1, 3, 5].map((i) => Math.round(255 - (255 - parseInt(c.slice(i, i + 2), 16)) * k).toString(16).padStart(2, '0')).join('')}`;
 
 export async function makeRequest(file: PdfFile, o: RequestInput, ctx: OpCtx): Promise<OutFile[]> {
-  if (!o.spots.length) throw new UserError(t('Отметьте на листе хотя бы одно место: выберите, что нужно, и щёлкните по странице.'));
+  if (!o.spots.length) throw new UserError(t('Отметьте на листе хотя бы одно место: выберите, что нужно, и нажмите на страницу.'));
   const idle = o.people.find((p) => !o.spots.some((s) => s.who === p.id));
   if (idle) throw new UserError(t`Для подписанта «${idle.name}» на листах нет ни одного места. Отметьте его или уберите подписанта из списка.`);
   const src = await loadPdf(file);

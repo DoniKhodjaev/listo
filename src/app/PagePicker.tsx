@@ -3,6 +3,7 @@ import { parsePages, pagesWord } from '@/core/pages';
 import { t } from '@/i18n';
 import { Button, Modal } from '@/ui/kit';
 import { PageCanvas, useView } from '@/ui/PageCanvas';
+import { touch } from '@/ui/system';
 import type { DeskFile } from './desk';
 
 /** Список номеров в короткую запись: 1-3, 5 */
@@ -42,7 +43,7 @@ export function PagePicker({ file, value, onValue, onClose }: { file: DeskFile; 
       wide title={t`Страницы файла «${file.name}»`} onClose={onClose}
       foot={
         <>
-          <span style={{ marginRight: 'auto', alignSelf: 'center' }}>{set.size ? t`Выбрано: ${pagesWord(set.size)}` : t('Нажимайте на листы. С клавишей Shift выберется весь промежуток.')}</span>
+          <span style={{ marginRight: 'auto', alignSelf: 'center' }}>{set.size ? t`Выбрано: ${pagesWord(set.size)}` : `${t('Нажимайте на листы.')}${touch ? '' : ` ${t('С клавишей Shift выберется весь промежуток.')}`}`}</span>
           <Button onClick={() => change(new Set())} disabled={!set.size}>{t('Сбросить')}</Button>
           <Button main onClick={() => { onValue(toSpec(set)); onClose(); }}>{t('Выбрать')}</Button>
         </>

@@ -80,7 +80,7 @@ export function SpotLayer({ size, spots, active, onPick, onMove, onRemove, ghost
     <div ref={layer} className="spots">
       {adding && (
         <button
-          type="button" className="spot-plane" aria-label={t`${ghost.title}: щёлкните там, где поставить`}
+          type="button" className="spot-plane" aria-label={t`${ghost.title}: нажмите там, где поставить`}
           onPointerMove={(e) => e.pointerType === 'mouse' && setAt(point(e))} onPointerLeave={() => setAt(null)}
           // С клавиатуры точки нет: ставим посередине, дальше место двигают стрелками
           onClick={(e) => { setAt(null); onAdd(e.detail ? point(e) : [size.width / 2, size.height / 2], e.shiftKey); }}

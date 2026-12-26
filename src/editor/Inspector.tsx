@@ -15,6 +15,7 @@ import { toast, toastError } from '@/app/toast';
 import { Icon, type IconName } from '@/ui/icons';
 import { Button, Check, ColorInput, Field, IconButton, INKS, Input, MARKERS, Modal, NumberInput, Segmented, Select, Slider, TextArea, type Choice } from '@/ui/kit';
 import { align, clearBack, FIELD_NAMES, isCleared, placeFields, putDown, repeat, restoreBack, restyle, spread, toLibrary, uncrop, type Side } from './actions';
+import { touch } from '@/ui/system';
 import { BlendGrid } from './BlendGrid';
 import { viewNow } from './files';
 import { sizeFrom } from './geometry';
@@ -112,7 +113,7 @@ function One({ d, o }: { d: Doc; o: Obj }) {
       {o.kind === 'mark' && <MarkStyle v={o} set={(p) => set(p)} />}
       {o.kind === 'note' && (
         <>
-          <Field label={t('Текст заметки')} hint={t('В файле это значок, который раскрывается по щелчку')}><TextArea autoFocus={!o.text} value={o.text} onValue={(text) => set({ text }, 'note')} rows={6} aria-label={t('Текст заметки')} /></Field>
+          <Field label={t('Текст заметки')} hint={t('В файле это значок, который раскрывается по нажатию')}><TextArea autoFocus={!o.text} value={o.text} onValue={(text) => set({ text }, 'note')} rows={6} aria-label={t('Текст заметки')} /></Field>
           <Field label={t('Цвет')}><ColorInput value={o.color} onValue={(color) => set({ color })} colors={MARKERS} label={t('Цвет')} /></Field>
         </>
       )}
@@ -397,7 +398,7 @@ function Options({ d }: { d: Doc }) {
             <button key={v} type="button" role="radio" aria-checked={s.insert === v} onClick={() => setStyle('insert', v)}><Icon name={icon} size={20} />{title}</button>
           ))}
         </div>
-        <p className="hint">{s.insert === 'text' ? t('Щёлкните по странице и печатайте. На строке бланка текст сам встанет на линию.') : s.insert === 'date' ? t('Щёлкните там, где поставить сегодняшнюю дату.') : t('Щёлкните по клетке бланка.')}</p>
+        <p className="hint">{s.insert === 'text' ? t('Нажмите на страницу и печатайте. На строке бланка текст сам встанет на линию.') : s.insert === 'date' ? t('Нажмите там, где поставить сегодняшнюю дату.') : t('Нажмите на клетку бланка.')}</p>
         <TextStyle v={s.text} set={(p) => setStyle('text', p)} />
       </>
     );
@@ -405,7 +406,7 @@ function Options({ d }: { d: Doc }) {
       <>
         <h2>{t('Править страницу')}</h2>
         <Segmented value={s.edit} onValue={(v) => setStyle('edit', v)} label={t('Что брать')} options={[['block', t('Абзац')], ['line', t('Строку')], ['word', t('Слово')]]} />
-        <p className="hint">{t('Щёлкните по надписи, чтобы переписать её, или потяните, чтобы переставить. Картинки тоже снимаются со страницы.')}</p>
+        <p className="hint">{t('Нажмите на надпись, чтобы переписать её, или потяните, чтобы переставить. Картинки тоже снимаются со страницы.')}</p>
         <p className="hint">{t('Шрифт подбирается похожий: внутри PDF обычно лежат не все его буквы.')}</p>
       </>
     );
@@ -429,7 +430,7 @@ function Options({ d }: { d: Doc }) {
           <Segmented value={key} onValue={(v) => setStyle('pen', { marker: v === 'marker' })} label={t('Чем рисовать')} options={[['pen', t('Ручка')], ['marker', t('Маркер')]]} />
           <Field label={t('Цвет')}><ColorInput value={s[key].color} onValue={(color) => setStyle(key, { color })} colors={s.pen.marker ? MARKERS : INKS} label={t('Цвет')} /></Field>
           <Field label={t('Толщина')} value={t`${num(s[key].width)} пт`}><Slider value={s[key].width} onValue={(width) => setStyle(key, { width })} min={s.pen.marker ? 4 : 0.4} max={s.pen.marker ? 40 : 10} step={0.2} label={t('Толщина')} /></Field>
-          <p className="hint">{t('С клавишей Shift линия идёт ровно. Нажим пера учитывается.')}</p>
+          <p className="hint">{touch ? t('Нажим пера учитывается.') : t('С клавишей Shift линия идёт ровно. Нажим пера учитывается.')}</p>
         </>
       );
     }
@@ -438,7 +439,7 @@ function Options({ d }: { d: Doc }) {
         <h2>{t('Фигуры')}</h2>
         <Kinds value={s.shape.shape} onValue={(shape) => setStyle('shape', { shape })} label={t('Фигура')} options={SHAPES.map(([k, title]) => [k, title, <ShapeBody key={k} z={1} o={{ id: k, page: 0, kind: 'shape', x: 0, y: 0, w: 26, h: k === 'line' || k.includes('arrow') ? 14 : 22, ...s.shape, shape: k, stroke: s.shape.stroke || undefined, fill: linear(k) ? undefined : s.shape.fill || undefined, width: Math.min(2.5, Math.max(1.2, s.shape.width)), points: k === 'line' || k.includes('arrow') ? [[0, 1], [1, 0]] : k === 'poly' ? [[0, 1], [0.35, 0.1], [0.6, 0.75], [1, 0]] : undefined }} />])} />
         <ShapeStyle v={s.shape} set={(p) => setStyle('shape', p)} />
-        <p className="hint">{s.shape.shape === 'poly' ? t('Ставьте точки щелчками. Двойной щелчок заканчивает линию, щелчок по первой точке замыкает её.') : t('Проведите по странице. С клавишей Shift стороны равны, а линия идёт ровно.')}</p>
+        <p className="hint">{s.shape.shape === 'poly' ? t('Ставьте точки одну за другой. Двойное нажатие заканчивает линию, нажатие на первую точку замыкает её.') : touch ? t('Проведите по странице.') : t('Проведите по странице. С клавишей Shift стороны равны, а линия идёт ровно.')}</p>
       </>
     );
     case 'hide': return (
@@ -453,12 +454,12 @@ function Options({ d }: { d: Doc }) {
       <>
         <h2>{t('Поле формы')}</h2>
         <Field label={t('Вид||линии')}><Select value={s.field} onValue={(v) => setStyle('field', v)} options={Object.entries(FIELD_NAMES) as Choice<Style['field']>[]} label={t('Вид поля')} /></Field>
-        <p className="hint">{t('Щёлкните по странице или растяните рамку нужного размера. Заполнять поля сможет любая программа для чтения PDF.')}</p>
+        <p className="hint">{t('Нажмите на страницу или растяните рамку нужного размера. Заполнять поля сможет любая программа для чтения PDF.')}</p>
         <FindFields doc={d.id} />
       </>
     );
-    case 'note': return <><h2>{t('Заметка')}</h2><p className="hint">{t('Щёлкните там, где её поставить, и напишите текст.')}</p><Field label={t('Цвет')}><ColorInput value={s.note} onValue={(v) => setStyle('note', v)} colors={MARKERS} label={t('Цвет')} /></Field></>;
-    case 'link': return <><h2>{t('Ссылка')}</h2><p className="hint">{t('Обведите место или щёлкните по строке текста, а потом укажите адрес или страницу.')}</p></>;
+    case 'note': return <><h2>{t('Заметка')}</h2><p className="hint">{t('Нажмите там, где её поставить, и напишите текст.')}</p><Field label={t('Цвет')}><ColorInput value={s.note} onValue={(v) => setStyle('note', v)} colors={MARKERS} label={t('Цвет')} /></Field></>;
+    case 'link': return <><h2>{t('Ссылка')}</h2><p className="hint">{t('Обведите место или нажмите на строку текста, а потом укажите адрес или страницу.')}</p></>;
     default: return <Layers d={d} />;
   }
 }
@@ -527,7 +528,7 @@ function Shelf({ title, types, make, label, quiet }: { title: string; types: Ass
   return (
     <>
       <h2>{title}</h2>
-      {!quiet && <p className="hint">{placing ? t('Щёлкните по листу, куда поставить. Потяните, чтобы сразу задать размер. С Shift можно ставить несколько подряд.') : spot ? t('Выберите подпись: она встанет в отмеченное место.') : list.length ? t('Выберите, что поставить на лист.') : types[0] === 'image' ? t('Возьмите картинку или страницу PDF из файла. Она останется в библиотеке.') : t('Пока пусто. Созданное останется в библиотеке и пригодится в следующий раз.')}</p>}
+      {!quiet && <p className="hint">{placing ? `${t('Нажмите на лист, куда поставить. Потяните, чтобы сразу задать размер.')}${touch ? '' : ` ${t('С Shift можно ставить несколько подряд.')}`}` : spot ? t('Выберите подпись: она встанет в отмеченное место.') : list.length ? t('Выберите, что поставить на лист.') : types[0] === 'image' ? t('Возьмите картинку или страницу PDF из файла. Она останется в библиотеке.') : t('Пока пусто. Созданное останется в библиотеке и пригодится в следующий раз.')}</p>}
       {list.length > 0 && (
         <div className="assets">
           {list.map((a) => <button key={a.id} type="button" className="asset" aria-pressed={placing?.asset.startsWith(a.id) || undefined} aria-label={a.name} data-tip={a.name} onClick={() => pick(a)}><AssetImage asset={a} /></button>)}

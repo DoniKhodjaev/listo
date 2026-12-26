@@ -7,6 +7,8 @@
  *
  * Если строке нужны разные переводы в разных местах, к ней дописывают уточнение: t('Поля||на странице').
  */
+import { touch } from '@/ui/system';
+
 export type Lang = 'ru' | 'en';
 type Dict = Record<string, string>;
 
@@ -74,9 +76,13 @@ const watchers = new Set<() => void>();
 export const onLang = (f: () => void): (() => void) => { watchers.add(f); return () => watchers.delete(f); };
 export const lang = (): Lang => now;
 
+/** По-русски «нажмите» годится и мыши, и пальцу, а по-английски пальцем не click, а tap */
+export const tapped = (d: Dict): Dict => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v.replace(/\b([Cc])lick\b/g, (_, c) => (c === 'C' ? 'Tap' : 'tap'))]));
+
 export async function setLang(next: Lang): Promise<void> {
   if (next === now && (next === 'ru' || dict)) return;
-  dict = next === 'ru' ? null : (await import('./en')).EN;
+  const { EN } = next === 'ru' ? { EN: null } : await import('./en');
+  dict = EN && touch ? tapped(EN) : EN;
   now = next;
   put(cells);
   for (const f of watchers) f();

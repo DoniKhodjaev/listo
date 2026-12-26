@@ -106,7 +106,7 @@ export const TOOLS: Tool[] = texts([
       { k: 'mode', t: 'select', label: 'Порядок', options: [['reverse', 'Обратный'], ['custom', 'Свой список'], ['odd-even', 'Сначала нечётные, потом чётные'], ['repeat', 'Повторить каждую страницу']] },
       { k: 'order', t: 'text', label: 'Страницы по порядку', placeholder: '3, 1, 2, 5-', when: (o) => o.mode === 'custom' },
       { k: 'times', t: 'number', label: 'Сколько раз', min: 2, max: 100, when: (o) => o.mode === 'repeat' },
-      { k: '_', t: 'note', text: 'Переставить страницы мышью удобнее в разделе «Страницы».' },
+      { k: '_', t: 'note', text: 'Перетаскивать страницы удобнее в разделе «Страницы».' },
     ],
     defaults: { mode: 'reverse', order: '', times: 2 }, run: op('reorder'),
   },
@@ -292,13 +292,13 @@ export const TOOLS: Tool[] = texts([
     lead: 'Ставит вашу печать или подпись сразу на много файлов: в точку, в угол или рядом со словом «М.П.».', words: 'штамп факсимиле оттиск мп поставить печать подписать stamp',
     fields: [
       { k: 'image', t: 'asset', label: 'Печать или подпись', types: ['stamp', 'signature', 'clip', 'image'] }, { k: 'where', t: 'seg', label: 'Куда', options: [['anchor', 'В угол'], ['spot', 'В точку'], ['near', 'К тексту']] },
-      { ...anchor, when: (o) => o.where === 'anchor' }, mmField('margin', 'Отступ от края', 150, (o) => o.where === 'anchor'), { k: '_s', t: 'note', text: 'Щёлкните по странице слева, туда и встанет печать.', when: (o) => o.where === 'spot' },
+      { ...anchor, when: (o) => o.where === 'anchor' }, mmField('margin', 'Отступ от края', 150, (o) => o.where === 'anchor'), { k: '_s', t: 'note', text: 'Нажмите на страницу, туда и встанет печать.', when: (o) => o.where === 'spot' },
       { k: 'near', t: 'text', label: 'Рядом с каким текстом', placeholder: 'М.П.', when: (o) => o.where === 'near' }, { k: 'width', t: 'number', label: 'Ширина', min: 5, max: 200, unit: 'мм' },
       { k: 'angle', t: 'slider', label: 'Поворот', min: -180, max: 180, step: 1, show: (v) => `${v}°` }, { k: 'jitter', t: 'slider', label: 'Неровность руки', min: 0, max: 1, step: 0.1, show: (v) => (v ? `${Math.round(v * 100)}%` : t('нет||неровности')), hint: 'На каждом листе чуть другой угол и место' }, opacity, blend, pages,
     ],
     defaults: { where: 'anchor', anchor: 'br', margin: 25, near: 'М.П.', width: 40, angle: 0, jitter: 0.4, opacity: 0.95, blend: 'multiply', pages: 'последняя' },
     run: op('stamp', (o): StampOptions => {
-      if (o.where === 'spot' && !o.spot) throw new UserError(t('Щёлкните по странице, чтобы указать место'));
+      if (o.where === 'spot' && !o.spot) throw new UserError(t('Нажмите на страницу, чтобы указать место'));
       return { ...o, image: bytesOf(o.image, t('Выберите печать или подпись')), near: o.where === 'near' ? o.near : undefined, spot: o.where === 'spot' ? o.spot : undefined } as unknown as StampOptions;
     }),
   },
@@ -450,7 +450,7 @@ export const TOOLS: Tool[] = texts([
     fields: [
       { k: 'patterns', t: 'patterns', label: 'Найти и скрыть' }, { k: 'words', t: 'area', label: 'Свои слова', rows: 3, placeholder: 'Каждое слово или фраза с новой строки' },
       { k: 'black', t: 'seg', label: 'На этом месте', options: [['1', 'Чёрная плашка'], ['', 'Пустое место']] }, { k: 'paranoid', t: 'check', label: 'Превратить страницы в картинки', hint: 'Для самых важных документов: в файле не останется никакого текста' }, pages,
-      { k: '_', t: 'note', text: 'Те же слова исчезнут из закладок, полей и свойств. Файлы внутри PDF программа не читает, поэтому убирает их целиком. Закрасить область мышью можно в редакторе.' },
+      { k: '_', t: 'note', text: 'Те же слова исчезнут из закладок, полей и свойств. Файлы внутри PDF программа не читает, поэтому убирает их целиком. Закрасить область можно в редакторе.' },
     ],
     defaults: { patterns: FIRST_PATTERNS, words: '', black: '1', paranoid: false, pages: '' }, run: op('redact', (o) => ({ ...o, black: !!o.black })),
   },

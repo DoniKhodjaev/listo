@@ -142,7 +142,7 @@ export default function Request({ tool }: { tool: Tool }) {
         toast(t`Нашлось мест: ${more.length}. Проверьте, кому какое досталось.`, { kind: 'good' });
       } else if (got.spots.length) toast(t('Все найденные места уже отмечены.'));
       else if (got.scans) toast(t('Это скан без текста. Распознайте его или отметьте места сами.'), { action: { label: t('Распознать'), run: () => { pickOnly([file.id]); go('/t/ocr'); } } });
-      else toast(t('Строк для подписи не нашлось. Отметьте места сами: выберите, что поставить, и щёлкните по листу.'));
+      else toast(t('Строк для подписи не нашлось. Отметьте места сами: выберите, что поставить, и нажмите на лист.'));
     } catch (e) {
       toastError(e);
     } finally {
@@ -232,7 +232,7 @@ export default function Request({ tool }: { tool: Tool }) {
                   ))}
                   <button type="button" className="kind find" disabled={!!busy} onClick={() => void find()}><Icon name={busy === 'find' ? 'spinner' : 'magnifier'} size={20} className={busy === 'find' ? 'spin' : undefined} />{t('Найти места')}</button>
                 </div>
-                <p className="hint">{kind ? t('Теперь щёлкните по листу.') : t('Выберите и щёлкните по листу. «Найти места» отметит строки для подписи сама.')}</p>
+                <p className="hint">{kind ? t('Теперь нажмите на лист.') : t('Выберите и нажмите на лист. «Найти места» отметит строки для подписи сама.')}</p>
               </section>
               {chosen && (
                 <section className="spot-set">

@@ -151,7 +151,7 @@ export async function cutOut(doc: string, page: number, box: Box, path: Point[] 
   }
   if (remove && !path) add(doc, [{ id: uid(), page, kind: 'redact', black: false, ...box }], false);
   useEditor.setState({ placing: placingOf(a) });
-  toast(t('Вырезка у курсора: щёлкните, куда её поставить. Копия осталась в библиотеке.'));
+  toast(t('Нажмите там, куда поставить вырезку. Копия осталась в библиотеке.'));
   return null;
 }
 

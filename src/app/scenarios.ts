@@ -67,7 +67,7 @@ export function problems(steps: Step[]): Map<string, string> {
     const empty = visible(tool, s.opts).find((f) => (f.t === 'asset' || f.t === 'file' ? !s.opts[f.k]?.bytes?.length : f.t === 'files' ? !s.opts[f.k]?.length : false));
     if (empty) return bad.set(s.id, t`Выберите: ${inline(empty.label ?? t('файл'))}.`);
     if (tool.pick === 'area' && s.opts.mode === 'area' && !s.opts.area) return bad.set(s.id, t('Нарисуйте рамку на странице.'));
-    if (tool.pick === 'spot' && s.opts.where === 'spot' && !s.opts.spot) return bad.set(s.id, t('Щёлкните по странице, чтобы указать место.'));
+    if (tool.pick === 'spot' && s.opts.where === 'spot' && !s.opts.spot) return bad.set(s.id, t('Нажмите на страницу, чтобы указать место.'));
     if (tool.id === 'find-replace' && !s.opts.find) return bad.set(s.id, t('Напишите, что найти.'));
   });
   return bad;

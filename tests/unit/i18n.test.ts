@@ -9,7 +9,7 @@ import { paper } from '@/core/ops/convert-in';
 import { smartName } from '@/core/ops/text';
 import { parsePages, humanSize, pagesWord } from '@/core/pages';
 import { tongue } from '@/core/tongue';
-import { dayStamp, guessLang, inline, lang, langTitle, num, plural, quoted, setLang, t, texts } from '@/i18n';
+import { dayStamp, guessLang, inline, lang, langTitle, num, plural, quoted, setLang, t, tapped, texts } from '@/i18n';
 import { toolById, TOOLS } from '@/tools/registry';
 import { dictionary, verify } from '../../scripts/i18n.mjs';
 import { installNodeEnv } from './node-env';
@@ -21,6 +21,10 @@ afterEach(() => setLang('ru'));
 const CYRILLIC = /[а-яё]/i;
 
 describe('два языка', () => {
+  it('там, где нажимают пальцем, по-английски пишем tap', () => {
+    expect(tapped({ a: 'Click the page. Double-click to finish or click it again. Clickable links.' })).toEqual({ a: 'Tap the page. Double-tap to finish or tap it again. Clickable links.' });
+  });
+
   it('у каждой строки программы есть перевод, лишних и сломанных нет', () => {
     const r = verify(dictionary());
     expect({ todo: r.todo, loose: r.loose, extra: r.extra, wrong: r.wrong }).toEqual({ todo: [], loose: [], extra: [], wrong: [] });
