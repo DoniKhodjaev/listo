@@ -336,7 +336,16 @@ button.sheet.closer { cursor: zoom-in; }
 }
 /* На узком экране надпись короче, чтобы кнопки встали в одну строку */
 .short { display: none; }
-@media (max-width: 480px) { .long { display: none; } .short { display: inline; } .bench-bar { gap: 4px; } }
+@media (max-width: 480px) {
+  .long { display: none; }
+  .short { display: inline; }
+  .bench-bar { gap: 4px; }
+  /* Главная кнопка во всю ширину, остальные мельче: иначе они занимают пять рядов, а сам результат уходит с экрана */
+  .results-do { gap: 8px 6px; }
+  .results-do .main { flex: 1 0 100%; }
+  .results-do .btn:not(.main) { min-height: 36px; padding: 6px 12px; font-size: 0.9375rem; }
+  .results-do .later { order: 1; }
+}
 @media (max-width: 760px) {
   :root { --dock: calc(56px + env(safe-area-inset-bottom)); }
   .top-find { width: 34px; height: 34px; padding: 0; margin: 0; justify-content: center; background: none; color: var(--ink-2); }
@@ -360,6 +369,8 @@ button.sheet.closer { cursor: zoom-in; }
   .tip-line .btn { grid-area: 2 / 1; }
   .desk .bench-bar { gap: 6px; }
   .desk .bench-bar h1 { flex: 1 0 100%; }
+  /* Рядом с заголовком «Снять выбор» не сдвигает остальные кнопки */
+  .desk .bench-bar:has(.unpick) h1 { flex: 1 0 calc(100% - 134px); }
   .desk .bench-bar .grow { display: none; }
   .bench-mat { padding-inline: 14px; }
   .invite { padding: 26px 6px; }

@@ -69,7 +69,7 @@ export function Home() {
               <h1>{chosen.length ? t`Выбрано ${chosen.length} из ${files.length}` : t`На столе ${filesWord(files.length)}`}</h1>
               {loading > 0 && <Icon name="spinner" className="spin" />}
               <span className="grow" />
-              {chosen.length > 0 && <Button size="small" onClick={() => pickOnly([])}>{t('Снять выбор')}</Button>}
+              {chosen.length > 0 && <Button size="small" className="unpick" onClick={() => pickOnly([])}>{t('Снять выбор')}</Button>}
               {first && <Button size="small" icon="bookOpen" onClick={() => go(`/view/${first.id}`)}>{t('Открыть')}</Button>}
               {first && <Button size="small" icon="pencil" onClick={() => go(`/editor/${first.id}`)}>{t('В редактор')}</Button>}
               {files.length > 1 && <SortFiles />}

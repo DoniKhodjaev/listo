@@ -233,6 +233,7 @@ export function Results({ tool, run, result, onBack }: { tool: Tool; run: Run; r
   const next = useMenu();
   const { sources } = run;
   const isPdf = (f: OutFile) => f.mime === 'application/pdf';
+  const more = <><span className="long">{t('Продолжить в другом инструменте')}</span><span className="short">{t('Продолжить')}</span></>;
   const pdfs = files.filter(isPdf);
   const put = (then?: (list: DeskFile[]) => void) => {
     const list = addOutputs(files);
@@ -251,21 +252,21 @@ export function Results({ tool, run, result, onBack }: { tool: Tool; run: Run; r
       <div className="bench-bar">
         <h2>{t`Готово: ${filesWord(files.length)}, ${humanSize(size)}`}</h2>
         <span className="grow" />
-        <Button size="small" icon="undo" onClick={onBack}>{t('Изменить настройки')}</Button>
+        <Button size="small" icon="undo" aria-label={t('Изменить настройки')} onClick={onBack}><span className="long">{t('Изменить настройки')}</span><span className="short">{t('Настройки')}</span></Button>
       </div>
       <div className="results-do">
         <Button main size="big" icon="download" onClick={() => void saveAll(files, `${tool.title}.zip`).catch(toastError)}>{desktop ? t('Сохранить') : files.length > 1 ? t('Скачать архивом') : t('Скачать')}</Button>
         {canShare(files) && <Button size="big" icon="share" onClick={() => void shareFiles(files).catch(toastError)}>{t('Поделиться')}</Button>}
         {files.length > 1 && canPickFolder() && !desktop && <Button size="big" icon="folder" onClick={() => void saveToFolder(files).catch(toastError)}>{t('В папку')}</Button>}
-        {swap && <Button size="big" icon="check" onClick={() => { files.forEach((f, i) => updateFile(sources[i].id, pictures ? { bytes: f.bytes, name: f.name } : { bytes: f.bytes, password: '' })); updated(sources.map((x) => x.id)); onBack(); }}>{t('Заменить исходные')}</Button>}
+        {swap && <Button size="big" className="later" icon="check" onClick={() => { files.forEach((f, i) => updateFile(sources[i].id, pictures ? { bytes: f.bytes, name: f.name } : { bytes: f.bytes, password: '' })); updated(sources.map((x) => x.id)); onBack(); }}>{t('Заменить исходные')}</Button>}
         <Button size="big" icon="plus" onClick={() => put()}>{t('На стол')}</Button>
-        {pdfs.length > 0 && <Button size="big" icon="caretDown" onClick={next.open([
+        {pdfs.length > 0 && <Button size="big" className="later" icon="caretDown" aria-label={t('Продолжить в другом инструменте')} onClick={next.open([
           { label: t('Открыть'), icon: 'bookOpen', run: () => put((l) => go(`/view/${l[0].id}`)) },
           { label: t('Открыть в редакторе'), icon: 'pencil', run: () => put((l) => go(`/editor/${l[0].id}`)) },
           { label: t('Разложить страницы'), icon: 'selection', run: () => put(() => go('/pages')) }, null,
           ...TOOLS.filter((t) => ['compress', 'ocr', 'merge', 'stamp', 'protect', 'watermark', 'page-numbers', 'sign'].includes(t.id) && t.id !== tool.id).map((t) => ({ label: t.title, run: () => put(() => go(`/t/${t.id}`)) })),
-        ])}>{t('Продолжить в другом инструменте')}</Button>}
-        {pictures && <Button size="big" icon="caretDown" onClick={next.open(TOOLS.filter((x) => (x.group === 'image' || x.id === 'images-to-pdf') && x.id !== tool.id).map((x) => ({ label: x.title, run: () => put(() => go(`/t/${x.id}`)) })))}>{t('Продолжить в другом инструменте')}</Button>}
+        ])}>{more}</Button>}
+        {pictures && <Button size="big" className="later" icon="caretDown" aria-label={t('Продолжить в другом инструменте')} onClick={next.open(TOOLS.filter((x) => (x.group === 'image' || x.id === 'images-to-pdf') && x.id !== tool.id).map((x) => ({ label: x.title, run: () => put(() => go(`/t/${x.id}`)) })))}>{more}</Button>}
         {desktop && <Button size="big" icon="phone" onClick={() => openPhone({ files })}>{t('На телефон')}</Button>}
         {next.node}
       </div>

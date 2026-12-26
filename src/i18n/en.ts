@@ -759,6 +759,7 @@ export const EN: Record<string, string> = {
   'Заменить исходные': 'Replace originals',
   'На стол': 'To the desk',
   'Продолжить в другом инструменте': 'Continue in another tool',
+  'Продолжить': 'Continue',
   // app/watch.ts
   'Выберите разные папки: иначе готовый файл снова попадёт на вход.': 'Choose different folders: otherwise the finished file would be processed again.',
   'Нет доступа к папке. Нажмите «Начать следить» ещё раз и разрешите его.': 'No access to the folder. Press “Start watching” again and allow it.',
