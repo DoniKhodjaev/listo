@@ -1,10 +1,14 @@
 // Снимки программы для сайта и README: node scripts/shots/make.mjs [что…]
 // Запускает сборщик, открывает настоящее приложение в Chrome и снимает его на двух языках и в двух темах.
-// Что можно снять отдельно: stamp, scan, chain, translate, screens, phones, og. Уточнить: en, ru, light, dark.
+// Что можно снять отдельно: stamp, scan, chain, translate, screens, phones, og, readme. Уточнить: en, ru, light, dark.
 import { chromium } from '@playwright/test';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { createServer } from 'vite';
 import { LEAFLET } from './leaflet.mjs';
+import { highlights, setup } from './readme.mjs';
 
 const args = process.argv.slice(2);
 const pick = (all) => { const some = all.filter((x) => args.includes(x)); return some.length ? some : all; };
@@ -13,7 +17,8 @@ const THEMES = pick(['light', 'dark']);
 const only = args.filter((a) => !['en', 'ru', 'light', 'dark'].includes(a));
 const want = (name) => !only.length || only.includes(name);
 const SITE = 'src/landing/img/';
-for (const d of [`${SITE}en`, `${SITE}ru`]) mkdirSync(d, { recursive: true });
+const DOCS = 'docs/img/';
+for (const d of [`${SITE}en`, `${SITE}ru`, DOCS]) mkdirSync(d, { recursive: true });
 const LOCALE = { en: 'en-US', ru: 'ru-RU' };
 
 // Свой кэш, чтобы не мешать запущенному npm run dev
@@ -143,6 +148,59 @@ const jobs = {
     writeFileSync(`public/og.${lang}.jpg`, await page.screenshot({ type: 'jpeg', quality: 88 }));
     console.log(`public/og.${lang}.jpg`);
   }),
+  /** Картинки для README: полоса с числами, снимки программы со скруглёнными углами и окна установщика. Окна снимаются только в Windows, после node desktop/installer/build.mjs */
+  readme: async () => {
+    const app = await open({ scale: 1 });
+    const n = await app.evaluate(async () => {
+      const [{ TOOLS }, { OCR_LANGS }, { MT_TO }, { BLENDS }] = await Promise.all(['tools/registry', 'services/langs', 'services/mt-langs', 'tools/blends'].map((x) => import(`/src/${x}.ts`)));
+      return { tools: TOOLS.length, pdf: TOOLS.filter((x) => x.group !== 'image').length, ocr: OCR_LANGS.length, mt: MT_TO.length, blends: BLENDS.flatMap((g) => g.options).length };
+    });
+    console.log('числа из программы:', n);
+    const context = await browser.newContext({ viewport: { width: 1100, height: 800 }, deviceScaleFactor: 3 });
+    const draw = async (name, html) => {
+      const page = await context.newPage();
+      await page.route(`${site}drawn`, (r) => r.fulfill({ contentType: 'text/html', body: html }));
+      await page.goto(`${site}drawn`);
+      await page.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode())]).then(() => 0));
+      const png = await page.locator('main').screenshot({ omitBackground: true });
+      save(`${DOCS}${name}.webp`, await app.evaluate(async (b64) => {
+        const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        const c = new OffscreenCanvas(bmp.width, bmp.height);
+        c.getContext('2d').drawImage(bmp, 0, 0);
+        return S.base64(new Uint8Array(await (await c.convertToBlob({ type: 'image/webp', quality: 0.9 })).arrayBuffer()));
+      }, png.toString('base64')));
+      await page.close();
+    };
+    const all = (run) => Promise.all(LANGS.flatMap((l) => THEMES.flatMap((t) => [false, true].map((phone) => run(l, t, phone, `${l}-${t}${phone ? '-phone' : ''}`)))));
+    await all((l, t, phone, name) => draw(`highlights-${name}`, highlights(l, t, phone, n)));
+    for (const l of LANGS) for (const t of THEMES) for (const x of ['editor', 'workflow', 'home']) {
+      save(`${DOCS}${x}-${l}-${t}.webp`, await app.evaluate(async ([src, edge]) => {
+        const bmp = await createImageBitmap(await (await fetch(src)).blob());
+        const c = new OffscreenCanvas(bmp.width, bmp.height);
+        const g = c.getContext('2d');
+        // В README картинка шириной 860 точек, и размеры ниже считаны в них
+        const k = bmp.width / 860;
+        g.beginPath();
+        g.roundRect(0, 0, bmp.width, bmp.height, 14 * k);
+        g.clip();
+        g.drawImage(bmp, 0, 0);
+        g.lineWidth = 2 * k;
+        g.strokeStyle = edge;
+        g.stroke();
+        return S.base64(new Uint8Array(await (await c.convertToBlob({ type: 'image/webp', quality: 0.9 })).arrayBuffer()));
+      }, [`/${SITE}${l}/${x}-${t}.webp`, t === 'dark' ? 'rgb(255 255 255 / 0.16)' : 'rgb(0 0 0 / 0.1)']));
+    }
+    const exe = 'desktop/installer/bin/ListoSetup.exe';
+    if (!existsSync(exe)) return console.log('Окон установщика нет: сначала node desktop/installer/build.mjs');
+    const dir = mkdtempSync(path.join(tmpdir(), 'listo-shots-'));
+    server.config.server.fs.allow.push(dir.replaceAll('\\', '/'));
+    try {
+      execFileSync(exe, ['shots', dir, '2', ''], { stdio: 'inherit' });
+      await all((l, t, phone, name) => draw(`setup-${name}`, setup(l, t, phone, dir.replaceAll('\\', '/'))));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
 };
 for (const [k, run] of Object.entries(jobs)) if (want(k)) await run().catch((e) => { console.error(k, e.message); process.exitCode = 1; });
 await browser.close();

@@ -132,7 +132,7 @@ electron-builder makes an ordinary NSIS installer, but the window that people se
 | `Machine.cs` | everything the window asks Windows about |
 | `Words.cs` | all texts in both languages |
 
-If the window can’t open, the user sees the ordinary NSIS wizard. After changing the window, run `node desktop/installer/build.mjs` and then `desktop/installer/bin/ListoSetup.exe shots <folder>`: it draws every page in both languages and themes and names the texts that don’t fit. `tests/setup` installs, updates and removes the real app through this window, on GitHub only.
+If the window can’t open, the user sees the ordinary NSIS wizard. After changing the window, run `node desktop/installer/build.mjs` and then `desktop/installer/bin/ListoSetup.exe shots <folder>`: it draws every page in both languages and themes and names the texts that don’t fit. `npm run shots readme` puts the same windows into the README. `tests/setup` installs, updates and removes the real app through this window, on GitHub only.
 
 The app was called Ottisk before version 1.1. The installer recognises it by the `guid` in `electron-builder.yml` and puts Listo in its place, and `desktop/home.mjs` moves the data when Listo starts for the first time.
 
