@@ -509,6 +509,50 @@ test('на телефоне кнопка ведёт к настройкам ин
   }
 });
 
+test('курсор встаёт в поле во время самого касания, иначе iPhone не откроет клавиатуру', { tag: '@chrome' }, async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 760 } });
+  try {
+    const page = await context.newPage();
+    await page.goto('/app.html');
+    await page.evaluate(async (h) => (await import(h)).deskSamples('pdf'), '/tests/e2e/harness.ts');
+    await page.goto('/app.html#/editor');
+    await expect(page.locator('.ed:not(.rd) .page canvas[data-ready]').first()).toBeVisible();
+    // touchend приходит сразу за pointerup: открыть клавиатуру может только то, что получило курсор до него
+    await page.evaluate(() => addEventListener('touchend', () => { (window as { ready?: boolean }).ready = !!document.activeElement?.matches('textarea'); }));
+    const ready = () => page.evaluate(() => (window as { ready?: boolean }).ready);
+    const tool = (name: string) => page.locator('.ed-tools').getByRole('button', { name, exact: true });
+    const field = page.locator('.txt textarea');
+
+    await tool('Текст').tap();
+    const c = (await page.locator('.canvas').boundingBox())!;
+    await page.touchscreen.tap(c.x + c.width / 2, c.y + 180);
+    expect(await ready(), 'новый текст').toBe(true);
+    await expect(field).toBeFocused();
+    await expect(page.locator('.spare')).toHaveCount(0);
+    await page.keyboard.type('Привет');
+    await expect(field).toHaveValue('Привет');
+
+    await tool('Править').tap();
+    await expect(field).toHaveCount(0);
+    await page.locator('.item:not(.img)').first().tap();
+    expect(await ready(), 'текст страницы').toBe(true);
+    await expect(field).toBeFocused();
+    expect((await field.inputValue()).length).toBeGreaterThan(3);
+    await expect(page.locator('.spare')).toHaveCount(0);
+
+    // Дата встаёт на лист готовой, клавиатура ей ни к чему
+    await tool('Текст').tap();
+    await page.locator('.insp').getByRole('radio', { name: 'Дата' }).tap();
+    const free = (await page.locator('.canvas').boundingBox())!;
+    await page.touchscreen.tap(free.x + free.width / 2, free.y + free.height - 60);
+    expect(await ready(), 'дата').toBe(false);
+    await expect(page.locator('.page .txt', { hasText: /\d{4}/ })).toHaveCount(1);
+    await expect(field).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
 test('на планшете поля инструмента и главная кнопка встают над клавиатурой', { tag: '@chrome' }, async ({ browser }) => {
   // Планшет лежит, планшет стоит, большой телефон лежит: на нём над клавиатурой остаются одни поля
   for (const [width, height, keys, button] of [[1180, 820, 400, true], [820, 1180, 420, true], [932, 370, 190, false]] as const) {

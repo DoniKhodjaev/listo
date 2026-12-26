@@ -13,6 +13,38 @@ export const onKeys = (fn: () => void) => {
   return () => void heard.delete(fn);
 };
 
+/** Места стало меньше, и поле могло уйти за край своей панели */
+function reveal(): void {
+  const field = document.activeElement;
+  if (!covered || !isField(field)) return;
+  field.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  // Когда прокручивается сама страница, нижним краем считается край экрана, а не клавиатуры. Браузер обычно поднимает поле сам, и тогда добавить нечего.
+  const { top, bottom } = field.getBoundingClientRect();
+  scrollBy(0, Math.max(0, Math.min(bottom + 12 - innerHeight + covered, top - 60)));
+}
+
+/**
+ * iPhone открывает клавиатуру, только если курсор встал в поле прямо во время касания. А поле на листе появляется
+ * чуть позже: надо найти черту бланка или вынуть текст самой страницы. Поэтому курсор сразу получает запасное поле,
+ * а настоящее забирает его вместе с открытой клавиатурой. Возвращает уборку: она отдаёт то, что успели набрать.
+ */
+export function holdKeys(home: HTMLElement): () => string {
+  const spare = document.createElement('textarea');
+  spare.className = 'spare';
+  spare.tabIndex = -1;
+  spare.setAttribute('aria-hidden', 'true');
+  home.append(spare);
+  spare.focus({ preventScroll: true });
+  return () => {
+    // Настоящее поле встаёт на лист сразу после нас. Если его не будет, вместе с запасным закроется и клавиатура.
+    setTimeout(() => {
+      spare.remove();
+      reveal();
+    });
+    return spare.value;
+  };
+}
+
 export function watchKeyboard(): void {
   const seen = window.visualViewport;
   const measure = () => {
@@ -24,13 +56,7 @@ export function watchKeyboard(): void {
     document.documentElement.style.setProperty('--keys', `${now}px`);
     document.documentElement.toggleAttribute('data-keys', now > 0);
     heard.forEach((fn) => fn());
-    // Места стало меньше, и поле могло уйти за край своей панели
-    const field = document.activeElement;
-    if (!now || !isField(field)) return;
-    field.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    // Когда прокручивается сама страница, нижним краем считается край экрана, а не клавиатуры. Браузер обычно поднимает поле сам, и тогда добавить нечего.
-    const { top, bottom } = field.getBoundingClientRect();
-    scrollBy(0, Math.max(0, Math.min(bottom + 12 - innerHeight + covered, top - 60)));
+    reveal();
   };
   seen?.addEventListener('resize', measure);
   seen?.addEventListener('scroll', measure);

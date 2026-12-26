@@ -5,6 +5,7 @@ import type { ImageObj, InkObj, MarkObj, Obj, RedactObj, ShapeKind, ShapeObj } f
 import type { FieldInfo } from '@/core/ops/forms';
 import type { Box, ImageRef } from '@/core/pdfium';
 import type { View } from '@/worker/views';
+import { holdKeys } from '@/ui/keyboard';
 import { IconButton } from '@/ui/kit';
 import { PageCanvas } from '@/ui/PageCanvas';
 import { uid } from '@/app/db';
@@ -381,7 +382,7 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
       return;
     }
     const text = kind === 'date' ? today() : undefined;
-    rect(e, (box, moved) => run(typeAhead(doc, async () => {
+    rect(e, (box, moved) => run(typeAhead(doc, text || e.pointerType === 'mouse' ? undefined : scroller(), async () => {
       if (moved && box.w > 12 && !text) return newText(doc, index, [box.x, box.y], { width: box.w });
       const rule = await ruleUnder(view, index, q).catch(() => null);
       if (!rule) return newText(doc, index, q, { text });
@@ -472,7 +473,7 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
     endTyping();
     if (selected.length) select(doc, []);
     let taking = false;
-    const { pointerId, clientX, clientY } = e;
+    const { pointerId, pointerType, clientX, clientY } = e;
     const start = { pointerId, clientX, clientY, altKey: false } as PointerEvent;
     track(e, {
       move(ev) {
@@ -480,7 +481,11 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
         taking = true;
         run(takeItem(doc, index, item).then((id) => { if (id && ev.buttons) move(start, [id]); }));
       },
-      up: (_, moved) => { if (!moved) run(takeItem(doc, index, item).then((id) => id && item.lines && useEditor.setState({ editing: id }))); },
+      up(_, moved) {
+        if (moved) return;
+        const release = item.lines && pointerType !== 'mouse' ? holdKeys(scroller()!) : undefined;
+        run(takeItem(doc, index, item).then((id) => { if (id && item.lines) useEditor.setState({ editing: id }); }).finally(release));
+      },
     });
   };
 
@@ -523,8 +528,9 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
   );
 }
 
-/** Пока ищем под щелчком черту бланка, человек уже печатает: ни одной буквы не теряем */
-async function typeAhead(doc: string, make: () => Promise<string>): Promise<void> {
+/** Пока ищем под щелчком черту бланка, человек уже печатает: ни одной буквы не теряем. На телефоне в home открываем клавиатуру. */
+async function typeAhead(doc: string, home: HTMLElement | null | undefined, make: () => Promise<string>): Promise<void> {
+  const release = home && holdKeys(home);
   let got = '';
   const key = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -537,7 +543,11 @@ async function typeAhead(doc: string, make: () => Promise<string>): Promise<void
   addEventListener('keydown', key, true);
   try {
     const id = await make();
+    got += release?.() ?? '';
     if (got) change(doc, (d) => ({ objects: d.objects.map((o) => (o.id === id && o.kind === 'text' ? fit({ ...o, text: o.text + got }, roomFor(doc, o)) : o)) }), `type:${id}`);
+  } catch (e) {
+    release?.();
+    throw e;
   } finally {
     removeEventListener('keydown', key, true);
   }
