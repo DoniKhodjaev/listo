@@ -4,6 +4,7 @@ import { Icon } from '@/ui/icons';
 import { keyName } from '@/ui/keys';
 import { Button, IconButton, Modal, Progress, Tips, Toasts, useMenu } from '@/ui/kit';
 import { Picto } from '@/ui/pictograms';
+import { system } from '@/ui/system';
 import { dayStamp, type Lang, lang, t, texts, timeStamp } from '@/i18n';
 import { addDropped, addFiles, useDesk } from './desk';
 import { Guard } from './Guard';
@@ -69,11 +70,17 @@ export function App() {
       e.preventDefault();
       if (!document.querySelector('dialog[open]')) void addDropped(e.dataTransfer);
     };
+    // В Linux щелчок колёсиком вставляет выделенное, даже если это слова из другой программы. Полю ввода они нужны, документу нет.
+    // Chrome не вставит, если отменить отпускание кнопки, Firefox ждёт отмены самого щелчка
+    const wheel = (e: MouseEvent) => { if (e.button === 1 && !(e.target as Element).closest?.('input, textarea, a[href], [contenteditable="true"]')) e.preventDefault(); };
+    const clicks = system === 'linux' ? (['pointerup', 'auxclick'] as const) : [];
+    for (const x of clicks) addEventListener(x, wheel);
     addEventListener('keydown', key);
     addEventListener('paste', paste);
     addEventListener('dragover', over);
     addEventListener('drop', drop);
     return () => {
+      for (const x of clicks) removeEventListener(x, wheel);
       removeEventListener('keydown', key);
       removeEventListener('paste', paste);
       removeEventListener('dragover', over);

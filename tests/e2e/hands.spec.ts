@@ -75,6 +75,26 @@ test('объекты выравниваются, раскладываются п
   expect(e.errors).toEqual([]);
 });
 
+test('щелчок колёсиком ничего не вставляет ни на лист, ни при закрытии вкладки', async ({ page }) => {
+  const e = await start(page, 'pdf', 'long');
+  await page.evaluate(() => { location.hash = `/editor/${window.ids[1]}`; });
+  await expect(page.getByRole('tab')).toHaveCount(2);
+  // В Linux выделенное само ложится в отдельный буфер, а колёсико вставляет его оттуда
+  await page.keyboard.press('Control+f');
+  await page.getByRole('textbox', { name: 'Найти в документе' }).pressSequentially('чужие слова');
+  await page.keyboard.press('ControlOrMeta+a');
+  const box = (await page.locator('.canvas').first().boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + 12);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'middle' });
+  await page.waitForTimeout(300);
+  expect(await e.objects(e.ids[1])).toEqual([]);
+  await page.getByRole('tab').last().click({ button: 'middle' });
+  await expect(page.getByRole('tab')).toHaveCount(1);
+  await page.waitForTimeout(300);
+  expect(await e.objects()).toEqual([]);
+  expect(e.errors).toEqual([]);
+});
+
 test('подпись рисуется в поле и сразу оказывается на курсоре', async ({ page }) => {
   const e = await start(page, 'pdf');
   await e.tool('Подпись');

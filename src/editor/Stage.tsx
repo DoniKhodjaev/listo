@@ -254,9 +254,6 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
     const near = () => document.documentElement.classList.toggle('close-up', closeUp());
     near();
     visualViewport?.addEventListener('resize', near);
-    // Firefox в Linux по щелчку колёсиком вставляет выделенное в другой программе
-    const middle = (e: MouseEvent) => { if (e.button === 1) e.preventDefault(); };
-    el.addEventListener('auxclick', middle);
     el.addEventListener('wheel', wheel, { passive: false });
     for (const x of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) document.addEventListener(x, fingers, { passive: false });
     for (const x of ['gesturestart', 'gesturechange']) document.addEventListener(x, gesture, { passive: false });
@@ -266,7 +263,6 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
     addEventListener('keyup', space);
     return () => {
       visualViewport?.removeEventListener('resize', near);
-      el.removeEventListener('auxclick', middle);
       el.removeEventListener('wheel', wheel);
       for (const x of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) document.removeEventListener(x, fingers);
       for (const x of ['gesturestart', 'gesturechange']) document.removeEventListener(x, gesture);
