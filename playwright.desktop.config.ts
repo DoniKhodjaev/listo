@@ -8,5 +8,6 @@ export default defineConfig({
   // Компьютеры GitHub медленнее обычных, особенно Mac
   timeout: process.env.CI ? 240_000 : 90_000,
   expect: { timeout: process.env.CI ? 15_000 : 5_000 },
-  reporter: [['list']],
+  // На GitHub упавшие проверки видны прямо в коммите, без журнала
+  reporter: process.env.CI ? [['list'], ['github']] : [['list']],
 });

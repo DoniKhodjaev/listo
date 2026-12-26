@@ -15,7 +15,8 @@ export default defineConfig({
   // Серверы GitHub в несколько раз медленнее обычного компьютера
   timeout: process.env.CI ? 90_000 : 20_000,
   expect: { timeout: process.env.CI ? 20_000 : 5_000 },
-  reporter: [['list']],
+  // На GitHub упавшие проверки видны прямо в коммите, без журнала
+  reporter: process.env.CI ? [['list'], ['github']] : [['list']],
   use: { baseURL: `http://localhost:${port}`, ...(other ? { browserName: other } : { channel: 'chrome' }), locale: 'ru-RU' },
   webServer: { command: `node node_modules/vite/bin/vite.js --strictPort --port ${port}`, url: `http://localhost:${port}/app.html`, reuseExistingServer: true, env: { ...process.env, SITE_REPO: 'DoniKhodjaev/listo' } as Record<string, string> },
 });
