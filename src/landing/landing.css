@@ -190,7 +190,8 @@ input[type='search']::-webkit-search-cancel-button { appearance: none; width: 20
 .stuck { position: absolute; left: 66%; top: 60%; width: calc(4.7 * var(--cm)); aspect-ratio: 1; translate: -50% -50%; rotate: -6deg; border-radius: 50%; mix-blend-mode: var(--mode, multiply); cursor: grab; touch-action: none; }
 .stuck:active { cursor: grabbing; }
 .stuck:focus-visible { outline: 2px dashed var(--accent); outline-offset: 5px; }
-.stuck img { width: 100%; height: auto; }
+/* Долгое нажатие на картинку iPhone понимает как «сохранить» и забирает касание себе */
+.stuck img { width: 100%; height: auto; pointer-events: none; }
 .try-panel { display: grid; gap: 20px; padding: clamp(20px, 2.1vw, 30px); border-radius: calc(var(--r-box) - clamp(10px, 1.2vw, 14px)); background: var(--surface); box-shadow: var(--card-shadow); }
 .try-panel legend { margin-bottom: 9px; font-weight: 500; font-size: 0.9375rem; }
 .inks { display: flex; flex-wrap: wrap; gap: 8px; }
