@@ -12,6 +12,7 @@ import { takeIncoming } from './incoming';
 import { restoreLibrary } from './library';
 import { fromMenu } from './menu';
 import { moveCaches } from './moved';
+import { startNews } from './news';
 import { startOffline } from './offline';
 import { restoreScenarios } from './scenarios';
 import { restoreWatch } from './watch';
@@ -25,6 +26,7 @@ void restoreScenarios().then(restoreWatch);
 desktop?.onMenu(fromMenu);
 // Сначала стол, потом файл из Проводника: так он ляжет поверх вчерашних
 void onDesk.finally(() => desktop?.onOpen(fromExplorer));
+startNews();
 
 // Файл, открытый «с помощью» установленного веб-приложения
 type Launch = { files: FileSystemFileHandle[] };

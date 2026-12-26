@@ -33,6 +33,9 @@ body::-webkit-scrollbar-track { margin-top: var(--top); }
 .top-find kbd { margin-left: 14px; font: inherit; font-size: 0.75rem; color: var(--ink-3); padding-right: 4px; }
 .jobs-btn { position: relative; }
 .jobs-btn b { position: absolute; right: -1px; top: -1px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 0.6875rem; line-height: 17px; text-align: center; font-weight: 600; }
+/* Точка на шестерёнке: в настройках ждёт новая версия */
+.ibtn.news { position: relative; }
+.ibtn.news::after { content: ''; position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
 .busy-job .icon { animation: spin 0.9s linear infinite; }
 
 .jobs { position: fixed; z-index: 50; right: 12px; top: calc(var(--top) + 8px); width: min(400px, calc(100vw - 24px)); max-height: min(560px, 80vh); overflow: auto; background: color-mix(in srgb, var(--raised) 86%, transparent); backdrop-filter: blur(30px) saturate(180%); border-radius: var(--r-l); box-shadow: var(--float); animation: menu-in 0.2s var(--ease); transform-origin: 90% 0; }

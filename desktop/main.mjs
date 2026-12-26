@@ -10,6 +10,8 @@ import { Access } from './access.mjs';
 import { freePath, put, safeName } from './disk.mjs';
 import { Explorer } from './explorer.mjs';
 import { systemFonts } from './fonts.mjs';
+import { portable } from './home.mjs';
+import { fileFor, latest } from './latest.mjs';
 import { EDITOR, template } from './menu.mjs';
 import { Phone } from './phone.mjs';
 import { fetchFile, stopFetch, urlToPdf } from './web.mjs';
@@ -259,6 +261,12 @@ const api = {
   // В проверках слушаем только себя: иначе брандмауэр Windows спросит разрешение у человека за компьютером
   phoneOpen: (o) => phone.open({ ...o, list: process.env.LISTO_TEST ? [{ name: 'test', address: '127.0.0.1' }] : undefined }),
   phoneClose: () => phone.close(),
+  latest: () => latest(ask, repo, fileFor({
+    platform: process.platform,
+    // Программу для Intel запустили на чипе Apple: предложим ту, что быстрее
+    arch: app.runningUnderARM64Translation ? 'arm64' : process.arch,
+    portable: portable(path.dirname(process.execPath)), appImage: !!process.env.APPIMAGE,
+  })),
   // Меню переписывается, когда программу перенесли, сменили язык или обновили: обновление стирает его вместе с прежней версией
   async explorer() {
     const stale = !isDeepStrictEqual(look.menu, menuFor());
@@ -270,6 +278,10 @@ const api = {
   },
 };
 let fontFiles = new Set();
+// В проверках GitHub отвечает то, что ему велели: в интернет они не ходят
+const ask = process.env.LISTO_TEST
+  ? async () => new Response(process.env.LISTO_LATEST ?? '', { status: process.env.LISTO_LATEST ? 200 : 503 })
+  : (url, o) => net.fetch(url, { ...o, signal: AbortSignal.timeout(20_000) });
 const menuFor = () => ({ exe: process.execPath, lang: lang(), version });
 // Проверки пишут в файл, а не в реестр человека за компьютером
 const explorer = new Explorer(app.getPath('temp'), process.env.LISTO_TEST ? async ([what, file]) => {

@@ -31,6 +31,7 @@ const RU = {
   noNetwork: 'Компьютер не подключён к сети. Включите Wi-Fi или подключите кабель и попробуйте снова.',
   tooMuch: 'За один раз на телефон уходит до 300 МБ. Выберите меньше файлов.',
   otherPhone: 'Этот код уже открыт на другом устройстве. Закройте окно с кодом на компьютере и откройте его снова.',
+  noNews: (code) => `GitHub ответил не то, что ожидалось (${code}). Попробуйте позже.`,
   // Строка меню macOS. Названия те же, что в программах Apple
   menu: {
     about: 'О программе Listo', settings: 'Настройки…', services: 'Службы', hide: 'Скрыть Listo', hideOthers: 'Скрыть остальные', unhide: 'Показать все', quit: 'Завершить Listo',
@@ -75,6 +76,7 @@ const EN = {
   noNetwork: 'This computer is not connected to a network. Turn on Wi-Fi or plug in a cable and try again.',
   tooMuch: 'You can send up to 300 MB to a phone at once. Choose fewer files.',
   otherPhone: 'This code is already open on another device. Close the code window on the computer and open it again.',
+  noNews: (code) => `GitHub gave an unexpected answer (${code}). Try again later.`,
   menu: {
     about: 'About Listo', settings: 'Settings…', services: 'Services', hide: 'Hide Listo', hideOthers: 'Hide Others', unhide: 'Show All', quit: 'Quit Listo',
     file: 'File', open: 'Open…', recentDocuments: 'Open Recent', clearRecentDocuments: 'Clear Menu', close: 'Close', save: 'Save', saveAs: 'Save As…', print: 'Print…',

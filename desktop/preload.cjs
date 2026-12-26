@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('listo', {
   setExplorer: (menu) => ask('setExplorer', menu),
   phoneOpen: (o) => ask('phoneOpen', o),
   phoneClose: () => ask('phoneClose'),
+  latest: () => ask('latest'),
   onPhone(cb) {
     const hear = (_e, x) => cb(x);
     ipcRenderer.on('phone', hear);

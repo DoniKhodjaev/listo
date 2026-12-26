@@ -11,6 +11,13 @@ export type ExplorerMenu = Record<'pdf' | 'image' | 'office', { id: string; titl
 /** Что происходит на той стороне: код открыли, файл идёт (доля от 0 до 1), файл пришёл, файл забрали */
 export type PhoneEvent = { kind: 'seen' } | { kind: 'load'; share: number } | { kind: 'file'; name: string; bytes: Uint8Array } | { kind: 'sent'; name: string };
 
+/** Последняя вышедшая версия: её страница на GitHub и файл для этой системы */
+export interface Release {
+  version: string;
+  page: string;
+  file: string;
+}
+
 export interface DesktopApi {
   version: string;
   /** Язык системы, если человек не выбрал свой */
@@ -35,6 +42,7 @@ export interface DesktopApi {
   /** Начать обмен с телефоном: адрес для QR-кода и сети, в которых телефон может найти компьютер. Работает, пока не закроют. */
   phoneOpen(o: { address?: string; files?: { name: string; bytes: Uint8Array }[] }): Promise<{ url: string; address: string; networks: { name: string; address: string }[] }>;
   phoneClose(): Promise<void>;
+  latest(): Promise<Release>;
   /** Действия в меню Проводника: можно ли их включить, включены ли, не устарели ли (сменили язык, папку или версию программы) */
   explorer(): Promise<{ can: boolean; on: boolean; stale: boolean }>;
   setExplorer(menu: ExplorerMenu | null): Promise<void>;

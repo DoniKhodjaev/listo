@@ -17,6 +17,8 @@ export interface Settings {
   workers: number;
   /** Помнить файлы на столе между запусками */
   remember: boolean;
+  /** Программа сама узнаёт о новых версиях */
+  news: boolean;
   favorites: string[];
   recentTools: string[];
   /** Последние настройки каждого инструмента */
@@ -33,6 +35,7 @@ const initial: Settings = {
   author: '',
   workers: defaultWorkers,
   remember: true,
+  news: true,
   favorites: [],
   recentTools: [],
   options: {},

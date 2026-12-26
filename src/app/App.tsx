@@ -10,6 +10,7 @@ import { Guard } from './Guard';
 import { findEntries, Home } from './Home';
 import { clearJobs, stopJob, useJobs } from './jobs';
 import { Logo } from './Logo';
+import { useNews } from './news';
 import { go, useRoute } from './router';
 import { addSample } from './sample';
 import { setSettings, useSettings } from './settings';
@@ -31,6 +32,7 @@ export function App() {
   const [place = '', arg, more] = useRoute();
   const [find, setFind] = useState(false);
   const tool = place === 't' ? toolById(arg) : undefined;
+  const news = useNews();
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -101,7 +103,7 @@ export function App() {
           <button type="button" className="top-find" aria-label={t('Найти инструмент')} onClick={() => setFind(true)}><Icon name="magnifier" size={17} /><span>{t('Найти')}</span><kbd>{keyName('Ctrl K')}</kbd></button>
           <Jobs />
           <Look />
-          <IconButton icon="gear" label={t('Настройки')} keys="Ctrl ," pressed={place === 'settings' || undefined} onClick={() => go('/settings')} />
+          <IconButton icon="gear" className={news ? 'news' : undefined} label={news ? t`Настройки. Вышла версия ${news.version}` : t('Настройки')} keys="Ctrl ," pressed={place === 'settings' || undefined} onClick={() => go('/settings')} />
         </div>
       </header>
       <main>

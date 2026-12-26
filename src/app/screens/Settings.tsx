@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { humanSize } from '@/core/pages';
-import { lang, t } from '@/i18n';
+import { lang, t, texts } from '@/i18n';
 import { OCR_LANGS } from '@/services/langs';
 import { Button, Check, Field, Input, Modal, Segmented, Slider } from '@/ui/kit';
 import { systemName } from '@/ui/system';
@@ -11,6 +11,7 @@ import { ENGINES } from '../engines';
 import { setMenu } from '../explorer';
 import { Langs } from '../Fields';
 import { restoreLibrary } from '../library';
+import { askNews, getRelease, readRelease, useNews } from '../news';
 import { fetchOffice, useOffline } from '../offline';
 import { FIRST_LANGS } from '@/services/langs';
 import { dropPairs, savedPairs } from '@/services/translate';
@@ -19,6 +20,15 @@ import { toast, toastError } from '../toast';
 import './screens.css';
 
 const cores = navigator.hardwareConcurrency || 4;
+
+/** Что сделать со скачанным файлом новой версии: зависит от его вида */
+const HOW: Record<string, string> = texts({
+  exe: 'Установщик скачает браузер. Запустите его, и программа обновится. Файлы и настройки останутся.',
+  zip: 'Архив скачает браузер. Закройте Listo и распакуйте архив поверх прежней папки. Файлы и настройки останутся.',
+  dmg: 'Образ скачает браузер. Закройте Listo, откройте образ и перетащите новую программу в «Программы» с заменой. Файлы и настройки останутся. macOS снова остановит первый запуск: разрешите его в «Системных настройках», в разделе «Конфиденциальность и безопасность».',
+  deb: 'Пакет скачает браузер. Откройте его и установите поверх прежней программы. Файлы и настройки останутся.',
+  AppImage: 'Файл скачает браузер. Положите его на место прежнего и разрешите запуск. Файлы и настройки останутся.',
+});
 
 export default function Settings() {
   const s = useSettings();
@@ -98,12 +108,15 @@ export default function Settings() {
         </div>
       </section>
       {desktop && <Explorer />}
+      {desktop && <Versions />}
       <Offline />
       <section>
         <h2>{t('О программе')}</h2>
         <div>
           <p>{t`Listo ${desktop ? t`${desktop.version} для ${systemName}` : __APP_VERSION__}. Бесплатный, с открытым кодом, лицензия MIT. Файлы никуда не отправляются: вся работа идёт на вашем компьютере.`}</p>
-          <p>{t('В интернет программа выходит только за новыми языками распознавания и перевода и по адресам, которые вы вставите сами.')}</p>
+          <p>{desktop && s.news
+            ? t('В интернет программа выходит за новыми языками распознавания и перевода, по адресам, которые вы вставите сами, и за номером последней версии.')
+            : t('В интернет программа выходит только за новыми языками распознавания и перевода и по адресам, которые вы вставите сами.')}</p>
           <dl className="engines">
             {ENGINES.map((e) => <div key={e.name}><dt><a href={e.url} target="_blank" rel="noreferrer">{e.name}</a></dt><dd>{e.what}</dd><dd>{e.license}</dd></div>)}
           </dl>
@@ -132,6 +145,35 @@ function Explorer() {
       <h2>{t('Проводник Windows')}</h2>
       <div>
         <Check value={on} onValue={turn} hint={t('Правая кнопка на PDF: править, объединить, разделить, сжать, распознать, защитить. На картинках и документах Word, Excel, PowerPoint: сделать PDF. В Windows 11 пункт «Listo» лежит в «Показать дополнительные параметры».')}>{t('Действия в меню файла')}</Check>
+      </div>
+    </section>
+  );
+}
+
+function Versions() {
+  const on = useSettings((s) => s.news);
+  const fresh = useNews();
+  const [state, setState] = useState<'' | 'wait' | 'last'>('');
+  const check = () => {
+    setState('wait');
+    askNews().then((r) => setState(r ? '' : 'last'), (e) => { setState(''); toastError(e); });
+  };
+  const how = fresh && HOW[fresh.file.split('.').pop()!];
+  return (
+    <section>
+      <h2>{t('Новые версии')}</h2>
+      <div>
+        <div className="set">
+          <span className="lab" role="status">{fresh ? t`Вышла версия ${fresh.version}. У вас ${desktop!.version}.` : state === 'last' ? t`У вас последняя версия, ${desktop!.version}.` : t`У вас версия ${desktop!.version}.`}</span>
+          {fresh ? (
+            <div className="screen-do">
+              <Button onClick={() => readRelease(fresh)}>{t('Что нового')}</Button>
+              <Button main icon="download" onClick={() => getRelease(fresh)}>{t('Скачать')}</Button>
+            </div>
+          ) : <Button busy={state === 'wait'} disabled={state === 'wait'} onClick={check}>{t('Проверить сейчас')}</Button>}
+          {how && <p className="hint">{how}</p>}
+        </div>
+        <Check value={on} onValue={(news) => setSettings({ news })} hint={t('Раз в день программа спрашивает у GitHub номер последней версии. О вас и ваших файлах она ничего не сообщает.')}>{t('Сообщать о новых версиях')}</Check>
       </div>
     </section>
   );
