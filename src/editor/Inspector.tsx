@@ -55,9 +55,12 @@ const looksLikeInk = (o: Obj) => ['text', 'image', 'pdf', 'shape', 'ink'].includ
 function Head({ d, list, title }: { d: Doc; list: Obj[]; title: string }) {
   const ids = list.map((o) => o.id);
   const locked = list.every((o) => o.locked);
+  const text = list.length === 1 && list[0].kind === 'text' && !locked;
+  const typing = useEditor((s) => s.editing === ids[0]);
   return (
     <div className="insp-head">
       <h2>{title}</h2>
+      {text && !typing && <IconButton icon="pencil" label={t('Изменить текст')} keys="Enter" onClick={() => useEditor.setState({ editing: ids[0] })} />}
       <IconButton icon="copy" label={t('Дублировать')} keys="Ctrl D" onClick={() => duplicate(d.id)} />
       <IconButton icon={locked ? 'lock' : 'lockOpen'} label={locked ? t('Снять закрепление') : t('Закрепить на месте')} pressed={locked} onClick={() => edit(d.id, ids, (o) => ({ ...o, locked: !locked || undefined }))} />
       <IconButton icon="trash" label={t('Удалить')} keys="Delete" onClick={() => remove(d.id, ids)} />

@@ -15,7 +15,7 @@ import { locale, t } from '@/i18n';
 import { cropTo, cutOut, newField, newText, putDown, takeItem, type CutText } from './actions';
 import { FormLayer } from './FormLayer';
 import { absolute, angleTo, around, boxOf, fromPoints, fromStrokes, inside, outer, shift, sizeFrom, snap, spin, stretch, thin, type Handle, type Point } from './geometry';
-import { track } from './gesture';
+import { clicks, track } from './gesture';
 import { fit } from './measure';
 import { ObjectView, PdfPic, Pic, roomFor, setRoom } from './ObjectView';
 import { css, Hits, type Hit } from './opened';
@@ -99,7 +99,8 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
 
   /* ---------- Двигать ---------- */
 
-  const move = (e: Press | PointerEvent, start: string[]) => {
+  /** tap — если просто нажали и никуда не потянули */
+  const move = (e: Press | PointerEvent, start: string[], tap?: () => void) => {
     const d = docOf(doc)!;
     const before = snapOf(d);
     let ids = start;
@@ -144,7 +145,8 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
         setGuides(null);
         mark(null);
         ref.current?.parentElement?.classList.remove('lifted');
-        if (!moved || !mine.length) return;
+        if (!moved) return tap?.();
+        if (!mine.length) return;
         const to = under(ev);
         if (to && (to.doc !== doc || to.page !== index)) {
           const [px, py] = [(ev.clientX - to.rect.left) / to.z, (ev.clientY - to.rect.top) / to.z];
@@ -177,6 +179,8 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
     const from = at(e);
     const corner = handle.length === 2;
     const cropping = crop === o.id && o.kind === 'image';
+    // Маленькую надпись на телефоне закрывают ручки её же рамки, и второе касание попадает в них
+    const again = clicks(e) > 1 && o.kind === 'text' && !o.locked;
     const others = objects.filter((x) => x.id !== o.id && !x.hidden).map(outer);
     const xs = [0, info.width, ...others.flatMap((b) => [b.x, b.x + b.w])];
     const ys = [0, info.height, ...others.flatMap((b) => [b.y, b.y + b.h])];
@@ -212,7 +216,11 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
         }
         put({ ...o, ...stretch(o, handle, dx, dy, { keep, center: ev.altKey }) } as Obj);
       },
-      up() { setGuides(null); finish(doc, before); },
+      up(_, moved) {
+        setGuides(null);
+        if (moved) finish(doc, before);
+        else if (again) useEditor.setState({ editing: o.id });
+      },
       cancel() { setGuides(null); patch(doc, before); },
     }, { slack: 1 });
   };
@@ -322,11 +330,11 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
     }, { slack: 0 });
   };
 
-  const drawPoly = (e: Press) => {
+  const drawPoly = (e: Press, n: number) => {
     const q = at(e);
     const pts = poly ?? [];
     const close = pts.length > 2 && Math.hypot(q[0] - pts[0][0], q[1] - pts[0][1]) < 9 / z;
-    if (close || (e.detail > 1 && pts.length > 1)) {
+    if (close || (n > 1 && pts.length > 1)) {
       setPoly(null);
       setSketch(null);
       add(doc, [{ id: uid(), page: index, kind: 'shape', ...style.shape, fill: style.shape.fill || undefined, ...fromPoints(pts) }]);
@@ -357,7 +365,7 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
     }, { scroller: scroller() });
   };
 
-  const pickText = (e: Press) => {
+  const pickText = (e: Press, n: number) => {
     const start = spotAt(lines, at(e), 4);
     setPicked(null);
     if (!start) {
@@ -368,7 +376,7 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
         select(doc, objects.filter((o) => !o.locked && !o.hidden && inside(box, [outer(o).x, outer(o).y]) && inside(box, [outer(o).x + outer(o).w, outer(o).y + outer(o).h])).map((o) => o.id));
       });
     }
-    if (e.detail > 1) return setPicked(e.detail > 2 ? pickRange(lines, index, { line: start.line, word: 0, at: 0 }, { line: start.line, word: lines[start.line].words.length - 1, at: Infinity }) : wordAround(lines, index, start));
+    if (n > 1) return setPicked(n > 2 ? pickRange(lines, index, { line: start.line, word: 0, at: 0 }, { line: start.line, word: lines[start.line].words.length - 1, at: Infinity }) : wordAround(lines, index, start));
     if (e.pointerType === 'touch') return;
     track(e, { move: (ev) => setPicked(pickRange(lines, index, start, spotAt(lines, at(ev)) ?? start)) }, { scroller: scroller() });
   };
@@ -421,6 +429,7 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
     if (target.closest('textarea, input, select, button, .bar-pop')) return;
     // Набираемый текст закрывается щелчком мимо
     endTyping();
+    const n = clicks(e);
     if (placing) return put(e);
     const id = target.closest<HTMLElement>('[data-id]')?.dataset.id;
     const own = id && (tool === 'select' || tool === 'edit' || (selected.includes(id) && tool !== 'pen' && tool !== 'mark' && tool !== 'cut')) ? id : undefined;
@@ -431,17 +440,20 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
       const ids = many ? (selected.includes(own) ? selected.filter((x) => x !== own) : [...selected, own]) : selected.includes(own) ? selected : [own];
       if (ids !== selected) select(doc, ids);
       setPicked(null);
-      if (e.detail > 1 && o.kind === 'text' && !o.locked) return useEditor.setState({ editing: own });
-      if (e.detail > 1 && o.kind === 'image' && !o.locked) return useEditor.setState({ crop: own });
-      if (ids.includes(own)) move(e, ids);
-      return;
+      if (!ids.includes(own)) return;
+      // Второе нажатие подряд открывает надпись для набора, а картинку для обрезки. С инструментом «Править» надписи хватает и одного.
+      const again = n > 1 && !many && !o.locked;
+      return move(e, ids, () => {
+        if (o.kind === 'text' && (again || (tool === 'edit' && !many && !o.locked))) useEditor.setState({ editing: own });
+        else if (o.kind === 'image' && again) useEditor.setState({ crop: own });
+      });
     }
     if (selected.length) select(doc, []);
     if (crop) useEditor.setState({ crop: null });
     switch (tool) {
-      case 'select': return pickText(e);
+      case 'select': return pickText(e, n);
       case 'text': return void write(e);
-      case 'shape': return style.shape.shape === 'poly' ? drawPoly(e) : drawShape(e);
+      case 'shape': return style.shape.shape === 'poly' ? drawPoly(e, n) : drawShape(e);
       case 'pen': return drawInk(e);
       case 'mark': return markText(e);
       case 'cut': return rect(e, (box, moved, path) => {

@@ -1187,6 +1187,7 @@ export const EN: Record<string, string> = {
   'посередине': 'to the middle',
   'по низу': 'to the bottom',
   'Свойства': 'Properties',
+  'Изменить текст': 'Edit text',
   'Снять закрепление': 'Unlock',
   'Закрепить на месте': 'Lock in place',
   'Обрезать картинку': 'Crop picture',

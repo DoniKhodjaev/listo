@@ -517,8 +517,9 @@ test('курсор встаёт в поле во время самого кас�
     await page.evaluate(async (h) => (await import(h)).deskSamples('pdf'), '/tests/e2e/harness.ts');
     await page.goto('/app.html#/editor');
     await expect(page.locator('.ed:not(.rd) .page canvas[data-ready]').first()).toBeVisible();
-    // touchend приходит сразу за pointerup: открыть клавиатуру может только то, что получило курсор до него
-    await page.evaluate(() => addEventListener('touchend', () => { (window as { ready?: boolean }).ready = !!document.activeElement?.matches('textarea'); }));
+    // touchend приходит сразу за pointerup: открыть клавиатуру может только то, что получило курсор до него. Слушаем там, где
+    // касание началось: ручку, на которую оно пришлось, могли уже убрать с листа, и до окна событие не дойдёт
+    await page.evaluate(() => addEventListener('touchstart', (e) => e.target!.addEventListener('touchend', () => { (window as { ready?: boolean }).ready = !!document.activeElement?.matches('textarea'); }, { once: true })));
     const ready = () => page.evaluate(() => (window as { ready?: boolean }).ready);
     const tool = (name: string) => page.locator('.ed-tools').getByRole('button', { name, exact: true });
     const field = page.locator('.txt textarea');
@@ -539,6 +540,20 @@ test('курсор встаёт в поле во время самого кас�
     await expect(field).toBeFocused();
     expect((await field.inputValue()).length).toBeGreaterThan(3);
     await expect(page.locator('.spare')).toHaveCount(0);
+
+    // Второе касание подряд открывает надпись снова, даже если попало в ручку её рамки
+    await tool('Выбрать').tap();
+    await expect(field).toHaveCount(0);
+    await page.waitForTimeout(500);
+    const own = (await page.locator('.page .txt').first().boundingBox())!;
+    await page.touchscreen.tap(own.x + 4, own.y + own.height / 2);
+    expect(await ready(), 'одно касание').toBe(false);
+    await page.touchscreen.tap(own.x + 12, own.y + own.height / 2 + 3);
+    expect(await ready(), 'два касания').toBe(true);
+    await expect(field).toBeFocused();
+    await tool('Выбрать').tap();
+    await page.locator('.insp').getByRole('button', { name: 'Изменить текст' }).tap();
+    await expect(field).toBeFocused();
 
     // Дата встаёт на лист готовой, клавиатура ей ни к чему
     await tool('Текст').tap();

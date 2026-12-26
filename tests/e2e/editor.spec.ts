@@ -70,6 +70,71 @@ test('надпись на странице переписывается, отм�
   expect(e.errors).toEqual([]);
 });
 
+test('второе нажатие подряд открывает надпись, выделяет слово и строку, заканчивает ломаную', async ({ page }) => {
+  const e = await start(page, 'pdf');
+  const press = async (x: number, y: number, clickCount: number) => page.mouse.click(...(await e.spot(0, x, y)), { clickCount });
+  const picked = () => page.evaluate(() => window.E.useEditor.getState().picked?.text.trim());
+  await press(300, 71, 2);
+  expect(await picked()).toMatch(/^(Договор|поставки|№|18)$/);
+  await press(300, 71, 3);
+  expect(await picked()).toBe('Договор поставки № 18');
+
+  await e.tool('Текст');
+  await e.click(0, 330, 780);
+  const field = page.locator('.txt textarea');
+  await expect(field).toBeFocused();
+  await page.keyboard.type('Раз');
+  await page.keyboard.press('Escape');
+  await expect(field).toHaveCount(0);
+  await e.tool('Выбрать');
+  const [o] = await e.objects();
+  await press(o.x + o.w / 2, o.y + o.h / 2, 1);
+  await expect(field).toHaveCount(0);
+  await page.waitForTimeout(500);
+  await press(o.x + o.w / 2, o.y + o.h / 2, 2);
+  await expect(field).toBeFocused();
+  await page.keyboard.type(' два');
+  await page.keyboard.press('Escape');
+  await expect(field).toHaveCount(0);
+  // То же самое с панели: на маленькую надпись дважды не попасть
+  await page.locator('.insp').getByRole('button', { name: 'Изменить текст' }).click();
+  await expect(field).toBeFocused();
+  await expect(page.locator('.insp').getByRole('button', { name: 'Изменить текст' })).toHaveCount(0);
+  await page.keyboard.type(' три');
+  await page.keyboard.press('Escape');
+  expect((await e.objects()).map((x) => (x as { text?: string }).text)).toEqual(['Раз два три']);
+  // «Править» открывает и свою надпись с одного нажатия
+  await e.tool('Править');
+  await e.click(0, o.x + o.w / 2, o.y + o.h / 2);
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Escape');
+
+  await e.tool('Фигуры');
+  await page.locator('.insp').getByRole('radio', { name: 'Ломаная по точкам' }).click();
+  await e.click(0, 100, 640);
+  await e.click(0, 200, 600);
+  await press(300, 660, 2);
+  await expect.poll(async () => (await e.objects()).length).toBe(2);
+  const line = (await e.objects())[1];
+  expect(line).toMatchObject({ kind: 'shape', shape: 'poly' });
+  // Safari округляет место нажатия до целой точки экрана
+  for (const [is, must] of [[line.x, 100], [line.y, 600], [line.w, 200], [line.h, 60]]) expect(Math.abs(is - must)).toBeLessThan(2);
+  expect(e.errors).toEqual([]);
+});
+
+test('второе нажатие на картинку открывает обрезку', async ({ page }) => {
+  const e = await start(page, 'scan');
+  await e.tool('Править');
+  await page.waitForSelector('.item.img');
+  await e.click(0, 300, 400);
+  await expect.poll(async () => (await e.objects()).length).toBe(1);
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('heading', { name: 'Обрезать картинку' })).toHaveCount(0);
+  await page.mouse.click(...(await e.spot(0, 300, 400)), { clickCount: 2 });
+  await expect(page.getByRole('heading', { name: 'Обрезать картинку' })).toBeVisible();
+  expect(e.errors).toEqual([]);
+});
+
 test('Ctrl+S посреди набора сохраняет файл вместе с набранным', async ({ page }) => {
   const e = await start(page, 'pdf');
   await e.tool('Текст');

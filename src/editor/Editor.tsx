@@ -77,7 +77,7 @@ export default function Editor({ fileId, page }: { fileId?: string; page?: strin
         return useEditor.setState({ find: false, found: null });
       }
       if (e.code === 'Enter' && s.crop) return stop(() => useEditor.setState({ crop: null }));
-      if (e.code === 'Enter' && mine.length === 1 && mine[0].kind === 'text') return stop(() => useEditor.setState({ editing: mine[0].id }));
+      if (e.code === 'Enter' && mine.length === 1 && mine[0].kind === 'text' && !mine[0].locked) return stop(() => useEditor.setState({ editing: mine[0].id }));
       if ((e.code === 'Delete' || e.code === 'Backspace') && mine.length) return stop(() => remove(doc.id, doc.selected));
       if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && mine.length) {
         const up = e.code === 'BracketRight';
