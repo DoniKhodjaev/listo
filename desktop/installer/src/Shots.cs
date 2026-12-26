@@ -10,7 +10,8 @@ using System.Windows.Threading;
 namespace Listo.Setup
 {
     /// <summary>
-    /// ListoSetup.exe shots папка [масштаб]: рисует все страницы окна в картинки, на экран ничего не выводит.
+    /// ListoSetup.exe shots папка [масштаб] [версия]: рисует все страницы окна в картинки, на экран ничего не выводит.
+    /// С пустой версией её нет в заголовке: такие картинки не стареют.
     /// Возвращает 1, если какой-то текст не поместился.
     /// </summary>
     static class Shots
@@ -31,6 +32,7 @@ namespace Listo.Setup
         {
             string dir = Path.GetFullPath(args[1]);
             double scale = args.Length > 2 ? double.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : 1;
+            string version = args.Length > 3 ? args[3] : "1.1.0";
             Directory.CreateDirectory(dir);
             Motion.On = false;
             Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false)) { AutoFlush = true });
@@ -67,7 +69,7 @@ namespace Listo.Setup
                 foreach (bool dark in new[] { false, true })
                     foreach (var s in all)
                     {
-                        var given = new Given(new[] { s.Remove ? "remove" : "install", "--name", "Listo", "--version", "1.1.0", "--size", "441516", "--site", "https://example.com", "--folder", s.Remove ? was("", false).Folder : "" });
+                        var given = new Given(new[] { s.Remove ? "remove" : "install", "--name", "Listo", "--version", version, "--size", "441516", "--site", "https://example.com", "--folder", s.Remove ? was("", false).Folder : "" });
                         var face = new Face(given, new Look(dark), lang, s.Before);
                         face.Pose(s.Page, s.Part, s.Title == null ? "" : s.Title(face.Words), s.Why == null ? "" : s.Why(face.Words), s.On);
                         string name = lang + "-" + (dark ? "dark" : "light") + "-" + s.Name;

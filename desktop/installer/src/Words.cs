@@ -26,7 +26,7 @@ namespace Listo.Setup
         public string Lang { get { return Ru ? "ru" : "en"; } }
 
         // Шапка
-        public string SetupTitle(string version) { return Put(Say("Установка Listo {0}", "Listo {0} Setup"), version); }
+        public string SetupTitle(string version) { return version == "" ? Say("Установка Listo", "Listo Setup") : Put(Say("Установка Listo {0}", "Listo {0} Setup"), version); }
         public string RemoveTitle { get { return Say("Удаление Listo", "Uninstall Listo"); } }
         public string OtherLanguage { get { return Say("English", "Русский"); } }
         public string Minimize { get { return Say("Свернуть", "Minimize"); } }

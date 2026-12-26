@@ -35,7 +35,9 @@ test('конструктор рисует печать с введённым н�
   const img = page.locator('#stuck img');
   const before = await img.getAttribute('src');
   await page.getByLabel('В середине').fill('Ромашка');
-  await page.getByLabel('Красные').check({ force: true });
+  // Страница ещё плавно едет к полю. click дожидается, пока она остановится, а с force он попал бы мимо
+  await page.locator('.inks label', { hasText: 'Красные' }).click();
+  await expect(page.getByLabel('Красные')).toBeChecked();
   await expect(img).not.toHaveAttribute('src', before!);
   await expect(img).toHaveAttribute('src', /^blob:/);
   // Красные чернила действительно красные. Печать перерисовывается дважды: сначала с новым названием, потом с новым цветом
@@ -50,7 +52,7 @@ test('конструктор рисует печать с введённым н�
     for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 100) { r += d[k]; b += d[k + 2]; }
     return r / Math.max(1, b);
   })).toBeGreaterThan(3);
-  await page.locator('#modes').getByLabel('Разница').check({ force: true });
+  await page.locator('#modes label', { hasText: 'Разница' }).click();
   await expect(page.locator('#stuck')).toHaveCSS('mix-blend-mode', 'difference');
   const a = (await page.locator('#stuck').boundingBox())!;
   await page.locator('#stuck').press('ArrowLeft');
