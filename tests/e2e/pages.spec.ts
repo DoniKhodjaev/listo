@@ -7,7 +7,8 @@ async function board(page: Page, ...kinds: string[]) {
   await page.evaluate(async ([h, k]) => (await import(h as string)).deskSamples(...(k as string[])), [HARNESS, kinds]);
   await page.evaluate(() => { location.hash = '/pages'; });
   await expect(page.locator('[data-stack]')).toHaveCount(kinds.length);
-  await expect(page.locator('.leaf canvas').first()).toBeVisible();
+  // Холст появляется раньше картинки: брать лист в руку рано
+  await expect(page.locator('.leaf canvas[data-ready]').first()).toBeVisible();
 }
 
 const leaves = (page: Page, stack: number) => page.locator('[data-stack]').nth(stack).locator('[data-leaf]');
@@ -81,4 +82,36 @@ test('листы собираются в новый документ, повор
   await expect.poll(() => sizes(page)).toEqual({ 'Три договора.pdf': 2, 'Три договора, часть.pdf': 3 });
   const wide = await page.evaluate(async (h) => (await import(h)).deskSizes('Три договора, часть.pdf'), HARNESS);
   for (const s of wide) expect(s.width).toBeGreaterThan(s.height);
+});
+
+test('пальцем лист едет после удержания, а быстрое движение прокручивает стол', { tag: '@chrome' }, async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 760 } });
+  const page = await context.newPage();
+  await board(page, 'book');
+  const cdp = await context.newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  const go = async (a: [number, number], b: [number, number], hold: number) => {
+    await touch('touchStart', ...a);
+    await page.waitForTimeout(hold);
+    for (let k = 1; k <= 12; k++) { await touch('touchMove', a[0] + ((b[0] - a[0]) * k) / 12, a[1] + ((b[1] - a[1]) * k) / 12); await page.waitForTimeout(16); }
+  };
+  const ids = () => leaves(page, 0).evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset.leaf));
+  const mid = async (i: number): Promise<[number, number]> => { const r = (await leaves(page, 0).nth(i).boundingBox())!; return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const before = await ids();
+  const scroll = () => page.evaluate(() => document.scrollingElement!.scrollTop);
+  const first = (await leaves(page, 0).nth(0).boundingBox())!;
+
+  await go(await mid(2), [first.x + 6, first.y + first.height / 2], 500);
+  await expect(page.locator('.ghost')).toBeVisible();
+  await touch('touchEnd');
+  await expect.poll(ids).toEqual([before[2], before[0], before[1], ...before.slice(3)]);
+  expect(await scroll()).toBe(0);
+
+  const [x, y] = await mid(2);
+  await go([x, y], [x, y - 260], 30);
+  await expect(page.locator('.ghost')).toHaveCount(0);
+  await touch('touchEnd');
+  await expect.poll(scroll).toBeGreaterThan(120);
+  expect(await ids()).toEqual([before[2], before[0], before[1], ...before.slice(3)]);
+  await context.close();
 });
