@@ -178,7 +178,7 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
     else if (goal.dy !== undefined) el.scrollTop = c.top + goal.dy * z;
     else if (goal.y === undefined || goal.top) el.scrollTop = y - 14;
     // Место уже перед глазами — страницу не дёргаем
-    else if (y <= el.scrollTop + 60 || y >= el.scrollTop + el.clientHeight - 80) el.scrollTop = y - el.clientHeight * 0.3;
+    else if (y <= el.scrollTop + 60 || y >= el.scrollTop + el.clientHeight - 80) el.scrollTop = y - Math.max(64, el.clientHeight * 0.3); // 64: ниже строки поиска
     pin.current = { top: el.scrollTop, page };
     look();
   }, [goal, !room.w, cells]); // eslint-disable-line

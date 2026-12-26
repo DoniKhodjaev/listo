@@ -3,7 +3,7 @@
 .ed, .page, .item { --sel: #0a74e6; }
 .ed { display: grid; grid-template-rows: auto auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); height: calc(100dvh - var(--top) - max(var(--dock), var(--keys))); background: var(--bg); }
 :root[data-theme='dark'] .ed { background: #1c1c1e; }
-.ed-tabs { display: flex; align-items: center; gap: 4px; padding: 7px 12px 2px; }
+.ed-tabs { display: flex; align-items: center; gap: 4px; padding: 7px calc(12px + var(--right)) 2px calc(12px + var(--left)); }
 /* Долгое нажатие выделяет слово на листе. Подписи кнопок телефон в это выделение брать не должен. */
 @media (hover: none) {
   .ed :is(.ed-tabs, .ed-tools, .bar-pop, .thumbs, .canvas) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -19,7 +19,7 @@
 .ed-tab button[aria-selected='true'] { font-weight: 550; }
 .ed-tab .ibtn { flex: none; width: 24px; height: 24px; }
 .ed-tab i { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--accent-ink); }
-.ed-tools { display: flex; align-items: center; gap: 4px; padding: 5px 12px 8px; box-shadow: 0 0.5px 0 var(--line); z-index: 2; container-type: inline-size; }
+.ed-tools { display: flex; align-items: center; gap: 4px; padding: 5px calc(12px + var(--right)) 8px calc(12px + var(--left)); box-shadow: 0 0.5px 0 var(--line); z-index: 2; container-type: inline-size; }
 .ed-set { display: flex; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .ed-tool { display: grid; justify-items: center; gap: 2px; flex: none; min-width: 44px; padding: 6px 8px 5px; border-radius: 11px; color: var(--ink-2); transition: background 0.15s, color 0.15s; }
 .ed-tool span { font-size: 0.6875rem; font-weight: 500; line-height: 1.2; letter-spacing: 0; }
@@ -30,6 +30,7 @@
 .ed-zoom:hover { background: var(--fill); }
 @container (max-width: 1330px) { .ed-tool span { display: none; } .ed-tool { min-width: 38px; padding: 9px; border-radius: 99px; } }
 
+.ed-body, .rd-body { padding-inline: var(--left) var(--right); background: var(--canvas); }
 .ed-body { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 0; }
 .ed-body > .thumbs { width: 150px; }
 .ed-body > .insp { width: 296px; }
@@ -182,7 +183,24 @@
 .grip::before { content: ''; position: absolute; inset: -7px; }
 .bar-pop { position: absolute; z-index: 6; display: flex; gap: 1px; padding: 4px; border-radius: 99px; background: color-mix(in srgb, var(--raised) 88%, transparent); backdrop-filter: blur(24px) saturate(180%); box-shadow: var(--float); cursor: default; }
 
-@media (max-width: 900px) {
+/* Телефон лежит на боку: всё как в широком окне, только теснее. Свойства стоят сбоку, и листу остаётся вся высота. */
+@media (min-width: 640px) and (max-height: 480px) {
+  .ed-tabs { padding-block: 4px 0; }
+  .ed-tools { padding-block: 3px 5px; }
+  .ed-set { gap: 1px; }
+  .ed-tool { min-width: 34px; padding: 7px; }
+  .ed-body > .insp { width: 264px; padding-block: 12px; box-shadow: var(--right) 0 0 var(--panel); }
+  .ed-body > .thumbs { width: 118px; }
+  .page-no, .ed-scale .ibtn { display: none; }
+  .ed-tools > .btn { width: 36px; min-height: 36px; padding: 0; gap: 0; justify-content: center; font-size: 0; }
+}
+/* Пока открыта клавиатура, на экране только лист и свойства */
+@media (max-height: 480px) {
+  [data-keys] .ed > :is(.ed-tabs, .ed-tools):not(:focus-within) { display: none; }
+  [data-keys] .ed > .ed-body { grid-row: 3; }
+}
+@media (min-width: 901px) and (max-height: 480px) { [data-keys] .ed > .rd-body { grid-row: 3; } }
+@media (max-width: 639px), (max-width: 900px) and (min-height: 481px) {
   .ed-body, .ed-body.split, .ed-body.wide, .ed-body.split.wide { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) auto; grid-auto-columns: auto; }
   .ed-body.split { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto; }
   .ed-body.wide { grid-template-rows: auto minmax(0, 1fr) auto; }
@@ -197,7 +215,7 @@
   .ed-tools > .btn { margin-left: auto; }
   .insp.idle { max-height: 92px; }
   .page-no { display: none; }
-  /* Над экранной клавиатурой мало места: инструменты ждут, а пока набирают прямо на листе, ждут и свойства */
+  /* Над экранной клавиатурой мало места: инструменты ждут, а пока набирают прямо на листе или в поиске, ждут и свойства */
   [data-keys] .ed:not(.rd) > .ed-tools:not(:focus-within) { display: none; }
   [data-keys] .ed > .ed-body { grid-row: 3; }
   [data-keys] .ed-body > .insp { max-height: none; }

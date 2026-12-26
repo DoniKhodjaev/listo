@@ -3,7 +3,8 @@
 /* Сайт говорит тем же голосом, что и программа: много воздуха, один синий, а предмет на странице всего один: лист бумаги. */
 :root {
   --bar: 52px;
-  --side: clamp(20px, 4.4vw, 64px);
+  /* Телефон лежит на боку: текст не заезжает под вырез экрана */
+  --side: max(clamp(20px, 4.4vw, 64px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   --gap: clamp(92px, 11vw, 176px);
   --page: #ffffff;
   --box: #f5f5f7;

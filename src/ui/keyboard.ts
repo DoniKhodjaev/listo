@@ -25,7 +25,12 @@ export function watchKeyboard(): void {
     document.documentElement.toggleAttribute('data-keys', now > 0);
     heard.forEach((fn) => fn());
     // Места стало меньше, и поле могло уйти за край своей панели
-    if (now && isField(document.activeElement)) document.activeElement.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const field = document.activeElement;
+    if (!now || !isField(field)) return;
+    field.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // Когда прокручивается сама страница, нижним краем считается край экрана, а не клавиатуры. Браузер обычно поднимает поле сам, и тогда добавить нечего.
+    const { top, bottom } = field.getBoundingClientRect();
+    scrollBy(0, Math.max(0, Math.min(bottom + 12 - innerHeight + covered, top - 60)));
   };
   seen?.addEventListener('resize', measure);
   seen?.addEventListener('scroll', measure);

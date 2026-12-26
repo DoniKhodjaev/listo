@@ -2,7 +2,8 @@
 @import '../ui/tokens.css';
 @import '../ui/kit.css';
 /* ---------- Каркас ---------- */
-:root { --top: 52px; --dock: 0px; --keys: 0px; --gap: 16px; }
+/* --left и --right: сколько по бокам закрывают вырез и скругления экрана, когда телефон лежит на боку. Фон доходит до краёв, а кнопки и текст туда не заезжают. */
+:root { --top: 52px; --dock: 0px; --keys: 0px; --gap: 16px; --left: env(safe-area-inset-left, 0px); --right: env(safe-area-inset-right, 0px); --home: env(safe-area-inset-bottom, 0px); }
 body::-webkit-scrollbar-track { margin-block: var(--top) var(--dock); }
 /* Там, где есть мышь, страницу прокручивает body, а не окно. Полосу прокрутки самого окна шапка закрыть не может, и рядом с кнопкой закрытия
    торчал бы кусок голого фона. На телефоне прокручивает окно: иначе браузер не спрячет адресную строку. */
@@ -14,13 +15,17 @@ body::-webkit-scrollbar-track { margin-block: var(--top) var(--dock); }
 body:focus { outline: 0; }
 #root { min-height: 100dvh; }
 .shell { min-height: 100dvh; padding-top: var(--top); padding-bottom: var(--dock); }
+main:not(:has(> .ed)) { padding-inline: var(--left) var(--right); }
+/* Там, где по бокам ничего не закрыто, эти тени лежат под самой деталью и не видны */
+.bench-mat { box-shadow: calc(-1 * var(--left)) 0 0 var(--canvas); }
+:is(.board, .empty) { box-shadow: calc(-1 * var(--left)) 0 0 var(--canvas), var(--right) 0 0 var(--canvas); }
 
 .top {
   position: fixed; inset: 0 0 auto; z-index: 40; height: var(--top);
   display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 12px; padding: 0 12px 0 18px;
   /* В программе для компьютера шапка и есть заголовок окна: за неё его двигают. Место для кнопок окна остаётся справа, а в macOS слева. */
-  padding-left: max(18px, env(titlebar-area-x, 0px));
-  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px);
+  padding-left: calc(max(18px, env(titlebar-area-x, 0px)) + var(--left));
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px + var(--right));
   -webkit-app-region: drag; -webkit-user-select: none; user-select: none;
 }
 .top > :not(.logo), .logo > *, dialog, .menu, .jobs, .toasts { -webkit-app-region: no-drag; }
@@ -51,7 +56,7 @@ body:focus { outline: 0; }
 .ibtn.news::after { content: ''; position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
 .busy-job .icon { animation: spin 0.9s linear infinite; }
 
-.jobs { position: fixed; z-index: 50; right: 12px; top: calc(var(--top) + 8px); width: min(400px, calc(100vw - 24px)); max-height: min(560px, 80vh); overflow: auto; background: color-mix(in srgb, var(--raised) 86%, transparent); backdrop-filter: blur(30px) saturate(180%); border-radius: var(--r-l); box-shadow: var(--float); animation: menu-in 0.2s var(--ease); transform-origin: 90% 0; }
+.jobs { position: fixed; z-index: 50; right: calc(12px + var(--right)); top: calc(var(--top) + 8px); width: min(400px, calc(100vw - 24px)); max-height: min(560px, 80vh); overflow: auto; background: color-mix(in srgb, var(--raised) 86%, transparent); backdrop-filter: blur(30px) saturate(180%); border-radius: var(--r-l); box-shadow: var(--float); animation: menu-in 0.2s var(--ease); transform-origin: 90% 0; }
 .jobs header { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 10px 10px 4px 18px; }
 .jobs h2 { font-size: 1.0625rem; }
 .job { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; margin-left: 18px; padding: 11px 12px 12px 0; }
@@ -219,8 +224,17 @@ body:focus { outline: 0; }
 .modal-body:has(> .finder) { overflow: hidden; grid-template-rows: max-content minmax(0, 1fr); }
 .finder { display: grid; grid-auto-rows: max-content; gap: 1px; max-height: 52vh; overflow: auto; margin: 0 -10px; }
 .finder .note { padding: 4px 10px; }
-/* Телефон лежит на боку: списку под строкой не осталось бы места, поэтому прокручивается всё окно, а пока открыта клавиатура, заголовок уступает место */
+/* Телефон лежит на боку. Высоты мало: шапка ниже, а пока открыта клавиатура, её нет совсем. */
 @media (max-height: 480px) {
+  /* В программе для компьютера ниже кнопок окна шапка не бывает */
+  :root { --top: max(44px, env(titlebar-area-height, 0px)); }
+  :root[data-keys] { --top: 0px; }
+  [data-keys] .top { display: none; }
+  dialog.modal { max-height: calc(100dvh - 16px - var(--keys)); }
+  .modal-head { padding-block: 10px 8px; }
+  .modal-foot { padding-block: 9px max(9px, var(--home)); }
+  .pad svg { max-height: 46dvh; }
+  /* Списку под строкой поиска не осталось бы места, поэтому прокручивается всё окно, а заголовок уступает место клавиатуре */
   .modal-body:has(> .finder) { overflow: auto; grid-template-rows: none; }
   .finder { max-height: none; overflow: visible; }
   [data-keys] .modal-head { display: none; }
@@ -236,7 +250,7 @@ body:focus { outline: 0; }
 .bench { display: grid; grid-template-columns: minmax(0, 1fr) 376px; height: calc(100dvh - var(--top) - var(--dock)); scroll-margin-top: var(--top); box-shadow: 0 -0.5px 0 var(--line); }
 .bench-mat { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px 22px; overflow: auto; }
 .bench-mat > .sheets:not(.strip) { padding: 12px 4px; }
-.bench-panel { --panel: var(--bg); display: flex; flex-direction: column; min-height: 0; background: var(--panel); box-shadow: -0.5px 0 0 var(--line); }
+.bench-panel { --panel: var(--bg); display: flex; flex-direction: column; min-height: 0; background: var(--panel); box-shadow: -0.5px 0 0 var(--line), var(--right) 0 0 var(--panel); }
 :root[data-theme='dark'] :is(.bench-panel, .insp) { --panel: #1c1c1e; --surface: #2c2c2e; --raised: #48484a; }
 .tool-head { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; padding: 22px 14px 16px 22px; align-items: start; }
 .tool-head .tile { --size: 46px; }
@@ -330,7 +344,7 @@ button.sheet.closer { cursor: zoom-in; }
 .page-screen > header p { color: var(--ink-2); max-width: 70ch; font-size: 1.0625rem; }
 
 /* Шапка считает своё место, а не окно: в программе справа ещё стоят кнопки окна, а русские названия длиннее английских */
-@media (min-width: 761px) { .top { container: top / inline-size; } }
+@media (min-width: 761px), (min-width: 640px) and (max-height: 480px) { .top { container: top / inline-size; } }
 @container top (max-width: 1090px) {
   .top-find { width: 34px; height: 34px; padding: 0; margin: 0; justify-content: center; background: none; color: var(--ink-2); }
   .top-find:hover { background: var(--fill); }
@@ -346,13 +360,13 @@ button.sheet.closer { cursor: zoom-in; }
 @media (max-width: 1120px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) {
   .bench { display: flex; flex-direction: column; height: auto; min-height: calc(100dvh - var(--top) - var(--dock)); }
-  .bench-mat { min-height: 46vh; overflow: visible; }
+  .bench-mat { min-height: 46vh; overflow: visible; box-shadow: calc(-1 * var(--left)) 0 0 var(--canvas), var(--right) 0 0 var(--canvas); }
   .bench:has(.results) > .bench-mat { flex: 1; }
   /* Кнопка держится у нижнего края всего экрана, а не одной панели: иначе её было бы видно наполовину */
   .bench-panel { display: contents; }
-  .bench-panel > :not(.bench-do) { background: var(--panel); }
+  .bench-panel > :not(.bench-do) { background: var(--panel); box-shadow: calc(-1 * var(--left)) 0 0 var(--panel), var(--right) 0 0 var(--panel); }
   .bench-fields { overflow: visible; }
-  .bench-do { position: sticky; bottom: var(--dock); background: var(--glass); backdrop-filter: saturate(180%) blur(24px); z-index: 6; padding-bottom: 14px; }
+  .bench-do { position: sticky; bottom: var(--dock); margin-inline: calc(-1 * var(--left)) calc(-1 * var(--right)); padding: 14px calc(22px + var(--right)) max(14px, var(--home)) calc(22px + var(--left)); background: var(--glass); backdrop-filter: saturate(180%) blur(24px); z-index: 6; }
   /* Высота задана точно: от неё считается размер листа, а «сколько останется» при первом проходе даёт ноль */
   .pv:has(> .pv-page) { flex: none; height: 72vh; }
   /* Широкая картинка не занимает столько места, сколько страница */
@@ -372,12 +386,13 @@ button.sheet.closer { cursor: zoom-in; }
   .results-do .btn:not(.main) { min-height: 36px; padding: 6px 12px; font-size: 0.9375rem; }
   .results-do .later { order: 1; }
 }
-@media (max-width: 760px) {
-  :root { --dock: calc(56px + env(safe-area-inset-bottom)); }
+/* Разделы внизу, пока телефон стоит. Когда он лежит на боку, высоты мало, и они встают в шапку, как в широком окне. */
+@media (max-width: 639px), (max-width: 760px) and (min-height: 481px) {
+  :root { --dock: calc(56px + env(safe-area-inset-bottom)); --home: 0px; }
   .top-find { width: 34px; height: 34px; padding: 0; margin: 0; justify-content: center; background: none; color: var(--ink-2); }
   .top-find span, .top-find kbd { display: none; }
-  .top { grid-template-columns: 1fr auto; padding-left: max(14px, env(titlebar-area-x, 0px)); padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 6px); }
-  .nav { position: fixed; inset: auto 0 0; z-index: 40; height: var(--dock); padding: 0 4px env(safe-area-inset-bottom); gap: 0; background: var(--glass); backdrop-filter: saturate(180%) blur(24px); box-shadow: 0 -0.5px 0 var(--line); justify-content: space-around; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .top { grid-template-columns: 1fr auto; padding-left: calc(max(14px, env(titlebar-area-x, 0px)) + var(--left)); padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 6px + var(--right)); }
+  .nav { position: fixed; inset: auto 0 0; z-index: 40; height: var(--dock); padding: 0 calc(4px + var(--right)) env(safe-area-inset-bottom) calc(4px + var(--left)); gap: 0; background: var(--glass); backdrop-filter: saturate(180%) blur(24px); box-shadow: 0 -0.5px 0 var(--line); justify-content: space-around; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .nav a { flex: 1; min-width: 0; height: 100%; flex-direction: column; justify-content: center; gap: 2px; padding: 0 2px; border-radius: 12px; font-size: 0.6875rem; letter-spacing: 0; }
   .nav a:hover { background: none; }
   /* «Инструменты» длиннее остальных: на узком экране место делится по словам, иначе надписи сходятся вплотную */
@@ -386,6 +401,8 @@ button.sheet.closer { cursor: zoom-in; }
   .nav a.wide { display: none; }
   .nav a:is([aria-current], .near) { background: none; color: var(--accent-ink); }
   .nav .picto { display: block; --picto-bg: var(--surface); }
+}
+@media (max-width: 760px) {
   .toasts { bottom: calc(max(var(--dock), var(--keys)) + 10px); }
   .home { padding-inline: 14px; }
   .home-head { padding: 26px 4px 20px; }
@@ -409,8 +426,8 @@ button.sheet.closer { cursor: zoom-in; }
   .bench-bar .split > .btn:has(> .long) { padding-inline: 10px 8px; }
   dialog.modal, dialog.modal.wide { width: 100vw; max-width: none; margin: auto 0 0; border-radius: var(--r-l) var(--r-l) 0 0; max-height: calc(92dvh - var(--keys)); }
   dialog.modal[open] { animation-name: sheet-up; }
-  .modal-head { padding-left: 18px; }
-  .modal-body, .modal-foot { padding-inline: 18px; }
+  .modal-head { padding-inline: calc(18px + var(--left)) calc(16px + var(--right)); }
+  .modal-body, .modal-foot { padding-inline: calc(18px + var(--left)) calc(18px + var(--right)); }
 }
 @keyframes sheet-up { from { translate: 0 100%; } }
 @media (max-width: 520px) {

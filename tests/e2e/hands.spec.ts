@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { softKeys, start, within } from './bench';
+import { allow, softKeys, start, within } from './bench';
 
 /** Диалог выбора файла отвечает сам */
 async function give(page: Page, press: () => Promise<unknown>, file: { name: string; mimeType: string; buffer: Buffer } | string) {
@@ -370,6 +370,117 @@ test('пустой поиск на телефоне закрывается вм�
   await expect(field).toHaveValue('Поставщик');
   await expect(field).not.toBeFocused();
   expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+/* ---------- Телефон лежит на боку ---------- */
+
+/** Телефон с вырезом экрана: по бокам закрыто по 59 точек, снизу 21, а по высоте браузер оставляет 343 */
+const CUT = 59;
+async function lying(browser: Browser) {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 852, height: 343 } });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: CUT, right: CUT, bottom: 21 } });
+  await page.goto('/app.html');
+  await page.evaluate(async () => {
+    window.H = (await import('/tests/e2e/harness.ts' as string)) as typeof window.H;
+    window.E = await window.H.editor();
+    await window.H.deskSamples('pdf');
+  });
+  const go = async (hash: string, ready: string) => { await page.evaluate((h) => { location.hash = h; }, hash); await page.locator(ready).first().waitFor(within(20)); };
+  return { page, go };
+}
+
+test('телефон лежит на боку: под вырезом экрана нет ни кнопок, ни текста', { tag: '@chrome' }, async ({ browser }) => {
+  allow(60);
+  const { page, go } = await lying(browser);
+  /** Что из нужного лежит в полосах, которых не видно */
+  const covered = () => page.evaluate((cut) => {
+    const out = new Set<string>();
+    for (const x of [4, cut / 2, cut - 4, innerWidth - cut + 4, innerWidth - cut / 2, innerWidth - 4]) for (let y = 4; y < innerHeight; y += 8) {
+      const hit = document.elementFromPoint(x, y)?.closest('button, a, input, select, textarea, label, h1, h2, h3, p, li, img, .page');
+      if (hit) out.add(`${location.hash} ${hit.tagName.toLowerCase()} ${(hit.getAttribute('aria-label') ?? hit.textContent ?? '').slice(0, 30)}`);
+    }
+    return [...out];
+  }, CUT);
+  const screens = [['', '.desk .fsheet'], ['/t/compress', '.bench-do .btn'], ['/t/summary', '.bench-panel'], ['/view', '.page canvas[data-ready]'], ['/editor', '.page canvas[data-ready]'], ['/pages', '.leaf canvas[data-ready]'], ['/scenarios', '.page-screen, .scn, main h1'], ['/library', 'main h1'], ['/settings', '.settings']];
+  const found: string[] = [];
+  for (const [hash, ready] of screens) {
+    await go(hash, ready);
+    found.push(...(await covered()));
+  }
+  // Панель слева и окна тоже держатся в стороне
+  await go('/view', '.page canvas[data-ready]');
+  await page.getByRole('button', { name: 'Показать листы' }).tap();
+  await expect(page.locator('.side .th').first()).toBeVisible();
+  await page.waitForTimeout(400);
+  found.push(...(await covered()).filter((x) => !x.includes('Закрыть панель')));
+  await page.getByRole('button', { name: 'Спрятать листы' }).tap();
+  await page.getByRole('button', { name: 'Найти инструмент' }).tap();
+  await page.waitForTimeout(400);
+  found.push(...(await covered()));
+  expect(found).toEqual([]);
+  await page.context().close();
+});
+
+test('телефон лежит на боку: листу остаётся большая часть экрана, а подпись ложится под палец', { tag: '@chrome' }, async ({ browser }) => {
+  const { page, go } = await lying(browser);
+  const high = () => page.locator('.canvas').evaluate((x) => x.clientHeight);
+  await go('/view', '.page canvas[data-ready]');
+  expect(await high()).toBeGreaterThanOrEqual(250);
+  await go('/editor', '.ed:not(.rd) .page canvas[data-ready]');
+  expect(await high()).toBeGreaterThanOrEqual(210);
+  await page.locator('.ed-tools').getByRole('button', { name: 'Подпись', exact: true }).tap();
+  await page.getByRole('button', { name: 'Создать подпись' }).tap();
+  const pad = page.locator('dialog[open] .pad > svg');
+  await page.waitForTimeout(400);
+  const box = (await pad.boundingBox())!;
+  // Поле видно целиком, и до кнопки «Сохранить» не нужно прокручивать
+  expect(box.y + box.height).toBeLessThanOrEqual((await page.locator('dialog[open] .modal-foot').boundingBox())!.y + 1);
+  const [from, to] = [box.x + 30, box.x + box.width - 30];
+  const y = box.y + box.height / 2;
+  await page.mouse.move(from, y);
+  await page.mouse.down();
+  await page.mouse.move(to, y, { steps: 12 });
+  await page.mouse.up();
+  const line = await pad.locator('> path').last().evaluate((x) => { const r = x.getBoundingClientRect(); return [r.left, r.right, (r.top + r.bottom) / 2]; });
+  expect(Math.abs(line[0] - from)).toBeLessThan(6);
+  // Перо сглаживает движение и к концу быстрого росчерка немного отстаёт
+  expect(Math.abs(line[1] - to)).toBeLessThan(40);
+  expect(Math.abs(line[2] - y)).toBeLessThan(6);
+  await page.context().close();
+});
+
+test('телефон лежит на боку: набирают над клавиатурой, а шапка уступает ей место', { tag: '@chrome' }, async ({ browser }) => {
+  const { page, go } = await lying(browser);
+  const side = 176;
+  const above = async (what: string) => {
+    await expect.poll(() => page.locator(what).evaluate((x) => Math.round(x.getBoundingClientRect().bottom))).toBeLessThanOrEqual(343 - side);
+    expect(await page.locator(what).evaluate((x) => Math.round(x.getBoundingClientRect().top))).toBeGreaterThanOrEqual(0);
+  };
+  await go('/view', '.page canvas[data-ready]');
+  await page.locator('.ed-tools').getByRole('button', { name: 'Заметка', exact: true }).tap();
+  await page.touchscreen.tap(300, 150);
+  await softKeys(page, side);
+  await above('.nc textarea');
+  await softKeys(page, 0);
+  await page.locator('.nc').getByRole('button', { name: 'Закрыть' }).tap();
+  await go('/editor', '.ed:not(.rd) .page canvas[data-ready]');
+  await page.locator('.ed-tools').getByRole('button', { name: 'Текст', exact: true }).tap();
+  const c = (await page.locator('.canvas').boundingBox())!;
+  await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height - 40);
+  await expect(page.locator('.txt textarea')).toBeFocused();
+  await softKeys(page, side);
+  await above('.txt textarea');
+  // Лист занимает всё, что осталось над клавиатурой, и не уходит под неё
+  expect(await page.locator('.canvas').evaluate((x) => x.clientHeight)).toBeGreaterThanOrEqual(150);
+  expect(await page.locator('.canvas').evaluate((x) => Math.round(x.getBoundingClientRect().bottom))).toBeLessThanOrEqual(343 - side);
+  await softKeys(page, 0);
+  await go('/t/protect', '.bench-do .btn');
+  await page.getByLabel('Пароль на открытие').tap();
+  await softKeys(page, side);
+  await above('input[type=password]:focus');
   await page.context().close();
 });
 

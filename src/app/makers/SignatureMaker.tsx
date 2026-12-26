@@ -79,8 +79,10 @@ export function Pad({ strokes, onStrokes, width, color }: { strokes: number[][];
   const [, tick] = useState(0);
   const all = live.current ? [...strokes, live.current] : strokes;
   const point = (e: PointerEvent | React.PointerEvent) => {
+    // В низком окне поле ниже и шире своих 800 × 300: рисунок стоит посередине, поэтому считаем от середины
     const r = ref.current!.getBoundingClientRect();
-    return [((e.clientX - r.left) / r.width) * 800, ((e.clientY - r.top) / r.height) * 300, e.pointerType === 'mouse' ? 0.5 : e.pressure || 0.5];
+    const k = Math.min(r.width / 800, r.height / 300);
+    return [400 + (e.clientX - r.left - r.width / 2) / k, 150 + (e.clientY - r.top - r.height / 2) / k, e.pointerType === 'mouse' ? 0.5 : e.pressure || 0.5];
   };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
