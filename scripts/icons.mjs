@@ -7,7 +7,7 @@ const browser = await chromium.launch({ channel: 'chrome' });
 const page = await browser.newPage();
 
 /** Рисунок нужного размера: PNG и пиксели. full — фон до самых углов: телефон скруглит его сам */
-const draw = (size, full = false) => page.evaluate(async ({ svg, size }) => {
+const draw = (size, full = false, from = svg) => page.evaluate(async ({ svg, size }) => {
   const img = new Image();
   // Растр сразу в нужном размере, без размытого уменьшения
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', `<svg width="${size}" height="${size}" `));
@@ -17,7 +17,7 @@ const draw = (size, full = false) => page.evaluate(async ({ svg, size }) => {
   const g = c.getContext('2d');
   g.drawImage(img, 0, 0, size, size);
   return { png: c.toDataURL('image/png').split(',')[1], rgba: [...g.getImageData(0, 0, size, size).data] };
-}, { svg: full ? svg.replace(/ rx="[\d.]+"/, '') : svg, size });
+}, { svg: full ? from.replace(/ rx="[\d.]+"/, '') : from, size });
 
 const save = (file, bytes) => { writeFileSync(file, bytes); console.log(file, `${Math.round(bytes.length / 1024)} КБ`); };
 save('public/icon-192.png', Buffer.from((await draw(192)).png, 'base64'));
@@ -65,4 +65,49 @@ sizes.forEach((s, i) => {
 });
 mkdirSync('desktop', { recursive: true });
 save('desktop/icon.ico', Buffer.concat([head, ...frames]));
+
+/* Linux берёт значок готовым для каждого размера */
+mkdirSync('desktop/icons', { recursive: true });
+for (const s of [16, 24, 32, 48, 64, 128, 256, 512]) save(`desktop/icons/${s}x${s}.png`, Buffer.from((await draw(s)).png, 'base64'));
+
+/* В macOS у значков общая сетка: квадрат 824 точки посреди поля в 1024, со своим скруглением и мягкой тенью */
+const shape = svg.trim().replace(/^<svg[^>]*>|<\/svg>$/g, '').replace(/ rx="[\d.]+"/, ' rx="7.2"');
+const apple = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><g style="filter: drop-shadow(0 10px 10px rgb(0 0 0 / 0.3))"><g transform="translate(100 100) scale(25.75)">${shape}</g></g></svg>`;
+const parts = [];
+for (const [type, size] of [['ic11', 32], ['ic12', 64], ['ic07', 128], ['ic13', 256], ['ic08', 256], ['ic14', 512], ['ic09', 512], ['ic10', 1024]]) {
+  const png = Buffer.from((await draw(size, false, apple)).png, 'base64');
+  const top = Buffer.alloc(8, type, 'latin1');
+  top.writeUInt32BE(png.length + 8, 4);
+  parts.push(top, png);
+}
+const icns = Buffer.concat([Buffer.alloc(8, 'icns', 'latin1'), ...parts]);
+icns.writeUInt32BE(icns.length, 4);
+save('desktop/icon.icns', icns);
+
+/* Окно образа для macOS: слева программа, справа папка «Программы», между ними стрелка. Подписи под значками ставит Finder.
+   Окно получается высотой с картинку, но часть высоты забирает заголовок: поэтому снизу запас в 28 точек. */
+const font = readFileSync('public/fonts/ui/inter-latin.woff2').toString('base64');
+const cyr = readFileSync('public/fonts/ui/inter-cyrillic.woff2').toString('base64');
+const dmg = `<!doctype html><style>
+  @font-face { font-family: Inter; font-weight: 100 900; src: url(data:font/woff2;base64,${font}); }
+  @font-face { font-family: InterRu; font-weight: 100 900; src: url(data:font/woff2;base64,${cyr}); unicode-range: U+0400-04FF, U+2116; }
+  * { margin: 0; box-sizing: border-box; }
+  body { width: 640px; height: 448px; padding: 34px 44px 58px; display: grid; grid-template-rows: auto 1fr auto; background: #f5f5f7; color: #1d1d1f; font: 12px/1.45 InterRu, Inter; letter-spacing: -0.005em; }
+  h1 { font-size: 19px; font-weight: 640; text-align: center; letter-spacing: -0.02em; line-height: 1.35; }
+  h1 span { display: block; color: #6e6e73; }
+  svg { position: absolute; left: 284px; top: 176px; }
+  footer { display: grid; grid-template-columns: 292px 1fr; gap: 28px; color: #515154; }
+</style><h1>Перетащите Listo в «Программы»<span>Drag Listo to Applications</span></h1><i></i>
+<svg width="72" height="40" viewBox="0 0 72 40" fill="none" stroke="#0071e3" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h62M52 6l14 14-14 14"/></svg>
+<footer>
+  <p>В первый раз macOS не даст открыть Listo. Нажмите «Готово», зайдите в «Системные настройки», раздел «Конфиденциальность и безопасность», и нажмите «Все равно открыть».</p>
+  <p>The first time, macOS won’t let you open Listo. Click Done, go to System Settings, Privacy & Security, and click Open&nbsp;Anyway.</p>
+</footer>`;
+for (const scale of [1, 2]) {
+  const p = await browser.newPage({ viewport: { width: 640, height: 448 }, deviceScaleFactor: scale });
+  await p.setContent(dmg);
+  await p.evaluate(() => document.fonts.ready);
+  save(`desktop/dmg${scale === 2 ? '@2x' : ''}.png`, await p.screenshot());
+  await p.close();
+}
 await browser.close();
