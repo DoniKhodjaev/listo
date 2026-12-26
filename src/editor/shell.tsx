@@ -4,6 +4,7 @@ import { desktop } from '@/app/desktop';
 import { canSaveAs, hasPlace, isUnsaved } from '@/app/disk';
 import { printPdf } from '@/app/print';
 import { go } from '@/app/router';
+import { canShare } from '@/app/save';
 import { otherWays } from '@/app/Sources';
 import { toastError } from '@/app/toast';
 import { t } from '@/i18n';
@@ -179,6 +180,7 @@ export function Saving({ id, off, quiet, more = [] }: { id: string | null; off: 
       <Button main={!quiet} icon={disk ? 'floppy' : 'download'} disabled={off} onClick={() => id && void save(id, own ? 'place' : 'download')}>{disk ? t('Сохранить') : t('Скачать PDF')}</Button>
       <IconButton icon="caretDown" label={t('Другие способы сохранить')} disabled={off} onClick={menu.open([
         ...(canSaveAs() && (own || !desktop) ? [{ label: t('Сохранить как'), icon: 'floppy' as const, keys: 'Ctrl Shift S', run: () => void save(id!, 'as') }] : []),
+        ...(canShare([{ name: 'a.pdf', mime: 'application/pdf' }]) ? [{ label: t('Поделиться'), icon: 'share' as const, run: () => void save(id!, 'share') }] : []),
         ...(own && !desktop ? [{ label: t('Скачать PDF'), icon: 'download' as const, run: () => void save(id!, 'download') }] : []),
         { label: t('Скачать, впечатав пометки и поля'), icon: 'stamp', run: () => void save(id!, 'flat') },
         { label: t('Положить копию на стол'), icon: 'copy', run: () => void save(id!, 'copy') },

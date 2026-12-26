@@ -1,12 +1,14 @@
 import { zip, type Zippable } from 'fflate';
 import type { OutFile } from '@/core/env';
 import { t } from '@/i18n';
+import { apple, touch } from '@/ui/system';
 import { fileById, updateFile } from './desk';
 import { desktop } from './desktop';
 import { isChanged, markOf, mayWrite, writePlace } from './disk';
 import { canPickFolder, choosePlace, placeName, writeTo } from './folders';
+import { asApp } from './install';
 import { uniqueNames } from './names';
-import { toast, toastError } from './toast';
+import { isAbort, toast, toastError } from './toast';
 
 export function download(name: string, bytes: Uint8Array | Blob, mime = 'application/octet-stream'): void {
   const url = URL.createObjectURL(bytes instanceof Blob ? bytes : new Blob([bytes as BlobPart], { type: mime }));
@@ -19,11 +21,12 @@ export function download(name: string, bytes: Uint8Array | Blob, mime = 'applica
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** У Listo на экране «Домой» нет загрузок Safari. Зато в «Поделиться» есть «Сохранить в Файлы». */
+const homeScreen = asApp && apple && touch;
+
 export async function saveFile(f: OutFile): Promise<void> {
-  if (!desktop) {
-    download(f.name, f.bytes, f.mime);
-    return;
-  }
+  if (homeScreen && canShare([f])) return shareFiles([f]);
+  if (!desktop) return download(f.name, f.bytes, f.mime);
   const path = await desktop.saveAs(f.name, f.bytes);
   if (path) saved(t`Сохранено: ${path}`, path);
 }
@@ -65,7 +68,23 @@ export function zipFiles(files: OutFile[]): Promise<Uint8Array> {
 export async function saveAll(files: OutFile[], zipName: string): Promise<void> {
   if (files.length === 1) return saveFile(files[0]);
   if (desktop) return saveToFolder(files);
+  if (homeScreen && canShare(files)) return shareFiles(files);
   download(zipName, await zipFiles(files), 'application/zip');
+}
+
+/** Отдать файлы другой программе на этом же устройстве: на телефоне так отправляют в чат или кладут в «Файлы» */
+export const canShare = (files: { name: string; mime: string }[]) => !desktop && (touch || apple) && !!navigator.canShare?.({ files: files.map((f) => new File([], f.name, { type: f.mime })) });
+
+export async function shareFiles(files: OutFile[]): Promise<void> {
+  const list = files.map((f) => new File([f.bytes as BlobPart], f.name, { type: f.mime }));
+  try {
+    await navigator.share({ files: list });
+  } catch (e) {
+    if (isAbort(e)) return;
+    // Документ собирали дольше, чем браузер помнит о нажатии: просим нажать ещё раз
+    if ((e as Error).name !== 'NotAllowedError') throw e;
+    toast(files.length === 1 ? t`«${files[0].name}» готов` : t`Файлы готовы: ${files.length}`, { action: { label: t('Поделиться'), run: () => void navigator.share({ files: list }).catch(toastError) }, ms: 20_000 });
+  }
 }
 
 export { canPickFolder };

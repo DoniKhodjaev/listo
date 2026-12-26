@@ -7,7 +7,7 @@ import { Icon } from '@/ui/icons';
 import { Button, IconButton, Modal } from '@/ui/kit';
 import { PageCanvas } from '@/ui/PageCanvas';
 import { bitmapUrl, extOf } from './desk';
-import { saveFile } from './save';
+import { canShare, saveFile, shareFiles } from './save';
 import { toast, toastError } from './toast';
 
 const TEXT = /\.(txt|md|csv|json|html|xml|xfdf|fdf)$/i;
@@ -79,6 +79,7 @@ export function Viewer({ file, onClose }: { file: OutFile; onClose: () => void }
     <Modal wide title={file.name} onClose={onClose} foot={
       <>
         {text && <Button icon="copy" onClick={() => void navigator.clipboard.writeText(new TextDecoder().decode(file.bytes)).then(() => toast(t('Текст скопирован'), { kind: 'good' }))}>{t('Скопировать')}</Button>}
+        {canShare([file]) && <Button icon="share" onClick={() => void shareFiles([file]).catch(toastError)}>{t('Поделиться')}</Button>}
         <Button main icon="download" onClick={() => void saveFile(file).catch(toastError)}>{t('Сохранить')}</Button>
       </>
     }>

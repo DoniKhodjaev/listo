@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { mimeOf } from '@/core/kinds';
 import { humanSize, pagesWord } from '@/core/pages';
 import { quoted, t } from '@/i18n';
 import { Icon } from '@/ui/icons';
@@ -8,7 +9,7 @@ import { printPdf } from './print';
 import { desktop } from './desktop';
 import { isUnsaved } from './disk';
 import { go } from './router';
-import { saveFile, saveOver } from './save';
+import { canShare, saveFile, saveOver, shareFiles } from './save';
 import { openPhone, Sources } from './Sources';
 import { toastError } from './toast';
 
@@ -21,10 +22,12 @@ export function FileSheet({ file, picked, onPick, active, small, extra, menu = [
   const [over, setOver] = useState(false);
   const ratio = file.ratio ?? 0.707;
   const fresh = isUnsaved(file);
+  const out = { name: file.name, bytes: file.bytes, mime: mimeOf(file.name) };
   const items: (MenuItem | null)[] = [
     ...(file.kind === 'pdf' ? [{ label: t('Открыть'), icon: 'bookOpen' as const, run: () => go(`/view/${file.id}`) }, { label: t('Открыть в редакторе'), icon: 'pencil' as const, run: () => go(`/editor/${file.id}`) }, { label: t('Разложить страницы'), icon: 'selection' as const, run: () => go(`/pages/${file.id}`) }] : []),
     ...(fresh ? [{ label: t('Сохранить в исходный файл'), icon: 'floppy' as const, run: () => void saveOver(file.id).catch(toastError) }] : []),
-    { label: t('Скачать'), icon: 'download', run: () => void saveFile({ name: file.name, bytes: file.bytes, mime: file.kind === 'pdf' ? 'application/pdf' : 'application/octet-stream' }).catch(toastError) },
+    { label: t('Скачать'), icon: 'download', run: () => void saveFile(out).catch(toastError) },
+    ...(canShare([out]) ? [{ label: t('Поделиться'), icon: 'share' as const, run: () => void shareFiles([out]).catch(toastError) }] : []),
     ...(file.kind === 'pdf' && !file.locked && !file.broken ? [{ label: t('Напечатать'), icon: 'printer' as const, run: () => void printPdf(toPdfFile(file)).catch(toastError) }] : []),
     ...(desktop ? [{ label: t('Отправить на телефон'), icon: 'phone' as const, run: () => openPhone({ files: [{ name: file.name, bytes: file.bytes }] }) }] : []),
     ...(['zip', 'cbz'].includes(extOf(file.name)) ? [{ label: t('Распаковать на стол'), icon: 'stackBack' as const, run: () => void unpack(file.id) }] : []),

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { mimeOf } from '@/core/kinds';
 import { perLang, t } from '@/i18n';
 import { GROUPS, type Tool } from '@/tools/types';
 import { filesWord, PLACES, TOOLS, toolById } from '@/tools/registry';
@@ -72,7 +73,7 @@ export function Home() {
               {first && <Button size="small" icon="bookOpen" onClick={() => go(`/view/${first.id}`)}>{t('Открыть')}</Button>}
               {first && <Button size="small" icon="pencil" onClick={() => go(`/editor/${first.id}`)}>{t('В редактор')}</Button>}
               {files.length > 1 && <SortFiles />}
-              <Button size="small" icon="download" onClick={() => void saveAll(work.map((f) => ({ name: f.name, bytes: f.bytes, mime: 'application/octet-stream' })), t('Со стола.zip')).catch(toastError)}>{t('Скачать')}</Button>
+              <Button size="small" icon="download" onClick={() => void saveAll(work.map((f) => ({ name: f.name, bytes: f.bytes, mime: mimeOf(f.name) })), t('Со стола.zip')).catch(toastError)}>{t('Скачать')}</Button>
               <MoreSources main sample><Button size="small" main icon="plus" onClick={() => void openDialog()}><span className="long">{t('Добавить файлы')}</span><span className="short">{t('Добавить')}</span></Button></MoreSources>
               <IconButton icon="trash" label={chosen.length ? t('Убрать выбранные') : t('Убрать всё со стола')} onClick={() => removeFiles(work.map((f) => f.id))} />
             </div>

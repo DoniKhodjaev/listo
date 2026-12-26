@@ -20,7 +20,7 @@ import { ResultSheet } from './ResultSheet';
 import { go } from './router';
 import type { RunResult } from './run';
 import { dropRun, startRun, useRuns, type Run } from './runs';
-import { canPickFolder, saveAll, saveOver, saveToFolder } from './save';
+import { canPickFolder, canShare, saveAll, saveOver, saveToFolder, shareFiles } from './save';
 import { rememberTool, setSettings, toggleFavorite, useSettings } from './settings';
 import { MoreSources, openPhone, SortFiles } from './Sources';
 import { Tile } from './Tile';
@@ -255,6 +255,7 @@ export function Results({ tool, run, result, onBack }: { tool: Tool; run: Run; r
       </div>
       <div className="results-do">
         <Button main size="big" icon="download" onClick={() => void saveAll(files, `${tool.title}.zip`).catch(toastError)}>{desktop ? t('Сохранить') : files.length > 1 ? t('Скачать архивом') : t('Скачать')}</Button>
+        {canShare(files) && <Button size="big" icon="share" onClick={() => void shareFiles(files).catch(toastError)}>{t('Поделиться')}</Button>}
         {files.length > 1 && canPickFolder() && !desktop && <Button size="big" icon="folder" onClick={() => void saveToFolder(files).catch(toastError)}>{t('В папку')}</Button>}
         {swap && <Button size="big" icon="check" onClick={() => { files.forEach((f, i) => updateFile(sources[i].id, pictures ? { bytes: f.bytes, name: f.name } : { bytes: f.bytes, password: '' })); updated(sources.map((x) => x.id)); onBack(); }}>{t('Заменить исходные')}</Button>}
         <Button size="big" icon="plus" onClick={() => put()}>{t('На стол')}</Button>

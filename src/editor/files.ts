@@ -8,7 +8,7 @@ import { addBytes, addOutputs, dropView, editing, fileById, settling, toPdfFile,
 import { desktop } from '@/app/desktop';
 import { askPlace, canSaveAs, isUnsaved, markOf, writePlace, type Spot } from '@/app/disk';
 import { runJob } from '@/app/jobs';
-import { saveFile, saveOver } from '@/app/save';
+import { saveFile, saveOver, shareFiles } from '@/app/save';
 import { useSettings } from '@/app/settings';
 import { toast, toastError } from '@/app/toast';
 import { quoted, t } from '@/i18n';
@@ -187,8 +187,8 @@ export async function result(d: Doc, flatten = false): Promise<OutFile> {
   return { name, bytes, mime: 'application/pdf' };
 }
 
-/** place: поверх файла на диске, as: спросить новое место, download: в загрузки, flat: без живых пометок и полей, copy: рядом на стол */
-export async function save(id: string, how: 'place' | 'as' | 'download' | 'flat' | 'copy'): Promise<void> {
+/** place: поверх файла на диске, as: спросить новое место, download: в загрузки, share: в другую программу, flat: без живых пометок и полей, copy: рядом на стол */
+export async function save(id: string, how: 'place' | 'as' | 'download' | 'share' | 'flat' | 'copy'): Promise<void> {
   const d = docOf(id);
   if (!d) return;
   try {
@@ -198,6 +198,7 @@ export async function save(id: string, how: 'place' | 'as' | 'download' | 'flat'
       return toast(t`«${n.name}» на столе`, { kind: 'good' });
     }
     if (how === 'flat') return await saveFile(await result(d, true));
+    if (how === 'share') return await shareFiles([await result(d)]);
     if (how === 'place') {
       let now = d;
       return await saveOver(id, { make: async () => (await result((now = docOf(id) ?? d))).bytes, done: (bytes) => put(id, snapOf(now), bytes, true) });

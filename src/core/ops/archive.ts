@@ -10,6 +10,7 @@ import { eachDict, embedLoose } from '../embed';
 import type { OpCtx, OutFile, PdfFile } from '../env';
 import { pairs } from '../graph';
 import { cmykProfile } from '../icc';
+import { mimeOf } from '../kinds';
 import { burnLayers } from '../layers';
 import { baseName, pagesWord } from '../pages';
 import { press } from '../press';
@@ -150,11 +151,6 @@ function tidyMark(doc: PDFDocument, a: PDFDict, part: Part): boolean {
 
 /* ---------- Вложения ---------- */
 
-const TYPES: Record<string, string> = {
-  pdf: 'application/pdf', xml: 'text/xml', txt: 'text/plain', csv: 'text/csv', json: 'application/json', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', zip: 'application/zip',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-};
-
 /** Убрать вложения, которых уровень не разрешает, а разрешённые описать как положено. Возвращает имена убранных. */
 function tidyFiles(doc: PDFDocument, part: Part): string[] {
   const { catalog, context } = doc;
@@ -172,7 +168,7 @@ function tidyFiles(doc: PDFDocument, part: Part): string[] {
     if (!d.has(N('UF'))) d.set(N('UF'), PDFHexString.fromText(name));
     if (!d.has(N('AFRelationship'))) d.set(N('AFRelationship'), N('Unspecified'));
     const body = attachedBody(d);
-    if (body && !nameOf(get(body.dict, 'Subtype'))) body.dict.set(N('Subtype'), N(TYPES[name.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream'));
+    if (body && !nameOf(get(body.dict, 'Subtype'))) body.dict.set(N('Subtype'), N(mimeOf(name)));
     if (!linked.has(d)) loose.push(d);
   }
   const names = [...gone].map(attachedName);

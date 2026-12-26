@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { t } from '@/i18n';
 import { uid } from './db';
 import { desktop } from './desktop';
 import { explain, isAbort } from './toast';
@@ -19,11 +20,44 @@ export interface Job {
 export const useJobs = create<{ list: Job[] }>()(() => ({ list: [] }));
 const stops = new Map<string, AbortController>();
 
-// На кнопке программы в панели задач видно, сколько осталось
-if (desktop) useJobs.subscribe(({ list }, old) => {
+/** Доля сделанного во всём, что сейчас идёт. null: ничего не идёт */
+function share(list: Job[]): number | null {
   const run = list.filter((j) => j.state === 'run');
-  if (run.length || old.list.some((j) => j.state === 'run')) desktop!.progress(run.length ? run.reduce((s, j) => s + j.done, 0) / run.length : null);
+  return run.length ? run.reduce((s, j) => s + j.done, 0) / run.length : null;
+}
+
+// Сколько осталось, видно на кнопке программы в панели задач, а в браузере в названии вкладки, пока человек смотрит другую
+if (desktop) useJobs.subscribe(({ list }, old) => {
+  const now = share(list);
+  if (now !== null || share(old.list) !== null) desktop!.progress(now);
 });
+else if (typeof document !== 'undefined') {
+  let own = '';
+  let shown = '';
+  const title = (mark = '') => {
+    // Экран за это время мог сменить название сам
+    if (document.title !== shown) own = document.title;
+    shown = mark && `(${mark}) ${own}`;
+    if (document.title !== (shown || own)) document.title = shown || own;
+  };
+  let busy = false;
+  const show = () => {
+    const { list } = useJobs.getState();
+    const now = share(list);
+    if (document.hidden && (now !== null || busy)) title(now !== null ? `${Math.round(now * 100)} %` : list[0]?.state === 'fail' ? t('не получилось') : t('готово'));
+    else if (shown) title();
+    busy = document.hidden && (now !== null || busy);
+  };
+  let lock: Promise<WakeLockSentinel | null> | null = null;
+  /** Телефон гасит экран, и работа замирает. Пока она идёт, просим не гасить. Мелкие дела этого не стоят. */
+  const wake = () => {
+    const long = useJobs.getState().list.some((j) => j.state === 'run' && Date.now() - j.started > 2000);
+    if (long && !document.hidden) lock ??= navigator.wakeLock?.request('screen').catch(() => null) ?? null;
+    else if (lock) { void lock.then((x) => x?.release()); lock = null; }
+  };
+  useJobs.subscribe(() => { show(); wake(); });
+  document.addEventListener('visibilitychange', () => { show(); wake(); });
+}
 
 const patch = (id: string, p: Partial<Job>) => useJobs.setState((s) => ({ list: s.list.map((j) => (j.id === id ? { ...j, ...p } : j)) }));
 
