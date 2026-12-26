@@ -91,6 +91,14 @@ const tellWindow = () => {
 
 export function startSettings(): void {
   applyTheme();
+  // Настройки поменяли в другой вкладке или на сайте
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY && e.key !== null) return;
+    useSettings.setState(load(), true);
+    applyTheme();
+    pool.resize(useSettings.getState().workers);
+    if ((useSettings.getState().lang ?? guessLang()) !== lang()) void applyLang();
+  });
   dark?.addEventListener('change', applyTheme);
   pool.resize(useSettings.getState().workers);
 }

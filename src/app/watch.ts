@@ -24,7 +24,21 @@ const stops = new Map<string, () => void>();
 const PAUSE = 2000;
 
 const patch = (id: string, p: Partial<Watch>) => useWatch.setState((s) => (s.map[id] ? { map: { ...s.map, [id]: { ...s.map[id], ...p } } } : s));
-const persist = () => void quietly((d) => d.put('kv', Object.fromEntries(Object.entries(useWatch.getState().map).map(([id, w]) => [id, { from: w.from, to: w.to, on: w.on && !!desktop }])), 'watch'));
+/** В другой вкладке могли выбрать папки для другого сценария: дописываем к записанному. gone больше не нужен. */
+const persist = (gone?: string) => void quietly(async (d) => {
+  const all = { ...((await d.get('kv', 'watch')) as object | undefined), ...Object.fromEntries(Object.entries(useWatch.getState().map).map(([id, w]) => [id, { from: w.from, to: w.to, on: w.on && !!desktop }])) } as Record<string, unknown>;
+  if (gone) delete all[gone];
+  await d.put('kv', all, 'watch');
+});
+
+/** За сценарием следит одна вкладка: две обработали бы каждый файл дважды. Место держим, пока слежение не остановят. */
+const claim = (id: string, until: AbortSignal) => new Promise<boolean>((ok) => {
+  if (desktop || !navigator.locks) return ok(true);
+  void navigator.locks.request(`listo-watch-${id}`, { ifAvailable: true }, (lock) => {
+    ok(!!lock);
+    return lock && new Promise<void>((free) => until.addEventListener('abort', () => free(), { once: true }));
+  });
+});
 
 /** Недокачанное и служебное не трогаем */
 const junk = (name: string) => /^(~\$|\.)|\.(tmp|part|partial|crdownload|download|lnk|ini)$/i.test(name);
@@ -33,10 +47,13 @@ const keyOf = (e: Entry) => `${e.name}|${e.size}|${e.time}`;
 export async function startWatch(id: string, from: Place, to: Place, old: boolean): Promise<void> {
   if (await samePlace(from, to)) throw new UserError(t('Выберите разные папки: иначе готовый файл снова попадёт на вход.'));
   if (!(await allowed(from, false)) || !(await allowed(to, true))) throw new UserError(t('Нет доступа к папке. Нажмите «Начать следить» ещё раз и разрешите его.'));
+  const again = stops.has(id);
   stopWatch(id);
+  const stop = new AbortController();
+  // Своё же место после остановки освобождается не в ту же секунду
+  if (!(await claim(id, stop.signal)) && !(again && (await new Promise((r) => setTimeout(r, 300)), await claim(id, stop.signal)))) throw new UserError(t('За этой папкой уже следит другая вкладка с Listo.'));
   const seen = new Set(old ? [] : (await listPlace(from)).map(keyOf));
   const fresh = new Map<string, string>();
-  const stop = new AbortController();
   let timer = 0;
   useWatch.setState((s) => ({ map: { ...s.map, [id]: { from, to, on: true, done: 0, failed: 0 } } }));
   persist();
@@ -103,7 +120,7 @@ export function forgetWatch(id: string): void {
     const { [id]: _, ...map } = s.map;
     return { map };
   });
-  persist();
+  persist(id);
 }
 
 /** Папки помним. В приложении слежение после перезапуска продолжается само, браузеру нужно ваше разрешение. */

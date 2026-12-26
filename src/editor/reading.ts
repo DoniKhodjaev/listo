@@ -32,7 +32,9 @@ async function note(): Promise<void> {
   const ids = [...moved];
   moved.clear();
   if (!ids.length || !useSettings.getState().remember) return;
-  const all = await stops();
+  // Другая вкладка могла записать своё: дописываем к свежему
+  const all = ((await quietly((d) => d.get('kv', KEY))) ?? {}) as Record<string, Stop>;
+  known = Promise.resolve(all);
   for (const id of ids) {
     const [d, place] = [docOf(id), places.get(id)];
     if (!d || !place) continue;

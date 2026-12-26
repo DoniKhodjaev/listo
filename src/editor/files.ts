@@ -4,7 +4,7 @@ import type { Erase } from '@/core/pdfium';
 import { baseName } from '@/core/pages';
 import type { OutFile } from '@/core/env';
 import { quietly, uid } from '@/app/db';
-import { addBytes, addOutputs, dropView, fileById, onSettle, settling, toPdfFile, updateFile, useDesk, viewOf, whenSettled, type DeskFile } from '@/app/desk';
+import { addBytes, addOutputs, dropView, editing, fileById, settling, toPdfFile, updateFile, useDesk, viewOf, whenSettled, type DeskFile } from '@/app/desk';
 import { desktop } from '@/app/desktop';
 import { askPlace, canSaveAs, isUnsaved, markOf, writePlace, type Spot } from '@/app/disk';
 import { runJob } from '@/app/jobs';
@@ -83,13 +83,14 @@ addEventListener('beforeunload', (e) => {
 
 /* ---------- Открыть и закрыть ---------- */
 
-export async function openDoc(id: string): Promise<Doc | undefined> {
+/** anew: файл поменяли в другой вкладке, и живые правки надо взять оттуда же */
+export async function openDoc(id: string, anew = false): Promise<Doc | undefined> {
   await whenSettled();
   const f = fileById(id);
   if (!f || f.kind !== 'pdf') return undefined;
   const now = docOf(id);
   if (now?.shown === f.bytes) return now;
-  const kept = now ? undefined : ((await quietly((b) => b.get('kv', KEEP + id))) as Kept | undefined);
+  const kept = now && !anew ? undefined : ((await quietly((b) => b.get('kv', KEEP + id))) as Kept | undefined);
   let doc: Doc;
   if (kept?.mark === markOf(f.bytes)) {
     kept.pictures.forEach(keep);
@@ -105,6 +106,9 @@ export async function openDoc(id: string): Promise<Doc | undefined> {
   await resume(id, f.bytes);
   if (now) forget(now);
   useEditor.setState((s) => ({ docs: { ...s.docs, [id]: doc }, tabs: s.tabs.includes(id) ? s.tabs : [...s.tabs, id] }));
+  // Черновик только что прочитан: писать его обратно незачем, у другой вкладки он мог уже уйти вперёд
+  clearTimeout(timers.get(id));
+  timers.delete(id);
   return doc;
 }
 
@@ -140,6 +144,8 @@ export async function build(s: Snap & { id?: string }, flatten = false, signal?:
 /** Собранный документ ложится на стол. disk — его же записали и на диск */
 function put(id: string, snap: Snap, bytes: Uint8Array, disk = false): void {
   patch(id, { shown: bytes, baked: snap });
+  // Черновик раньше файла: другая вкладка, увидев новый файл, возьмёт отсюда и живые правки
+  void writeDraft(id);
   updateFile(id, { bytes, ...(fileById(id)?.password ? { password: '' } : {}), ...(disk ? { disk: markOf(bytes) } : {}) });
 }
 
@@ -168,7 +174,9 @@ export function settle(ids = Object.keys(useEditor.getState().docs)): Promise<vo
   return work;
 }
 
-onSettle(() => settle());
+editing.settle = () => settle();
+editing.has = (id) => { const d = docOf(id); return !!d && isDirty(d); };
+editing.changed = (id) => { if (docOf(id)) void openDoc(id, true).catch(toastError); };
 
 const outName = (d: Doc) => fileById(d.id)?.name ?? d.source.name;
 
@@ -236,7 +244,8 @@ export async function openAny(f: DeskFile): Promise<string | null> {
 /** Черновики файлов, которых на столе больше нет, не храним */
 export async function sweepDrafts(): Promise<void> {
   await quietly(async (b) => {
-    const known = new Set(useDesk.getState().files.map((f) => KEEP + f.id));
+    // Файл мог появиться в соседней вкладке, и здесь о нём ещё не знают
+    const known = new Set([...useDesk.getState().files.map((f) => f.id), ...(await b.getAllKeys('files'))].map((id) => KEEP + id));
     for (const k of await b.getAllKeys('kv')) if (k.startsWith(KEEP) && !known.has(k)) await b.delete('kv', k);
   });
 }

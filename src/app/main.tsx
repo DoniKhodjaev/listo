@@ -5,6 +5,7 @@ import '@/ui/tokens.css';
 import '@/ui/kit.css';
 import './app.css';
 import { App } from './App';
+import { closeDb } from './db';
 import { addFiles, restoreDesk } from './desk';
 import { desktop } from './desktop';
 import { freshenMenu, fromExplorer, look } from './explorer';
@@ -15,6 +16,7 @@ import { moveCaches } from './moved';
 import { startNews } from './news';
 import { startOffline } from './offline';
 import { restoreScenarios } from './scenarios';
+import { hear } from './tabs';
 import { restoreWatch } from './watch';
 import { applyLang, startSettings } from './settings';
 
@@ -23,6 +25,8 @@ void moveCaches().catch(console.warn);
 const onDesk = restoreDesk().then(takeIncoming).then(look);
 void restoreLibrary();
 void restoreScenarios().then(restoreWatch);
+// В другой вкладке всё стёрли: здесь тоже ничего не должно остаться
+hear('wiped', () => { closeDb(); location.reload(); });
 desktop?.onMenu(fromMenu);
 // Сначала стол, потом файл из Проводника: так он ляжет поверх вчерашних
 void onDesk.finally(() => desktop?.onOpen(fromExplorer));

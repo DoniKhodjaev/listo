@@ -17,6 +17,7 @@ import { fetchOffice, useOffline } from '../offline';
 import { FIRST_LANGS } from '@/services/langs';
 import { dropPairs, savedPairs } from '@/services/translate';
 import { setSettings, useSettings } from '../settings';
+import { tell } from '../tabs';
 import { toast, toastError } from '../toast';
 import './screens.css';
 
@@ -55,6 +56,7 @@ export default function Settings() {
     await caches.delete('listo-ocr').catch(() => false);
     await dropPairs();
     useDesk.setState({ files: [], picked: [] });
+    tell('wiped');
     await restoreLibrary();
     setAsk(false);
     toast(t('Всё стёрто'), { kind: 'good' });

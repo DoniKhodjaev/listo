@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { t } from '@/i18n';
-import { quietly, uid, type Asset } from './db';
+import { quietly, stay, uid, type Asset } from './db';
+import { hear, tell } from './tabs';
 
 /** Библиотека: подписи, печати, вырезки, свои шрифты и сертификаты. Живёт только на этом компьютере. */
 export const useLibrary = create<{ list: Asset[]; ready: boolean }>()(() => ({ list: [], ready: false }));
@@ -13,7 +14,8 @@ export async function restoreLibrary(): Promise<void> {
 export function saveAsset(a: Omit<Asset, 'id' | 'added'> & { id?: string }): Asset {
   const full: Asset = { ...a, id: a.id ?? uid(), added: Date.now() };
   useLibrary.setState((s) => ({ list: [full, ...s.list.filter((x) => x.id !== full.id)] }));
-  void quietly((d) => d.put('assets', full));
+  void quietly((d) => d.put('assets', full)).then(() => tell('assets'));
+  stay();
   urls.delete(full.id);
   return full;
 }
@@ -21,15 +23,17 @@ export function saveAsset(a: Omit<Asset, 'id' | 'added'> & { id?: string }): Ass
 export function renameAsset(id: string, name: string): void {
   useLibrary.setState((s) => ({ list: s.list.map((x) => (x.id === id ? { ...x, name } : x)) }));
   const a = useLibrary.getState().list.find((x) => x.id === id);
-  if (a) void quietly((d) => d.put('assets', a));
+  if (a) void quietly((d) => d.put('assets', a)).then(() => tell('assets'));
 }
 
 export function removeAsset(id: string): Asset | undefined {
   const a = useLibrary.getState().list.find((x) => x.id === id);
   useLibrary.setState((s) => ({ list: s.list.filter((x) => x.id !== id) }));
-  void quietly((d) => d.delete('assets', id));
+  void quietly((d) => d.delete('assets', id)).then(() => tell('assets'));
   return a;
 }
+
+hear('assets', () => { urls.clear(); return restoreLibrary(); });
 
 /* ---------- Как вырезка выглядит на экране ---------- */
 

@@ -8,12 +8,13 @@ import { waiting } from '@/core/signing';
 import { lang, quoted, t } from '@/i18n';
 import { View, type Haste } from '@/worker/views';
 import { call, rasterizeSvg } from '@/worker/client';
-import { quietly, uid } from './db';
+import { quietly, stay, uid } from './db';
 import { desktop, type DiskFile } from './desktop';
 import { hasPlace, markOf, pickFiles, type Spot } from './disk';
 import { brought, type Brought } from './drop';
 import { go } from './router';
 import { useSettings } from './settings';
+import { hear, tell } from './tabs';
 import { explain, toast, toastError } from './toast';
 
 export { extOf, kindOf, type FileKind };
@@ -189,9 +190,15 @@ let pending: Promise<unknown> = Promise.resolve();
 export const settling = (work: Promise<unknown>) => void (pending = work.catch(() => {}));
 /** Дождаться, пока правки из редактора окажутся в файлах на столе */
 export const whenSettled = () => pending;
-let settleAll: () => Promise<unknown> = whenSettled;
-/** Редактор рассказывает, как дописать то, что в нём ещё не дописано */
-export const onSettle = (fn: () => Promise<unknown>) => void (settleAll = fn);
+/** Что стол должен знать о правках. Редактор загружается позже и сам вписывает сюда свои ответы. */
+export const editing = {
+  /** Дописать правки в файлы на столе */
+  settle: (): Promise<unknown> => pending,
+  /** Есть ли у файла правки, которых на столе ещё нет */
+  has: (_id: string): boolean => false,
+  /** Файл поменяли в другой вкладке */
+  changed: (_id: string): void => {},
+};
 
 /* ---------- Изменение набора ---------- */
 
@@ -202,6 +209,8 @@ async function store(f: DeskFile): Promise<void> {
   const put = (place?: FileSystemFileHandle) => quietly((d) => d.put('files', { id, name, bytes, added, path, handle: place, disk, healed }));
   // Не всякий браузер согласен хранить место на диске. Сам файл сохранится и без него.
   if (!(await put(handle)) && handle) await put();
+  tell('files', id);
+  stay();
 }
 /** Вернётся ли всё на стол, если страницу перезагрузить */
 export const deskLasts = () => useDesk.getState().files.every(lasts);
@@ -268,7 +277,7 @@ async function twin(x: Given): Promise<DeskFile | undefined> {
  * Файл с тех пор поменяли в другой программе — берём новое содержимое, а если правки есть и здесь, кладём рядом.
  */
 export async function openOnce(list: Given[]): Promise<DeskFile[]> {
-  await settleAll();
+  await editing.settle();
   const out: string[] = [];
   for (const x of list) {
     const old = await twin(x);
@@ -321,18 +330,21 @@ export const openDisk = (list: DiskFile[]) => openOnce(list.map(fromDisk));
 export const addOutputs = (list: OutFile[]) => addBytes(uniqueNames(list.map((f) => ({ name: f.name, bytes: f.bytes })), useDesk.getState().files.map((f) => f.name)));
 
 export function removeFiles(ids: string[]): void {
-  const gone = useDesk.getState().files.filter((f) => ids.includes(f.id));
+  const was = useDesk.getState().files;
+  const gone = was.filter((f) => ids.includes(f.id));
   if (!gone.length) return;
   useDesk.setState((s) => ({ files: s.files.filter((f) => !ids.includes(f.id)), picked: s.picked.filter((x) => !ids.includes(x)) }));
   for (const f of gone) {
     dropView(f.id);
-    void quietly((d) => d.delete('files', f.id));
+    void quietly((d) => d.delete('files', f.id)).then(() => tell('files', f.id));
   }
   toast(gone.length === 1 ? t`«${gone[0].name}» убран со стола` : t`Со стола убрано файлов: ${gone.length}`, {
     action: {
       label: t('Вернуть'),
       run: () => {
-        useDesk.setState((s) => ({ files: [...s.files, ...gone].sort((a, b) => a.added - b.added) }));
+        // Каждый возвращается на своё место, а положенное позже остаётся в конце
+        const at = (f: DeskFile) => { const i = was.findIndex((x) => x.id === f.id); return i < 0 ? was.length : i; };
+        useDesk.setState((s) => ({ files: [...s.files, ...gone].sort((a, b) => at(a) - at(b)) }));
         gone.forEach((f) => void store(f));
       },
     },
@@ -354,6 +366,7 @@ export function sortFiles(by: 'name' | 'back' | 'added'): void {
   const names = new Intl.Collator(lang(), { numeric: true, sensitivity: 'base' });
   const way = by === 'back' ? -1 : 1;
   useDesk.setState((s) => ({ files: [...s.files].sort((a, b) => (by === 'added' ? 0 : way * names.compare(a.name, b.name)) || a.added - b.added) }));
+  keepOrder();
 }
 
 export function moveFile(id: string, before: string | null): void {
@@ -365,6 +378,12 @@ export function moveFile(id: string, before: string | null): void {
     rest.splice(at < 0 ? rest.length : at, 0, f);
     return { files: rest };
   });
+  keepOrder();
+}
+
+/** Порядок, который навёл человек, тоже переживает перезагрузку */
+function keepOrder(): void {
+  if (useSettings.getState().remember) void quietly((d) => d.put('kv', useDesk.getState().files.map((f) => f.id), 'order'));
 }
 
 export const togglePick = (id: string) => useDesk.setState((s) => ({ picked: s.picked.includes(id) ? s.picked.filter((x) => x !== id) : [...s.picked, id] }));
@@ -374,7 +393,10 @@ export const pickOnly = (ids: string[]) => useDesk.setState({ picked: ids });
 export async function restoreDesk(): Promise<void> {
   if (useSettings.getState().remember) {
     const saved = (await quietly((d) => d.getAll('files'))) ?? [];
-    const files = saved.sort((a, b) => a.added - b.added).map((x): DeskFile => ({ ...x, kind: kindOf(x.name, x.bytes) }));
+    const order = ((await quietly((d) => d.get('kv', 'order'))) ?? []) as string[];
+    // Положенные позже в списке не упомянуты и идут в конце
+    const at = (f: { id: string }) => (order.includes(f.id) ? order.indexOf(f.id) : order.length);
+    const files = saved.sort((a, b) => at(a) - at(b) || a.added - b.added).map((x): DeskFile => ({ ...x, kind: kindOf(x.name, x.bytes) }));
     useDesk.setState((s) => ({ files: [...files.filter((f) => !s.files.some((x) => x.id === f.id)), ...s.files] }));
     files.forEach((f, i) => void examine(f, i));
   }
@@ -385,9 +407,40 @@ export async function forgetFiles(): Promise<void> {
   await quietly(async (d) => {
     await d.clear('files');
     // Черновики правок и место, где остановились, тоже говорят о файлах
-    for (const k of await d.getAllKeys('kv')) if (/^(edit:|places$)/.test(k)) await d.delete('kv', k);
+    for (const k of await d.getAllKeys('kv')) if (/^(edit:|(places|order)$)/.test(k)) await d.delete('kv', k);
   });
 }
+
+/** Другая вкладка положила, поменяла или убрала файлы */
+hear('files', async (ids) => {
+  if (!useSettings.getState().remember) return;
+  for (const id of ids) {
+    const got = await quietly(async (d) => ({ file: await d.get('files', id) }));
+    if (!got) continue;
+    const { file } = got;
+    const mine = fileById(id);
+    const other = !!mine && !!file && markOf(mine.bytes) !== markOf(file.bytes);
+    // Здесь есть правки, которых в хранилище ещё нет: они важнее
+    if (editing.has(id)) {
+      if (other) toast(t`«${mine!.name}» изменили и в другой вкладке. Здесь остались ваши правки.`);
+      continue;
+    }
+    if (!file) {
+      if (!mine) continue;
+      dropView(id);
+      useDesk.setState((s) => ({ files: s.files.filter((f) => f.id !== id), picked: s.picked.filter((x) => x !== id) }));
+    } else if (!mine) {
+      const f: DeskFile = { ...file, kind: kindOf(file.name, file.bytes) };
+      useDesk.setState((s) => ({ files: [...s.files, f] }));
+      void examine(f);
+    } else {
+      patch(id, { ...file, ...(other ? { password: undefined } : { bytes: mine.bytes }) });
+      if (!other) continue;
+      void examine(fileById(id)!);
+      editing.changed(id);
+    }
+  }
+});
 
 /** Диалог выбора файлов */
 export function chooseFiles(accept = '', multiple = true): Promise<File[]> {

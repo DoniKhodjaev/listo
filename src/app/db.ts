@@ -62,14 +62,27 @@ async function bring(to: IDBPDatabase): Promise<void> {
   void deleteDB(before).catch(() => {});
 }
 
+let shut = false;
+/** Всё стёрли в другой вкладке: до перезагрузки сюда ничего больше не попадёт */
+export const closeDb = () => void (shut = true);
+
 /** Личный режим браузера может запретить хранилище: приложение должно жить и без него */
 export async function quietly<T>(fn: (d: IDBPDatabase<Schema>) => Promise<T>): Promise<T | undefined> {
+  if (shut) return undefined;
   try {
     return await fn(await database());
   } catch (e) {
     console.warn(t('Хранилище недоступно'), e);
     return undefined;
   }
+}
+
+let asked = false;
+/** Просим браузер не стирать стол и библиотеку, когда на диске станет тесно. Firefox спросил бы об этом самого человека, поэтому его не трогаем. */
+export function stay(): void {
+  if (asked || typeof navigator === 'undefined' || /firefox/i.test(navigator.userAgent)) return;
+  asked = true;
+  void navigator.storage?.persist?.().catch(() => {});
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);

@@ -10,6 +10,7 @@ import { quietly, uid } from './db';
 import { REDACT_LABELS } from './labels';
 import { runTool, type RunResult } from './run';
 import { uniqueNames } from './names';
+import { hear, tell } from './tabs';
 
 /** Сценарий: инструменты друг за другом, результат одного идёт на вход следующему */
 export interface Step {
@@ -172,12 +173,20 @@ function withoutSecrets(s: Scenario): Scenario {
 let timer = 0;
 const persist = () => {
   clearTimeout(timer);
-  timer = setTimeout(() => void quietly((d) => d.put('kv', useScenarios.getState().list.filter((s) => s.steps.length).map(withoutSecrets), 'scenarios')), 300) as unknown as number;
+  timer = setTimeout(() => void quietly((d) => d.put('kv', useScenarios.getState().list.filter((s) => s.steps.length).map(withoutSecrets), 'scenarios')).then(() => tell('scenarios')), 300) as unknown as number;
 };
+
+const stored = async () => ((await quietly((d) => d.get('kv', 'scenarios'))) as Scenario[] | undefined) ?? [];
+
+// В другой вкладке сценарии поменялись. Пустые, ещё не записанные, и пароли в шагах есть только здесь: их сохраняем.
+hear('scenarios', async () => {
+  const list = await stored();
+  useScenarios.setState((s) => ({ list: [...s.list.filter((x) => !x.steps.length), ...list.map((x) => s.list.find((y) => y.id === x.id && y.steps.length && y.changed >= x.changed) ?? x)] }));
+});
 
 export async function restoreScenarios(): Promise<void> {
   if (useScenarios.getState().ready) return;
-  const list = ((await quietly((d) => d.get('kv', 'scenarios'))) as Scenario[] | undefined) ?? [];
+  const list = await stored();
   useScenarios.setState((s) => ({ list: [...s.list, ...list.filter((x) => !s.list.some((y) => y.id === x.id))], ready: true }));
 }
 
