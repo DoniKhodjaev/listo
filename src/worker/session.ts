@@ -1,4 +1,4 @@
-import type { PdfFile } from '@/core/env';
+import type { PdfFile, Raster } from '@/core/env';
 import { openPdfium, type Box, type Erase, type ImageRef, type PageInfo, type PdfiumDoc } from '@/core/pdfium';
 import { pageBlocks, pageWords, wordsToLines, type Block, type Line } from '@/core/layout';
 import { blankOut, dotLeaders, eraseRules, lettersOnly, whiten, type Leader } from '@/core/pixels';
@@ -61,9 +61,16 @@ export interface RenderOptions {
   hide?: string[];
 }
 
-export async function viewRender(key: string, page: number, scale: number, o: RenderOptions = {}): Promise<ImageBitmap> {
-  const r = (await opened(key)).render(page, scale, o);
-  return createImageBitmap(new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, r.width, r.height));
+/** Без памяти Safari не жалуется, а молча отдаёт картинку в одну точку. Такую считаем не полученной. */
+async function toBitmap(r: Raster): Promise<ImageBitmap | null> {
+  const bmp = await createImageBitmap(new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, r.width, r.height));
+  if (bmp.width === r.width && bmp.height === r.height) return bmp;
+  bmp.close();
+  return null;
+}
+
+export async function viewRender(key: string, page: number, scale: number, o: RenderOptions = {}): Promise<ImageBitmap | null> {
+  return toBitmap((await opened(key)).render(page, scale, o));
 }
 
 /** Строки страницы с положением, шрифтом и цветом: для выделения, поиска и правки на месте */
@@ -102,9 +109,9 @@ export async function warm(): Promise<void> {
 
 /**
  * Снимок страницы или её куска для распознавания: без отточий и линеек, а с clean и без теней. В read — уже
- * прочитанные слова: они закрашены, и если после этого букв не осталось, снимка нет.
+ * прочитанные слова: они закрашены, и если после этого букв не осталось, снимка нет, а стоит пометка blank.
  */
-export async function viewScan(key: string, page: number, dpi: number, clean: boolean, o: { read?: Box[]; region?: Box } = {}): Promise<{ bitmap: ImageBitmap | null; leaders: Leader[] }> {
+export async function viewScan(key: string, page: number, dpi: number, clean: boolean, o: { read?: Box[]; region?: Box } = {}): Promise<{ bitmap: ImageBitmap | null; blank?: boolean; leaders: Leader[] }> {
   const d = await opened(key);
   const [width, height] = o.region ? [o.region.w, o.region.h] : [d.page(page).width, d.page(page).height];
   // Больше 5000 точек по стороне Tesseract не становится точнее, только медленнее
@@ -115,7 +122,7 @@ export async function viewScan(key: string, page: number, dpi: number, clean: bo
   eraseRules(r, scale * 72);
   if (o.read) {
     blankOut(r, o.read.map((b) => ({ x: b.x * scale, y: b.y * scale, w: b.w * scale, h: b.h * scale })));
-    if (!lettersOnly(r, scale * 72)) return { bitmap: null, leaders };
+    if (!lettersOnly(r, scale * 72)) return { bitmap: null, blank: true, leaders };
   }
-  return { bitmap: await createImageBitmap(new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, r.width, r.height)), leaders };
+  return { bitmap: await toBitmap(r), leaders };
 }

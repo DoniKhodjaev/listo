@@ -2,7 +2,7 @@ import type { PdfFile } from '@/core/env';
 import type { Box, ImageRef, PageInfo } from '@/core/pdfium';
 import type { Block, Line } from '@/core/layout';
 import { t } from '@/i18n';
-import { answer, createWorker, send, toError } from './client';
+import { answer, createWorker, noMemory, send, toError } from './client';
 import type { FromWorker, OpArgs, OpName, OpResult } from './ops';
 import type { RenderOptions } from './session';
 
@@ -146,8 +146,21 @@ export class View {
     return this.lane.run(fn, args, rank, signal, () => (this.closed ? undefined : [this.key, this.file]));
   }
 
-  render(page: number, scale: number, o: RenderOptions = {}, rank = 1, signal?: AbortSignal): Promise<ImageBitmap> {
-    return this.ask('viewRender', [this.key, page, scale, o], rank, signal);
+  /**
+   * Картинка едет из воркера через процесс графики. Когда телефону не хватает памяти, Safari его перезапускает,
+   * и вместо картинки приходит пустое место: null или картинка нулевого размера. Просим ещё раз, с каждым разом выжидая дольше.
+   */
+  private async picture<T>(ask: () => Promise<T>, came: (r: T) => boolean): Promise<T> {
+    for (const pause of [300, 600, 1200, 0]) {
+      const r = await ask();
+      if (came(r)) return r;
+      if (pause) await new Promise((ok) => setTimeout(ok, pause));
+    }
+    throw noMemory();
+  }
+
+  async render(page: number, scale: number, o: RenderOptions = {}, rank = 1, signal?: AbortSignal): Promise<ImageBitmap> {
+    return (await this.picture(() => this.ask('viewRender', [this.key, page, scale, o], rank, signal), (r) => !!r?.width))!;
   }
 
   lines(page: number): Promise<Line[]> {
@@ -170,7 +183,7 @@ export class View {
 
   scan(page: number, dpi: number, clean: boolean, signal?: AbortSignal, o: { read?: Box[]; region?: Box } = {}): Promise<OpResult<'viewScan'>> {
     // Кусок вырезали ножницами: его ждут, а целые листы читаются впрок
-    return this.ask('viewScan', [this.key, page, dpi, clean, o], o.region ? 4 : 0, signal);
+    return this.picture(() => this.ask('viewScan', [this.key, page, dpi, clean, o], o.region ? 4 : 0, signal), (r) => !!r.bitmap?.width || !!r.blank);
   }
 
   find(query: string, o: { matchCase?: boolean; wholeWord?: boolean } = {}): Promise<{ page: number; boxes: Box[] }[]> {

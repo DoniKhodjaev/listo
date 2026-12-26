@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
-import { allow, plainPicker, within } from './bench';
+import { allow, plainPicker, read, within } from './bench';
 
 const H = '/tests/e2e/harness.ts';
 const open = async (page: Page) => {
@@ -48,6 +48,61 @@ for (const [what, empty, lost, drawn] of [['не отдал с первого р
     await fine(page.locator('.results .fsheet'));
   });
 }
+
+/** Сколько чернил на листах просмотра: у белого листа их нет */
+const ink = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLCanvasElement>('.rd .page canvas')].reduce((sum, sheet) => {
+  const c = new OffscreenCanvas(100, 140);
+  const g = c.getContext('2d')!;
+  if (sheet.width) g.drawImage(sheet, 0, 0, 100, 140);
+  return sum + g.getImageData(0, 0, 100, 140).data.filter((v, i, all) => i % 4 === 0 && v < 200 && all[i + 3] > 0).length;
+}, 0));
+
+test('страница пришла из воркера пустой: Listo просит её ещё раз', async ({ page }) => {
+  await page.addInitScript(() => {
+    let left = 4;
+    const Real = Worker;
+    // Safari, у которого перезапустился процесс графики, отдаёт вместо картинки null или картинку, от которой ничего не осталось
+    window.Worker = class extends Real {
+      override set onmessage(hear: (e: MessageEvent) => void) {
+        super.onmessage = (e) => {
+          const { result } = e.data ?? {};
+          if (!(result instanceof ImageBitmap) || left-- <= 0) return hear(e);
+          if (left % 2) result.close();
+          hear(new MessageEvent('message', { data: { ...e.data, result: left % 2 ? result : null } }));
+        };
+      }
+    };
+  });
+  const wrong: string[] = [];
+  page.on('pageerror', (e) => wrong.push(e.message));
+  await read(page, 'pdf');
+  await expect.poll(() => ink(page), within(15)).toBeGreaterThan(100);
+  expect(wrong).toEqual([]);
+});
+
+test('Safari перезапустил графику и стёр листы: они рисуются заново сами', async ({ page }) => {
+  await page.addInitScript(() => {
+    // По этому классу узнают Safari. Листы стираем сами, а сторожу говорим то, что в эту минуту сказал бы браузер
+    const w = window as { GestureEvent?: unknown; guard?: HTMLCanvasElement };
+    w.GestureEvent = class {};
+    const get = HTMLCanvasElement.prototype.getContext as (...x: unknown[]) => RenderingContext | null;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...x: unknown[]) {
+      if (x[0] !== 'webgl') return get.apply(this, x);
+      w.guard = this;
+      return {};
+    } as never;
+  });
+  await read(page, 'pdf');
+  const was = await ink(page);
+  expect(was).toBeGreaterThan(100);
+  await page.evaluate(() => { for (const c of document.querySelectorAll<HTMLCanvasElement>('.rd .page canvas')) c.getContext('bitmaprenderer')!.transferFromImageBitmap(null); });
+  expect(await ink(page)).toBe(0);
+  await expect.poll(() => page.evaluate(() => !!(window as { guard?: unknown }).guard)).toBe(true);
+  // Не отменить это событие — и браузер решит, что возвращать нечего
+  expect(await page.evaluate(() => (window as { guard?: HTMLCanvasElement }).guard?.dispatchEvent(new Event('webglcontextlost', { cancelable: true })))).toBe(false);
+  await page.evaluate(() => (window as { guard?: HTMLCanvasElement }).guard!.dispatchEvent(new Event('webglcontextrestored')));
+  await expect.poll(() => ink(page), within(15)).toBe(was);
+});
 
 test('раздел, который не загрузился, не гасит остальную программу', async ({ page }) => {
   await page.route('**/screens/Settings*', (r) => r.abort());

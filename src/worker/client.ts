@@ -111,10 +111,12 @@ export function createWorker(): Worker {
 /** Вместе с заданием уходит язык: сообщения об ошибках и подписи внутри файлов пишет сам движок */
 export const send = (w: Worker, m: ToWorker) => w.postMessage(m.t === 'call' ? { ...m, lang: lang() } : m);
 
+export const noMemory = () => new UserError(t('Не хватило памяти. Закройте лишние файлы или уменьшите качество.'), 'memory');
+
 export function toError(m: Extract<FromWorker, { t: 'fail' }>): Error {
   if (m.name === 'PasswordError') return new PasswordError(m.file ?? '', m.code === 'password-wrong');
   if (m.code) return new UserError(m.message, m.code);
-  if (/memory|allocation|out of bounds/i.test(m.message)) return new UserError(t('Не хватило памяти. Закройте лишние файлы или уменьшите качество.'), 'memory');
+  if (/memory|allocation|out of bounds/i.test(m.message)) return noMemory();
   return new Error(m.message);
 }
 

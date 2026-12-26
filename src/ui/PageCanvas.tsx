@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Erase } from '@/core/pdfium';
 import type { View } from '@/worker/views';
 import { viewOf, type DeskFile } from '@/app/desk';
+import { onLost } from './lost';
 
 export function useView(file: DeskFile | undefined): { view: View | null; error: Error | null } {
   const [state, set] = useState<{ view: View | null; error: Error | null }>({ view: null, error: null });
@@ -28,6 +29,9 @@ export function PageCanvas({ view, page, width, erase, hide, transparent, rank =
     io.observe(el);
     return () => io.disconnect();
   }, []);
+  /** Сколько раз браузер стирал готовые листы */
+  const [lost, setLost] = useState(0);
+  useEffect(() => onLost(() => setLost((n) => n + 1)), []);
   const eraseKey = erase || hide ? JSON.stringify([erase, hide]) : '';
   useEffect(() => {
     if (!near || !info || width < 2) return;
@@ -54,6 +58,6 @@ export function PageCanvas({ view, page, width, erase, hide, transparent, rank =
       clearTimeout(timer);
       stop.abort();
     };
-  }, [view, page, width, near, eraseKey, transparent]); // eslint-disable-line
+  }, [view, page, width, near, eraseKey, transparent, lost]); // eslint-disable-line
   return <canvas ref={ref} className={className} style={{ width: '100%', aspectRatio: info ? `${info.width} / ${info.height}` : undefined, ...style }} />;
 }
