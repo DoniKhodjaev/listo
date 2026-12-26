@@ -4,6 +4,11 @@
 .ed { display: grid; grid-template-rows: auto auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); height: calc(100dvh - var(--top) - var(--dock)); background: var(--bg); }
 :root[data-theme='dark'] .ed { background: #1c1c1e; }
 .ed-tabs { display: flex; align-items: center; gap: 4px; padding: 7px 12px 2px; }
+/* Долгое нажатие выделяет слово на листе. Подписи кнопок телефон в это выделение брать не должен. */
+@media (hover: none) {
+  .ed :is(.ed-tabs, .ed-tools, .bar-pop, .thumbs, .canvas) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .ed :is(input, textarea) { -webkit-user-select: text; user-select: text; }
+}
 .ed-list { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .ed-tabs .grow { flex: 1; }
 /* Вкладок много или окно узкое: длинные названия сжимаются, а крестик остаётся на виду. --n — сколько в названии букв. */
