@@ -180,6 +180,11 @@ test('с телефона готовый файл уходит в другую �
   await page.getByRole('button', { name: 'Действия с файлом' }).click();
   await page.getByRole('menuitem', { name: 'Поделиться' }).click();
   await expect.poll(sent).toEqual(['Договор.pdf application/pdf']);
+  // Рамку внутри страницы Safari на телефоне не печатает, зато «Напечатать» есть в том же меню
+  await page.evaluate(() => { delete (window as { sent?: string[] }).sent; });
+  await page.getByRole('button', { name: 'Действия с файлом' }).click();
+  await page.getByRole('menuitem', { name: 'Напечатать' }).click();
+  await expect.poll(sent).toEqual(['Договор.pdf application/pdf']);
   await page.goto('/app.html#/t/scan-effect');
   await page.locator('.btn.main').last().click();
   await expect(page.locator('.results h2')).toBeVisible(within(20));

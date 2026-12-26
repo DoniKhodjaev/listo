@@ -1,15 +1,20 @@
 import type { PdfFile } from '@/core/env';
 import { t } from '@/i18n';
 import { View } from '@/worker/views';
+import { apple, touch } from '@/ui/system';
 import { desktop } from './desktop';
 import { runJob } from './jobs';
+import { canShare, shareFiles } from './save';
 
 /**
  * Печать. В приложении документ уходит на принтер как есть. Браузер не даёт показать PDF
  * внутри страницы, поэтому там печатаем снимки листов в хорошем качестве.
+ * На iPhone и iPad «Напечатать» есть в меню «Поделиться»: на принтер уходит сам документ.
  */
 export async function printPdf(file: PdfFile): Promise<void> {
   if (desktop) return desktop.print(file.name, file.bytes);
+  const out = { name: file.name, bytes: file.bytes, mime: 'application/pdf' };
+  if (apple && touch && canShare([out])) return shareFiles([out]);
   await runJob(t`Печать: ${file.name}`, '', async (c) => {
     const view = await View.open(file);
     const frame = document.createElement('iframe');
