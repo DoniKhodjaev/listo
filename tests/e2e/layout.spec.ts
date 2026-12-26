@@ -93,7 +93,7 @@ for (const locale of ['ru-RU', 'en-US']) {
       await page.evaluate(async (h) => (await import(h)).deskSamples('pdf', 'form', 'book'), '/tests/e2e/harness.ts');
       /** Ряды кнопок сверху вниз: сколько кнопок в каждом. 305 остаётся от 320, когда место занимает полоса прокрутки, а страниц ещё уже не бывает. */
       const rows = (bar: string) => page.locator(bar).evaluate((x) => {
-        if (document.documentElement.clientWidth < 305) return [];
+        if (document.body.clientWidth < 305) return [];
         const mid = [...x.querySelectorAll('button')].filter((b) => b.checkVisibility()).map((b) => { const r = b.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); });
         const out: { y: number; n: number }[] = [];
         for (const y of mid) { const row = out.find((r) => Math.abs(r.y - y) < 8); if (row) row.n++; else out.push({ y, n: 1 }); }
