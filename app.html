@@ -25,6 +25,8 @@
         } catch (e) {}
         var t = s.theme || 'system';
         d.documentElement.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
+        // iPhone приближает страницу, когда нажимают на поле с мелким текстом, и назад не возвращает. Двумя пальцами приблизить по-прежнему можно: предел там действует только на это
+        if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) d.querySelector('meta[name=viewport]').content += ', maximum-scale=1';
         var ru = s.lang || window.listo ? (s.lang || window.listo.lang) === 'ru' : (navigator.languages || [navigator.language]).some(function (l) { return /^(ru|be|kk|ky)\b/i.test(l); });
         if (!ru) return;
         d.documentElement.lang = 'ru';
@@ -36,6 +38,19 @@
   <!-- Клавиши листают страницу, пока выделено само её тело: src/app/app.css -->
   <body tabindex="-1">
     <div id="root"></div>
+    <script>
+      // Браузеру постарше не хватает того, на чём всё держится. Вместо пустого окна говорим, что делать. Написано по-старому: новое он не прочтёт
+      (function (d) {
+        if (window.OffscreenCanvas && [].toSpliced && window.CSS && CSS.supports && CSS.supports('selector(:has(a))')) return;
+        var ru = d.documentElement.lang === 'ru';
+        var root = d.getElementById('root');
+        root.id = 'old';
+        root.style.cssText = 'max-width:34em;margin:0 auto;padding:18vh 24px 24px;font-size:17px;line-height:1.5';
+        root.innerHTML = ru
+          ? '<h1>Для Listo нужен браузер поновее</h1><p>Подойдут Chrome и Edge с версии 111, Firefox с версии 121, Safari с версии 16.4. Обновите браузер и откройте эту страницу снова.</p><p>На компьютер можно поставить программу Listo: ей браузер не нужен. <a href="./ru/#download">Скачать программу</a></p>'
+          : '<h1>Listo needs a newer browser</h1><p>It works in Chrome and Edge 111, Firefox 121, Safari 16.4 and later versions. Update your browser and open this page again.</p><p>On a computer you can install the Listo app, which does not need a browser. <a href="./#download">Download the app</a></p>';
+      })(document);
+    </script>
     <noscript>
       <p>Listo needs JavaScript: documents are processed right in the browser, not on a server.</p>
       <p lang="ru">Для работы нужен JavaScript: документы обрабатываются прямо в браузере, а не на сервере.</p>

@@ -47,4 +47,6 @@ function Root() {
   useEffect(() => void freshenMenu().catch(console.error), [now]);
   return <App key={now} />;
 }
-void applyLang().then(() => createRoot(document.getElementById('root')!).render(<Root />));
+// В слишком старом браузере вместо программы стоит объяснение: app.html
+const root = document.getElementById('root');
+if (root) void applyLang().then(() => createRoot(root).render(<Root />));

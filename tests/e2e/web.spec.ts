@@ -84,6 +84,15 @@ test('на iPhone и в Safari на Mac сказано, где нажать', { 
   await mac.context().close();
 });
 
+test('iPhone не приближает страницу, когда нажимают на поле, а другим телефонам масштаб никто не ограничивает', { tag: '@chrome' }, async ({ browser }) => {
+  for (const [o, limit] of [[IPHONE, true], [{ agent: 'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36', platform: 'Linux armv81', phone: true }, false], [SAFARI, false]] as const) {
+    const page = await other(browser, o);
+    await page.goto('/app.html');
+    expect((await page.locator('meta[name=viewport]').getAttribute('content'))!.includes('maximum-scale=1')).toBe(limit);
+    await page.context().close();
+  }
+});
+
 test('две вкладки показывают один и тот же стол, а спрятанная догоняет, когда к ней вернулись', async ({ page, context }) => {
   await page.goto('/app.html');
   const second = await context.newPage();
