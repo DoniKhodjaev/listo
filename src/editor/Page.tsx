@@ -15,7 +15,7 @@ import { locale, t } from '@/i18n';
 import { cropTo, cutOut, newField, newText, putDown, takeItem, type CutText } from './actions';
 import { FormLayer } from './FormLayer';
 import { absolute, angleTo, around, boxOf, fromPoints, fromStrokes, inside, outer, shift, sizeFrom, snap, spin, stretch, thin, type Handle, type Point } from './geometry';
-import { clicks, track } from './gesture';
+import { clicks, missed, track } from './gesture';
 import { fit } from './measure';
 import { ObjectView, PdfPic, Pic, roomFor, setRoom } from './ObjectView';
 import { css, Hits, type Hit } from './opened';
@@ -423,6 +423,12 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
 
   /* ---------- Нажатие на страницу ---------- */
 
+  /** Надпись открывается для набора, картинка для обрезки */
+  const unfold = (o: Obj) => {
+    if (o.kind === 'text') useEditor.setState({ editing: o.id });
+    else if (o.kind === 'image') useEditor.setState({ crop: o.id });
+  };
+
   const down = (e: Press) => {
     if (e.button !== 0 || busy) return;
     const target = e.target as Element;
@@ -444,8 +450,7 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
       // Второе нажатие подряд открывает надпись для набора, а картинку для обрезки. С инструментом «Править» надписи хватает и одного.
       const again = n > 1 && !many && !o.locked;
       return move(e, ids, () => {
-        if (o.kind === 'text' && (again || (tool === 'edit' && !many && !o.locked))) useEditor.setState({ editing: own });
-        else if (o.kind === 'image' && again) useEditor.setState({ crop: own });
+        if (again || (o.kind === 'text' && tool === 'edit' && !many && !o.locked)) unfold(o);
       });
     }
     if (selected.length) select(doc, []);
@@ -509,6 +514,10 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
   return (
     <div
       ref={ref} className={cls} onPointerDown={down}
+      onDoubleClick={(e) => {
+        const o = chosen[0];
+        if (missed() && chosen.length === 1 && !o.locked && !busy && !placing && !(e.target as Element).closest('textarea, input, select, button')) unfold(o);
+      }}
       onPointerMove={(e) => { if (placing && e.pointerType === 'mouse' && !e.buttons) setGhost(at(e)); else if (poly) setSketch({ id: 'poly', page: index, kind: 'shape', ...style.shape, shape: 'poly', fill: undefined, ...fromPoints([...poly, e.shiftKey ? straight(poly.at(-1)!, at(e)) : at(e)]) }); }}
       onPointerLeave={() => setGhost(null)}
       onContextMenu={(e) => {

@@ -255,6 +255,100 @@ test('если приблизили саму страницу, щипок по �
   await context.close();
 });
 
+/** Касания подряд в одном месте, как палец: быстро и не сдвигаясь */
+async function taps(page: Page, x: number, y: number, times = 2) {
+  const cdp = await page.context().newCDPSession(page);
+  for (let i = 0; i < times; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+}
+
+test('двойное касание приближает документ под пальцем, второе возвращает прежний вид', { tag: '@chrome' }, async ({ browser }) => {
+  const { page, errors } = await phone(browser, 'openViewer');
+  const z = await zoomOf(page);
+  /** Какое место листа сейчас под пальцем, в точках листа */
+  const under = (x: number, y: number) => page.evaluate(([x, y]) => {
+    const r = document.querySelector('.page')!.getBoundingClientRect();
+    const z = Number(document.querySelector<HTMLElement>('.canvas')!.dataset.z);
+    return [(x - r.left) / z, (y - r.top) / z];
+  }, [x, y]);
+  const place = await under(240, 380);
+  await taps(page, 240, 380);
+  await expect.poll(() => zoomOf(page)).toBeCloseTo(z * 2.2, 2);
+  const [x, y] = await under(240, 380);
+  expect(Math.hypot(x - place[0], y - place[1])).toBeLessThan(2);
+  await page.waitForTimeout(600);
+  await taps(page, 200, 420);
+  await expect.poll(() => zoomOf(page)).toBeCloseTo(z, 2);
+  // Лист снова держится ширины окна, а не просто оказался такого же размера
+  await page.setViewportSize({ width: 430, height: 760 });
+  await expect.poll(() => zoomOf(page)).toBeGreaterThan(z * 1.05);
+
+  // Маркером два касания — это две пометки или ничего, но не приближение. И заметка открывается первым же касанием.
+  await page.setViewportSize({ width: 390, height: 760 });
+  await expect.poll(() => zoomOf(page)).toBeCloseTo(z, 2);
+  await page.getByRole('button', { name: 'Маркер', exact: true }).tap();
+  await page.waitForTimeout(600);
+  await taps(page, 240, 380);
+  await page.waitForTimeout(400);
+  expect(await zoomOf(page)).toBeCloseTo(z, 2);
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+/** Второе касание, которое легло, едва поднялось первое, Safari на iPhone странице не отдаёт, но двойной щелчок из него делает */
+const doubled = (page: Page, x: number, y: number) => page.evaluate(([x, y]) => {
+  document.elementFromPoint(x, y)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+}, [x, y]);
+
+test('двойное касание работает, даже если второе касание Safari оставил себе', { tag: '@chrome' }, async ({ browser }) => {
+  const { page, errors } = await phone(browser, 'openViewer');
+  const z = await zoomOf(page);
+  await taps(page, 240, 380, 1);
+  await doubled(page, 240, 380);
+  await expect.poll(() => zoomOf(page)).toBeCloseTo(z * 2.2, 2);
+  // Мышью дважды щёлкают по слову: документ от этого не прыгает
+  await page.waitForTimeout(800);
+  await page.mouse.dblclick(200, 420);
+  await page.waitForTimeout(400);
+  expect(await zoomOf(page)).toBeCloseTo(z * 2.2, 2);
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+test('частые касания Listo забирает себе: Safari не приближает из-за них страницу, а галочки и ссылки работают', { tag: '@chrome' }, async ({ browser }) => {
+  const { page, errors } = await phone(browser, 'openEditor');
+  await page.evaluate(() => {
+    const w = window as unknown as { taken: boolean[] };
+    w.taken = [];
+    addEventListener('click', (e) => w.taken.push(e.defaultPrevented));
+  });
+  const taken = () => page.evaluate(() => (window as unknown as { taken: boolean[] }).taken.splice(0));
+  const quick = async (what: Locator, times: number) => {
+    await what.scrollIntoViewIfNeeded();
+    const b = (await what.boundingBox())!;
+    await taps(page, b.x + b.width / 2, b.y + b.height / 2, times);
+  };
+  await quick(page.locator('.ed-zoom'), 3);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { taken: boolean[] }).taken.length)).toBe(3);
+  // И по пустому месту: щелчок тоже не должен остаться ничьим
+  await quick(page.locator('.page').first(), 2);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { taken: boolean[] }).taken.length)).toBe(5);
+  expect(await taken()).not.toContain(false);
+
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  const keep = page.locator('.check').filter({ has: page.getByRole('checkbox', { name: /Оставлять файлы на столе/ }) });
+  const on = await keep.getByRole('checkbox').isChecked();
+  await quick(keep, 1);
+  await expect.poll(() => keep.getByRole('checkbox').isChecked()).toBe(!on);
+  await quick(page.getByRole('navigation').getByRole('link', { name: 'Страницы' }), 1);
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/pages');
+  expect(await taken()).not.toContain(true);
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
 /* ---------- Экранная клавиатура ---------- */
 
 const KEYS = 340;
@@ -585,6 +679,15 @@ test('курсор встаёт в поле во время самого кас�
     await expect(field).toBeFocused();
     await tool('Выбрать').tap();
     await page.locator('.insp').getByRole('button', { name: 'Изменить текст' }).tap();
+    await expect(field).toBeFocused();
+    // Второе касание могло и не дойти: тогда Safari говорит только о двойном щелчке
+    await tool('Выбрать').tap();
+    await expect(field).toHaveCount(0);
+    await page.waitForTimeout(500);
+    const [x, y] = [own.x + 4, own.y + own.height / 2];
+    await page.touchscreen.tap(x, y);
+    await expect(field).toHaveCount(0);
+    await doubled(page, x, y);
     await expect(field).toBeFocused();
 
     // Дата встаёт на лист готовой, клавиатура ей ни к чему

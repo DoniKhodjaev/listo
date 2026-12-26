@@ -61,7 +61,7 @@ Read a document with a highlighter, notes in the margins, search, contents and f
 
 Comments are saved in the file itself, so Adobe Acrobat and other programs show them too. Comments from other people are listed next to yours: you can recolor them, answer them or delete them. Fields of a ready form are filled in right here.
 
-The panel on the left shows the pages, the table of contents and all comments. The view can be changed without touching the file: whole page or full width, two pages side by side, rotation, warm or dark paper, full screen.
+The panel on the left shows the pages, the table of contents and all comments. The view can be changed without touching the file: whole page or full width, two pages side by side, rotation, warm or dark paper, full screen. On a phone, two taps zoom in on that place, and two more take you back.
 
 | Keys | Action |
 | --- | --- |

@@ -23,5 +23,7 @@ export const onStacked = (f: () => void) => {
   under?.addEventListener('change', f);
   return () => under?.removeEventListener('change', f);
 };
+/** Человек просил систему обходиться без лишнего движения */
+export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Клавиатура Apple с клавишей ⌘: у Mac и у iPad */
 export const apple = /mac|iphone|ipad/i.test(platform);

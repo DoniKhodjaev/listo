@@ -1,6 +1,7 @@
 import { brought, type Brought } from '@/app/drop';
 import { rank } from '@/app/find';
 import { system } from '@/ui/system';
+import { watchTaps } from '@/ui/taps';
 
 const ru = document.documentElement.lang === 'ru';
 /** Сайт говорит на языке страницы, а не программы */
@@ -10,6 +11,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const all = <T extends HTMLElement>(q: string, from: ParentNode = document) => [...from.querySelectorAll<T>(q)];
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+watchTaps();
 
 /* ---------- Язык и тема: общие с программой ---------- */
 

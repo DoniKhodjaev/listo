@@ -7,7 +7,7 @@ import { filesWord, TOOLS } from '@/tools/registry';
 import type { Opts, Tool } from '@/tools/types';
 import { Icon } from '@/ui/icons';
 import { Button, IconButton, Progress, useMenu } from '@/ui/kit';
-import { onStacked, stacked, touch } from '@/ui/system';
+import { calm, onStacked, stacked, touch } from '@/ui/system';
 import { addOutputs, fileById, openDialog, pickOnly, removeFiles, updateFile, useDesk, type DeskFile } from './desk';
 import { desktop } from './desktop';
 import { DropZone, FileSheet, Invite, LeftOut } from './DeskView';
@@ -110,7 +110,7 @@ function Between({ bench, fields, sample }: { bench: RefObject<HTMLElement | nul
   }, [under, fields]);
   if (!under || (seen && !sample)) return null;
   const move = () => (seen ? bench.current!.querySelector('.pv') ?? bench.current! : fields.current!)
-    .scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    .scrollIntoView({ block: 'start', behavior: calm() ? 'instant' : 'smooth' });
   return <Button icon={seen ? 'eye' : 'sliders'} onClick={move}>{seen ? t('Образец') : t('Настройки')}</Button>;
 }
 

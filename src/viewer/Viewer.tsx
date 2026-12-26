@@ -9,6 +9,7 @@ import type { View } from '@/worker/views';
 import { t, texts } from '@/i18n';
 import { Icon, type IconName } from '@/ui/icons';
 import { Button, ColorInput, IconButton, INKS, MARKERS, Menu, useMenu, type MenuItem } from '@/ui/kit';
+import { calm } from '@/ui/system';
 import { viewNow } from '@/editor/files';
 import { FindBar } from '@/editor/FindBar';
 import { Opened, useFields, useHits } from '@/editor/opened';
@@ -216,6 +217,12 @@ function byPage<T extends { page: number }>(list: T[]): Map<number, T[]> {
   return m;
 }
 
+/** Двойное касание приближает лист, если не занято другим: инструментом или заметкой, которую открыло первое касание */
+const closer = () => {
+  const { tool, card, full } = useReader.getState();
+  return (tool === 'text' || tool === 'hand') && !card && !full;
+};
+
 function Reading({ id, view, source, marks, links }: { id: string; view: View; source: DeskFile; marks: Mark[]; links: PageLink[] }) {
   const pane = useEditor((s) => s.pane);
   const objects = useEditor((s) => s.docs[id]?.objects);
@@ -236,12 +243,12 @@ function Reading({ id, view, source, marks, links }: { id: string; view: View; s
   const onSpace = useCallback((back: boolean) => {
     const el = canvas();
     if (useReader.getState().full) leaf(id, back ? -1 : 1);
-    else el?.scrollBy({ top: (el.clientHeight - 60) * (back ? -1 : 1), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    else el?.scrollBy({ top: (el.clientHeight - 60) * (back ? -1 : 1), behavior: calm() ? 'instant' : 'smooth' });
   }, [id]);
   return (
     <>
       <Stage
-        doc={id} pane={pane} rows={rows} pad={small ? 10 : 24} gap={small ? 12 : 26} slides={full} hand={tool === 'hand' && !full} onSpace={onSpace} onMoved={onMoved} depth={depth}
+        doc={id} pane={pane} rows={rows} pad={small ? 10 : 24} gap={small ? 12 : 26} slides={full} hand={tool === 'hand' && !full} onSpace={onSpace} closer={closer} onMoved={onMoved} depth={depth}
         aria-label={t`Страницы: ${source.name}`}
         onClick={full ? (e) => { if (!(e.target as Element).closest('a, button')) leaf(id, 1); } : undefined}
         onContextMenu={(e) => {

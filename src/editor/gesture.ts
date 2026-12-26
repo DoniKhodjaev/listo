@@ -71,3 +71,5 @@ export function clicks(e: { clientX: number; clientY: number; timeStamp: number;
   tap = { t: e.timeStamp, x: e.clientX, y: e.clientY, n: again ? tap.n + 1 : 1 };
   return tap.n;
 }
+/** Браузер сказал о двойном щелчке, а второго нажатия не было. Так Safari на iPhone поступает с касанием, которое легло, едва поднялось первое. */
+export const missed = () => tap.n < 2;

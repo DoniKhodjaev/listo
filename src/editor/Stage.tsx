@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
 import { keysNow } from '@/ui/keyboard';
-import { apple, touch } from '@/ui/system';
+import { apple, calm, touch } from '@/ui/system';
 import type { View } from '@/worker/views';
 import { dropGesture, track } from './gesture';
 import { setZoom, useEditor } from './state';
@@ -53,6 +53,8 @@ interface Props extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   onMoved?: () => void;
   /** Пробел нажали и отпустили, ничего не потянув */
   onSpace?: (back: boolean) => void;
+  /** Можно ли сейчас приближать документ двойным касанием */
+  closer?: () => boolean;
   /** Сколько от верха ряда до места на листе: повёрнутый лист считает иначе */
   depth?: (page: number, x: number, y: number) => number;
   children: (page: number, z: number, near: boolean) => ReactNode;
@@ -75,7 +77,7 @@ function sheetUnder(a: Touch, b: Touch): Element | null {
 const closeUp = () => !!visualViewport && visualViewport.width < document.documentElement.clientWidth * 0.97;
 
 /** Коврик с листами: прокрутка, масштаб вокруг курсора, щипок и рука. Что на листе, решает хозяин. */
-export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, hand = false, onSpace, onMoved, depth, className, children, ...rest }: Props) {
+export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, hand = false, onSpace, closer, onMoved, depth, className, children, ...rest }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ w: 0, h: 0 });
   const [range, setRange] = useState<[number, number]>([0, 1]);
@@ -88,7 +90,8 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
   }, [rows]);
   const across = Math.max(0.2, (room.w - pad * 2 - most.seam) / most.w);
   const whole = Math.max(0.1, Math.min(across, (room.h - pad * 2) / most.h));
-  const z = typeof zoom === 'number' ? zoom : slides ? whole : Math.min(1.7, zoom === 'page' ? whole : across);
+  const fits = { page: slides ? whole : Math.min(1.7, whole), width: slides ? whole : Math.min(1.7, across) };
+  const z = typeof zoom === 'number' ? zoom : fits[zoom ?? 'width'];
 
   const cells = useMemo(() => {
     let y = slides ? 0 : pad;
@@ -102,6 +105,7 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
 
   const was = useRef<{ z: number; rows: Row[]; cells: Cell[]; slides: boolean } | null>(null);
   const cursor = useRef<[number, number] | null>(null);
+  /** Где стоит прокрутка. Браузер округляет её до целых точек, а здесь она точная: иначе, пока лист плавно растёт, место уезжает из-под пальца. */
   const pos = useRef([0, 0]);
   /** Показали лист по просьбе. Последний короткий лист до верха не доезжает, но смотрят именно на него. */
   const pin = useRef({ top: -1, page: 0 });
@@ -109,7 +113,8 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
   const look = () => {
     const el = box.current;
     if (!el || !room.w) return;
-    pos.current = [el.scrollLeft, el.scrollTop];
+    const at = [el.scrollLeft, el.scrollTop];
+    if (at.some((v, i) => Math.abs(v - pos.current[i]) >= 1)) pos.current = at;
     const [a, b] = [el.scrollTop - el.clientHeight * 0.8, el.scrollTop + el.clientHeight * 1.8];
     const first = Math.max(0, cells.findIndex((c, i) => c.top + rows[i].h * z > a));
     let last = first;
@@ -159,7 +164,8 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
       // Промежутки между листами не растут, поэтому считаем от листа, на который смотрим
       let i = 0;
       while (i + 1 < old.cells.length && old.cells[i + 1].top <= top + ay) i++;
-      el.scrollTo(((left + ax - wide(old.z) / 2) / old.z) * z + wide(z) / 2 - ax, cells[i].top + ((top + ay - old.cells[i].top) / old.z) * z - ay);
+      pos.current = [((left + ax - wide(old.z) / 2) / old.z) * z + wide(z) / 2 - ax, cells[i].top + ((top + ay - old.cells[i].top) / old.z) * z - ay];
+      el.scrollTo(pos.current[0], pos.current[1]);
     }
     was.current = { z, rows, cells, slides };
     cursor.current = null;
@@ -183,8 +189,8 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
     look();
   }, [goal, !room.w, cells]); // eslint-disable-line
 
-  const live = useRef({ hand, onSpace });
-  live.current = { hand, onSpace };
+  const live = useRef({ hand, onSpace, closer, fits });
+  live.current = { hand, onSpace, closer, fits };
   useEffect(() => {
     const el = box.current!;
     let pinch: { d: number; z: number; x: number; y: number } | null = null;
@@ -200,7 +206,57 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
       cursor.current = point(e.clientX, e.clientY);
       setZoom(pane, was.current!.z * Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0022));
     };
+    // Одно касание: где и когда палец лёг, и конец предыдущего. Второе подряд в том же месте — двойное
+    let one: { x: number; y: number; t: number } | null = null;
+    let last = { x: 0, y: 0, t: -1e9 };
+    let home: 'page' | null = null;
+    let glide = 0;
+    /** Приближает место под пальцем, а приближённое возвращает к прежнему виду. Едем плавно: так видно, куда. */
+    const magnify = (x: number, y: number) => {
+      const now = useEditor.getState().zoom[pane];
+      if (typeof now !== 'number') home = now;
+      const from = was.current!.z;
+      const fit = live.current.fits[home ?? 'width'];
+      const back = from > fit * 1.1;
+      const to = back ? fit : Math.min(8, fit * 2.2);
+      const start = performance.now();
+      const step = () => {
+        const k = calm() ? 1 : Math.min(1, (performance.now() - start) / 220);
+        cursor.current = [x, y];
+        setZoom(pane, k < 1 ? from * (to / from) ** (1 - (1 - k) ** 3) : back ? home : to);
+        if (k < 1) glide = requestAnimationFrame(step);
+      };
+      cancelAnimationFrame(glide);
+      step();
+    };
+    /** Приближаем, если два касания подряд не заняты другим */
+    const twice = (e: TouchEvent | MouseEvent, x: number, y: number) => {
+      if (closeUp() || !live.current.closer?.() || (e.target as Element).closest('a, button, input, textarea, select, label')) return;
+      e.preventDefault();
+      magnify(...point(x, y));
+    };
+    /** Второе касание, которое легло, едва поднялось первое, Safari на iPhone странице не отдаёт, но двойной щелчок из него делает */
+    const double = (e: MouseEvent) => {
+      if (e.timeStamp - last.t > 700) return;
+      last.t = -1e9;
+      twice(e, e.clientX, e.clientY);
+    };
+    const tapped = (e: TouchEvent) => {
+      const p = e.changedTouches[0];
+      const close = (a: { x: number; y: number }, far: number) => Math.hypot(p.clientX - a.x, p.clientY - a.y) < far;
+      if (e.type === 'touchstart') {
+        cancelAnimationFrame(glide);
+        one = e.touches.length === 1 && el.contains(p.target as Node) ? { x: p.clientX, y: p.clientY, t: e.timeStamp } : null;
+      }
+      if (e.type !== 'touchend' || !one) return;
+      const quick = close(one, 10) && e.timeStamp - one.t < 300;
+      const second = quick && close(last, 30) && one.t - last.t < 350;
+      last = { x: p.clientX, y: p.clientY, t: quick && !second ? e.timeStamp : -1e9 };
+      one = null;
+      if (second) twice(e, p.clientX, p.clientY);
+    };
     const fingers = (e: TouchEvent) => {
+      tapped(e);
       if (e.touches.length !== 2) return void (pinch = null);
       const [a, b] = e.touches;
       if (!pinch && (e.type === 'touchmove' || closeUp() || sheetUnder(a, b) !== el)) return;
@@ -262,15 +318,18 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
     el.addEventListener('wheel', wheel, { passive: false });
     for (const x of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) document.addEventListener(x, fingers, { passive: false });
     for (const x of ['gesturestart', 'gesturechange']) document.addEventListener(x, gesture, { passive: false });
+    el.addEventListener('dblclick', double);
     el.addEventListener('pointerdown', down, true);
     addEventListener('pointerdown', press, true);
     addEventListener('keydown', space);
     addEventListener('keyup', space);
     return () => {
+      cancelAnimationFrame(glide);
       visualViewport?.removeEventListener('resize', near);
       el.removeEventListener('wheel', wheel);
       for (const x of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) document.removeEventListener(x, fingers);
       for (const x of ['gesturestart', 'gesturechange']) document.removeEventListener(x, gesture);
+      el.removeEventListener('dblclick', double);
       el.removeEventListener('pointerdown', down, true);
       removeEventListener('pointerdown', press, true);
       removeEventListener('keydown', space);

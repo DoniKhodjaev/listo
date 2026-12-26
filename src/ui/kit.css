@@ -25,6 +25,8 @@
 }
 .ibtn:hover:not(:disabled) { background: var(--fill); color: var(--ink); }
 .ibtn:disabled { opacity: 0.35; cursor: not-allowed; }
+/* Щелчок по выключенной кнопке до страницы не доходит, и Safari счёл бы касание ничьим: ui/taps.ts */
+@media (hover: none) { :disabled { pointer-events: none; } }
 .ibtn[aria-pressed='true'], .ibtn[aria-expanded='true'] { background: var(--accent-wash); color: var(--accent-ink); }
 .ibtn.small { width: 28px; height: 28px; }
 

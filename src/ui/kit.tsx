@@ -5,6 +5,7 @@ import { num, t, texts } from '@/i18n';
 import { INKS, MARKERS } from './colors';
 import { Icon, type IconName } from './icons';
 import { keyName } from './keys';
+import { mine } from './taps';
 
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { main?: boolean; quiet?: boolean; bad?: boolean; size?: 'small' | 'big'; wide?: boolean; icon?: IconName; busy?: boolean };
 
@@ -205,6 +206,7 @@ export function Modal({ title, onClose, children, foot, wide }: { title: string;
       onCancel={(e) => { if (e.target === ref.current) { e.preventDefault(); onClose(); } }}
       onMouseDown={(e) => { if (e.target === ref.current) { const r = ref.current.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onClose(); } }}
       onKeyDown={(e) => e.stopPropagation()}
+      onClick={mine}
     >
       <div className="modal-head">
         <h2>{title}</h2>
@@ -260,7 +262,7 @@ export function Menu({ at, items, onClose }: { at: { x: number; y: number; w?: n
   const host = (document.querySelector('dialog[open]') as HTMLElement | null) ?? document.body;
   return createPortal(
     <div
-      ref={ref} className="menu" role="menu" style={pos}
+      ref={ref} className="menu" role="menu" style={pos} onClick={mine}
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === 'Escape') onClose();
@@ -346,7 +348,7 @@ export function Toasts() {
   const list = useToasts((s) => s.list);
   const host = (document.querySelector('dialog[open]') as HTMLElement | null) ?? document.body;
   return createPortal(
-    <div className="toasts" role="status" aria-live="polite">
+    <div className="toasts" role="status" aria-live="polite" onClick={mine}>
       {list.map((x) => (
         <div key={x.id} className="toast">
           {x.kind !== 'info' && <Icon name={x.kind === 'good' ? 'checkCircle' : 'warning'} className={x.kind} />}
