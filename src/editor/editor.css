@@ -134,7 +134,7 @@
 .o.quiet, .o.ghosty { pointer-events: none; }
 .txt { position: absolute; inset: 0; letter-spacing: normal; }
 .txt .ln { position: absolute; white-space: pre; }
-.txt textarea { position: absolute; margin: 0; padding: 0; border: 0; outline: none; resize: none; overflow: hidden; background: none; letter-spacing: normal; cursor: text; }
+.txt textarea { scroll-margin-block: 24px; position: absolute; margin: 0; padding: 0; border: 0; outline: none; resize: none; overflow: hidden; background: none; letter-spacing: normal; cursor: text; }
 .clip { position: absolute; inset: 0; overflow: hidden; }
 .clip img { position: absolute; max-width: none; }
 .o-shape, .o-ink { pointer-events: none; }

@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { allow, softKeys, start, within } from './bench';
 
@@ -506,6 +506,42 @@ test('на телефоне кнопка ведёт к настройкам ин
     expect(await top('.pv')).toBeLessThan(300);
   } finally {
     await context.close();
+  }
+});
+
+test('на планшете поля инструмента и главная кнопка встают над клавиатурой', { tag: '@chrome' }, async ({ browser }) => {
+  // Планшет лежит, планшет стоит, большой телефон лежит: на нём над клавиатурой остаются одни поля
+  for (const [width, height, keys, button] of [[1180, 820, 400, true], [820, 1180, 420, true], [932, 370, 190, false]] as const) {
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width, height } });
+    try {
+      const page = await context.newPage();
+      await page.goto('/app.html');
+      await page.evaluate(async (h) => (await import(h)).deskSamples('pdf'), '/tests/e2e/harness.ts');
+      await page.goto('/app.html#/t/watermark');
+      const field = page.getByPlaceholder('Все. Или');
+      await field.tap();
+      await expect(field).toBeFocused();
+      await softKeys(page, keys);
+      const box = (what: Locator) => what.evaluate((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; });
+      await expect.poll(async () => (await box(field))[1], `${width}: поле`).toBeLessThanOrEqual(height - keys);
+      expect((await box(field))[0], `${width}: поле`).toBeGreaterThanOrEqual(0);
+      const main = page.locator('.bench-go .btn.main');
+      if (button) expect((await box(main))[1], `${width}: кнопка`).toBeLessThanOrEqual(height - keys);
+      else await expect(main).toBeHidden();
+      await softKeys(page, 0);
+      await expect(main).toBeVisible();
+      // Текст на самом низу листа поднимается над клавиатурой и не ложится к ней вплотную
+      await page.goto('/app.html#/editor');
+      await expect(page.locator('.ed:not(.rd) .page canvas[data-ready]').first()).toBeVisible();
+      await page.locator('.ed-tools').getByRole('button', { name: 'Текст', exact: true }).tap();
+      const c = (await page.locator('.canvas').boundingBox())!;
+      await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height - 40);
+      await expect(page.locator('.txt textarea')).toBeFocused();
+      await softKeys(page, keys);
+      await expect.poll(async () => (await box(page.locator('.txt textarea')))[1], `${width}: текст`).toBeLessThanOrEqual(height - keys - 20);
+    } finally {
+      await context.close();
+    }
   }
 });
 
