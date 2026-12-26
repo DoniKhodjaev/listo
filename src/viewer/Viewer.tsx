@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { LinkObj } from '@/core/ops/bake';
 import type { PageLink } from '@/core/outline';
 import { openDialog, type DeskFile } from '@/app/desk';
@@ -9,7 +9,7 @@ import type { View } from '@/worker/views';
 import { t, texts } from '@/i18n';
 import { Icon, type IconName } from '@/ui/icons';
 import { Button, ColorInput, IconButton, INKS, MARKERS, Menu, useMenu, type MenuItem } from '@/ui/kit';
-import { calm } from '@/ui/system';
+import { calm, touch } from '@/ui/system';
 import { viewNow } from '@/editor/files';
 import { FindBar } from '@/editor/FindBar';
 import { Opened, useFields, useHits } from '@/editor/opened';
@@ -250,7 +250,6 @@ function Reading({ id, view, source, marks, links }: { id: string; view: View; s
       <Stage
         doc={id} pane={pane} rows={rows} pad={small ? 10 : 24} gap={small ? 12 : 26} slides={full} hand={tool === 'hand' && !full} onSpace={onSpace} closer={closer} onMoved={onMoved} depth={depth}
         aria-label={t`Страницы: ${source.name}`}
-        onClick={full ? (e) => { if (!(e.target as Element).closest('a, button')) leaf(id, 1); } : undefined}
         onContextMenu={(e) => {
           if ((e.target as Element).closest('input, textarea, select, .nc')) return;
           e.preventDefault();
@@ -339,22 +338,50 @@ function Back({ id }: { id: string }) {
   return <Button className="rd-back" icon="undo" onClick={goBack}>{t`Вернуться на лист ${back.place.page + 1}`}</Button>;
 }
 
+/** На весь экран: мышью листают щелчком. Пальцем, как в читалках: у правого края вперёд, у левого назад, а посередине касание показывает и прячет кнопки. */
 function FullBar({ id, count }: { id: string; count: number }) {
+  const ref = useRef<HTMLDivElement>(null);
   const [quiet, setQuiet] = useState(false);
   useEffect(() => {
     let timer = 0;
-    const wake = () => {
-      setQuiet(false);
+    let finger = touch;
+    let on = true;
+    const show = (v: boolean) => {
+      setQuiet(!(on = v));
       clearTimeout(timer);
-      timer = window.setTimeout(() => setQuiet(true), 2200);
+      // Пальцу до кнопки тянуться дольше, чем мыши
+      if (v) timer = window.setTimeout(() => show(false), finger ? 4000 : 2200);
     };
-    wake();
-    addEventListener('pointermove', wake);
-    addEventListener('pointerdown', wake);
-    return () => { clearTimeout(timer); removeEventListener('pointermove', wake); removeEventListener('pointerdown', wake); };
-  }, []);
+    // На касание полоса отвечает только щелчком. Проявись она раньше, Safari на iPhone решит, что касание было ради неё, и щелчка не пришлёт
+    const move = (e: PointerEvent) => {
+      finger = e.pointerType !== 'mouse';
+      if (!finger) show(true);
+    };
+    const tap = (e: MouseEvent) => {
+      const at = e.target as Element;
+      if (at.closest('.full-bar')) return show(true);
+      if (!at.closest('.canvas') || at.closest('a, button')) return;
+      const r = ref.current!.getBoundingClientRect();
+      const side = e.clientX / innerWidth;
+      if (!finger) leaf(id, 1);
+      else if (e.clientY > r.top - 12 && e.clientX > r.left - 12 && e.clientX < r.right + 12) show(true);
+      else if (side > 0.7) leaf(id, 1);
+      else if (side < 0.3) leaf(id, -1);
+      else show(!on);
+    };
+    show(true);
+    addEventListener('pointermove', move);
+    addEventListener('pointerdown', move);
+    addEventListener('click', tap);
+    return () => {
+      clearTimeout(timer);
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerdown', move);
+      removeEventListener('click', tap);
+    };
+  }, [id]);
   return (
-    <div className={quiet ? 'full-bar quiet' : 'full-bar'} role="toolbar" aria-label={t('Показ')}>
+    <div ref={ref} className={quiet ? 'full-bar quiet' : 'full-bar'} role="toolbar" aria-label={t('Показ')}>
       <IconButton icon="caretLeft" label={t('Предыдущий лист')} keys="←" onClick={() => leaf(id, -1)} />
       <span className="num"><Now id={id} /> / {count}</span>
       <IconButton icon="caretRight" label={t('Следующий лист')} keys="→" onClick={() => leaf(id, 1)} />

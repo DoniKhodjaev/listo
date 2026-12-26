@@ -317,6 +317,43 @@ test('двойное касание работает, даже если втор
   await page.context().close();
 });
 
+test('на весь экран пальцем листают у краёв листа, а середина показывает и прячет кнопки', { tag: '@chrome' }, async ({ browser }) => {
+  const { page, id, errors } = await phone(browser, 'openViewer');
+  const at = () => page.evaluate((id) => window.E.useEditor.getState().at[id] ?? 0, id);
+  await page.getByRole('button', { name: 'Вид', exact: true }).tap();
+  await page.getByRole('menuitem', { name: 'На весь экран' }).tap();
+  const bar = page.locator('.full-bar');
+  const seen = () => bar.evaluate((x) => Number(getComputedStyle(x).opacity));
+  const exit = (await page.getByRole('button', { name: 'Выйти из полного экрана' }).boundingBox())!;
+  const [x, y] = [exit.x + exit.width / 2, exit.y + exit.height / 2];
+  await expect.poll(seen).toBe(1);
+  await expect.poll(seen, within(8)).toBe(0);
+  // Если до щелчка на экране проявится кнопка, Safari на iPhone решит, что касание было ради неё, и щелчка не пришлёт
+  await page.evaluate(() => {
+    const w = window as { early?: boolean };
+    addEventListener('touchend', () => { w.early ||= !document.querySelector('.full-bar.quiet'); }, true);
+  });
+  await page.touchscreen.tap(350, 380);
+  await expect.poll(at).toBe(1);
+  await page.touchscreen.tap(40, 380);
+  await expect.poll(at).toBe(0);
+  expect(await seen()).toBe(0);
+  // Погасшую кнопку вслепую не нажать: касание в этом месте только показывает полосу
+  await page.touchscreen.tap(x, y);
+  await expect.poll(seen).toBe(1);
+  await expect(page.locator('.rd.full')).toBeVisible();
+  expect(await page.evaluate(() => (window as { early?: boolean }).early)).toBe(false);
+  await page.touchscreen.tap(195, 380);
+  await expect.poll(seen).toBe(0);
+  expect(await at()).toBe(0);
+  await page.touchscreen.tap(195, 380);
+  await expect.poll(seen).toBe(1);
+  await page.touchscreen.tap(x, y);
+  await expect(page.locator('.rd.full')).toHaveCount(0);
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
 test('частые касания Listo забирает себе: Safari не приближает из-за них страницу, а галочки и ссылки работают', { tag: '@chrome' }, async ({ browser }) => {
   const { page, errors } = await phone(browser, 'openEditor');
   await page.evaluate(() => {

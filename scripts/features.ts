@@ -114,8 +114,8 @@ ${say(
       'Пометки записываются в сам файл, и их видят Adobe Acrobat и другие программы. Чужие пометки стоят в одном списке с вашими: их можно перекрасить, удалить и ответить на них. Поля готовой анкеты заполняются прямо здесь.')}
 
 ${say(
-      'The panel on the left shows the pages, the table of contents and all comments. The view can be changed without touching the file: whole page or full width, two pages side by side, rotation, warm or dark paper, full screen. On a phone, two taps zoom in on that place, and two more take you back.',
-      'Слева открывается панель: листы, оглавление и все пометки. Показ меняется, а файл остаётся прежним: лист целиком или по ширине, разворотами, с поворотом, на тёплой или тёмной бумаге, на весь экран. На телефоне двойное касание приближает это место, ещё одно возвращает прежний вид.')}
+      'The panel on the left shows the pages, the table of contents and all comments. The view can be changed without touching the file: whole page or full width, two pages side by side, rotation, warm or dark paper, full screen. On a phone, two taps zoom in on that place, and two more take you back. In full screen, tap the right or left side to turn the page and the middle to show the buttons.',
+      'Слева открывается панель: листы, оглавление и все пометки. Показ меняется, а файл остаётся прежним: лист целиком или по ширине, разворотами, с поворотом, на тёплой или тёмной бумаге, на весь экран. На телефоне двойное касание приближает это место, ещё одно возвращает прежний вид. На весь экран листают касанием справа или слева, а касание посередине показывает кнопки.')}
 
 ${table([say('Keys', 'Клавиши'), say('Action', 'Действие')], [
   [say('Space, Page Down', 'Пробел, Page Down'), say('next screen, with Shift or Page Up the previous one', 'следующий экран, с Shift или Page Up предыдущий')],
