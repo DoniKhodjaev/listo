@@ -157,7 +157,8 @@ for (const locale of ['ru-RU', 'en-US']) {
       for (const width of [1440, 1200, 1040, 960, 901, 899, 768, 600, 560, 430, 390, 360]) {
         await page.setViewportSize({ width, height: 760 });
         await page.waitForTimeout(60);
-        expect.soft(await lost(), `${width}`).toEqual([]);
+        // В узком окне панель страниц прячется сама, но не в тот же миг
+        await expect.poll(lost, { message: `${width}`, timeout: 3000 }).toEqual([]);
       }
     });
   });
