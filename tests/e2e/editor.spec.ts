@@ -27,6 +27,27 @@ test('печать ложится на текст с наложением, и э
   expect(e.errors).toEqual([]);
 });
 
+test('фон у образцов наложения меняется без пустых мест, пока растёт надпись', async ({ page }) => {
+  const e = await start(page, 'pdf');
+  await e.tool('Текст');
+  await e.click(0, 90, 700);
+  await page.waitForSelector('.txt textarea');
+  await page.keyboard.insertText('Согласовано');
+  const back = () => page.locator('.blends span').first().evaluate((x) => (x as HTMLElement).style.backgroundImage);
+  await expect.poll(back).toContain('blob:');
+  // Адрес картинки отзывают, только когда на экране уже другая
+  await page.evaluate(() => {
+    const drop = URL.revokeObjectURL;
+    Object.assign(window, { bare: 0 });
+    URL.revokeObjectURL = (u) => { if (document.querySelector(`.blends [style*="${u}"]`)) (window as unknown as { bare: number }).bare++; drop(u); };
+  });
+  const first = await back();
+  await page.keyboard.insertText(' с отделом снабжения');
+  await expect.poll(back).not.toBe(first);
+  expect(await page.evaluate(() => (window as unknown as { bare: number }).bare)).toBe(0);
+  expect(e.errors).toEqual([]);
+});
+
 test('надпись на странице переписывается, отмена возвращает как было', async ({ page }) => {
   const e = await start(page, 'pdf');
   await e.tool('Править');

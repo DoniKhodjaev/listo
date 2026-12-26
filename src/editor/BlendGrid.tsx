@@ -30,10 +30,9 @@ export function BlendGrid({ d, o: now, onValue }: { d: Doc; o: Obj; onValue: (v:
   useEffect(() => {
     if (!view || !area) return;
     const stop = new AbortController();
-    let url = '';
     const t = setTimeout(() => {
       view.render(o.page, (SIZE * Math.min(2, devicePixelRatio)) / area.w, { region: area, erase: d.erase[o.page] }, 3, stop.signal).then(async (bmp) => {
-        url = await bitmapUrl(bmp);
+        const url = await bitmapUrl(bmp);
         if (stop.signal.aborted) URL.revokeObjectURL(url);
         else setBack(url);
       }, () => {});
@@ -41,9 +40,10 @@ export function BlendGrid({ d, o: now, onValue }: { d: Doc; o: Obj; onValue: (v:
     return () => {
       stop.abort();
       clearTimeout(t);
-      if (url) URL.revokeObjectURL(url);
     };
   }, [view, area, o.page, d.erase]);
+  // Прежний кусок страницы отпускаем, когда на экране уже новый
+  useEffect(() => () => URL.revokeObjectURL(back), [back]);
 
   const value = now.blend ?? 'normal';
   if (!area) return null;
