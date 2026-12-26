@@ -48,7 +48,7 @@
 .notes footer .field { width: 100%; }
 
 /* ---------- Лист ---------- */
-.page:is(.r-text, .r-hand, .r-note) { touch-action: pan-x pan-y; }
+.page:is(.r-text, .r-hand, .r-note) { touch-action: pan-x pan-y var(--pinch,); }
 .page:is(.r-highlight, .r-underline, .r-strike, .on-text) { cursor: text; }
 .page:is(.r-note, .r-pen) { cursor: crosshair; }
 .page.r-wipe { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='10' cy='10' r='7.500' fill='%23fff' fill-opacity='.7' stroke='%231d1d1f' stroke-width='1.500'/%3E%3C/svg%3E") 10 10, crosshair; }

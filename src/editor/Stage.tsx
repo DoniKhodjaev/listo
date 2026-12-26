@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
+import { apple, touch } from '@/ui/system';
 import type { View } from '@/worker/views';
 import { dropGesture, track } from './gesture';
 import { setZoom, useEditor } from './state';
@@ -55,6 +56,22 @@ interface Props extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   depth?: (page: number, x: number, y: number) => number;
   children: (page: number, z: number, near: boolean) => ReactNode;
 }
+
+/**
+ * На каком коврике сводят или разводят пальцы. На iPhone один или оба часто ложатся на панели вокруг листа,
+ * и если такой щипок не забрать себе, Safari вместо документа отдалит вкладку и покажет их все.
+ */
+function sheetUnder(a: Touch, b: Touch): Element | null {
+  const on = [a.target as Element, b.target as Element];
+  if (on.some((x) => x.closest('dialog'))) return null;
+  const own = on.map((x) => x.closest('.canvas')).find(Boolean);
+  if (own) return own;
+  const between = apple && touch ? document.elementsFromPoint((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2) : [];
+  return between.find((x) => x.matches('.canvas')) ?? null;
+}
+
+/** Приблизили саму страницу, например пока документ открывался. Тогда и щипок достаётся ей: иначе её было бы не вернуть */
+const closeUp = () => !!visualViewport && visualViewport.width < document.documentElement.clientWidth * 0.97;
 
 /** Коврик с листами: прокрутка, масштаб вокруг курсора, щипок и рука. Что на листе, решает хозяин. */
 export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, hand = false, onSpace, onMoved, depth, className, children, ...rest }: Props) {
@@ -178,10 +195,11 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
       cursor.current = point(e.clientX, e.clientY);
       setZoom(pane, was.current!.z * Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0022));
     };
-    const touch = (e: TouchEvent) => {
+    const fingers = (e: TouchEvent) => {
       if (e.touches.length !== 2) return void (pinch = null);
-      e.preventDefault();
       const [a, b] = e.touches;
+      if (!pinch && (e.type === 'touchmove' || closeUp() || sheetUnder(a, b) !== el)) return;
+      e.preventDefault();
       const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
       const [x, y] = point((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
       if (!pinch) {
@@ -197,12 +215,13 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
       }
     };
     // Щипок на трекпаде: Safari сообщает о нём своими событиями, остальные браузеры — колёсиком с Ctrl
-    let base = 1;
+    let base = 0;
     const gesture = (e: Event) => {
       const g = e as Event & { scale: number; clientX: number; clientY: number };
+      if (e.type === 'gesturestart') base = el.contains(e.target as Node) && !closeUp() ? was.current!.z : 0;
+      if (!pinch && !base) return;
       e.preventDefault();
       if (pinch) return;
-      if (e.type === 'gesturestart') base = was.current!.z;
       cursor.current = point(g.clientX, g.clientY);
       setZoom(pane, base * g.scale);
     };
@@ -232,27 +251,25 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
       const from = [el.scrollLeft, el.scrollTop];
       track(e, { move: (ev) => el.scrollTo(from[0] - ev.clientX + e.clientX, from[1] - ev.clientY + e.clientY) }, { slack: 0 });
     };
+    const near = () => document.documentElement.classList.toggle('close-up', closeUp());
+    near();
+    visualViewport?.addEventListener('resize', near);
     // Firefox в Linux по щелчку колёсиком вставляет выделенное в другой программе
     const middle = (e: MouseEvent) => { if (e.button === 1) e.preventDefault(); };
     el.addEventListener('auxclick', middle);
     el.addEventListener('wheel', wheel, { passive: false });
-    el.addEventListener('touchstart', touch, { passive: false });
-    el.addEventListener('touchmove', touch, { passive: false });
-    el.addEventListener('touchend', touch);
-    el.addEventListener('gesturestart', gesture);
-    el.addEventListener('gesturechange', gesture);
+    for (const x of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) document.addEventListener(x, fingers, { passive: false });
+    for (const x of ['gesturestart', 'gesturechange']) document.addEventListener(x, gesture, { passive: false });
     el.addEventListener('pointerdown', down, true);
     addEventListener('pointerdown', press, true);
     addEventListener('keydown', space);
     addEventListener('keyup', space);
     return () => {
+      visualViewport?.removeEventListener('resize', near);
       el.removeEventListener('auxclick', middle);
       el.removeEventListener('wheel', wheel);
-      el.removeEventListener('touchstart', touch);
-      el.removeEventListener('touchmove', touch);
-      el.removeEventListener('touchend', touch);
-      el.removeEventListener('gesturestart', gesture);
-      el.removeEventListener('gesturechange', gesture);
+      for (const x of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) document.removeEventListener(x, fingers);
+      for (const x of ['gesturestart', 'gesturechange']) document.removeEventListener(x, gesture);
       el.removeEventListener('pointerdown', down, true);
       removeEventListener('pointerdown', press, true);
       removeEventListener('keydown', space);

@@ -161,6 +161,60 @@ test('два пальца приближают лист', { tag: '@chrome' }, as
   await context.close();
 });
 
+test('на iPhone щипок меняет масштаб документа, даже если пальцы легли на панели вокруг листа', { tag: '@chrome' }, async ({ browser }) => {
+  for (const platform of ['iPhone', 'Linux armv81']) {
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
+    await context.addInitScript((platform) => Object.defineProperty(navigator, 'platform', { get: () => platform }), platform);
+    const page = await context.newPage();
+    await page.goto('/app.html#/sample');
+    await page.waitForSelector('.fsheet');
+    await page.evaluate(() => { location.hash = '#/view'; });
+    await page.waitForSelector('.page canvas[data-ready]');
+    const z = await zoomOf(page);
+    const cdp = await context.newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...ys: number[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: ys.map((y, id) => ({ x: 195, y, id })) });
+    /** Верхний палец на шапке, нижний на меню внизу: пальцы сходятся к середине */
+    const squeeze = async (late: boolean) => {
+      if (late) await touch('touchStart', 24);
+      await touch('touchStart', 24, 776);
+      for (const d of [40, 90, 140, 200]) await touch('touchMove', 24 + d, 776 - d);
+      await touch('touchEnd');
+    };
+    for (const late of [false, true]) await squeeze(late);
+    // Другие телефоны в ответ приближают саму страницу, и отнимать это у человека незачем
+    if (platform === 'iPhone') await expect.poll(() => zoomOf(page)).toBeLessThan(z * 0.5);
+    else expect(await zoomOf(page)).toBe(z);
+    await context.close();
+  }
+});
+
+test('если приблизили саму страницу, щипок по листу возвращает её, а документ ждёт', { tag: '@chrome' }, async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
+  const page = await context.newPage();
+  await page.goto('/app.html#/sample');
+  await page.waitForSelector('.fsheet');
+  await page.evaluate(() => { location.hash = '#/view'; });
+  await page.waitForSelector('.page canvas[data-ready]');
+  const cdp = await context.newCDPSession(page);
+  const scale = () => page.evaluate(() => visualViewport!.scale);
+  const squeeze = async () => {
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', d = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: d ? [{ x: 195, y: 400 - d, id: 1 }, { x: 195, y: 400 + d, id: 2 }] : [] });
+    await touch('touchStart', 200);
+    for (const d of [180, 150, 120, 90, 60, 40]) await touch('touchMove', d);
+    await touch('touchEnd');
+  };
+  const z = await zoomOf(page);
+  await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+  await expect.poll(scale).toBe(2);
+  await squeeze();
+  await expect.poll(scale).toBe(1);
+  expect(await zoomOf(page)).toBe(z);
+  await squeeze();
+  await expect.poll(() => zoomOf(page)).toBeLessThan(z * 0.5);
+  expect(await scale()).toBe(1);
+  await context.close();
+});
+
 test('фото листа превращается в ровную страницу', async ({ page }) => {
   await page.goto('/app.html#/t/scan');
   const photo = Buffer.from(await page.evaluate(async () => ((await import('/tests/e2e/harness.ts' as string)) as typeof import('./harness')).deskPhoto()), 'base64');
