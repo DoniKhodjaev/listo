@@ -5,9 +5,9 @@ import '@/ui/tokens.css';
 import '@/ui/kit.css';
 import './app.css';
 import { App } from './App';
-import { restoreDesk } from './desk';
+import { addFiles, restoreDesk } from './desk';
 import { desktop } from './desktop';
-import { freshenMenu, fromExplorer } from './explorer';
+import { freshenMenu, fromExplorer, look } from './explorer';
 import { takeIncoming } from './incoming';
 import { restoreLibrary } from './library';
 import { fromMenu } from './menu';
@@ -20,7 +20,7 @@ import { applyLang, startSettings } from './settings';
 
 startSettings();
 void moveCaches().catch(console.warn);
-const onDesk = restoreDesk().then(takeIncoming);
+const onDesk = restoreDesk().then(takeIncoming).then(look);
 void restoreLibrary();
 void restoreScenarios().then(restoreWatch);
 desktop?.onMenu(fromMenu);
@@ -31,7 +31,7 @@ startNews();
 // Файл, открытый «с помощью» установленного веб-приложения
 type Launch = { files: FileSystemFileHandle[] };
 (window as unknown as { launchQueue?: { setConsumer(cb: (p: Launch) => void): void } }).launchQueue?.setConsumer((p) => {
-  void import('./desk').then(async (d) => d.addFiles(await Promise.all(p.files.map((h) => h.getFile()))));
+  void onDesk.then(async () => look(await addFiles(await Promise.all(p.files.map((h) => h.getFile())))));
 });
 
 void startOffline(onDesk);

@@ -325,7 +325,11 @@ export async function restoreDesk(): Promise<void> {
 }
 
 export async function forgetFiles(): Promise<void> {
-  await quietly((d) => d.clear('files'));
+  await quietly(async (d) => {
+    await d.clear('files');
+    // Черновики правок и место, где остановились, тоже говорят о файлах
+    for (const k of await d.getAllKeys('kv')) if (/^(edit:|places$)/.test(k)) await d.delete('kv', k);
+  });
 }
 
 /** Диалог выбора файлов */

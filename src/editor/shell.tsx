@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { openDialog, useDesk, type DeskFile } from '@/app/desk';
+import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { fileById, openDialog, pickOnly, useDesk, type DeskFile } from '@/app/desk';
+import { desktop } from '@/app/desktop';
 import { printPdf } from '@/app/print';
+import { go } from '@/app/router';
 import { otherWays } from '@/app/Sources';
 import { toastError } from '@/app/toast';
 import { t } from '@/i18n';
-import { IconButton, useMenu, type MenuItem } from '@/ui/kit';
-import { closeTab, openAny, result, settle, sweepDrafts } from './files';
-import { docOf, endTyping, isDirty, showPage, useEditor } from './state';
+import { Button, IconButton, useMenu, type MenuItem } from '@/ui/kit';
+import { closeTab, openAny, result, save, settle, sweepDrafts } from './files';
+import { docOf, endTyping, isDirty, redo, setZoom, showPage, undo, useEditor, type Doc } from './state';
 
 /**
  * Общее у просмотра и редактора. Документы, вкладки, масштаб и отмена у них одни:
@@ -31,6 +33,42 @@ export function show(id: string, pane = useEditor.getState().pane): void {
 export async function print(id: string): Promise<void> {
   const d = docOf(id);
   if (d) await printPdf(await result(d, true));
+}
+
+/** Сначала дописываем правки в файл на столе, потом открываем инструмент с этим файлом */
+export async function toTool(doc: string, id: string): Promise<void> {
+  await settle([doc]);
+  pickOnly([doc]);
+  go(`/t/${id}`);
+}
+
+/** В программе у файла есть место на диске: его и перезаписываем */
+export const native = (id: string | null | undefined) => !!desktop && !!id && !!fileById(id)?.path;
+
+export const typingIn = (e: Event) => !!(e.target as Element | null)?.closest?.('input, textarea, select');
+
+/** Клавиши, которые в просмотре и в редакторе значат одно и то же. Возвращает, обработано ли нажатие. */
+export function sharedKey(e: KeyboardEvent, doc: Doc, open: (list: DeskFile[]) => void): boolean {
+  if (!e.ctrlKey && !e.metaKey) return false;
+  const s = useEditor.getState();
+  const everywhere: Record<string, () => void> = {
+    KeyS: () => { endTyping(); void save(doc.id, native(doc.id) && !e.shiftKey ? 'path' : 'download'); },
+    KeyP: () => { endTyping(); void print(doc.id).catch(toastError); },
+    KeyF: () => useEditor.setState({ find: true }),
+    KeyO: () => void openDialog().then((f) => open(f), toastError),
+  };
+  const outside: Record<string, () => void> = {
+    KeyZ: () => (e.shiftKey ? redo : undo)(doc.id),
+    KeyY: () => redo(doc.id),
+    Equal: () => setZoom(s.pane, s.real[s.pane] * 1.2),
+    Minus: () => setZoom(s.pane, s.real[s.pane] / 1.2),
+    Digit0: () => setZoom(s.pane, null),
+  };
+  const run = everywhere[e.code] ?? (typingIn(e) ? undefined : outside[e.code]);
+  if (!run) return false;
+  e.preventDefault();
+  run();
+  return true;
 }
 
 export interface Shell {
@@ -89,22 +127,63 @@ export function Tabs({ id, files, tabs, open, side, onSide, children }: Shell & 
   const docs = useEditor((s) => s.docs);
   const panes = useEditor((s) => s.panes);
   const menu = useMenu();
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => { list.current?.querySelector('[aria-selected="true"]')?.parentElement?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [id, tabs.length]);
   const others = files.filter((f) => f.kind === 'pdf' && !tabs.includes(f.id));
   return (
     <div className="ed-tabs">
       <IconButton icon="sidebar" label={side ? t('Спрятать листы') : t('Показать листы')} pressed={side} onClick={onSide} />
-      <div className="ed-list" role="tablist" aria-label={t('Открытые документы')}>
-        {tabs.map((tab) => (
-          <span key={tab} className={panes.includes(tab) ? 'ed-tab on' : 'ed-tab'} onAuxClick={(e) => { if (e.button === 1) void closeTab(tab); }}>
-            <button type="button" role="tab" aria-selected={tab === id} onClick={() => show(tab)}>{docs[tab] && isDirty(docs[tab]) && <i aria-label={t('Есть правки')} />}{files.find((f) => f.id === tab)?.name ?? t('Документ')}</button>
-            <IconButton small icon="x" label={t('Закрыть документ')} onClick={() => void closeTab(tab)} />
-          </span>
-        ))}
+      <div ref={list} className="ed-list" role="tablist" aria-label={t('Открытые документы')}>
+        {tabs.map((tab) => {
+          const name = files.find((f) => f.id === tab)?.name ?? t('Документ');
+          return (
+            <span key={tab} className={panes.includes(tab) ? 'ed-tab on' : 'ed-tab'} style={{ '--n': name.length } as CSSProperties} onAuxClick={(e) => { if (e.button === 1) void closeTab(tab); }}>
+              <button type="button" role="tab" aria-selected={tab === id} onClick={() => show(tab)}>{docs[tab] && isDirty(docs[tab]) && <i aria-label={t('Есть правки')} />}{name}</button>
+              <IconButton small icon="x" label={t('Закрыть документ')} onClick={() => void closeTab(tab)} />
+            </span>
+          );
+        })}
       </div>
       <IconButton icon="plus" label={t('Открыть ещё документ')} onClick={menu.open([{ label: t('Выбрать файлы'), icon: 'folder', keys: 'Ctrl O', run: () => void openDialog().then((f) => open(f), toastError) }, ...otherWays((f) => open(f)), ...others.map((f): MenuItem => ({ label: f.name, icon: 'file', run: () => open([f]) }))])} />
       <span className="grow" />
       {children}
       {menu.node}
     </div>
+  );
+}
+
+/** Мельче, крупнее и масштаб в процентах: щелчок по числу вписывает лист в окно */
+export function Scale({ fit = null, label }: { fit?: null | 'page'; label?: string }) {
+  const pane = useEditor((s) => s.pane);
+  const zoom = useEditor((s) => s.zoom[s.pane]);
+  const real = useEditor((s) => s.real[s.pane]);
+  return (
+    <span className="ed-scale">
+      <IconButton icon="minus" label={t('Мельче')} keys="Ctrl −" onClick={() => setZoom(pane, real / 1.2)} />
+      <button type="button" className="ed-zoom num" data-tip={label ?? t('Вписать по ширине')} onClick={() => setZoom(pane, fit)} aria-pressed={typeof zoom !== 'number'}>{Math.round((real / (96 / 72)) * 100)} %</button>
+      <IconButton icon="plus" label={t('Крупнее')} keys="Ctrl +" onClick={() => setZoom(pane, real * 1.2)} />
+    </span>
+  );
+}
+
+/** Сохранить и другие способы это сделать */
+export function Saving({ id, off, quiet, more = [] }: { id: string | null; off: boolean; quiet?: boolean; more?: (MenuItem | null)[] }) {
+  const menu = useMenu();
+  useDesk((s) => s.files);
+  const own = native(id);
+  return (
+    <>
+      <Button main={!quiet} icon={own ? 'floppy' : 'download'} disabled={off} onClick={() => id && void save(id, own ? 'path' : 'download')}>{own ? t('Сохранить') : t('Скачать PDF')}</Button>
+      <IconButton icon="caretDown" label={t('Другие способы сохранить')} disabled={off} onClick={menu.open([
+        ...(own ? [{ label: t('Сохранить как'), icon: 'floppy' as const, keys: 'Ctrl Shift S', run: () => void save(id!, 'download') }] : []),
+        { label: t('Скачать, впечатав пометки и поля'), icon: 'stamp', run: () => void save(id!, 'flat') },
+        { label: t('Положить копию на стол'), icon: 'copy', run: () => void save(id!, 'copy') },
+        { label: t('Напечатать'), icon: 'printer', keys: 'Ctrl P', run: () => void print(id!).catch(toastError) },
+        null,
+        { label: t('Разложить листы на столе'), icon: 'selection', run: () => go(`/pages/${id}`) },
+        ...more,
+      ])} />
+      {menu.node}
+    </>
   );
 }

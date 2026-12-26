@@ -109,6 +109,11 @@ export const num = (v: number | string): string => (now === 'ru' ? String(v).rep
 /** День и время для имён файлов: без знаков, которых Windows не терпит */
 export const dayStamp = (d = new Date()): string => (now === 'ru' ? d.toLocaleDateString('ru-RU') : `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`);
 export const timeStamp = (d = new Date()): string => `${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}`;
+/** Когда это было, как говорят о дате люди: «3 дек., 14:05». Год называем, только если он не нынешний. */
+export function dayTime(ms: number): string {
+  const d = new Date(ms);
+  return d.toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
+}
 const two = (n: number) => String(n).padStart(2, '0');
 
 /** Имя или слова в кавычках того языка, на котором говорит программа */

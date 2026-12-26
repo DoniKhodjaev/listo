@@ -1,0 +1,168 @@
+/* ---------- Просмотр: каркас тот же, что у редактора ---------- */
+.rd { --ground: var(--bg); }
+:root[data-theme='dark'] .rd { --ground: #1c1c1e; }
+.rd-kit { display: contents; }
+.rd-nav { display: flex; align-items: center; margin-right: 8px; color: var(--ink-2); font-size: 0.875rem; white-space: nowrap; }
+.rd-nav .inp { width: calc(var(--n) * 1ch + 22px); min-width: 42px; min-height: 30px; margin: 0 2px; padding: 3px 6px; text-align: center; }
+.rd-nav > span { padding: 0 6px 0 4px; }
+.rd-at { display: none; }
+@container (max-width: 1095px) { .to-edit.btn > span { display: none; } .to-edit.btn { padding-inline: 10px; } }
+@container (max-width: 960px) { .rd-tools .ed-scale .ibtn { display: none; } }
+@container (max-width: 920px) { .rd-tools .ed-tool { min-width: 34px; padding-inline: 7px; } }
+
+.rd-body { position: relative; display: grid; grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); min-height: 0; }
+.rd-body > .pane { grid-column: 2; }
+
+/* ---------- Панель слева ---------- */
+.side { display: grid; grid-template-rows: auto minmax(0, 1fr); width: 268px; min-height: 0; background: var(--ground); border-right: 1px solid var(--line); }
+.side-head { display: flex; align-items: center; gap: 6px; padding: 10px 12px; }
+.side-head .seg { flex: 1; }
+.side-x.ibtn, .side-veil { display: none; }
+.side .thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 4px 8px 24px; border: 0; background: none; }
+.side .thumbs button { cursor: pointer; }
+.side-list { overflow: auto; padding: 0 8px 20px; }
+.side-none { display: grid; align-content: start; justify-items: center; gap: 12px; padding: 44px 22px; overflow: auto; text-align: center; color: var(--ink-2); font-size: 0.875rem; line-height: 1.45; }
+.side-none > .icon { color: var(--ink-3); }
+.side-none .field { width: 100%; margin-top: 18px; text-align: left; }
+
+.toc { display: flex; align-items: flex-start; border-radius: var(--r); }
+.toc:hover { background: var(--fill); }
+.toc-flip { flex: none; display: grid; place-items: center; width: 22px; height: 30px; color: var(--ink-3); }
+.toc-flip .icon { transition: rotate 0.2s var(--ease); }
+[aria-expanded='true'] > .toc .toc-flip .icon { rotate: 90deg; }
+.toc-go { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; padding: 5px 8px 5px 2px; text-align: left; font-size: 0.875rem; line-height: 1.4; }
+.toc-go > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.toc-go small { color: var(--ink-3); font-size: 0.75rem; }
+.toc-go[aria-current] { font-weight: 600; color: var(--accent-ink); }
+
+.notes h3 { position: sticky; top: 0; z-index: 1; padding: 10px 8px 5px; background: var(--ground); color: var(--ink-3); font-size: 0.8125rem; font-weight: 550; }
+.nt { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; width: 100%; padding: 8px; border-radius: var(--r-m); text-align: left; }
+.nt:hover, .nt[aria-current] { background: var(--fill); }
+.nt-chip { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--fill); }
+.nt-body { display: grid; gap: 3px; font-size: 0.875rem; line-height: 1.4; overflow-wrap: anywhere; }
+.nt-body :is(b, q) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.nt-body b { font-weight: 500; white-space: pre-line; }
+.nt-body q { quotes: none; color: var(--ink-2); }
+.nt-body small { color: var(--ink-3); font-size: 0.75rem; }
+.notes footer { display: grid; justify-items: start; gap: 16px; margin-top: 14px; padding: 16px 8px 0; border-top: 1px solid var(--line); }
+.notes footer .field { width: 100%; }
+
+/* ---------- Лист ---------- */
+.page:is(.r-text, .r-hand, .r-note) { touch-action: pan-x pan-y; }
+.page:is(.r-highlight, .r-underline, .r-strike, .on-text) { cursor: text; }
+.page:is(.r-note, .r-pen) { cursor: crosshair; }
+.page.r-wipe { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='10' cy='10' r='7.500' fill='%23fff' fill-opacity='.7' stroke='%231d1d1f' stroke-width='1.500'/%3E%3C/svg%3E") 10 10, crosshair; }
+.canvas.hand .page { cursor: grab; }
+.canvas.hand .page:active { cursor: grabbing; }
+.page.on-mark, .canvas.hand .page.on-mark { cursor: pointer; }
+.lk { position: absolute; border-radius: 2px; }
+.lk:hover { background: rgb(10 116 230 / 0.12); }
+.hot { position: absolute; }
+.frame.thin { border-radius: 2px; outline-width: 1.5px; }
+.spread > i { flex: none; }
+/* В развороте номер правого листа стоит справа от него */
+.rd .page-slot + .page-slot .page-no { right: auto; left: calc(100% + 9px); }
+.rd .page-slot + .page-slot .page-no.over { left: auto; right: 0; }
+
+/* Тёплая и тёмная бумага: сам файл остаётся прежним */
+.paper-warm .page::after { content: ''; position: absolute; inset: 0; background: #f7ead0; mix-blend-mode: multiply; pointer-events: none; }
+.paper-dark .canvas { background: #0f0f11; }
+.paper-dark .page { filter: invert(1) hue-rotate(180deg) contrast(0.77); box-shadow: none; }
+/* Фотографии при этом остаются собой: их переворачиваем ещё раз */
+.keep { display: none; }
+.paper-dark .keep { display: block; position: absolute; backdrop-filter: contrast(1.15) invert(1) hue-rotate(180deg); pointer-events: none; }
+
+/* Границы выделенного пальцем */
+.knob { position: absolute; z-index: 5; width: 2px; margin-left: -1px; background: #0a74e6; touch-action: none; }
+.knob::before { content: ''; position: absolute; inset: -20px -16px -8px; }
+.knob.end::before { inset: -8px -16px -24px; }
+.knob::after { content: ''; position: absolute; left: 50%; top: -11px; width: 13px; height: 13px; translate: -50%; border-radius: 50%; background: inherit; }
+.knob.end::after { top: auto; bottom: -11px; }
+
+/* ---------- Что всплывает у листа ---------- */
+.pick-bar { align-items: center; }
+.paints { display: flex; align-items: center; gap: 8px; margin: 0 9px; }
+.paints .swatch { width: 22px; height: 22px; transition: scale 0.15s var(--ease); }
+.paints .swatch:hover { scale: 1.15; }
+.nc { position: absolute; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; width: 296px; padding: 10px 12px 12px; border-radius: var(--r-l); background: color-mix(in srgb, var(--raised) 92%, transparent); backdrop-filter: blur(24px) saturate(180%); box-shadow: var(--float); color: var(--ink); cursor: default; }
+.nc header { display: flex; align-items: center; gap: 2px; margin-right: -4px; }
+.nc header > span { flex: 1; min-width: 0; display: grid; margin-left: 6px; font-size: 0.875rem; line-height: 1.3; }
+.nc header b { font-weight: 600; }
+.nc small { color: var(--ink-3); font-size: 0.75rem; }
+.nc textarea { min-height: 62px; max-height: 220px; field-sizing: content; }
+.nc .swatches { gap: 10px; padding: 1px 3px; }
+.said { display: grid; gap: 2px; max-height: 220px; overflow: auto; padding: 8px 11px; border-radius: var(--r); background: var(--fill); font-size: 0.875rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.answer { display: flex; align-items: center; gap: 6px; }
+.answer .inp { flex: 1; min-width: 0; }
+
+.palette { left: 50%; top: 14px; z-index: 7; align-items: center; gap: 13px; min-height: 42px; padding: 5px 7px 5px 15px; translate: -50%; color: var(--ink-2); font-size: 0.875rem; white-space: nowrap; }
+.palette .swatches { flex-wrap: nowrap; }
+.palette .swatch { width: 22px; height: 22px; }
+.palette .swatch[aria-checked='true']::after { inset: -3.5px; }
+.nibs { display: flex; gap: 2px; padding-left: 11px; border-left: 1px solid var(--line-2); }
+.nibs button { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--ink); }
+.nibs button:hover { background: var(--fill); }
+.nibs button[aria-checked='true'] { background: var(--fill-2); }
+.nibs i { border-radius: 50%; background: currentColor; }
+/* Поиск и настройки инструмента не должны закрывать друг друга */
+.findbar ~ .palette { top: 64px; }
+.rd-back.btn { position: absolute; z-index: 6; left: 50%; bottom: 18px; translate: -50%; background: color-mix(in srgb, var(--raised) 88%, transparent); backdrop-filter: blur(24px) saturate(180%); box-shadow: var(--float); }
+
+/* ---------- На весь экран ---------- */
+.rd.full { position: fixed; inset: 0; z-index: 60; height: auto; grid-template-rows: minmax(0, 1fr); }
+.rd.full > :is(.ed-tabs, .ed-tools), .rd.full .page-no { display: none; }
+.rd.full .rd-body { grid-template-columns: minmax(0, 1fr); }
+.rd.full .pane { grid-column: 1; }
+.rd.full .canvas { background: #131315; scrollbar-width: none; }
+.canvas.slides { scroll-snap-type: y mandatory; }
+.slides .spread { align-items: center; scroll-snap-align: start; }
+.full-bar { position: absolute; z-index: 7; left: 50%; bottom: 18px; display: flex; align-items: center; gap: 2px; padding: 5px; translate: -50%; border-radius: 99px; background: rgb(44 44 46 / 0.84); backdrop-filter: blur(24px) saturate(180%); color: #fff; font-size: 0.875rem; transition: opacity 0.35s; }
+.full-bar .ibtn { color: #fff; }
+.full-bar .ibtn:hover:not(:disabled) { background: rgb(255 255 255 / 0.16); color: #fff; }
+.full-bar > span { padding: 0 8px; }
+.full-bar.quiet:not(:hover, :focus-within) { opacity: 0; }
+
+@media (max-width: 900px) {
+  .rd-body { grid-template-columns: minmax(0, 1fr); }
+  .rd-body > .pane { grid-column: 1; }
+  .rd .wide-only { display: none; }
+  .rd-tools.ed-tools { flex-wrap: nowrap; }
+  .rd-tools > .btn { margin-left: 0; }
+  .rd-tools .rd-nav { margin-right: auto; }
+  .to-edit.btn > span { display: none; }
+  .to-edit.btn { padding-inline: 10px; }
+  /* Инструменты лежат под большим пальцем и не отнимают место у листа */
+  .rd-kit { position: fixed; z-index: 3; left: 50%; bottom: calc(var(--dock) + 12px); display: flex; align-items: center; gap: 1px; max-width: calc(100vw - 16px); padding: 4px; translate: -50%; border-radius: 99px; background: color-mix(in srgb, var(--raised) 88%, transparent); backdrop-filter: blur(24px) saturate(180%); box-shadow: var(--float); }
+  .rd-kit .ed-set { flex: 0 1 auto; }
+  .rd-kit .ed-tool { min-width: 40px; padding: 10px; border-radius: 99px; }
+  .rd-kit .ed-tool span { display: none; }
+  .rd:has(.nc, .pick-bar) .rd-kit { visibility: hidden; }
+  .side { position: absolute; z-index: 9; inset: 0 auto 0 0; width: min(320px, 86vw); border: 0; box-shadow: var(--float); animation: side-in 0.28s var(--ease); }
+  .side-x.ibtn { display: grid; }
+  .side-veil { display: block; position: absolute; z-index: 8; inset: 0; border-radius: 0; background: var(--veil); }
+  .side .th .mini { zoom: 1; }
+  .side .toc-go, .nt { padding-block: 9px; }
+  .side .toc-flip { height: 38px; width: 28px; }
+  .nc, .pick-bar { position: fixed; z-index: 10; left: 8px !important; right: 8px; top: auto !important; bottom: calc(var(--dock) + 10px); width: auto; }
+  .nc { max-width: 560px; margin-inline: auto; max-height: 70dvh; overflow: auto; }
+  .pick-bar { justify-content: center; width: fit-content; margin-inline: auto; }
+  .palette { top: auto; bottom: 72px; }
+  .findbar ~ .palette { top: auto; }
+  .rd-back.btn { bottom: 72px; }
+  .rd-at { display: block; position: absolute; z-index: 4; right: 10px; bottom: 74px; padding: 3px 10px; border-radius: 99px; background: rgb(44 44 46 / 0.72); color: #fff; font-size: 0.75rem; pointer-events: none; }
+}
+@keyframes side-in { from { translate: -24px; opacity: 0; } }
+
+@media (max-width: 560px) {
+  /* Одна строка сверху: вкладки слева, вид и сохранение справа */
+  .rd:not(.full) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; }
+  .rd .ed-tabs { grid-area: 1 / 1; padding: 6px 0 6px 6px; box-shadow: 0 0.5px 0 var(--line); }
+  .rd .rd-tools { grid-area: 1 / 2; gap: 0; padding: 6px 6px 6px 2px; }
+  .rd .rd-body { grid-area: 2 / 1 / 3 / 3; }
+  .rd.full .rd-body { grid-area: 1 / 1; }
+  .rd-tools :is(.rd-nav, .ed-scale), .rd-tools .to-edit { display: none; }
+  .rd-tools > .btn { width: 36px; min-height: 36px; padding: 0; gap: 0; justify-content: center; font-size: 0; }
+  .rd .findbar { left: 10px; right: 10px; top: 10px; }
+  .rd .findbar input { flex: 1; width: auto; min-width: 0; }
+}
+@media (max-width: 389px) { .rd-kit .ed-tool { min-width: 36px; padding-inline: 8px; } }

@@ -9,6 +9,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Access } from './access.mjs';
 import { freePath, put, safeName } from './disk.mjs';
 import { Explorer } from './explorer.mjs';
+import { Opener } from './opener.mjs';
 import { systemFonts } from './fonts.mjs';
 import { portable } from './home.mjs';
 import { fileFor, latest } from './latest.mjs';
@@ -91,7 +92,7 @@ function tell(what) {
 }
 const visit = (kind) => void shell.openExternal({ site: homepage, news: `https://github.com/${repo}/releases`, problem: `https://github.com/${repo}/issues` }[kind]);
 function dim() {
-  const on = !!win && /#\/editor/.test(win.webContents.getURL());
+  const on = !!win && /#\/(editor|view)/.test(win.webContents.getURL());
   for (const id of EDITOR) Menu.getApplicationMenu().getMenuItemById(id).enabled = on;
 }
 nativeTheme.on('updated', () => {
@@ -276,6 +277,11 @@ const api = {
     await explorer.set(process.execPath, say().brand, menu);
     keep({ menu: menu ? menuFor() : undefined });
   },
+  opener: () => opener.state(),
+  async setOpener() {
+    const page = await opener.set();
+    if (page) await shell.openExternal(page);
+  },
 };
 let fontFiles = new Set();
 // В проверках GitHub отвечает то, что ему велели: в интернет они не ходят
@@ -289,6 +295,8 @@ const explorer = new Explorer(app.getPath('temp'), process.env.LISTO_TEST ? asyn
   if (what === 'import') await copyFile(file, log);
   else if (!(await readFile(log, 'utf16le')).includes('--do=')) throw new Error('пусто');
 } : undefined);
+// Проверки не спрашивают и не меняют, чем человек за компьютером открывает PDF
+const opener = process.env.LISTO_TEST ? { on: false, async state() { return { can: true, on: this.on }; }, async set() { this.on = true; return null; } } : new Opener();
 const phone = new Phone(dist, (e) => { if (win && !win.isDestroyed()) win.webContents.send('phone', e); });
 
 /** Документ уходит на принтер как есть: его показывает и печатает встроенный просмотр PDF */
@@ -418,7 +426,7 @@ function create() {
 
 // Окно не уходит со своей страницы: ссылки открываются в браузере человека
 app.on('web-contents-created', (_e, c) => {
-  const out = (url) => { if (/^(https?|mailto):/i.test(url)) void shell.openExternal(url); };
+  const out = (url) => { if (/^(https?|mailto|tel):/i.test(url)) void shell.openExternal(url); };
   c.on('will-attach-webview', (e) => e.preventDefault());
   if (c.session !== session.defaultSession) return;
   c.on('will-navigate', (e, url) => {

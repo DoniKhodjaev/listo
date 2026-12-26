@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { humanSize } from '@/core/pages';
 import { lang, t, texts } from '@/i18n';
 import { OCR_LANGS } from '@/services/langs';
 import { Button, Check, Field, Input, Modal, Segmented, Slider } from '@/ui/kit';
-import { systemName } from '@/ui/system';
+import { Icon } from '@/ui/icons';
+import { system, systemName } from '@/ui/system';
 import { database, quietly } from '../db';
 import { forgetFiles, useDesk } from '../desk';
 import { desktop } from '../desktop';
@@ -107,6 +108,7 @@ export default function Settings() {
           </div>
         </div>
       </section>
+      {desktop && <Opener />}
       {desktop && <Explorer />}
       {desktop && <Versions />}
       <Offline />
@@ -132,6 +134,33 @@ export default function Settings() {
   );
 }
 
+/** Двойной щелчок по PDF. Пока Listo не выбран, здесь кнопка, а потом просто ответ, что всё в порядке. */
+function Opener() {
+  const [state, setState] = useState<{ can: boolean; on: boolean } | null>(null);
+  const look = useCallback(() => void desktop!.opener().then(setState, () => {}), []);
+  useEffect(() => {
+    look();
+    // Выбирают в настройках системы, поэтому спрашиваем снова, когда человек вернулся в окно
+    addEventListener('focus', look);
+    return () => removeEventListener('focus', look);
+  }, [look]);
+  if (!state || (!state.can && system !== 'mac')) return null;
+  return (
+    <section>
+      <h2>{t('Файлы PDF')}</h2>
+      <div>
+        {state.on ? <p className="set-ok"><Icon name="checkCircle" size={20} />{t('Двойной щелчок по PDF открывает Listo')}</p> : state.can ? (
+          <div className="set">
+            <span className="lab">{t('Двойной щелчок по PDF может сразу открывать Listo')}</span>
+            <Button onClick={() => void desktop!.setOpener().then(look, toastError)}>{t('Открывать PDF в Listo')}</Button>
+            {system === 'windows' && <p className="hint">{t('Откроются настройки Windows. Нажмите там на «.pdf» и выберите Listo.')}</p>}
+          </div>
+        ) : <p>{t('Чтобы двойной щелчок по PDF открывал Listo, выделите любой PDF в Finder и нажмите ⌘I. Там, где указано, чем открывать файл, выберите Listo и примените это ко всем таким файлам.')}</p>}
+      </div>
+    </section>
+  );
+}
+
 function Explorer() {
   const [on, setOn] = useState<boolean | null>(null);
   useEffect(() => void desktop!.explorer().then((s) => setOn(s.can ? s.on : null), () => {}), []);
@@ -144,7 +173,7 @@ function Explorer() {
     <section>
       <h2>{t('Проводник Windows')}</h2>
       <div>
-        <Check value={on} onValue={turn} hint={t('Правая кнопка на PDF: править, объединить, разделить, сжать, распознать, защитить. На картинках и документах Word, Excel, PowerPoint: сделать PDF. В Windows 11 пункт «Listo» лежит в «Показать дополнительные параметры».')}>{t('Действия в меню файла')}</Check>
+        <Check value={on} onValue={turn} hint={t('Правая кнопка на PDF: открыть, править, объединить, разделить, сжать, распознать, защитить. На картинках и документах Word, Excel, PowerPoint: сделать PDF. В Windows 11 пункт «Listo» лежит в «Показать дополнительные параметры».')}>{t('Действия в меню файла')}</Check>
       </div>
     </section>
   );

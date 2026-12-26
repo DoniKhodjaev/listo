@@ -29,6 +29,7 @@ import drop from '@phosphor-icons/core/regular/drop-half-bottom.svg?raw';
 import files from '@phosphor-icons/core/regular/files.svg?raw';
 import calendar from '@phosphor-icons/core/regular/calendar-blank.svg?raw';
 import books from '@phosphor-icons/core/regular/books.svg?raw';
+import bookOpen from '@phosphor-icons/core/regular/book-open.svg?raw';
 import bookmark from '@phosphor-icons/core/regular/bookmark-simple.svg?raw';
 import camera from '@phosphor-icons/core/regular/camera.svg?raw';
 import caretDown from '@phosphor-icons/core/regular/caret-down.svg?raw';
@@ -40,7 +41,10 @@ import checkBold from '@phosphor-icons/core/bold/check-bold.svg?raw';
 import checkCircle from '@phosphor-icons/core/regular/check-circle.svg?raw';
 import contrast from '@phosphor-icons/core/regular/circle-half.svg?raw';
 import copy from '@phosphor-icons/core/regular/copy.svg?raw';
+import cornersIn from '@phosphor-icons/core/regular/corners-in.svg?raw';
+import cornersOut from '@phosphor-icons/core/regular/corners-out.svg?raw';
 import cursor from '@phosphor-icons/core/regular/cursor.svg?raw';
+import cursorText from '@phosphor-icons/core/regular/cursor-text.svg?raw';
 import dots from '@phosphor-icons/core/regular/dots-three-vertical.svg?raw';
 import dotsSix from '@phosphor-icons/core/regular/dots-six-vertical.svg?raw';
 import download from '@phosphor-icons/core/regular/download-simple.svg?raw';
@@ -82,6 +86,7 @@ import shapes from '@phosphor-icons/core/regular/shapes.svg?raw';
 import sidebar from '@phosphor-icons/core/regular/sidebar-simple.svg?raw';
 import signature from '@phosphor-icons/core/regular/signature.svg?raw';
 import sliders from '@phosphor-icons/core/regular/sliders-horizontal.svg?raw';
+import squares from '@phosphor-icons/core/regular/squares-four.svg?raw';
 import spinner from '@phosphor-icons/core/regular/spinner-gap.svg?raw';
 import splitH from '@phosphor-icons/core/regular/square-split-horizontal.svg?raw';
 import stack from '@phosphor-icons/core/regular/stack.svg?raw';
@@ -106,9 +111,9 @@ import x from '@phosphor-icons/core/regular/x.svg?raw';
 const set = {
   arrowsOut, arrowsDownUp, arrowClockwise, arrowCounter, arrowDown, arrowUp, undo: arrowBendUpLeft, redo: arrowBendUpRight, arrowUpRight, alignLeft, alignCenter, alignRight, alignJustify,
   envelope, phone, share, textAa, user, objLeft, objCenter, objRight, objTop, objMiddle, objBottom, crop, calendar, clipboard, drop, files,
-  books, bookmark, camera, caretDown, caretLeft, caretRight, caretUp, check, checkBold, checkCircle, contrast, copy, cursor, dots, dotsSix, download, eraser, eye, eyeSlash,
+  bookOpen, books, bookmark, camera, caretDown, caretLeft, caretRight, caretUp, check, checkBold, checkCircle, contrast, copy, cornersIn, cornersOut, cursor, cursorText, dots, dotsSix, download, eraser, eye, eyeSlash,
   eyedropper, file, filePlus, flipH, flipV, floppy, folder, gear, hand, highlighter, image, info, lasso, link, list, listDashes, lock, lockOpen, magnifier, minus,
-  moon, note, pause, pen, pencil, play, plus, printer, prohibit, scissors, selection, shapes, sidebar, signature, sliders, spinner, splitH, stack, stackBack,
+  moon, note, pause, pen, pencil, play, plus, printer, prohibit, scissors, selection, shapes, sidebar, signature, sliders, spinner, splitH, squares, stack, stackBack,
   stackFront, stamp, star, starFill, stop, sun, textB, textI, textS, textT, textU, textbox, trash, upload, warning, x,
 };
 

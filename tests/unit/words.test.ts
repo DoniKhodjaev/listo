@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toLine, type Line, type Word } from '@/core/layout';
-import { findRule, itemsOf, pickRange, spotAt, wordAround } from '@/editor/words';
+import { findRule, itemsOf, pickAll, pickRange, spotAt, wordAround } from '@/editor/words';
 
 const word = (text: string, x: number, y: number): Word => ({ text, x, y, w: text.length * 6, h: 12, by: y + 10, size: 12, font: 'Arial', bold: false, italic: false, serif: false, mono: false, color: '#000000', angle: 0 });
 const lines: Line[] = [
@@ -22,6 +22,12 @@ describe('выделение текста', () => {
     expect(spotAt(lines, [60, 400], 20)).toBeNull();
     expect(spotAt(lines, [30, 106], 25)).toEqual({ line: 0, word: 0, at: 0 });
     expect(spotAt(lines, [500, 106])).toEqual({ line: 0, word: 2, at: 6 });
+  });
+
+  it('выделение до конца не длиннее последнего слова', () => {
+    const r = pickRange(lines, 0, { line: 1, word: 1, at: 2 }, { line: 1, word: 1, at: Infinity });
+    expect(r).toEqual({ page: 0, text: 'рока', boxes: [{ x: 104, y: 116, w: 24, h: 12 }] });
+    expect(pickAll(lines, 0).boxes[1]).toEqual({ x: 50, y: 116, w: 78, h: 12 });
   });
 
   it('двойной щелчок берёт слово', () => {

@@ -34,7 +34,7 @@ export const entries = perLang((): Entry[] => [
 export const findEntries = (q: string): Entry[] => rank(entries(), q);
 
 /** С чего начинает большинство: крупные карточки над общим списком */
-const POPULAR = ['merge', 'compress', 'editor', 'stamp', 'to-word', 'office-to-pdf', 'ocr', 'protect'];
+const POPULAR = ['view', 'editor', 'merge', 'compress', 'to-word', 'office-to-pdf', 'ocr', 'stamp'];
 
 /** На телефоне файл не перетащишь: приглашение говорит о том, что там возможно */
 
@@ -48,6 +48,7 @@ export function Home() {
   const box = useRef<HTMLInputElement>(null);
   const chosen = files.filter((f) => picked.includes(f.id));
   const work = chosen.length ? chosen : files;
+  const first = work.find((f) => f.kind === 'pdf');
   const found = useMemo(() => (q.trim() ? findEntries(q) : null), [q]);
   useEffect(() => { document.title = t('Listo — все инструменты для PDF'); }, []);
   const quick = [...new Set([...favorites, ...recent])].map(toolById).filter((t): t is Tool => !!t).slice(0, 8);
@@ -68,7 +69,8 @@ export function Home() {
               {loading > 0 && <Icon name="spinner" className="spin" />}
               <span className="grow" />
               {chosen.length > 0 && <Button size="small" onClick={() => pickOnly([])}>{t('Снять выбор')}</Button>}
-              {work.some((f) => f.kind === 'pdf') && <Button size="small" icon="pencil" onClick={() => go(`/editor/${work.find((f) => f.kind === 'pdf')!.id}`)}>{t('В редактор')}</Button>}
+              {first && <Button size="small" icon="bookOpen" onClick={() => go(`/view/${first.id}`)}>{t('Открыть')}</Button>}
+              {first && <Button size="small" icon="pencil" onClick={() => go(`/editor/${first.id}`)}>{t('В редактор')}</Button>}
               {files.length > 1 && <SortFiles />}
               <Button size="small" icon="download" onClick={() => void saveAll(work.map((f) => ({ name: f.name, bytes: f.bytes, mime: 'application/octet-stream' })), t('Со стола.zip')).catch(toastError)}>{t('Скачать')}</Button>
               <MoreSources main sample><Button size="small" main icon="plus" onClick={() => void openDialog()}><span className="long">{t('Добавить файлы')}</span><span className="short">{t('Добавить')}</span></Button></MoreSources>

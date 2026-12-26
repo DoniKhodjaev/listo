@@ -46,6 +46,10 @@ export interface DesktopApi {
   /** Действия в меню Проводника: можно ли их включить, включены ли, не устарели ли (сменили язык, папку или версию программы) */
   explorer(): Promise<{ can: boolean; on: boolean; stale: boolean }>;
   setExplorer(menu: ExplorerMenu | null): Promise<void>;
+  /** Открывает ли система PDF в Listo по двойному щелчку и можно ли предложить это отсюда */
+  opener(): Promise<{ can: boolean; on: boolean }>;
+  /** В Windows открывает её настройки: выбрать там может только сам человек */
+  setOpener(): Promise<void>;
   /** Файл из интернета: программе ответит и сайт, который не пускает к себе чужие страницы */
   fetchFile(url: string, on: (share: number) => void): Promise<{ url: string; disposition: string | null; type: string; bytes: Uint8Array }>;
   stopFetch(): Promise<void>;

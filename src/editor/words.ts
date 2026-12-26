@@ -49,7 +49,7 @@ export function pickRange(lines: Line[], page: number, a: Spot, b: Spot): TextPi
     const part: string[] = [];
     l.words.forEach((w, k) => {
       const start = i === from.line && k === from.word ? from.at : i === from.line && k < from.word ? w.text.length : 0;
-      const end = i === to.line && k === to.word ? to.at : i === to.line && k > to.word ? 0 : w.text.length;
+      const end = i === to.line && k === to.word ? Math.min(to.at, w.text.length) : i === to.line && k > to.word ? 0 : w.text.length;
       if (start >= end) return;
       const step = w.w / w.text.length;
       x0 = Math.min(x0, w.x + start * step);
@@ -64,7 +64,7 @@ export function pickRange(lines: Line[], page: number, a: Spot, b: Spot): TextPi
 }
 
 /** Весь текст страницы */
-export const pickAll = (lines: Line[], page: number): TextPick => pickRange(lines, page, { line: 0, word: 0, at: 0 }, { line: lines.length - 1, word: lines.at(-1)!.words.length - 1, at: 1e6 });
+export const pickAll = (lines: Line[], page: number): TextPick => pickRange(lines, page, { line: 0, word: 0, at: 0 }, { line: lines.length - 1, word: lines.at(-1)!.words.length - 1, at: Infinity });
 
 export function wordAround(lines: Line[], page: number, s: Spot): TextPick {
   return pickRange(lines, page, { ...s, at: 0 }, { ...s, at: lines[s.line].words[s.word].text.length });

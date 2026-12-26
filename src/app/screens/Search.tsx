@@ -92,7 +92,7 @@ export default function Search({ tool }: { tool: Tool }) {
         ) : hit && file && view ? (
           <div className="pv">
             <PageBar page={shown} total={view.pages.length} onPage={setPage}>
-              <Button size="small" icon="pencil" onClick={() => go(`/editor/${file.id}/${shown + 1}`)}>{t('Открыть в редакторе')}</Button>
+              <Button size="small" icon="bookOpen" onClick={() => go(`/view/${file.id}/${shown + 1}`)}>{t('Открыть')}</Button>
             </PageBar>
             <div className="pv-page"><MarkedPage view={view} page={shown} spots={spots} /></div>
           </div>

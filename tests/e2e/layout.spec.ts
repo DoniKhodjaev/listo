@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { allow, start } from './bench';
+import { allow, read, start } from './bench';
 
 /**
  * Если настроек больше, чем помещается по высоте, панель прокручивается.
@@ -102,7 +102,7 @@ test('пустые экраны занимают всё окно, и пригл�
     await page.setViewportSize(size);
     const middles: number[] = [];
     // На телефоне у инструмента под приглашением лежат настройки, сравнивать его не с чем
-    for (const place of size === PHONE ? ['editor', 'pages'] : ['editor', 'pages', 't/compress']) {
+    for (const place of size === PHONE ? ['view', 'editor', 'pages'] : ['view', 'editor', 'pages', 't/compress']) {
       await page.goto(`/app.html#/${place}`);
       await expect(page.locator('main .invite')).toBeVisible();
       const r = await page.evaluate(() => {
@@ -116,6 +116,51 @@ test('пустые экраны занимают всё окно, и пригл�
     expect(Math.max(...middles) - Math.min(...middles), `${size.width}×${size.height}: ${middles}`).toBeLessThan(3);
   }
 });
+
+for (const locale of ['ru-RU', 'en-US']) {
+  test(`пункты меню в шапке не налезают на кнопки, ${locale}`, async ({ browser }) => {
+    const page = await browser.newPage({ locale, viewport: { width: 1400, height: 700 } });
+    await page.goto('/app.html#/settings');
+    await page.locator('.top-side').waitFor();
+    for (const own of [0, 138]) {
+      // В программе справа ещё кнопки окна: места в шапке меньше, чем в окне браузера той же ширины
+      if (own) await page.addStyleTag({ content: `.top { padding-right: ${own + 12}px !important; }` });
+      for (let width = 360; width <= 1400; width += 20) {
+        await page.setViewportSize({ width, height: 700 });
+        const gaps = await page.evaluate(() => {
+          const of = (s: string) => [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+          const below = getComputedStyle(document.querySelector('.nav')!).position === 'fixed';
+          const row = [...of('.logo'), ...(below ? [] : of('.nav a')), ...of('.top-side > *')];
+          const inRow = (list: DOMRect[]) => Math.min(...list.slice(1).map((r, i) => r.left - list[i].right));
+          return { row: inRow(row), nav: inRow(of('.nav a')), end: innerWidth - row.at(-1)!.right };
+        });
+        expect.soft(Math.min(gaps.row, gaps.nav), `${width}, кнопки окна ${own}`).toBeGreaterThanOrEqual(0);
+        expect.soft(gaps.end, `${width}, кнопки окна ${own}`).toBeGreaterThanOrEqual(own);
+      }
+    }
+    await page.close();
+  });
+}
+
+for (const locale of ['ru-RU', 'en-US']) {
+  test.describe(locale, () => {
+    test.use({ locale });
+    test('кнопки просмотра помещаются в окно любой ширины', async ({ page }) => {
+      allow(40);
+      await read(page, 'book');
+      const lost = () => page.evaluate(() => [...document.querySelectorAll('.ed-tabs button, .rd-tools button, .rd-tools input')].filter((b) => {
+        const r = b.getBoundingClientRect();
+        // Кнопку видно, если до её середины можно дотянуться
+        return r.width && b.checkVisibility({ visibilityProperty: true }) && !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }).map((b) => b.getAttribute('aria-label') ?? b.textContent));
+      for (const width of [1440, 1200, 1040, 960, 901, 899, 768, 600, 560, 430, 390, 360]) {
+        await page.setViewportSize({ width, height: 760 });
+        await page.waitForTimeout(60);
+        expect.soft(await lost(), `${width}`).toEqual([]);
+      }
+    });
+  });
+}
 
 test('шапка закрывает полосу прокрутки до самого края окна', async ({ playwright, baseURL }) => {
   // В проверках Chrome обычно прячет полосы прокрутки, а здесь дело именно в них
@@ -151,7 +196,7 @@ test('шапка закрывает полосу прокрутки до сам�
 test('стекло шапки есть на рабочих экранах всегда, а там, где читают, появляется при прокрутке', async ({ page }) => {
   await page.setViewportSize(LOW);
   const glass = () => page.evaluate(() => +getComputedStyle(document.querySelector('.top')!, '::before').opacity);
-  for (const place of ['editor', 'pages', 't/compress']) {
+  for (const place of ['view', 'editor', 'pages', 't/compress']) {
     await page.goto(`/app.html#/${place}`);
     await page.locator('main .mat').first().waitFor();
     expect.soft(await glass(), place).toBe(1);

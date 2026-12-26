@@ -14,6 +14,7 @@ import { quoted, t } from '@/i18n';
 import { call } from '@/worker/client';
 import type { View } from '@/worker/views';
 import { keep, pictureOf, type Picture } from './pictures';
+import { markOf, resume } from './reading';
 import { docOf, isDirty, isEdited, patch, snapOf, useEditor, type Doc, type Snap } from './state';
 
 /** Исходник живёт под своим номером: просмотрщик держит его, даже когда на столе уже новая версия */
@@ -41,14 +42,6 @@ interface Kept {
 }
 
 const KEEP = 'edit:';
-
-/** Отпечаток файла: длина и сумма по выборке байтов. Хватает, чтобы не перепутать версии. */
-function markOf(b: Uint8Array): string {
-  let h = 2166136261;
-  const step = Math.max(1, Math.floor(b.length / 8192));
-  for (let i = 0; i < b.length; i += step) h = Math.imul(h ^ b[i], 16777619);
-  return `${b.length}.${h >>> 0}`;
-}
 
 function usedPictures(objects: Obj[]): Picture[] {
   const ids = new Set(objects.flatMap((o) => (o.kind === 'image' || o.kind === 'pdf' ? [o.asset] : o.kind === 'text' && o.font.startsWith('custom:') ? [o.font] : [])));
@@ -108,6 +101,7 @@ export async function openDoc(id: string): Promise<Doc | undefined> {
     if (now && isEdited(now)) toast(t`«${f.name}» изменился на столе. Открываю новую версию.`);
   }
   await load(doc.source); // пароль, битый файл — ошибка вылетит здесь
+  await resume(id, f.bytes);
   if (now) forget(now);
   useEditor.setState((s) => ({ docs: { ...s.docs, [id]: doc }, tabs: s.tabs.includes(id) ? s.tabs : [...s.tabs, id] }));
   return doc;
@@ -171,7 +165,7 @@ const outName = (d: Doc) => fileById(d.id)?.name ?? d.source.name;
 export async function result(d: Doc, flatten = false): Promise<OutFile> {
   const name = outName(d);
   if (d.source.password) toast(t('Пароль с файла снят. Поставить новый можно инструментом «Поставить пароль».'));
-  const bytes = await runJob(t`Сохранение: ${name}`, `/editor/${d.id}`, (c) => build(d, flatten, c.signal));
+  const bytes = await runJob(t`Сохранение: ${name}`, `${/^#\/view/.test(location.hash) ? '/view' : '/editor'}/${d.id}`, (c) => build(d, flatten, c.signal));
   return { name, bytes, mime: 'application/pdf' };
 }
 

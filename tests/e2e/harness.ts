@@ -1,6 +1,6 @@
 // Загружается прямо в страницу приложения: те же операции, что и у кнопок, но без кликов.
 import { runTool } from '@/app/run';
-import { PDFDocument, PDFHexString, PDFName, type PDFRef } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFHexString, PDFName, PDFString, type PDFRef } from '@cantoo/pdf-lib';
 import { SAMPLES } from '@/app/sample';
 import { newPdf, savePdf } from '@/core/doc';
 import type { PdfFile } from '@/core/env';
@@ -82,6 +82,31 @@ async function make(kind: string): Promise<PdfFile> {
       const a = await sample('pdf');
       const [r] = await call('merge', [[a, a, a], { bookmarks: true, padOdd: false }]);
       return { name: 'Три договора.pdf', bytes: r.bytes };
+    }
+    case 'book': {
+      // Книга, которую уже читали: главы, ссылки, фотография и чужие пометки
+      const parts = ['Как устроен лист', 'Печать и бумага', 'Поля и переплёт', 'Шрифт и строка', 'Что читать дальше'];
+      const words = ['Лист бумаги делят на поля и полосу набора: в полосе стоит текст, на полях место для пальцев и пометок.', 'Длина строки влияет на то, легко ли глазу найти начало следующей: удобнее всего от сорока до семидесяти знаков.', 'Чем плотнее бумага, тем меньше просвечивает оборот, но тем толще и тяжелее получается книга.', 'Хорошая страница не заставляет думать о себе: читатель помнит мысль, а не то, как она была набрана.'];
+      const photo = URL.createObjectURL(new Blob([(await picture(1200, 700)) as BlobPart], { type: 'image/png' }));
+      const base = await doc(`<h1>Книга о книгах</h1><p>Начните <a href="#p4">с главы о шрифте</a> или загляните на <a href="https://example.com/books">страницу издательства</a>.</p>${parts.map((h, i) => `<h2 id="p${i + 1}">${h}</h2>${i === 1 ? `<p><img src="${photo}" style="width:100%"></p>` : ''}${Array.from({ length: 16 }, (_, k) => `<p>${words[(i + k) % 4]} ${words[(i + k + 1) % 4]}</p>`).join('')}`).join('')}`, 'Книга о книгах.pdf');
+      URL.revokeObjectURL(photo);
+      const d = await PDFDocument.load(base.bytes);
+      const put = (page: number, dict: Record<string, unknown>) => {
+        const ref = d.context.register(d.context.obj({ Type: 'Annot', F: 4, M: PDFString.of("D:20261203140500+03'00'"), ...dict } as never));
+        d.getPage(page).node.addAnnot(ref);
+        return ref;
+      };
+      const say = (t: string) => PDFHexString.fromText(t);
+      const view = await (await import('@/worker/views')).View.open(base);
+      const line = (await view.lines(1))[3];
+      view.close();
+      const [y, h] = [d.getPage(1).getHeight() - line.y, line.h];
+      const quad = [line.x, y, line.x + line.w, y, line.x, y - h, line.x + line.w, y - h];
+      const look = d.context.register(d.context.stream(`/G gs 0.65 0.89 0.63 rg ${line.x} ${y - h} ${line.w} ${h} re f`, { Type: 'XObject', Subtype: 'Form', BBox: [line.x, y - h, line.x + line.w, y], Resources: { ExtGState: { G: { BM: 'Multiply' } } } } as never));
+      const mark = put(1, { Subtype: 'Highlight', Rect: [line.x, y - h, line.x + line.w, y], QuadPoints: quad, C: [0.65, 0.89, 0.63], T: say('Анна Петрова'), Contents: say('Это стоит вынести в начало'), AP: { N: look } });
+      put(1, { Subtype: 'Text', Rect: [line.x, y - h, line.x + 20, y], F: 30, IRT: mark, T: say('Пётр'), Contents: say('Согласен') });
+      put(2, { Subtype: 'Text', Rect: [520, 700, 540, 720], Name: 'Note', C: [1, 0.79, 0.87], T: say('Анна Петрова'), Contents: say('Проверить цифры') });
+      return { name: base.name, bytes: await d.save() };
     }
     case 'form': {
       const base = { page: 0, w: 200, h: 24 };
@@ -385,6 +410,20 @@ export async function openEditor(...kinds: string[]): Promise<string[]> {
   const ids = await deskSamples(...kinds);
   location.hash = `/editor/${ids[0]}`;
   return ids;
+}
+
+/** Положить образцы на стол и открыть первый в просмотре */
+export async function openViewer(...kinds: string[]): Promise<string[]> {
+  const ids = await deskSamples(...kinds);
+  location.hash = `/view/${ids[0]}`;
+  return ids;
+}
+
+/** Пометки, которые увидит в сохранённом файле другая программа */
+export async function savedNotes(id: string) {
+  const [{ settle }, { fileById, toPdfFile }] = await Promise.all([editor(), desk()]);
+  await settle([id]);
+  return (await call('readExtras', [toPdfFile(fileById(id)!)])).notes.map(({ page, kind, color, text, author, box, replies }) => ({ page, kind, color, text, author, box, replies: replies.map((r) => r.text) }));
 }
 
 /** Запомнить в библиотеке печать-образец */

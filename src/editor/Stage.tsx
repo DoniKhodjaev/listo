@@ -47,6 +47,8 @@ interface Props extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   slides?: boolean;
   /** Инструмент «рука»: лист таскают мышью */
   hand?: boolean;
+  /** Лист прокрутили: пора запомнить, где остановились */
+  onMoved?: () => void;
   /** Пробел нажали и отпустили, ничего не потянув */
   onSpace?: (back: boolean) => void;
   /** Сколько от верха ряда до места на листе: повёрнутый лист считает иначе */
@@ -55,7 +57,7 @@ interface Props extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
 }
 
 /** Коврик с листами: прокрутка, масштаб вокруг курсора, щипок и рука. Что на листе, решает хозяин. */
-export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, hand = false, onSpace, depth, className, children, ...rest }: Props) {
+export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, hand = false, onSpace, onMoved, depth, className, children, ...rest }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ w: 0, h: 0 });
   const [range, setRange] = useState<[number, number]>([0, 1]);
@@ -122,9 +124,10 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
     if (!room.w) return;
     const wide = (k: number) => Math.max(room.w, most.w * k + most.seam + pad * 2);
     const old = was.current;
-    if (!old || old.rows !== rows || old.slides !== slides) {
+    // В показе лист всегда стоит ровно, как бы ни менялось окно. Исключение — когда его разглядывают, приблизив под курсором.
+    if (!old || old.rows !== rows || old.slides !== slides || (slides && !cursor.current)) {
       const here = useEditor.getState().at[doc];
-      const p = old && old.slides !== slides && here !== undefined ? { page: here, dy: 0 } : places.get(doc);
+      const p = old && (slides || old.slides) && here !== undefined ? { page: here, dy: 0 } : places.get(doc);
       const r = rowOf[Math.min(p?.page ?? 0, rowOf.length - 1)];
       const left = old && el.scrollWidth > el.clientWidth && old.rows === rows ? el.scrollLeft : (wide(z) - room.w) / 2;
       el.scrollTo(left, slides ? cells[r].start : p ? cells[r].top + Math.min(p.dy, rows[r].h) * z : 0);
@@ -150,6 +153,7 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
     const c = cells[rowOf[page]];
     const y = c.top + (goal.y === undefined ? 0 : depth ? depth(page, goal.x ?? 0, goal.y) : goal.y) * z;
     if (slides) el.scrollTop = c.start;
+    else if (goal.dy !== undefined) el.scrollTop = c.top + goal.dy * z;
     else if (goal.y === undefined || goal.top) el.scrollTop = y - 14;
     // Место уже перед глазами — страницу не дёргаем
     else if (y <= el.scrollTop + 60 || y >= el.scrollTop + el.clientHeight - 80) el.scrollTop = y - el.clientHeight * 0.3;
@@ -253,7 +257,7 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
   }, [pane]);
 
   return (
-    <div ref={box} className={['canvas mat', slides && 'slides', hand && 'hand', className].filter(Boolean).join(' ')} data-z={z} tabIndex={0} style={{ '--cm': `${28.35 * z}px` } as CSSProperties} onScroll={look} {...rest}>
+    <div ref={box} className={['canvas mat', slides && 'slides', hand && 'hand', className].filter(Boolean).join(' ')} data-z={z} tabIndex={0} style={{ '--cm': `${28.35 * z}px` } as CSSProperties} onScroll={() => { look(); onMoved?.(); }} {...rest}>
       <div className="stack" style={slides ? undefined : { padding: pad, gap }}>
         {room.w > 0 && rows.map((r, i) => (
           <div key={r.pages[0]} className="spread" style={{ height: cells[i].size, gap: SEAM }}>

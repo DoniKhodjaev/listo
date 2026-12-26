@@ -4,7 +4,7 @@
  */
 import { say } from './words.mjs';
 
-/** Пункты, которым нечего делать, пока не открыт редактор */
+/** Пункты, которым нечего делать, пока нет открытого документа */
 export const EDITOR = ['save', 'saveAs', 'print', 'zoomIn', 'zoomOut', 'zoomFit'];
 
 /**

@@ -109,10 +109,10 @@ Var pid
   ; Сам он чужую программу для PDF не подменяет: её выбирает человек.
   ${If} $LANGUAGE == 1049
     StrCpy $R0 "Документ PDF"
-    StrCpy $R1 "Работа с PDF: правка, печати и подписи, распознавание, преобразование форматов"
+    StrCpy $R1 "Просмотр и правка PDF, печати и подписи, распознавание, преобразование форматов"
   ${Else}
     StrCpy $R0 "PDF document"
-    StrCpy $R1 "Work with PDF: editing, stamps and signatures, text recognition, conversion"
+    StrCpy $R1 "View and edit PDF, add stamps and signatures, recognise text, convert formats"
   ${EndIf}
   WriteRegStr SHELL_CONTEXT "Software\Classes\Listo.Document" "" "$R0"
   WriteRegStr SHELL_CONTEXT "Software\Classes\Listo.Document\Application" "ApplicationName" "Listo"

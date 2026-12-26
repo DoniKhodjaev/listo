@@ -159,6 +159,8 @@ dialog.modal::backdrop { background: var(--veil); animation: fade-in 0.2s; }
 .menu :is(button.bad, button:hover, button:focus-visible, a:hover) .icon { color: inherit; }
 .menu .on { margin-left: auto; color: inherit; }
 .menu kbd { margin-left: auto; font: inherit; font-size: 0.8125rem; opacity: 0.62; padding-left: 16px; }
+/* На телефоне клавиш нет, и говорить о них незачем */
+@media (hover: none) and (pointer: coarse) { .menu kbd { display: none; } }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 10px; }
 
 .tip { position: fixed; z-index: 90; pointer-events: none; max-width: 270px; padding: 5px 10px; border-radius: 8px; background: rgb(44 44 46 / 0.96); color: #fff; font-size: 0.8125rem; line-height: 1.35; box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.14), 0 6px 18px rgb(0 0 0 / 0.24); }

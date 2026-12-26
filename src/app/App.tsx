@@ -18,6 +18,7 @@ import { openLink, SourceDialogs } from './Sources';
 import { Tile } from './Tile';
 import { ToolPage } from './ToolPage';
 
+const Viewer = lazy(() => import('@/viewer/Viewer'));
 const Editor = lazy(() => import('@/editor/Editor'));
 const Pages = lazy(() => import('./screens/Pages'));
 const Scenarios = lazy(() => import('./screens/Scenarios'));
@@ -25,7 +26,7 @@ const Library = lazy(() => import('./screens/Library'));
 const Settings = lazy(() => import('./screens/Settings'));
 
 const NAV = texts([
-  ['', 'Инструменты', 'stats'], ['editor', 'Редактор', 'editor'], ['pages', 'Страницы', 'pages'], ['scenarios', 'Сценарии', 'scenario'], ['library', 'Библиотека', 'library'],
+  ['', 'Инструменты', 'stats'], ['view', 'Просмотр', 'view'], ['editor', 'Редактор', 'editor'], ['pages', 'Страницы', 'pages'], ['scenarios', 'Сценарии', 'scenario'], ['library', 'Библиотека', 'library'],
 ] as const);
 
 export function App() {
@@ -85,6 +86,7 @@ export function App() {
 
   let screen;
   if (place === 't' && tool) screen = <ToolPage tool={tool} />;
+  else if (place === 'view') screen = <Viewer fileId={arg} page={more} />;
   else if (place === 'editor') screen = <Editor fileId={arg} page={more} />;
   else if (place === 'pages') screen = <Pages fileId={arg} />;
   else if (place === 'scenarios') screen = <Scenarios id={arg} mode={more} />;
@@ -98,7 +100,7 @@ export function App() {
         <a className="logo" href="#/"><Logo />Listo</a>
         <nav className="nav" aria-label={t('Разделы')}>
           {NAV.map(([id, title, pic]) => (
-            <a key={id} href={`#/${id}`} aria-current={(id ? place === id : !place || place === 't') ? 'page' : undefined}><Picto id={pic} size={22} />{title}</a>
+            <a key={id} href={`#/${id}`} className={id === 'editor' ? 'wide' : id === 'view' && place === 'editor' ? 'near' : undefined} aria-current={(id ? place === id : !place || place === 't') ? 'page' : undefined}><Picto id={pic} size={22} />{title}</a>
           ))}
         </nav>
         <div className="top-side">

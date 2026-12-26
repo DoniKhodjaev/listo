@@ -7,21 +7,21 @@ import { toolById } from '@/tools/registry';
 import { useCustomFonts } from '@/app/custom-fonts';
 import type { Asset } from '@/app/db';
 import { AssetImage, importAsset } from '@/app/AssetField';
-import { chooseFiles, pickOnly } from '@/app/desk';
+import { chooseFiles } from '@/app/desk';
 import { FONT_GROUPS, PagesInput } from '@/app/Fields';
 import { useLibrary } from '@/app/library';
 import { Maker, type MakerKind } from '@/app/makers/Maker';
-import { go } from '@/app/router';
 import { toast, toastError } from '@/app/toast';
 import { Icon, type IconName } from '@/ui/icons';
 import { Button, Check, ColorInput, Field, IconButton, INKS, Input, MARKERS, Modal, NumberInput, Segmented, Select, Slider, TextArea, type Choice } from '@/ui/kit';
 import { align, clearBack, FIELD_NAMES, isCleared, placeFields, putDown, repeat, restoreBack, restyle, spread, toLibrary, uncrop, type Side } from './actions';
 import { BlendGrid } from './BlendGrid';
-import { settle, viewNow } from './files';
+import { viewNow } from './files';
 import { sizeFrom } from './geometry';
 import { duplicate } from './menus';
 import { ShapeBody, titleOf } from './ObjectView';
 import { placingOf } from './pictures';
+import { toTool } from './shell';
 import { docOf, edit, remove, reorder, select, setStyle, setTool, showPage, useEditor, type Doc, type Style } from './state';
 import { Tile } from '@/app/Tile';
 import { lang, num, t, texts } from '@/i18n';
@@ -466,13 +466,6 @@ function Options({ d }: { d: Doc }) {
 /* ---------- Ничего не выбрано ---------- */
 
 const NEXT = ['ocr', 'compress', 'protect', 'page-numbers', 'to-word', 'split'];
-
-/** Сначала дописываем правки в файл на столе, потом открываем инструмент с этим файлом */
-async function toTool(doc: string, id: string): Promise<void> {
-  await settle([doc]);
-  pickOnly([doc]);
-  go(`/t/${id}`);
-}
 
 const signed = new WeakMap<object, boolean>();
 function isSigned(source: Doc['source']): boolean {

@@ -1,5 +1,6 @@
 import { t } from '@/i18n';
 import { quietly, uid } from './db';
+import type { DeskFile } from './desk';
 
 /** Файл, который положили на сайте или прислали из другой программы: приложение заберёт его, когда откроется */
 interface Parcel { id: string; name: string; bytes: Uint8Array; drop(): Promise<unknown> }
@@ -33,12 +34,14 @@ async function shared(): Promise<Parcel[]> {
   return list.flat();
 }
 
-/** Присланное уходит из хранилища, только когда оно уже лежит на столе и сохранено: страницу в эту минуту могут перезагрузить */
-export async function takeIncoming(): Promise<void> {
-  const list = [...((await left()) ?? []), ...(await shared().catch(() => []))];
-  if (!list.length) return;
+/** Присланное уходит из хранилища, только когда оно уже лежит на столе и сохранено: страницу в эту минуту могут перезагрузить. Возвращает то, чем поделились. */
+export async function takeIncoming(): Promise<DeskFile[]> {
+  const sent = await shared().catch(() => []);
+  const list = [...((await left()) ?? []), ...sent];
+  if (!list.length) return [];
   const { addBytes, fileById, whenStored } = await import('./desk');
   addBytes(list.filter((x) => !fileById(x.id)));
   await whenStored();
   await Promise.all(list.map((x) => x.drop().catch(() => {})));
+  return sent.flatMap((x) => fileById(x.id) ?? []);
 }

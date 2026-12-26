@@ -72,7 +72,7 @@ interface Editor {
   /** Страница перед глазами в каждом документе */
   at: Record<string, number>;
   /** Просьба показать место в документе */
-  goal: { doc: string; page: number; x?: number; y?: number; /** Поставить к верхнему краю окна, даже если место и так видно */ top?: boolean; n: number } | null;
+  goal: { doc: string; page: number; x?: number; y?: number; /** Поставить к верхнему краю окна, даже если место и так видно */ top?: boolean; /** Вернуться ровно туда, где стояли: Place.dy */ dy?: number; n: number } | null;
   tool: Tool;
   placing: Placing | null;
   editing: string | null;
@@ -207,7 +207,7 @@ export const redo = (id: string) => step(id, 'future');
 export const setZoom = (pane: number, z: Zoom) => useEditor.setState((s) => ({ zoom: s.zoom.map((v, i) => (i === pane ? (typeof z === 'number' ? Math.min(8, Math.max(0.15, z)) : z) : v)) }));
 
 export const select = (id: string, ids: string[]) => patch(id, { selected: ids });
-export const showPage = (doc: string, page: number, y?: number, more?: { x?: number; top?: boolean }) => useEditor.setState((s) => ({ goal: { doc, page, y, ...more, n: (s.goal?.n ?? 0) + 1 } }));
+export const showPage = (doc: string, page: number, y?: number, more?: { x?: number; top?: boolean; dy?: number }) => useEditor.setState((s) => ({ goal: { doc, page, y, ...more, n: (s.goal?.n ?? 0) + 1 } }));
 
 /* ---------- Порядок, копии, буфер ---------- */
 

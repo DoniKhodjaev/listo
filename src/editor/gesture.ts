@@ -61,3 +61,11 @@ export function track(start: { pointerId: number; clientX: number; clientY: numb
   addEventListener('keydown', key, true);
   if (scroller) frame = requestAnimationFrame(edge);
 }
+
+let tap = { t: 0, x: 0, y: 0, n: 0 };
+/** Который это щелчок подряд в одном месте. Нажатия указателя браузеры сами не считают. */
+export function clicks(e: { clientX: number; clientY: number; timeStamp: number }): number {
+  const again = e.timeStamp - tap.t < 450 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 6;
+  tap = { t: e.timeStamp, x: e.clientX, y: e.clientY, n: again ? tap.n + 1 : 1 };
+  return tap.n;
+}

@@ -367,7 +367,7 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
         select(doc, objects.filter((o) => !o.locked && !o.hidden && inside(box, [outer(o).x, outer(o).y]) && inside(box, [outer(o).x + outer(o).w, outer(o).y + outer(o).h])).map((o) => o.id));
       });
     }
-    if (e.detail > 1) return setPicked(e.detail > 2 ? pickRange(lines, index, { line: start.line, word: 0, at: 0 }, { line: start.line, word: lines[start.line].words.length - 1, at: 999 }) : wordAround(lines, index, start));
+    if (e.detail > 1) return setPicked(e.detail > 2 ? pickRange(lines, index, { line: start.line, word: 0, at: 0 }, { line: start.line, word: lines[start.line].words.length - 1, at: Infinity }) : wordAround(lines, index, start));
     if (e.pointerType === 'touch') return;
     track(e, { move: (ev) => setPicked(pickRange(lines, index, start, spotAt(lines, at(ev)) ?? start)) }, { scroller: scroller() });
   };

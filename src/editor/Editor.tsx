@@ -1,20 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { addFiles, fileById, kindOf, openDialog } from '@/app/desk';
+import { addFiles, kindOf } from '@/app/desk';
 import { DropZone, Invite } from '@/app/DeskView';
-import { desktop } from '@/app/desktop';
-import { go } from '@/app/router';
 import { toast, toastError } from '@/app/toast';
 import { t, texts } from '@/i18n';
 import { Icon, type IconName } from '@/ui/icons';
-import { Button, IconButton, Menu, Modal, useMenu, type MenuItem } from '@/ui/kit';
+import { Button, IconButton, Menu, Modal, type MenuItem } from '@/ui/kit';
 import { dropPictures, newText, type CutText } from './actions';
-import { save, viewNow } from './files';
+import { viewNow } from './files';
 import { shift, type Point } from './geometry';
 import { Inspector } from './Inspector';
 import { copyObjects, duplicate, isOurs, objectMenu, pageMenu, pasteObjects } from './menus';
 import { Pane } from './Pane';
-import { current, print, show, Tabs, useShell } from './shell';
-import { change, docOf, edit, endTyping, isEdited, redo, remove, reorder, select, setTool, setZoom, undo, useEditor, type Order, type Tool } from './state';
+import { current, Saving, Scale, sharedKey, show, Tabs, typingIn, useShell } from './shell';
+import { change, docOf, edit, isEdited, redo, remove, reorder, select, setTool, undo, useEditor, type Order, type Tool } from './state';
 import { Thumbs } from './Thumbs';
 import { pickAll } from './words';
 import './editor.css';
@@ -44,32 +42,24 @@ function sight(doc: string, page: number): Point {
 const busyElsewhere = (e: Event) => !!document.querySelector('dialog[open]') || !!(e.target as Element | null)?.closest?.('input, textarea, select');
 
 export default function Editor({ fileId, page }: { fileId?: string; page?: string }) {
-  const { panes, pane, tool, zoom, real, thumbs, find } = useEditor();
+  const { panes, tool, thumbs, find } = useEditor();
   const shell = useShell('editor', t('Редактор'), fileId, page);
-  const { id, file, files, tabs, open } = shell;
+  const { id, files, tabs, open } = shell;
   const d = useEditor((s) => (id ? s.docs[id] : undefined));
-  const menu = useMenu();
   const [spot, setSpot] = useState<{ x: number; y: number; items: (MenuItem | null)[] } | null>(null);
   const [text, setText] = useState<CutText | null>(null);
-
-  const native = !!desktop && !!file?.path;
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const s = useEditor.getState();
       const doc = current();
       if (!doc || document.querySelector('dialog[open]')) return;
+      if (sharedKey(e, doc, open)) return;
+      if (typingIn(e)) return;
       const ctrl = e.ctrlKey || e.metaKey;
       const stop = (fn: () => void) => { e.preventDefault(); fn(); };
-      if (ctrl && e.code === 'KeyS') return stop(() => { endTyping(); void save(doc.id, desktop && fileById(doc.id)?.path && !e.shiftKey ? 'path' : 'download'); });
-      if (ctrl && e.code === 'KeyP') return stop(() => { endTyping(); void print(doc.id).catch(toastError); });
-      if (ctrl && e.code === 'KeyF') return stop(() => useEditor.setState({ find: true }));
-      if (ctrl && e.code === 'KeyO') return stop(() => void openDialog().then((f) => open(f), toastError));
-      if ((e.target as Element).closest?.('input, textarea, select')) return;
       const mine = doc.objects.filter((o) => doc.selected.includes(o.id));
       if (ctrl) {
-        if (e.code === 'KeyZ') return stop(() => (e.shiftKey ? redo : undo)(doc.id));
-        if (e.code === 'KeyY') return stop(() => redo(doc.id));
         if (e.code === 'KeyD') return stop(() => duplicate(doc.id));
         if (e.code === 'KeyA') return stop(() => {
           const at = s.at[doc.id] ?? 0;
@@ -77,8 +67,6 @@ export default function Editor({ fileId, page }: { fileId?: string; page?: strin
           if (here.length) return select(doc.id, here.map((o) => o.id));
           void viewNow(doc.source)?.lines(at).then((l) => l.length && useEditor.setState({ tool: 'select', picked: { doc: doc.id, ...pickAll(l, at) } }));
         });
-        if (e.code === 'Equal' || e.code === 'Minus') return stop(() => setZoom(s.pane, s.real[s.pane] * (e.code === 'Equal' ? 1.2 : 1 / 1.2)));
-        if (e.code === 'Digit0') return stop(() => setZoom(s.pane, null));
         return;
       }
       if (e.code === 'Escape') {
@@ -175,28 +163,14 @@ export default function Editor({ fileId, page }: { fileId?: string; page?: strin
         </div>
         <IconButton icon="undo" label={t('Отменить')} keys="Ctrl Z" disabled={!d?.past.length} onClick={() => id && undo(id)} />
         <IconButton icon="redo" label={t('Вернуть||отменённое')} keys="Ctrl Y" disabled={!d?.future.length} onClick={() => id && redo(id)} />
-        <span className="ed-scale">
-          <IconButton icon="minus" label={t('Мельче')} keys="Ctrl −" onClick={() => setZoom(pane, real[pane] / 1.2)} />
-          <button type="button" className="ed-zoom num" data-tip={t('Вписать по ширине')} onClick={() => setZoom(pane, null)} aria-pressed={zoom[pane] === null}>{Math.round((real[pane] / (96 / 72)) * 100)} %</button>
-          <IconButton icon="plus" label={t('Крупнее')} keys="Ctrl +" onClick={() => setZoom(pane, real[pane] * 1.2)} />
-        </span>
-        <Button main icon={native ? 'floppy' : 'download'} disabled={!d} onClick={() => id && void save(id, native ? 'path' : 'download')}>{native ? t('Сохранить') : t('Скачать PDF')}</Button>
-        <IconButton icon="caretDown" label={t('Другие способы сохранить')} disabled={!d} onClick={menu.open([
-          ...(native ? [{ label: t('Сохранить как'), icon: 'floppy' as const, keys: 'Ctrl Shift S', run: () => void save(id!, 'download') }] : []),
-          { label: t('Скачать, впечатав пометки и поля'), icon: 'stamp', run: () => void save(id!, 'flat') },
-          { label: t('Положить копию на стол'), icon: 'copy', run: () => void save(id!, 'copy') },
-          { label: t('Напечатать'), icon: 'printer', keys: 'Ctrl P', run: () => void print(id!).catch(toastError) },
-          null,
-          { label: t('Разложить листы на столе'), icon: 'selection', run: () => go(`/pages/${id}`) },
-          { label: t('Убрать все правки'), icon: 'undo', bad: true, off: !d || !(isEdited(d) || d.past.length), run: reset },
-        ])} />
+        <Scale />
+        <Saving id={id} off={!d} more={[{ label: t('Убрать все правки'), icon: 'undo', bad: true, off: !d || !(isEdited(d) || d.past.length), run: reset }]} />
       </div>
       <div className={['ed-body', split && 'split', thumbs && 'wide'].filter(Boolean).join(' ')}>
         {thumbs && (d ? <Thumbs key={d.id} doc={d} /> : <div className="thumbs mat" />)}
         {panes.map((_, i) => <Pane key={i} index={i} onMenu={onMenu} onText={setText} onOpen={show} />)}
         {d ? <Inspector doc={d} /> : <aside className="insp" />}
       </div>
-      {menu.node}
       {spot && <Menu at={spot} items={spot.items} onClose={() => setSpot(null)} />}
       {text && (
         <Modal title={t('Текст из выделенного')} onClose={() => setText(null)} foot={(

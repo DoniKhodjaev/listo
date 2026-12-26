@@ -13,8 +13,8 @@ import { showPage, useEditor, type Doc } from './state';
 
 const WIDTH = 104;
 
-/** Листы документа сбоку: щёлкнуть, перетащить, повернуть, убрать */
-export function Thumbs({ doc: d }: { doc: Doc }) {
+/** Листы документа сбоку: щёлкнуть, перетащить, повернуть, убрать. still — только перейти к листу: в просмотре сам файл не трогают. */
+export function Thumbs({ doc: d, still }: { doc: Doc; still?: boolean }) {
   const view = viewNow(d.source);
   const at = useEditor((s) => s.at[d.id] ?? 0);
   const box = useRef<HTMLDivElement>(null);
@@ -24,9 +24,12 @@ export function Thumbs({ doc: d }: { doc: Doc }) {
 
   useEffect(() => { box.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }, [at]);
 
+  /** Щелчок мышью приходит в конце жеста, а от пальца и клавиатуры — обычным нажатием кнопки */
+  const mine = useRef(false);
   const drag = (e: React.PointerEvent, from: number) => {
     // Пальцем полосу листают, поэтому там порядок меняют через меню
-    if (e.button || e.pointerType === 'touch') return;
+    mine.current = !still && !e.button && e.pointerType !== 'touch';
+    if (!mine.current) return;
     let to = from;
     track(e, {
       move(ev) {
@@ -51,14 +54,14 @@ export function Thumbs({ doc: d }: { doc: Doc }) {
 
   if (!view) return <div className="thumbs mat" />;
   return (
-    <div ref={box} className="thumbs mat" role="list" aria-label={t('Листы документа')}>
+    <div ref={box} className={still ? 'thumbs mat still' : 'thumbs mat'} role="list" aria-label={t('Листы документа')}>
       {view.pages.map((_, i) => (
-        <div key={i} role="listitem" className={['th', gap === i && 'before', gap === view.pages.length && i === gap - 1 && 'after', held === i && 'held'].filter(Boolean).join(' ')} onContextMenu={menu.open(pageMenu(d.id, i, view.pages.length))}>
-          <button type="button" aria-current={i === at ? 'page' : undefined} aria-label={t`Лист ${i + 1}`} onPointerDown={(e) => drag(e, i)} onClick={(e) => { if (e.detail === 0) showPage(d.id, i); }} onKeyDown={(e) => e.key === 'Enter' && showPage(d.id, i)}>
+        <div key={i} role="listitem" className={['th', gap === i && 'before', gap === view.pages.length && i === gap - 1 && 'after', held === i && 'held'].filter(Boolean).join(' ')} onContextMenu={still ? undefined : menu.open(pageMenu(d.id, i, view.pages.length))}>
+          <button type="button" aria-current={i === at ? 'page' : undefined} aria-label={t`Лист ${i + 1}`} onPointerDown={(e) => drag(e, i)} onClick={(e) => { if (!mine.current || !e.detail) showPage(d.id, i); }}>
             <Mini d={d} view={view} page={i} />
             <span className="num">{i + 1}</span>
           </button>
-          <IconButton small icon="dots" label={t`Действия с листом ${i + 1}`} onClick={menu.open(pageMenu(d.id, i, view.pages.length))} />
+          {!still && <IconButton small icon="dots" label={t`Действия с листом ${i + 1}`} onClick={menu.open(pageMenu(d.id, i, view.pages.length))} />}
         </div>
       ))}
       {menu.node}

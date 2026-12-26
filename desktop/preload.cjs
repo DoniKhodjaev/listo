@@ -41,6 +41,8 @@ contextBridge.exposeInMainWorld('listo', {
   stopFetch: () => ask('stopFetch'),
   explorer: () => ask('explorer'),
   setExplorer: (menu) => ask('setExplorer', menu),
+  opener: () => ask('opener'),
+  setOpener: () => ask('setOpener'),
   phoneOpen: (o) => ask('phoneOpen', o),
   phoneClose: () => ask('phoneClose'),
   latest: () => ask('latest'),

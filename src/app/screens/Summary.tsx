@@ -135,7 +135,7 @@ export default function Summary({ tool }: { tool: Tool }) {
             {view && file && (
               <div className="pv" ref={sheet}>
                 <PageBar page={page} total={view.pages.length} onPage={toPage}>
-                  <Button size="small" icon="pencil" onClick={() => go(`/editor/${file.id}/${page + 1}`)}>{t('Открыть в редакторе')}</Button>
+                  <Button size="small" icon="bookOpen" onClick={() => go(`/view/${file.id}/${page + 1}`)}>{t('Открыть')}</Button>
                 </PageBar>
                 <div className="pv-page"><MarkedPage view={view} page={page} spots={spots} /></div>
               </div>

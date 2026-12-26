@@ -20,7 +20,7 @@ export function FileSheet({ file, picked, onPick, active, small, extra, menu = [
   const [over, setOver] = useState(false);
   const ratio = file.ratio ?? 0.707;
   const items: (MenuItem | null)[] = [
-    ...(file.kind === 'pdf' ? [{ label: t('Открыть в редакторе'), icon: 'pencil' as const, run: () => go(`/editor/${file.id}`) }, { label: t('Разложить страницы'), icon: 'selection' as const, run: () => go(`/pages/${file.id}`) }] : []),
+    ...(file.kind === 'pdf' ? [{ label: t('Открыть'), icon: 'bookOpen' as const, run: () => go(`/view/${file.id}`) }, { label: t('Открыть в редакторе'), icon: 'pencil' as const, run: () => go(`/editor/${file.id}`) }, { label: t('Разложить страницы'), icon: 'selection' as const, run: () => go(`/pages/${file.id}`) }] : []),
     { label: t('Скачать'), icon: 'download', run: () => void saveFile({ name: file.name, bytes: file.bytes, mime: file.kind === 'pdf' ? 'application/pdf' : 'application/octet-stream' }).catch(toastError) },
     ...(file.kind === 'pdf' && !file.locked && !file.broken ? [{ label: t('Напечатать'), icon: 'printer' as const, run: () => void printPdf(toPdfFile(file)).catch(toastError) }] : []),
     ...(desktop ? [{ label: t('Отправить на телефон'), icon: 'phone' as const, run: () => openPhone({ files: [{ name: file.name, bytes: file.bytes }] }) }] : []),
@@ -41,7 +41,7 @@ export function FileSheet({ file, picked, onPick, active, small, extra, menu = [
       onDrop={(e) => { const id = e.dataTransfer.getData(DRAG); setOver(false); if (!id) return; e.preventDefault(); e.stopPropagation(); moveFile(id, file.id); }}
       onContextMenu={m.open(items)}
     >
-      <button type="button" className="fsheet-hit" aria-pressed={picked} aria-label={file.name} onClick={(e) => (file.locked ? setAsk('password') : onPick?.(e))} onDoubleClick={() => file.kind === 'pdf' && !file.locked && !file.broken && go(`/editor/${file.id}`)}>
+      <button type="button" className="fsheet-hit" aria-pressed={picked} aria-label={file.name} onClick={(e) => (file.locked ? setAsk('password') : onPick?.(e))} onDoubleClick={() => file.kind === 'pdf' && !file.locked && !file.broken && go(`/view/${file.id}`)}>
         <span className="sheet">
           {file.thumb ? <img src={file.thumb} alt="" draggable={false} /> : (
             <span className="blank">

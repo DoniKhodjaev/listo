@@ -65,7 +65,7 @@ export async function textFrom(page: number, item: Item): Promise<TextObj> {
 
 const erased = (d: Doc, page: number, e: Erase): Doc['erase'] => {
   const old = d.erase[page] ?? {};
-  return { ...d.erase, [page]: { text: [...(old.text ?? []), ...(e.text ?? [])], images: [...(old.images ?? []), ...(e.images ?? [])] } };
+  return { ...d.erase, [page]: { ...old, text: [...(old.text ?? []), ...(e.text ?? [])], images: [...(old.images ?? []), ...(e.images ?? [])] } };
 };
 
 /** Снять надпись или картинку со страницы: дальше это обычный объект */
@@ -265,7 +265,11 @@ export async function replan(doc: string, plan: { from: number | null; turn: num
   if (!d) return;
   const view = await viewOf(d.source);
   const pages = plan.map((p): PlanPage => (p.from === null ? {} : { file: 0, page: p.from, turn: p.turn }));
-  const [out] = await call('compose', [[toPdfFile(d.source)], { name: d.source.name, pages }]);
+  // Убранные чужие пометки записаны по местам в списке листа. Новая сборка может его перетасовать, поэтому сначала удаляем их из файла.
+  const hidden = Object.fromEntries(Object.entries(d.erase).filter(([, e]) => e.notes?.length).map(([p, e]) => [p, { notes: e.notes }]));
+  let from = toPdfFile(d.source);
+  if (Object.keys(hidden).length) from = { name: from.name, bytes: await call('bake', [from, { objects: [], erase: hidden, assets: {}, flatten: false }]) };
+  const [out] = await call('compose', [[from], { name: d.source.name, pages }]);
   const source = asSource({ name: d.source.name, bytes: out.bytes });
   await load(source);
   change(doc, (x) => {
@@ -277,7 +281,7 @@ export async function replan(doc: string, plan: { from: number | null; turn: num
       if (p.from === null) return;
       let { width, height } = view.pages[p.from];
       let list = x.objects.filter((o) => o.page === p.from).map((o) => (where.get(p.from!) === i ? { ...o, page: i } : clone(o, { page: i })));
-      let e = x.erase[p.from];
+      let e: Erase | undefined = x.erase[p.from] && { ...x.erase[p.from], notes: undefined };
       for (let t = 0; t < p.turn; t += 90) {
         list = list.map((o) => turnWith(o, height));
         e = turnErase(e, height)!;

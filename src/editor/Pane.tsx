@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { fileById, kindOf, openDialog, useDesk, type DeskFile } from '@/app/desk';
 import { FileSheet } from '@/app/DeskView';
 import { toastError } from '@/app/toast';
@@ -10,6 +10,7 @@ import { openAny, viewNow } from './files';
 import { FindBar } from './FindBar';
 import { Opened, useFields, useHits } from './opened';
 import { Page } from './Page';
+import { reading } from './reading';
 import { column, Stage } from './Stage';
 import { useEditor } from './state';
 
@@ -59,9 +60,10 @@ function Canvas({ id, index, view, source, onMenu, onText }: { id: string; index
   const fields = useFields(view, source);
   const found = useHits(id);
   const rows = useMemo(() => column(view), [view]);
+  const onMoved = useCallback(() => reading(id), [id]);
   return (
     <Stage
-      doc={id} pane={index} rows={rows} aria-label={t`Страницы: ${fileById(id)?.name ?? ''}`}
+      doc={id} pane={index} rows={rows} onMoved={onMoved} aria-label={t`Страницы: ${fileById(id)?.name ?? ''}`}
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
       onDrop={(e) => {
         const pics = [...e.dataTransfer.files].filter((f) => kindOf(f.name) === 'image');

@@ -14,7 +14,7 @@ body:focus { outline: 0; }
 
 .top {
   position: fixed; inset: 0 0 auto; z-index: 40; height: var(--top);
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 0 12px 0 18px;
+  display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 12px; padding: 0 12px 0 18px;
   /* В программе для компьютера шапка и есть заголовок окна: за неё его двигают. Место для кнопок окна остаётся справа, а в macOS слева. */
   padding-left: max(18px, env(titlebar-area-x, 0px));
   padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px);
@@ -297,12 +297,21 @@ button.sheet.closer { cursor: zoom-in; }
 .page-screen h1 { font-size: 2.125rem; font-weight: 700; letter-spacing: -0.028em; }
 .page-screen > header p { color: var(--ink-2); max-width: 70ch; font-size: 1.0625rem; }
 
-@media (max-width: 1120px) {
+/* Шапка считает своё место, а не окно: в программе справа ещё стоят кнопки окна, а русские названия длиннее английских */
+@media (min-width: 761px) { .top { container: top / inline-size; } }
+@container top (max-width: 1090px) {
   .top-find { width: 34px; height: 34px; padding: 0; margin: 0; justify-content: center; background: none; color: var(--ink-2); }
   .top-find:hover { background: var(--fill); }
   .top-find span, .top-find kbd { display: none; }
-  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@container top (max-width: 835px) { .nav:lang(ru) a.wide { display: none; } }
+@container top (max-width: 740px) {
+  .logo:lang(ru) { gap: 0; font-size: 0; }
+  .nav:lang(ru) a { padding: 0 7px; font-size: 0.8125rem; }
+}
+@container top (max-width: 665px) { .nav a.wide { display: none; } }
+
+@media (max-width: 1120px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) {
   .bench { display: flex; flex-direction: column; height: auto; min-height: calc(100dvh - var(--top) - var(--dock)); }
   .bench-mat { min-height: 46vh; overflow: visible; }
@@ -324,11 +333,15 @@ button.sheet.closer { cursor: zoom-in; }
 @media (max-width: 480px) { .long { display: none; } .short { display: inline; } }
 @media (max-width: 760px) {
   :root { --dock: calc(56px + env(safe-area-inset-bottom)); }
+  .top-find { width: 34px; height: 34px; padding: 0; margin: 0; justify-content: center; background: none; color: var(--ink-2); }
+  .top-find span, .top-find kbd { display: none; }
   .top { grid-template-columns: 1fr auto; padding-left: max(14px, env(titlebar-area-x, 0px)); padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 6px); }
   .nav { position: fixed; inset: auto 0 0; z-index: 40; height: var(--dock); padding: 0 4px env(safe-area-inset-bottom); gap: 0; background: var(--glass); backdrop-filter: saturate(180%) blur(24px); box-shadow: 0 -0.5px 0 var(--line); justify-content: space-around; }
   .nav a { flex: 1; min-width: 0; height: 100%; flex-direction: column; justify-content: center; gap: 2px; padding: 0 2px; border-radius: 12px; font-size: 0.6875rem; letter-spacing: 0; }
   .nav a:hover { background: none; }
-  .nav a[aria-current] { background: none; color: var(--accent-ink); }
+  /* Внизу помещается пять разделов. Редактор открывают из просмотра, и там подсвечен просмотр. */
+  .nav a.wide { display: none; }
+  .nav a:is([aria-current], .near) { background: none; color: var(--accent-ink); }
   .nav .picto { display: block; --picto-bg: var(--surface); }
   .toasts { bottom: calc(var(--dock) + 10px); }
   .home { padding-inline: 14px; }

@@ -69,14 +69,15 @@ const answer = (app: ElectronApplication, o: { save?: string; open?: string[][] 
     dialog.showOpenDialog = (async () => ({ canceled: !queue.length, filePaths: queue.shift() ?? [] })) as never;
   }, o);
 
-it('файл из Проводника ложится на стол, правка сохраняется поверх него и читается снова', async ({ box }) => {
+it('файл из Проводника сразу открыт для чтения, правка сохраняется поверх него и читается снова', async ({ box }) => {
   const file = await paper(path.join(box.dir, 'Счёт № 5.pdf'), 'Invoice');
   const before = await readFile(file);
   const { app, page, errors } = await box.start(file);
-  await expect(page.locator('.fsheet')).toContainText('Счёт № 5.pdf');
+  await page.waitForSelector('.rd .page canvas[data-ready]');
+  await expect(page.locator('.ed-tab')).toContainText('Счёт № 5.pdf');
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
-  await page.getByRole('link', { name: 'Редактор' }).first().click();
-  await page.waitForSelector('.page canvas[data-ready]');
+  await page.getByRole('button', { name: 'Редактировать' }).click();
+  await page.waitForSelector('.ed:not(.rd) .page canvas[data-ready]');
   await page.locator('.ed-tools').getByRole('button', { name: 'Текст', exact: true }).click();
   const sheet = (await page.locator('.page-slot').first().boundingBox())!;
   await page.mouse.click(sheet.x + sheet.width / 2, sheet.y + sheet.height / 3);
@@ -91,26 +92,42 @@ it('файл из Проводника ложится на стол, правк�
   expect(errors).toEqual([]);
   await app.close();
 
-  // Новый запуск: вчерашний файл лежит на столе, а записанное на диск находится поиском
+  // Новый запуск: записанное на диск находится поиском, а вчерашний файл лежит на столе
   const copy = path.join(box.dir, 'Проверка.pdf');
   await writeFile(copy, after);
   const next = await box.start(copy);
-  await expect(next.page.locator('.fsheet')).toHaveCount(2);
-  await next.page.locator('.fsheet').filter({ hasText: 'Проверка.pdf' }).dblclick();
-  await next.page.waitForSelector('.page canvas[data-ready]');
+  await next.page.waitForSelector('.rd .page canvas[data-ready]');
   await next.page.keyboard.press('ControlOrMeta+f');
   await next.page.keyboard.insertText('Оплачено');
   await expect(next.page.locator('.findbar')).toContainText('1 из 1');
+  await next.page.getByRole('link', { name: 'Инструменты' }).first().click();
+  await expect(next.page.locator('.fsheet')).toHaveCount(2);
+  await next.page.locator('.fsheet').filter({ hasText: 'Счёт № 5.pdf' }).dblclick();
+  await expect(next.page.locator('.ed-tab')).toHaveCount(2);
 });
 
 it('второй запуск не плодит окна, а отдаёт файл первому', async ({ box }) => {
   const { app, page } = await box.start();
   await expect(page.locator('.fsheet')).toHaveCount(0);
-  const file = await paper(path.join(box.dir, 'Второй файл.pdf'), 'Second');
-  const end = await new Promise((ok) => spawn(electronPath, argv([file]), { env: box.env, stdio: 'ignore' }).on('exit', (code, signal) => ok({ code, signal })));
-  expect(end).toEqual({ code: 0, signal: null });
-  await expect(page.locator('.fsheet')).toContainText('Второй файл.pdf');
+  const send = (...files: string[]) => new Promise((ok) => spawn(electronPath, argv(files), { env: box.env, stdio: 'ignore' }).on('exit', (code, signal) => ok({ code, signal })));
+  expect(await send(await paper(path.join(box.dir, 'Второй файл.pdf'), 'Second'))).toEqual({ code: 0, signal: null });
+  await page.waitForSelector('.rd .page canvas[data-ready]');
+  await expect(page.locator('.ed-tab')).toContainText('Второй файл.pdf');
+  // Проводник запускает программу отдельно на каждый выбранный файл: у каждого своя вкладка
+  const files = await Promise.all(['Глава 1.pdf', 'Глава 2.pdf', 'Глава 3.pdf'].map((n) => paper(path.join(box.dir, n), n.replace(/\D/g, ''))));
+  await Promise.all(files.map((f) => send(f)));
+  await expect(page.locator('.ed-tab')).toHaveCount(4);
   expect(app.windows()).toHaveLength(1);
+});
+
+it('кнопка в настройках делает Listo программой для PDF', async ({ box }) => {
+  const { page, errors } = await box.start();
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  const part = page.locator('.settings section').filter({ has: page.getByRole('heading', { name: 'Файлы PDF' }) });
+  await part.getByRole('button', { name: 'Открывать PDF в Listo' }).click();
+  await expect(part).toContainText('Двойной щелчок по PDF открывает Listo');
+  await expect(part.getByRole('button')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
 it('программа читает и пишет только то, что выбрал человек', async ({ box }) => {
@@ -446,7 +463,7 @@ it('перевод и вопросы к модели проходят через
     said.push(r.request().postDataJSON().messages.at(-1).content);
     return r.fulfill({ headers: { ...cors, 'Content-Type': 'application/x-ndjson' }, body: [JSON.stringify({ message: { content: 'Товар поставляет поставщик [p2].' } }), JSON.stringify({ done: true })].join('\n') });
   });
-  await expect(page.locator('.fsheet')).toContainText('Letter.pdf');
+  await expect(page.locator('.ed-tab')).toContainText('Letter.pdf');
 
   await page.evaluate(() => { location.hash = '/t/translate'; });
   await page.getByLabel('На какой язык').selectOption('ru');
@@ -520,8 +537,8 @@ it('о новой версии программа говорит один раз
 it('файл, который передали адресом file://, тоже открывается', async ({ box }) => {
   const file = await paper(path.join(box.dir, 'Счёт № 5 100%.pdf'), 'Invoice');
   const { page } = await box.start(pathToFileURL(file).href);
-  await expect(page.locator('.fsheet')).toHaveCount(1);
-  await expect(page.locator('.fsheet')).toContainText('Счёт № 5 100%.pdf');
+  await expect(page.locator('.ed-tab')).toHaveCount(1);
+  await expect(page.locator('.ed-tab')).toContainText('Счёт № 5 100%.pdf');
 });
 
 it('macOS: строка меню работает с открытым документом и говорит на языке программы', async ({ box }) => {
@@ -533,7 +550,10 @@ it('macOS: строка меню работает с открытым докум
   const on = (id: string) => app.evaluate(({ Menu }, id) => Menu.getApplicationMenu()!.getMenuItemById(id)!.enabled, id);
   const pick = (id: string) => app.evaluate(({ Menu }, id) => Menu.getApplicationMenu()!.getMenuItemById(id)!.click(), id);
   expect(await bar()).toEqual(['Listo', 'Файл', 'Правка', 'Вид', 'Окно', 'Справка']);
-  expect(await on('save')).toBe(false);
+  await page.waitForSelector('.rd .page canvas[data-ready]');
+  await expect.poll(() => on('save')).toBe(true);
+  await page.getByRole('link', { name: 'Инструменты' }).first().click();
+  await expect.poll(() => on('save')).toBe(false);
   await page.getByRole('link', { name: 'Редактор' }).first().click();
   await page.waitForSelector('.page canvas[data-ready]');
   await expect.poll(() => on('save')).toBe(true);
@@ -563,7 +583,7 @@ it('macOS: строка меню работает с открытым докум
 it('macOS: без окна программа ждёт в доке, а файл из Finder открывает его снова', async ({ box }) => {
   it.skip(!mac, 'в других системах программа закрывается вместе с окном');
   const { app, page } = await box.start(await paper(path.join(box.dir, 'Первый.pdf'), 'One'));
-  await expect(page.locator('.fsheet')).toHaveCount(1);
+  await expect(page.locator('.ed-tab')).toHaveCount(1);
   const gone = page.waitForEvent('close');
   await page.evaluate(() => window.close());
   await gone;
@@ -572,6 +592,7 @@ it('macOS: без окна программа ждёт в доке, а файл 
   const back = app.waitForEvent('window');
   await app.evaluate(({ app }, p) => app.emit('open-file', { preventDefault() {} }, p), second);
   const again = await back;
+  await expect(again.locator('.ed-tab')).toContainText('Второй.pdf');
+  await again.getByRole('link', { name: 'Инструменты' }).first().click();
   await expect(again.locator('.fsheet')).toHaveCount(2);
-  await expect(again.locator('.fsheet').filter({ hasText: 'Второй.pdf' })).toBeVisible();
 });

@@ -14,16 +14,20 @@ export const allow = (seconds: number) => test.setTimeout(seconds * 1000 * slowe
 export const within = (seconds: number) => ({ timeout: seconds * 1000 * slower });
 
 /** Открыть редактор с образцами и получить руки, которые работают в координатах страницы */
-export async function start(page: Page, ...files: string[]) {
+export const start = (page: Page, ...files: string[]) => sit(page, 'openEditor', files);
+/** То же самое в просмотре */
+export const read = (page: Page, ...files: string[]) => sit(page, 'openViewer', files);
+
+async function sit(page: Page, open: 'openEditor' | 'openViewer', files: string[]) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/app.html');
-  const ids = await page.evaluate(async (files) => {
+  const ids = await page.evaluate(async ([open, files]) => {
     window.H = (await import('/tests/e2e/harness.ts' as string)) as Harness;
     window.E = await window.H.editor();
-    return (window.ids = await window.H.openEditor(...files));
-  }, files);
+    return (window.ids = await window.H[open](...files));
+  }, [open, files] as const);
   await page.waitForSelector('.page canvas[data-ready]');
   const spot = async (n: number, x: number, y: number, pane = 0): Promise<[number, number]> => {
     const canvas = page.locator('.canvas').nth(pane);

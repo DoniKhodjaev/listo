@@ -249,6 +249,7 @@ export function Results({ tool, run, result, onBack }: { tool: Tool; run: Run; r
         {swap && <Button size="big" icon="check" onClick={() => { files.forEach((f, i) => updateFile(sources[i].id, pictures ? { bytes: f.bytes, name: f.name } : { bytes: f.bytes, password: '' })); toast(t('Файлы на столе обновлены'), { kind: 'good' }); onBack(); }}>{t('Заменить исходные')}</Button>}
         <Button size="big" icon="plus" onClick={() => put()}>{t('На стол')}</Button>
         {pdfs.length > 0 && <Button size="big" icon="caretDown" onClick={next.open([
+          { label: t('Открыть'), icon: 'bookOpen', run: () => put((l) => go(`/view/${l[0].id}`)) },
           { label: t('Открыть в редакторе'), icon: 'pencil', run: () => put((l) => go(`/editor/${l[0].id}`)) },
           { label: t('Разложить страницы'), icon: 'selection', run: () => put(() => go('/pages')) }, null,
           ...TOOLS.filter((t) => ['compress', 'ocr', 'merge', 'stamp', 'protect', 'watermark', 'page-numbers', 'sign'].includes(t.id) && t.id !== tool.id).map((t) => ({ label: t.title, run: () => put(() => go(`/t/${t.id}`)) })),
