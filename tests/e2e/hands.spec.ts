@@ -340,6 +340,11 @@ test('окно с полем встаёт над клавиатурой, и по
   await above('dialog[open]', 0);
   await above('dialog[open] input', 0);
   expect(760 - KEYS - (await span('dialog[open] input'))[1]).toBeGreaterThan(110);
+  // Список прокрутили до конца: последний инструмент виден целиком, а строка поиска осталась на месте
+  const field = await span('dialog[open] input');
+  await page.locator('.finder .row').last().evaluate((x) => x.scrollIntoView({ block: 'end' }));
+  await above('.finder .row:last-child', field[1]);
+  expect(await span('dialog[open] input')).toEqual(field);
   expect(errors).toEqual([]);
   await page.context().close();
 });

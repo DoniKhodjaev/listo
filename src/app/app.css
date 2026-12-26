@@ -202,7 +202,17 @@ body:focus { outline: 0; }
 .row.lead { align-items: flex-start; padding: 10px; }
 .row.lead .tile { --size: 38px; }
 
+/* Прокручивается только список: строка поиска всегда на месте, и на телефоне с открытой клавиатурой тоже */
+.modal-body:has(> .finder) { overflow: hidden; grid-template-rows: max-content minmax(0, 1fr); }
 .finder { display: grid; grid-auto-rows: max-content; gap: 1px; max-height: 52vh; overflow: auto; margin: 0 -10px; }
+.finder .note { padding: 4px 10px; }
+/* Телефон лежит на боку: списку под строкой не осталось бы места, поэтому прокручивается всё окно, а пока открыта клавиатура, заголовок уступает место */
+@media (max-height: 480px) {
+  .modal-body:has(> .finder) { overflow: auto; grid-template-rows: none; }
+  .finder { max-height: none; overflow: visible; }
+  [data-keys] .modal-head { display: none; }
+  [data-keys] .modal-body { padding-top: 14px; }
+}
 .finder .row { padding: 9px 10px; }
 .finder .row:hover { background: none; }
 .finder .row[aria-selected='true'], .finder .row[aria-selected='true']:hover { background: var(--accent); color: #fff; }
