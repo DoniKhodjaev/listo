@@ -1,10 +1,12 @@
 import { defineConfig } from '@playwright/test';
 
-/** Проверка приложения для Windows: сначала npm run build. LISTO_EXE указывает на собранную программу. */
+/** Проверка программы для компьютера: сначала npm run build. LISTO_EXE указывает на собранную программу. */
 export default defineConfig({
   testDir: 'tests/desktop',
   fullyParallel: true,
   workers: 3,
-  timeout: 90_000,
+  // Компьютеры GitHub медленнее обычных, особенно Mac
+  timeout: process.env.CI ? 240_000 : 90_000,
+  expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   reporter: [['list']],
 });

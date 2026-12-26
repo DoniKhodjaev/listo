@@ -8,14 +8,18 @@ import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type {} from '../../src/app/desktop';
 import { packs } from '../e2e/packs';
 
 const ROOT = process.cwd();
 const electronPath = createRequire(import.meta.url)('electron') as unknown as string;
-const argv = (files: string[]) => [ROOT, ...files];
+/** Песочнице Chromium в Linux нужны права, которые даёт установка из пакета. Первый экземпляр без неё запускает Playwright, второй мы сами */
+const argv = (files: string[]) => [...(process.platform === 'linux' ? ['--no-sandbox'] : []), ROOT, ...files];
+const windows = process.platform === 'win32';
+const mac = process.platform === 'darwin';
 
-/** Язык задаём сами: Windows там, где идут проверки, может быть на любом */
+/** Язык задаём сами: система там, где идут проверки, может быть на любом */
 async function speak(data: string, lang: string) {
   const file = path.join(data, 'window.json');
   const old = JSON.parse(await readFile(file, 'utf8').catch(() => '{}'));
@@ -38,7 +42,8 @@ const it = test.extend<{ box: { dir: string; env: Record<string, string>; lang: 
         const page = await app.firstWindow();
         const errors: string[] = [];
         page.on('pageerror', (e) => errors.push(e.message));
-        page.on('console', (m) => { if (m.type() === 'error' && !/warn:|LOK/.test(m.text())) errors.push(m.text()); });
+        // LibreOffice на медленном компьютере собирается дольше десяти секунд и сама об этом пишет: это не ошибка
+        page.on('console', (m) => { if (m.type() === 'error' && !/warn:|LOK|run dependencies|^dependency: |end of list/.test(m.text())) errors.push(m.text()); });
         await page.waitForSelector('main');
         return { app, page, errors };
       },
@@ -77,7 +82,7 @@ it('файл из Проводника ложится на стол, правк�
   await page.mouse.click(sheet.x + sheet.width / 2, sheet.y + sheet.height / 3);
   await page.waitForSelector('.txt textarea');
   await page.keyboard.insertText('Оплачено полностью');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect(page.locator('.toast').filter({ hasText: 'Сохранено' })).toContainText(file);
   const after = await readFile(file);
   expect(after.equals(before)).toBe(false);
@@ -93,7 +98,7 @@ it('файл из Проводника ложится на стол, правк�
   await expect(next.page.locator('.fsheet')).toHaveCount(2);
   await next.page.locator('.fsheet').filter({ hasText: 'Проверка.pdf' }).dblclick();
   await next.page.waitForSelector('.page canvas[data-ready]');
-  await next.page.keyboard.press('Control+f');
+  await next.page.keyboard.press('ControlOrMeta+f');
   await next.page.keyboard.insertText('Оплачено');
   await expect(next.page.locator('.findbar')).toContainText('1 из 1');
 });
@@ -102,8 +107,8 @@ it('второй запуск не плодит окна, а отдаёт фай
   const { app, page } = await box.start();
   await expect(page.locator('.fsheet')).toHaveCount(0);
   const file = await paper(path.join(box.dir, 'Второй файл.pdf'), 'Second');
-  const code = await new Promise((ok) => spawn(electronPath, argv([file]), { env: box.env, stdio: 'ignore' }).on('exit', ok));
-  expect(code).toBe(0);
+  const end = await new Promise((ok) => spawn(electronPath, argv([file]), { env: box.env, stdio: 'ignore' }).on('exit', (code, signal) => ok({ code, signal })));
+  expect(end).toEqual({ code: 0, signal: null });
   await expect(page.locator('.fsheet')).toContainText('Второй файл.pdf');
   expect(app.windows()).toHaveLength(1);
 });
@@ -178,7 +183,8 @@ it('LibreOffice, распознавание и шрифты работают в�
   await expect(page.locator('.fsheet')).toContainText('Письмо.rtf');
   await page.evaluate(() => { location.hash = '#/t/office-to-pdf'; });
   await page.locator('.btn.main').last().click();
-  await expect(page.locator('.results')).toContainText('Письмо.pdf', { timeout: 60_000 });
+  // На занятом компьютере LibreOffice не укладывается в первые 20 секунд, и программа запускает его заново: на 40, потом на 80
+  await expect(page.locator('.results')).toContainText('Письмо.pdf', { timeout: 150_000 });
   await page.evaluate(() => { location.hash = '#/sample'; });
   await expect(page.locator('.fsheet').filter({ hasText: 'Договор поставки' })).toBeVisible();
   await page.getByRole('button', { name: 'Действия с файлом Письмо.rtf' }).click();
@@ -192,9 +198,10 @@ it('LibreOffice, распознавание и шрифты работают в�
   await page.locator('.btn.main').last().click();
   await expect(page.locator('.results')).toContainText('Распознано: 2 страницы', { timeout: 60_000 });
   const fonts = await page.evaluate(() => window.listo!.fonts());
-  expect(fonts.length).toBeGreaterThan(20);
-  const arial = fonts.find((f) => f.family === 'Arial')!;
-  expect(await page.evaluate((p) => window.listo!.readFile(p).then((b) => b.length), arial.file)).toBeGreaterThan(100_000);
+  // В Linux шрифтов бывает и совсем немного
+  expect(fonts.length).toBeGreaterThan(windows || mac ? 20 : 0);
+  const known = fonts.find((f) => f.family === (windows || mac ? 'Arial' : fonts[0].family))!;
+  expect(await page.evaluate((p) => window.listo!.readFile(p).then((b) => b.length), known.file)).toBeGreaterThan(windows || mac ? 100_000 : 1000);
   expect(errors).toEqual([]);
 });
 
@@ -233,7 +240,7 @@ it('на английском говорит и окно, и сама прогр
   box.lang = 'en';
   const { app, page, errors } = await box.start();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Everything for PDF');
-  const denied = () => page.evaluate(() => window.listo!.readFile('C:/nothing/report.pdf').catch((e: Error) => e.message));
+  const denied = () => page.evaluate((p) => window.listo!.readFile(p).catch((e: Error) => e.message), path.join(box.dir, 'report.pdf'));
   expect(await denied()).toBe('no access to report.pdf. Open it again.');
 
   const frame = (a: ElectronApplication) => a.evaluate(({ BrowserWindow, nativeTheme }) => ({ theme: nativeTheme.themeSource, dark: nativeTheme.shouldUseDarkColors, back: BrowserWindow.getAllWindows()[0].getBackgroundColor().toLowerCase() }));
@@ -246,9 +253,25 @@ it('на английском говорит и окно, и сама прогр
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Всё для PDF');
   expect(await denied()).toBe('нет доступа к файлу report.pdf. Откройте его ещё раз.');
 
-  // Шапка служит заголовком окна и оставляет место его кнопкам
-  const room = await page.evaluate(() => innerWidth - document.querySelector('.top-side')!.getBoundingClientRect().right);
-  expect(room).toBeGreaterThan(130);
+  // Шапка служит заголовком окна и оставляет место его кнопкам: справа, а в macOS слева
+  const room = () => page.evaluate(() => {
+    const free = (navigator as unknown as { windowControlsOverlay: { getTitlebarAreaRect(): DOMRect } }).windowControlsOverlay.getTitlebarAreaRect();
+    const [logo, side] = ['.logo', '.top-side'].map((s) => document.querySelector(s)!.getBoundingClientRect());
+    return { buttons: Math.round(innerWidth - free.width), left: logo.left - free.left, right: free.right - side.right, wide: document.documentElement.scrollWidth <= innerWidth };
+  });
+  for (const width of [1200, 380]) {
+    await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setContentSize(w, 700), width);
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
+    // О новом месте для кнопок страница узнаёт чуть позже, чем о новой ширине
+    await expect(async () => {
+      const r = await room();
+      // В Linux число кнопок выбирает оболочка, а там, где её нет, остаётся одна
+      expect(r.buttons, JSON.stringify(r)).toBeGreaterThan(process.platform === 'linux' ? 30 : 50);
+      expect(r.left, JSON.stringify(r)).toBeGreaterThanOrEqual(0);
+      expect(r.right, JSON.stringify(r)).toBeGreaterThanOrEqual(0);
+      expect(r.wide).toBe(true);
+    }).toPass({ timeout: 5000 });
+  }
   expect(errors).toEqual([]);
   await app.close();
 
@@ -276,13 +299,15 @@ it('телефон присылает снимок в сканер и забир
     expect(first).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[\w-]{22}\/#[\w-]{43}\.ru$/);
     // Код на экране читается камерой и ведёт на этот же адрес
     await expect(dialog).toHaveCSS('opacity', '1');
-    const seen = await phone.evaluate(async (png) => {
-      const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
-      const c = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d')!;
-      c.drawImage(bmp, 0, 0);
-      return { data: [...c.getImageData(0, 0, bmp.width, bmp.height).data], width: bmp.width, height: bmp.height };
-    }, (await dialog.locator('.qr').screenshot()).toString('base64'));
-    expect(jsQR(new Uint8ClampedArray(seen.data), seen.width, seen.height)?.data).toBe(first);
+    await expect(async () => {
+      const seen = await phone.evaluate(async (png) => {
+        const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+        const c = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d')!;
+        c.drawImage(bmp, 0, 0);
+        return { data: [...c.getImageData(0, 0, bmp.width, bmp.height).data], width: bmp.width, height: bmp.height };
+      }, (await dialog.locator('.qr').screenshot()).toString('base64'));
+      expect(jsQR(new Uint8ClampedArray(seen.data), seen.width, seen.height)?.data).toBe(first);
+    }).toPass({ timeout: 10_000 });
     await phone.goto(first);
     await expect(phone.getByRole('heading', { level: 1 })).toHaveText('Отправить на компьютер');
     await expect(dialog.getByRole('status')).toContainText('Телефон на связи');
@@ -355,6 +380,7 @@ it('файл по ссылке скачивает сама программа, �
 });
 
 it('меню Проводника включается в настройках и открывает выбранные файлы нужным инструментом', async ({ box }) => {
+  it.skip(!windows, 'Проводник есть только в Windows');
   const { page, errors } = await box.start();
   await page.evaluate(() => { location.hash = '#/settings'; });
   const turn = page.getByRole('switch', { name: 'Действия в меню файла' }).or(page.getByRole('checkbox', { name: 'Действия в меню файла' }));
@@ -383,6 +409,7 @@ it('меню Проводника включается в настройках �
 });
 
 it('после обновления меню Проводника возвращается само, а отключённое не появляется', async ({ box }) => {
+  it.skip(!windows, 'Проводник есть только в Windows');
   const look = path.join(box.env.LISTO_DATA, 'window.json');
   const log = path.join(box.env.LISTO_DATA, 'registry.reg');
   const written = () => readFile(log, 'utf16le').catch(() => '');
@@ -404,7 +431,7 @@ it('после обновления меню Проводника возвращ
 });
 
 it('перевод и вопросы к модели проходят через правила безопасности программы', async ({ box }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const file = await paper(path.join(box.dir, 'Letter.pdf'), 'The supplier shall deliver the goods', 2);
   const { page, errors } = await box.start(file);
   const asked = await packs(page);
@@ -421,7 +448,8 @@ it('перевод и вопросы к модели проходят через
   await page.evaluate(() => { location.hash = '/t/translate'; });
   await page.getByLabel('На какой язык').selectOption('ru');
   await page.getByRole('button', { name: 'Перевести', exact: true }).click();
-  await expect(page.locator('.results')).toContainText('Letter ru.pdf', { timeout: 60_000 });
+  // Словарь весит 34 МБ и на занятом компьютере идёт через проверку больше минуты
+  await expect(page.locator('.results')).toContainText('Letter ru.pdf', { timeout: 150_000 });
   await expect(page.locator('.results')).toContainText('Язык документа: английский');
   expect(new Set(asked.map((x) => x.split('/')[0]))).toEqual(new Set(['mt-en-ru']));
 
@@ -433,4 +461,114 @@ it('перевод и вопросы к модели проходят через
   await expect(page.locator('.talk-a')).toContainText('Товар поставляет поставщик');
   expect(said[0]).toContain('The supplier shall deliver the goods');
   expect(errors).toEqual([]);
+});
+
+/** Куда программа отправила человека: вместо настоящего браузера адрес попадает сюда */
+const watchBrowser = (app: ElectronApplication) => app.evaluate(({ shell }) => {
+  const seen: string[] = [];
+  (globalThis as Record<string, unknown>).visited = seen;
+  shell.openExternal = async (url) => void seen.push(url);
+});
+const visited = (app: ElectronApplication) => app.evaluate(() => (globalThis as Record<string, unknown>).visited as string[]);
+
+it('о новой версии программа говорит один раз, а в настройках помнит, пока её не поставят', async ({ box }) => {
+  const at = 'https://github.com/DoniKhodjaev/listo/releases';
+  const name = windows ? 'Listo-Portable.zip' : mac ? `Listo-Mac-${process.arch}.dmg` : 'Listo-Linux.deb';
+  const release = (v: string) => JSON.stringify({ tag_name: `v${v}`, html_url: `${at}/tag/v${v}`, assets: [{ name, browser_download_url: `${at}/download/v${v}/${name}` }] });
+  box.env.LISTO_LATEST = release('99.0.0');
+  const { app, page, errors } = await box.start();
+  await watchBrowser(app);
+  const toast = page.locator('.toast').filter({ hasText: 'Вышла новая версия: Listo 99.0.0' });
+  await expect(toast).toBeVisible({ timeout: 20_000 });
+  await toast.getByRole('button', { name: 'Скачать' }).click();
+  await expect.poll(() => visited(app)).toEqual([`${at}/download/v99.0.0/${name}`]);
+  await page.getByRole('button', { name: 'Настройки. Вышла версия 99.0.0' }).click();
+  const part = page.locator('.settings section').filter({ has: page.getByRole('heading', { name: 'Новые версии' }) });
+  await expect(part.getByRole('status')).toContainText('Вышла версия 99.0.0');
+  await part.getByRole('button', { name: 'Что нового' }).click();
+  await expect.poll(() => visited(app)).toHaveLength(2);
+  expect((await visited(app))[1]).toBe(`${at}/tag/v99.0.0`);
+  await app.close();
+
+  // Спрашивать раз в день: второй запуск помнит ответ и к GitHub не идёт
+  box.env.LISTO_LATEST = '';
+  const next = await box.start();
+  await next.page.getByRole('button', { name: 'Настройки. Вышла версия 99.0.0' }).click();
+  await expect(next.page.locator('.toast')).toHaveCount(0);
+  await next.app.close();
+
+  // Стоит последняя: кнопка отвечает сразу. Не получилось спросить: сказано почему
+  await rm(box.env.LISTO_DATA, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  box.env.LISTO_LATEST = release('1.0.0');
+  const last = await box.start();
+  await last.page.evaluate(() => { location.hash = '#/settings'; });
+  await last.page.getByRole('button', { name: 'Проверить сейчас' }).click();
+  await expect(last.page.locator('.settings')).toContainText('У вас последняя версия');
+  await expect(last.page.getByRole('button', { name: 'Настройки', exact: true })).toBeVisible();
+  await last.app.close();
+  box.env.LISTO_LATEST = '';
+  const quiet = await box.start();
+  await quiet.page.evaluate(() => { location.hash = '#/settings'; });
+  await quiet.page.getByRole('button', { name: 'Проверить сейчас' }).click();
+  await expect(quiet.page.locator('.toast')).toContainText('GitHub ответил не то, что ожидалось (503)');
+  expect(errors).toEqual([]);
+});
+
+it('файл, который передали адресом file://, тоже открывается', async ({ box }) => {
+  const file = await paper(path.join(box.dir, 'Счёт № 5 100%.pdf'), 'Invoice');
+  const { page } = await box.start(pathToFileURL(file).href);
+  await expect(page.locator('.fsheet')).toHaveCount(1);
+  await expect(page.locator('.fsheet')).toContainText('Счёт № 5 100%.pdf');
+});
+
+it('macOS: строка меню работает с открытым документом и говорит на языке программы', async ({ box }) => {
+  it.skip(!mac, 'строка меню есть только в macOS');
+  const file = await paper(path.join(box.dir, 'Акт.pdf'), 'Act');
+  const before = await readFile(file);
+  const { app, page, errors } = await box.start(file);
+  const bar = () => app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items.map((x) => x.label));
+  const on = (id: string) => app.evaluate(({ Menu }, id) => Menu.getApplicationMenu()!.getMenuItemById(id)!.enabled, id);
+  const pick = (id: string) => app.evaluate(({ Menu }, id) => Menu.getApplicationMenu()!.getMenuItemById(id)!.click(), id);
+  expect(await bar()).toEqual(['Listo', 'Файл', 'Правка', 'Вид', 'Окно', 'Справка']);
+  expect(await on('save')).toBe(false);
+  await page.getByRole('link', { name: 'Редактор' }).first().click();
+  await page.waitForSelector('.page canvas[data-ready]');
+  await expect.poll(() => on('save')).toBe(true);
+  await page.locator('.ed-tools').getByRole('button', { name: 'Текст', exact: true }).click();
+  const sheet = (await page.locator('.page-slot').first().boundingBox())!;
+  await page.mouse.click(sheet.x + sheet.width / 2, sheet.y + sheet.height / 3);
+  await page.waitForSelector('.txt textarea');
+  await page.keyboard.insertText('Оплачено');
+  await page.keyboard.press('Escape');
+  // Заготовки в боковой панели тоже нарисованы надписями, поэтому считаем только на странице
+  const mine = page.locator('.page .txt');
+  await expect(mine).toHaveCount(1);
+  await pick('undo');
+  await expect(mine).toHaveCount(0);
+  await pick('redo');
+  await expect(mine).toHaveCount(1);
+  await pick('save');
+  await expect(page.locator('.toast').filter({ hasText: 'Сохранено' })).toContainText(file);
+  expect((await readFile(file)).equals(before)).toBe(false);
+  await pick('settings');
+  await page.getByRole('radio', { name: 'English' }).click();
+  await expect.poll(bar).toEqual(['Listo', 'File', 'Edit', 'View', 'Window', 'Help']);
+  expect(await on('save')).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+it('macOS: без окна программа ждёт в доке, а файл из Finder открывает его снова', async ({ box }) => {
+  it.skip(!mac, 'в других системах программа закрывается вместе с окном');
+  const { app, page } = await box.start(await paper(path.join(box.dir, 'Первый.pdf'), 'One'));
+  await expect(page.locator('.fsheet')).toHaveCount(1);
+  const gone = page.waitForEvent('close');
+  await page.evaluate(() => window.close());
+  await gone;
+  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(0);
+  const second = await paper(path.join(box.dir, 'Второй.pdf'), 'Two');
+  const back = app.waitForEvent('window');
+  await app.evaluate(({ app }, p) => app.emit('open-file', { preventDefault() {} }, p), second);
+  const again = await back;
+  await expect(again.locator('.fsheet')).toHaveCount(2);
+  await expect(again.locator('.fsheet').filter({ hasText: 'Второй.pdf' })).toBeVisible();
 });

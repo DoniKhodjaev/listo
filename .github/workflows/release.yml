@@ -1,6 +1,6 @@
 name: Выпуск
 
-# Собирает установщик и архив для Windows. Тег v1.0.0 создаёт выпуск с файлами,
+# Собирает программу для Windows, macOS и Linux. Тег v1.0.0 создаёт выпуск с файлами,
 # а запуск вручную оставляет их в самой проверке.
 on:
   push:
@@ -8,13 +8,21 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   pages: read
 
 jobs:
-  windows:
-    name: Программа для Windows
-    runs-on: windows-latest
+  build:
+    name: Программа для ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: Windows, os: windows-latest }
+          - { system: macOS, os: macos-latest, arch: arm64 }
+          - { system: macOS на Intel, os: macos-15-intel, arch: x64 }
+          - { system: Linux, os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -41,43 +49,103 @@ jobs:
           echo "Адрес сайта: ${url:-нет}"
           echo "SITE_URL=$url" >> "$GITHUB_ENV"
       - run: npm run desktop:build
+      # В Windows и Linux то же самое делают «Проверки» на каждую правку, а в macOS только здесь
+      - name: Проверить программу в macOS
+        if: runner.os == 'macOS'
+        run: |
+          npx vitest run disk home phone
+          npm run test:desktop
+
+      # Дальше каждый файл ставят так же, как это сделает человек, и запускают то, что получилось
       - name: Запустить собранную программу
+        if: runner.os == 'Windows'
         run: npm run test:desktop -- packed
         env:
           LISTO_EXE: ${{ github.workspace }}\release\win-unpacked\Listo.exe
       # Окно установщика нажимают по-настоящему: Ottisk 1.0.0 обновляется до Listo, потом Listo ставится для всех и удаляется
       - name: Обновить прежнюю версию, установить для всех, удалить
+        if: runner.os == 'Windows'
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download v1.0.0 --repo DoniKhodjaev/listo --pattern 'Ottisk-Setup-*.exe' --dir previous
-          ./tests/setup/real.ps1 -Old (Get-Item previous/*.exe).FullName -New (Get-Item release/Listo-Setup-*.exe).FullName
+          ./tests/setup/real.ps1 -Old (Get-Item previous/*.exe).FullName -New (Get-Item release/Listo-Setup.exe).FullName
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && runner.os == 'Windows'
         with:
           name: setup
           path: test-results/setup
           retention-days: 14
+      - name: Перетащить программу из образа и запустить
+        if: runner.os == 'macOS'
+        run: ./tests/setup/real.sh release/Listo-Mac-${{ matrix.arch }}.dmg
+      - name: Установить пакет, запустить его и AppImage, удалить
+        if: runner.os == 'Linux'
+        run: ./tests/setup/real.sh release/Listo-Linux.deb release/Listo-Linux.AppImage
       - uses: actions/upload-artifact@v7
-        if: github.ref_type != 'tag'
+        if: failure() && runner.os != 'Windows'
         with:
-          name: Listo
+          name: failed-${{ matrix.os }}
+          path: test-results
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Listo-${{ matrix.os }}
           path: |
             release/*.exe
             release/*.zip
+            release/*.dmg
+            release/*.deb
+            release/*.AppImage
+          if-no-files-found: error
           retention-days: 14
+
+  # Выпуск появляется, только когда программа собралась и проверена на каждой системе
+  release:
+    name: Выпуск
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: Listo-*
+          path: release
+          merge-multiple: true
       - name: Создать выпуск
-        if: github.ref_type == 'tag'
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: |
-            `Listo-Setup` installs the app or updates the one you have, Ottisk 1.0 included: your files and settings stay. `Listo-Portable` runs without installation: unpack the archive and start `Listo.exe`.
+            | File | For |
+            |---|---|
+            | `Listo-Setup.exe` | Windows 10 and 11. Installs Listo or updates the version you have |
+            | `Listo-Portable.zip` | Windows without installation. Unpack the archive and start `Listo.exe` |
+            | `Listo-Mac-arm64.dmg` | Mac with an Apple chip, M1 or later |
+            | `Listo-Mac-x64.dmg` | Mac with an Intel processor |
+            | `Listo-Linux.deb` | Ubuntu, Debian, Linux Mint |
+            | `Listo-Linux.AppImage` | Other Linux distributions |
 
-            `Listo-Setup` устанавливает программу или обновляет прежнюю, в том числе Ottisk 1.0: файлы и настройки останутся. `Listo-Portable` работает без установки: распакуйте архив и запустите `Listo.exe`.
+            An update keeps your files and settings. The first time, macOS won't let you open Listo: click Done, go to System Settings → Privacy & Security and click Open Anyway.
+
+            | Файл | Для чего |
+            |---|---|
+            | `Listo-Setup.exe` | Windows 10 и 11. Устанавливает Listo или обновляет прежнюю версию |
+            | `Listo-Portable.zip` | Windows без установки. Распакуйте архив и запустите `Listo.exe` |
+            | `Listo-Mac-arm64.dmg` | Mac с чипом Apple, M1 и новее |
+            | `Listo-Mac-x64.dmg` | Mac с процессором Intel |
+            | `Listo-Linux.deb` | Ubuntu, Debian, Linux Mint |
+            | `Listo-Linux.AppImage` | Остальные дистрибутивы Linux |
+
+            При обновлении файлы и настройки остаются. В первый раз macOS не даст открыть Listo: нажмите «Готово», зайдите в «Системные настройки» → «Конфиденциальность и безопасность» и нажмите «Все равно открыть».
         run: |
           # Что изменилось, написано в самом теге: git tag -a
           git fetch --quiet --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
           [ "$(git cat-file -t "$GITHUB_REF_NAME")" != tag ] || NOTES="$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")"$'\n\n'"$NOTES"
-          gh release create "$GITHUB_REF_NAME" release/*.exe release/*.zip --title "Listo ${GITHUB_REF_NAME#v}" --notes "$NOTES" --generate-notes
+          ls -l release
+          [ "$(ls release | wc -l)" = 6 ] || { echo '::error::В выпуске должно быть шесть файлов'; exit 1; }
+          gh release create "$GITHUB_REF_NAME" release/* --title "Listo ${GITHUB_REF_NAME#v}" --notes "$NOTES" --generate-notes

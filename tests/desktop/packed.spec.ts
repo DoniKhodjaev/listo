@@ -9,6 +9,9 @@ import type {} from '../../src/app/desktop';
 import { packs } from '../e2e/packs';
 
 const EXE = process.env.LISTO_EXE;
+/** Из какого файла выпуска поставлена программа: его же она должна предложить, когда выйдет новая версия */
+const FILE = process.env.LISTO_FILE;
+const FILES = ['Listo-Setup.exe', 'Listo-Portable.zip', 'Listo-Mac-arm64.dmg', 'Listo-Mac-x64.dmg', 'Listo-Linux.deb', 'Listo-Linux.AppImage'];
 const freePort = () => new Promise<number>((ok) => {
   const s = createServer().listen(0, '127.0.0.1', () => {
     const { port } = s.address() as AddressInfo;
@@ -23,7 +26,9 @@ test('собранная программа открывает файл, раб�
   test.setTimeout(120_000);
   const dir = await mkdtemp(path.join(os.tmpdir(), 'оттиск сборка '));
   const data = path.join(dir, 'данные');
-  const env = { ...process.env, LISTO_DATA: data, LISTO_HIDDEN: '1', LISTO_TEST: '1' };
+  const releases = 'https://github.com/DoniKhodjaev/listo/releases';
+  const latest = { tag_name: 'v99.0.0', html_url: `${releases}/tag/v99.0.0`, assets: FILES.map((name) => ({ name, browser_download_url: `${releases}/download/v99.0.0/${name}` })) };
+  const env = { ...process.env, LISTO_DATA: data, LISTO_HIDDEN: '1', LISTO_TEST: '1', LISTO_LATEST: JSON.stringify(latest) };
   await mkdir(data);
   await writeFile(path.join(data, 'window.json'), '{"lang":"ru"}');
   const run = async (...files: string[]) => {
@@ -37,7 +42,16 @@ test('собранная программа открывает файл, раб�
     await expect(async () => { browser = await chromium.connectOverCDP(at, { timeout: 4000 }); }).toPass({ timeout: 30_000 });
     const page = browser.contexts()[0].pages()[0] ?? (await browser.contexts()[0].waitForEvent('page'));
     await page.waitForSelector('main');
-    return { page, async close() { await page.evaluate(() => window.close()).catch(() => {}); await over; await browser.close().catch(() => {}); } };
+    return {
+      page,
+      async close() {
+        // В macOS программа живёт и без окна. Этот сигнал она получает и при выключении компьютера
+        if (process.platform === 'darwin') p.kill('SIGTERM');
+        else await page.evaluate(() => window.close()).catch(() => {});
+        await over;
+        await browser.close().catch(() => {});
+      },
+    };
   };
   try {
     const doc = await PDFDocument.create();
@@ -47,6 +61,7 @@ test('собранная программа открывает файл, раб�
     const a = await run(path.join(dir, 'Акт.pdf'), path.join(dir, 'Письмо.rtf'));
     await expect(a.page.locator('.fsheet')).toHaveCount(2);
     expect(await a.page.evaluate(() => crossOriginIsolated && !!window.listo?.version)).toBe(true);
+    if (FILE) expect((await a.page.evaluate(() => window.listo!.latest())).file).toBe(`${releases}/download/v99.0.0/${FILE}`);
     await a.page.evaluate(() => { location.hash = '#/t/office-to-pdf'; });
     await a.page.locator('.btn.main').last().click();
     await expect(a.page.locator('.results')).toContainText('Письмо.pdf', { timeout: 60_000 });

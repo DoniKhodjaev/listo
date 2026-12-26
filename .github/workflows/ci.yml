@@ -1,8 +1,9 @@
 name: Проверки
 
 on:
+  # Любую ветку проверяем до того, как она попадёт в main: оттуда сайт обновляется сразу
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
 
 permissions:
@@ -56,9 +57,16 @@ jobs:
           path: test-results
           retention-days: 7
 
-  windows:
-    name: Приложение для Windows
-    runs-on: windows-latest
+  desktop:
+    name: Программа для ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Программу для macOS проверяет «Выпуск». Свободных Mac у GitHub часто нет, и здесь это выглядело бы как ошибка
+          - { system: Windows, os: windows-latest }
+          - { system: Linux, os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -67,10 +75,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm run test:desktop
+      # Запись файлов, права и сеть в каждой системе устроены по-своему
+      - run: npx vitest run disk home phone
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} npm run test:desktop
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: windows
+          name: desktop-${{ matrix.system }}
           path: test-results
           retention-days: 7
