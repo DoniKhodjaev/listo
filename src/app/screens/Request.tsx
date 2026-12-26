@@ -11,7 +11,7 @@ import { Icon } from '@/ui/icons';
 import { Button, Check, Field, IconButton, Input, Select, TextArea } from '@/ui/kit';
 import { useView } from '@/ui/PageCanvas';
 import { uid } from '../db';
-import { addOutputs, pickOnly, toPdfFile } from '../desk';
+import { addOutputs, pickOnly, toPdfFile, viewOf } from '../desk';
 import { DropZone, Invite } from '../DeskView';
 import { appLink, askLetter } from '../letter';
 import { ResultSheet } from '../ResultSheet';
@@ -45,6 +45,8 @@ export default function Request({ tool }: { tool: Tool }) {
   const [id, setId] = useState('');
   const file = open.find((f) => f.id === id) ?? first;
   const { view } = useView(file);
+  /** Какой документ на экране: пока идёт работа, человек может взять другой или уйти */
+  const here = useRef<string>(undefined);
   const [draft, setDraft] = useState(blank);
   const [who, setWho] = useState('');
   const [kind, setKind] = useState<SpotKind | null>(null);
@@ -60,12 +62,16 @@ export default function Request({ tool }: { tool: Tool }) {
   const email = useSettings((s) => s.email ?? '');
 
   useEffect(() => {
-    setDraft((file && drafts.get(file.id)) ?? blank());
+    here.current = file?.id;
+    const kept = file && drafts.get(file.id);
+    setDraft(kept ?? blank());
     setDone(null);
     setActive('');
     setKind(null);
-    setPage(0);
+    // Вернулись к размеченному документу: открываем его там, где отмечено
+    setPage(Math.min(kept?.spots[0]?.page ?? 0, (file?.pages ?? 1) - 1));
     setBare(false);
+    return () => { here.current = undefined; };
   }, [file?.id]); // eslint-disable-line
 
   const save = (fn: (d: Draft) => Partial<Draft>) => setDraft((d) => {
@@ -114,19 +120,28 @@ export default function Request({ tool }: { tool: Tool }) {
     toast(more.length ? t`Добавлено страниц: ${more.length}` : t('На остальных страницах такое место уже есть'), { kind: 'good' });
   };
   const find = async () => {
-    if (!file || !view) return;
+    if (!file) return;
     setBusy('find');
     try {
-      const got = await call('findSpots', [toPdfFile(file), people]);
-      const inside = (s: Spot) => { const p = view.pages[s.page]; return { ...s, x: Math.min(Math.max(0, s.x), p.width - s.w), y: Math.min(s.y, p.height - s.h) }; };
+      // Документ может ещё открываться: дожидаемся его, чтобы нажатие не пропало
+      const [{ pages }, got] = await Promise.all([viewOf(file), call('findSpots', [toPdfFile(file), people])]);
+      const inside = (s: Spot) => { const p = pages[s.page]; return { ...s, x: Math.min(Math.max(0, s.x), p.width - s.w), y: Math.min(s.y, p.height - s.h) }; };
       const more = got.spots.filter((s) => !spots.some((x) => cross(x, s))).map((s) => inside({ ...s, id: uid() }));
+      const put = (d: Draft) => ({ people: got.people, spots: [...d.spots, ...more] });
+      if (here.current !== file.id) {
+        // Чужое на листы не ставим: найденное ждёт возвращения к своему документу
+        const d = drafts.get(file.id) ?? blank();
+        if (more.length) drafts.set(file.id, { ...d, ...put(d) });
+        return;
+      }
       if (more.length) {
-        save((d) => ({ people: got.people, spots: [...d.spots, ...more] }));
+        save(put);
         setPage(more[0].page);
         setActive('');
         lookUp();
         toast(t`Нашлось мест: ${more.length}. Проверьте, кому какое досталось.`, { kind: 'good' });
-      } else if (got.scans) toast(t('Это скан без текста. Распознайте его или отметьте места сами.'), { action: { label: t('Распознать'), run: () => { pickOnly([file.id]); go('/t/ocr'); } } });
+      } else if (got.spots.length) toast(t('Все найденные места уже отмечены.'));
+      else if (got.scans) toast(t('Это скан без текста. Распознайте его или отметьте места сами.'), { action: { label: t('Распознать'), run: () => { pickOnly([file.id]); go('/t/ocr'); } } });
       else toast(t('Строк для подписи не нашлось. Отметьте места сами: выберите, что поставить, и щёлкните по листу.'));
     } catch (e) {
       toastError(e);
@@ -145,9 +160,10 @@ export default function Request({ tool }: { tool: Tool }) {
     setBusy('make');
     try {
       const clean = people.map((p) => ({ id: p.id, name: p.name.trim(), email: p.email?.trim() || undefined }));
-      const words = await view?.lines(0).then((l) => l.map((x) => x.text).join(' '), () => '');
-      const [out] = await call('makeRequest', [toPdfFile(file), { from: { name: author, email }, note: draft.note, due: draft.due || undefined, queue: draft.queue, dates: dateStyle(words ?? '', lang()), people: clean, spots }]);
+      const words = await viewOf(file).then((v) => v.lines(0)).then((l) => l.map((x) => x.text).join(' '), () => '');
+      const [out] = await call('makeRequest', [toPdfFile(file), { from: { name: author, email }, note: draft.note, due: draft.due || undefined, queue: draft.queue, dates: dateStyle(words, lang()), people: clean, spots }]);
       const req = await call('readRequest', [{ name: out.name, bytes: out.bytes }]);
+      if (here.current !== file.id) return;
       if (req) setDone({ file: out, req });
       setActive('');
       setKind(null);

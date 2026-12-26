@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { allow } from './bench';
+import { allow, within } from './bench';
 
 const HARNESS = '/tests/e2e/harness.ts';
 const goto = (page: Page, hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
@@ -21,7 +21,7 @@ test('сертификат создаётся, подписывает файл, 
   await page.getByLabel('Организация').fill('ООО «Север»');
   await page.getByLabel('Пароль к файлу').fill('тихий-пароль-7');
   await page.locator('.bench-do .btn').click();
-  await expect(page.locator('.results h2')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.results h2')).toBeVisible(within(20));
   const pfx = await taken(page, () => page.locator('.results').getByRole('button', { name: 'Скачать', exact: true }).click());
   expect(pfx.name).toMatch(/\.(pfx|p12)$/);
 
@@ -31,19 +31,19 @@ test('сертификат создаётся, подписывает файл, 
   // Неверный пароль объясняется словами
   await page.getByLabel('Пароль сертификата').fill('не тот');
   await page.locator('.bench-do .btn').click();
-  await expect(page.locator('.toast, .results').filter({ hasText: /парол/i }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.toast, .results').filter({ hasText: /парол/i }).first()).toBeVisible(within(15));
   const back = page.getByRole('button', { name: 'Изменить настройки' });
   if (await back.isVisible()) await back.click();
   await page.getByLabel('Пароль сертификата').fill('тихий-пароль-7');
   await page.getByLabel('Причина').fill('Утверждаю');
   await page.locator('.bench-do .btn').click();
-  await expect(page.locator('.results h2')).toContainText('Готово', { timeout: 20_000 });
+  await expect(page.locator('.results h2')).toContainText('Готово', within(20));
   await page.getByRole('button', { name: 'На стол' }).click();
 
   await goto(page, '/t/verify');
   // Подписанный файл открывается сам, хотя на столе он не первый
   const card = page.locator('.sign-card');
-  await expect(card).toContainText('Анна Белова', { timeout: 15_000 });
+  await expect(card).toContainText('Анна Белова', within(15));
   await expect(card).toContainText('Документ не меняли после подписи');
   await expect(card).toContainText('Утверждаю');
   await page.getByRole('button', { name: 'Договор.pdf' }).click();
@@ -60,7 +60,7 @@ test('сертификат создаётся, подписывает файл, 
     bytes[text.indexOf(']', at) - 1] ^= 1;
     updateFile(f.id, { bytes });
   });
-  await expect(card).toContainText('После подписи документ изменили', { timeout: 15_000 });
+  await expect(card).toContainText('После подписи документ изменили', within(15));
 });
 
 test('сравнение находит отличия, ведёт к ним и отдаёт отчёт', async ({ page }) => {
@@ -72,7 +72,7 @@ test('сравнение находит отличия, ведёт к ним и 
   }, HARNESS);
   await goto(page, '/t/compare');
   const changes = page.locator('.change');
-  await expect(changes.first()).toBeVisible({ timeout: 20_000 });
+  await expect(changes.first()).toBeVisible(within(20));
   expect(await changes.count()).toBeGreaterThanOrEqual(4);
   await expect(page.locator('.hits')).toContainText('пятнадцати');
   await changes.last().click();
@@ -90,7 +90,7 @@ test('слово ищется сразу во всех файлах, наход�
   await put(page, 'pdf', 'long', 'form');
   await goto(page, '/t/search');
   await page.getByRole('searchbox', { name: 'Что найти' }).fill('поставщик');
-  await expect(page.locator('.hits section')).toHaveCount(3, { timeout: 15_000 });
+  await expect(page.locator('.hits section')).toHaveCount(3, within(15));
   await page.locator('.hit').nth(2).click();
   await expect(page.locator('.pv-page .now').first()).toBeVisible();
   const table = await taken(page, () => page.getByRole('button', { name: 'Таблицей' }).click());
@@ -120,7 +120,7 @@ test('сведения, контрольные суммы и чтение всл
   await expect(page.locator('.facts')).toContainText('Страницы');
   await expect(page.locator('.facts')).toContainText('A4');
   await goto(page, '/t/checksum');
-  await expect(page.locator('.sum code').first()).toHaveText(/^[0-9a-f]{64}$/, { timeout: 15_000 });
+  await expect(page.locator('.sum code').first()).toHaveText(/^[0-9a-f]{64}$/, within(15));
   const sum = (await page.locator('.sum code').first().textContent())!;
   await page.getByLabel('Сумма для сверки').fill(sum.toUpperCase().replace(/(.{8})/g, '$1 '));
   await expect(page.locator('.note.good')).toContainText('Договор.pdf');
@@ -131,7 +131,7 @@ test('сведения, контрольные суммы и чтение всл
   await page.getByRole('button', { name: 'Читать', exact: true }).click();
   await expect(page.locator('.reader .mark').first()).toBeVisible();
   // Дочитала первую страницу и сама перешла ко второй
-  await expect(page.locator('.pv-bar')).toContainText('2 из 2', { timeout: 10_000 });
+  await expect(page.locator('.pv-bar')).toContainText('2 из 2', within(10));
   const said = await page.evaluate(() => (window as unknown as { said: string[] }).said.join(' '));
   expect(said).toContain('Предмет договора');
 });
@@ -151,7 +151,7 @@ test('проверка PDF/A называет нарушения, кнопка �
   // В третьей части вложение остаётся, а не выбрасывается
   await page.getByLabel('Сверять с').selectOption('3B');
   await page.getByRole('button', { name: 'Преобразовать в PDF/A-3b' }).click();
-  await expect(page.locator('.results h2')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.results h2')).toBeVisible(within(20));
   await expect(page.locator('.results')).toContainText('вложены недостающие шрифты: Helvetica');
   await expect(page.locator('.results')).not.toContainText('Осталось исправить');
   await page.locator('.results').getByRole('button', { name: 'Заменить исходные' }).click();

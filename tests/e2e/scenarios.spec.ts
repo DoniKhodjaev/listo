@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { allow } from './bench';
+import { allow, within } from './bench';
 
 /** Несколько файлов разного вида за один запуск: сценарии, папка на автомате, общая склейка */
 const HARNESS = '/tests/e2e/harness.ts';
@@ -56,7 +56,7 @@ test('битый файл не останавливает остальные', a
   await open(page, 'pdf', 'broken-epub');
   await page.goto('/app.html#/scenarios/ready-draft');
   await page.getByRole('button', { name: 'Запустить: 2 файла' }).click();
-  await expect(page.locator('.results h2')).toContainText('Готово: 1 файл', { timeout: 30_000 });
+  await expect(page.locator('.results h2')).toContainText('Готово: 1 файл', within(30));
   await expect(page.locator('.results .note.bad')).toContainText('Битая.epub');
 });
 
@@ -87,7 +87,7 @@ test('новый файл в папке обрабатывается сам, г�
   await page.getByRole('button', { name: 'Начать следить' }).click();
   await expect(page.locator('.watching')).toContainText('Жду новые файлы');
   await page.evaluate(() => (window as unknown as { drop(): Promise<void> }).drop());
-  await expect(page.locator('.watching')).toContainText('Готово: 1, последний файл «Новый (2).pdf»', { timeout: 20_000 });
+  await expect(page.locator('.watching')).toContainText('Готово: 1, последний файл «Новый (2).pdf»', within(20));
   const names = await page.evaluate(async () => {
     const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Готовое');
     const out: [string, number][] = [];

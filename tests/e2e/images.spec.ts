@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { allow } from './bench';
+import { allow, within } from './bench';
 
 /** Инструменты для картинок: рамки, показ до и после, размеры готовых файлов */
 
@@ -89,7 +89,7 @@ test('сжатие показывает размер до и после, укл�
   await inPage(page, 'deskSamples', 'pano');
   await goto(page, '/t/image-compress');
   const facts = page.locator('.pv-bar .num');
-  await expect(facts).toContainText(/4000 × 360, .+ КБ, меньше на \d+%/, { timeout: 15_000 });
+  await expect(facts).toContainText(/4000 × 360, .+ КБ, меньше на \d+%/, within(15));
   await page.getByRole('radio', { name: 'Было' }).check();
   await expect(facts).not.toContainText('меньше');
   await page.getByRole('radio', { name: 'Станет' }).check();
@@ -101,7 +101,7 @@ test('сжатие показывает размер до и после, укл�
   await page.getByRole('radio', { name: 'Под нужный размер' }).check();
   await page.getByLabel('Файл не больше').fill('90');
   await page.getByRole('button', { name: 'Сжать', exact: true }).click();
-  await expect(page.locator('.results h2')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.results h2')).toBeVisible(within(20));
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.results').getByRole('button', { name: /^Скачать|^Сохранить/ }).first().click()]);
   const bytes = await (await import('node:fs/promises')).readFile(await download.path());
   expect(bytes.length).toBeLessThanOrEqual(90 * 1024);

@@ -6,8 +6,12 @@ declare global {
   interface Window { H: Harness; E: Editor; ids: string[] }
 }
 
-/** Сколько секунд дать проверке. Серверам GitHub нужно втрое больше. */
-export const allow = (seconds: number) => test.setTimeout(seconds * 1000 * (process.env.CI ? 3 : 1));
+/** Серверам GitHub нужно втрое больше времени, чем обычному компьютеру */
+const slower = process.env.CI ? 3 : 1;
+/** Сколько секунд дать всей проверке */
+export const allow = (seconds: number) => test.setTimeout(seconds * 1000 * slower);
+/** Сколько секунд ждать одного ответа: expect(…).toBeVisible(within(30)) */
+export const within = (seconds: number) => ({ timeout: seconds * 1000 * slower });
 
 /** Открыть редактор с образцами и получить руки, которые работают в координатах страницы */
 export async function start(page: Page, ...files: string[]) {

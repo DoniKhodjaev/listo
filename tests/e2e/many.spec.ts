@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { within } from './bench';
 
 const H = '/tests/e2e/harness.ts';
 const open = async (page: Page) => {
@@ -21,9 +22,9 @@ test('из сотни файлов в работу попадают все', asy
   await page.evaluate(async (h) => (await import(h)).deskCrowd(100), H);
   await page.evaluate(() => { location.hash = '/t/page-numbers'; });
   await page.getByRole('button', { name: 'Пронумеровать: 100 файлов' }).click();
-  await expect(page.locator('.results')).toContainText('Готово: 100 файлов', { timeout: 30_000 });
+  await expect(page.locator('.results')).toContainText('Готово: 100 файлов', within(30));
   // Ни один не помечен испорченным и у каждого есть картинка
-  await expect.poll(() => page.evaluate(async (h) => (await (await import(h)).desk()).useDesk.getState().files.filter((f: { thumb?: string; broken?: string }) => f.thumb && !f.broken).length, H), { timeout: 20_000 }).toBe(100);
+  await expect.poll(() => page.evaluate(async (h) => (await (await import(h)).desk()).useDesk.getState().files.filter((f: { thumb?: string; broken?: string }) => f.thumb && !f.broken).length, H), within(20)).toBe(100);
 });
 
 test('испорченный файл не пропадает молча', async ({ page }) => {

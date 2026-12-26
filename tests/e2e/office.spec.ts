@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { allow } from './bench';
+import { allow, within } from './bench';
 
 const HARNESS = '/tests/e2e/harness.ts';
 const script = (body: string) => ({ contentType: 'text/javascript', headers: { 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'same-origin' }, body });
@@ -80,7 +80,7 @@ test('документ Word под паролем ждёт пароля на с�
   await expect(sheet).not.toContainText('Нужен пароль');
   await page.evaluate(() => { location.hash = '/t/office-to-pdf'; });
   await page.locator('.bench-do .btn').click();
-  await expect(page.locator('.results h2')).toContainText('Готово', { timeout: 30_000 });
+  await expect(page.locator('.results h2')).toContainText('Готово', within(30));
   await expect(page.locator('.results')).toContainText('Приказ.pdf');
 });
 

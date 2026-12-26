@@ -2338,6 +2338,7 @@ export const EN: Record<string, string> = {
   'На остальных страницах такое место уже есть': 'The other pages already have this place',
   'Нашлось мест: {0}. Проверьте, кому какое досталось.': 'Places found: {0}. Check who gets each one.',
   'Это скан без текста. Распознайте его или отметьте места сами.': 'This is a scan without text. Recognize it first, or mark the places yourself.',
+  'Все найденные места уже отмечены.': 'All the places found are already marked.',
   'Строк для подписи не нашлось. Отметьте места сами: выберите, что поставить, и щёлкните по листу.': 'No signature lines found. Mark the places yourself: choose what goes there and click the page.',
   'Отметьте, где кому подписать, и отправьте файл письмом.': 'Mark who signs where, then email the file.',
   'В «{0}» места для подписи уже отмечены. Откройте запрос: там видно, кто подписал, и можно подписать самому.': '“{0}” already has places to sign. Open the request to see who has signed or to sign it yourself.',

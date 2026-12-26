@@ -54,6 +54,8 @@ export default function SignRequestScreen({ tool }: { tool: Tool }) {
   const [done, setDone] = useState<{ file: OutFile; req: SignRequest } | null>(null);
   const [nag, setNag] = useState('');
   const form = useRef<HTMLElement>(null);
+  /** Какой документ на экране: пока ставится подпись, человек может взять другой */
+  const here = useRef<string>(undefined);
   // Подписали — на листе сразу то, что лежит в готовом файле
   const signed = useMemo((): DeskFile | null => done && { id: 'signed', name: done.file.name, bytes: done.file.bytes, kind: 'pdf', added: 0 }, [done]);
   const { view } = useView(signed ?? file);
@@ -61,6 +63,7 @@ export default function SignRequestScreen({ tool }: { tool: Tool }) {
   const library = useLibrary((s) => s.list);
 
   useEffect(() => {
+    here.current = file?.id;
     setReq(undefined);
     setError('');
     setWho('');
@@ -121,7 +124,7 @@ export default function SignRequestScreen({ tool }: { tool: Tool }) {
         values: Object.fromEntries(mine.map((s) => { const v = values[s.id] ?? {}; return [s.id, v.asset ? { picture: v.asset.bytes } : { text: v.text, on: v.on }]; })),
       }]);
       const next = await call('readRequest', [{ name: out.name, bytes: out.bytes }]);
-      if (next) setDone({ file: out, req: next });
+      if (next && here.current === file.id) setDone({ file: out, req: next });
     } catch (e) {
       toastError(e);
     } finally {

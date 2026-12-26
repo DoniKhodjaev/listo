@@ -76,4 +76,8 @@ jobs:
             `Listo-Setup` installs the app or updates the one you have, Ottisk 1.0 included: your files and settings stay. `Listo-Portable` runs without installation: unpack the archive and start `Listo.exe`.
 
             `Listo-Setup` устанавливает программу или обновляет прежнюю, в том числе Ottisk 1.0: файлы и настройки останутся. `Listo-Portable` работает без установки: распакуйте архив и запустите `Listo.exe`.
-        run: gh release create "$GITHUB_REF_NAME" release/*.exe release/*.zip --title "Listo ${GITHUB_REF_NAME#v}" --notes "$NOTES" --generate-notes
+        run: |
+          # Что изменилось, написано в самом теге: git tag -a
+          git fetch --quiet --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          [ "$(git cat-file -t "$GITHUB_REF_NAME")" != tag ] || NOTES="$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")"$'\n\n'"$NOTES"
+          gh release create "$GITHUB_REF_NAME" release/*.exe release/*.zip --title "Listo ${GITHUB_REF_NAME#v}" --notes "$NOTES" --generate-notes

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { within } from './bench';
 
 const open = async (page: Page, at = '/ru/') => {
   const errors: string[] = [];
@@ -10,7 +11,7 @@ const open = async (page: Page, at = '/ru/') => {
 test('печать опускается на договор, ставится нажатием и стирается', async ({ page }) => {
   const errors = await open(page);
   const first = page.locator('.imprint.first');
-  await expect(first).toHaveCSS('opacity', '1', { timeout: 6000 });
+  await expect(first).toHaveCSS('opacity', '1', within(6));
   const sheet = page.locator('#contract');
   await sheet.click({ position: { x: 420, y: 60 } });
   await expect(page.locator('.extra')).toHaveCount(1);
@@ -182,7 +183,7 @@ test('язык выбирается по браузеру, меняется сс
 test('на английской странице нет русских слов, и всё на ней работает', async ({ browser }) => {
   const page = await (await browser.newContext({ locale: 'en-US' })).newPage();
   const errors = await open(page, '/');
-  await expect(page.locator('.imprint.first')).toHaveCSS('opacity', '1', { timeout: 6000 });
+  await expect(page.locator('.imprint.first')).toHaveCSS('opacity', '1', within(6));
   const words = await page.evaluate(() => {
     // Буква «Я» в значке перевода не слово
     const icons = [...document.querySelectorAll('svg text')].map((e) => e.textContent);

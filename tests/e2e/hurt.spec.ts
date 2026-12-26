@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
-import { allow } from './bench';
+import { allow, within } from './bench';
 
 const H = '/tests/e2e/harness.ts';
 const open = async (page: Page) => {
@@ -11,14 +11,14 @@ const open = async (page: Page) => {
 test('повреждённый PDF чинится прямо на столе и дальше работает как обычный', async ({ page }) => {
   await open(page);
   await page.evaluate(async (h) => (await import(h)).deskHurt(), H);
-  await expect(page.locator('.toast')).toContainText('«Потерянный.pdf» был повреждён, теперь починен', { timeout: 15_000 });
+  await expect(page.locator('.toast')).toContainText('«Потерянный.pdf» был повреждён, теперь починен', within(15));
   await expect(page.locator('.toast')).toContainText('Файл на диске не изменился');
   await expect.poll(() => page.evaluate(async (h) => (await (await import(h)).desk()).useDesk.getState().files.map((f: { pages?: number; broken?: string }) => [f.pages, f.broken])[0], H)).toEqual([2, undefined]);
   // От оборванной картинки на столе видна уцелевшая часть
   await expect(page.locator('.fsheet').filter({ hasText: 'Обрывок.png' }).locator('img')).toBeVisible();
   await page.evaluate(() => { location.hash = '/t/rotate'; });
   await page.locator('.bench-do .btn').click();
-  await expect(page.locator('.results h2')).toContainText('Готово', { timeout: 15_000 });
+  await expect(page.locator('.results h2')).toContainText('Готово', within(15));
 });
 
 test('раздел, который не загрузился, не гасит остальную программу', async ({ page }) => {

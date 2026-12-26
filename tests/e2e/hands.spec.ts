@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { start } from './bench';
+import { start, within } from './bench';
 
 /** Диалог выбора файла отвечает сам */
 async function give(page: Page, press: () => Promise<unknown>, file: { name: string; mimeType: string; buffer: Buffer } | string) {
@@ -83,7 +83,7 @@ test('подпись снимается с фотографии и ложитс�
   const photo = Buffer.from(await page.evaluate(() => window.H.signaturePhoto()), 'base64');
   await give(page, () => page.locator('dialog[open]').getByRole('button', { name: /фото/i }).first().click(), { name: 'Подпись.jpg', mimeType: 'image/jpeg', buffer: photo });
   const done = page.getByRole('button', { name: 'Сохранить подпись' });
-  await expect(done).toBeEnabled({ timeout: 10_000 });
+  await expect(done).toBeEnabled(within(10));
   await done.click();
   const at = { x: 60, y: 90, w: 60, h: 30 };
   const clean = await page.evaluate(([id, r]) => window.H.tone(id as string, 0, r as never), [e.ids[0], at]);
@@ -103,7 +103,7 @@ test('картинка берётся с компьютера, свой шриф
   const e = await start(page, 'pdf');
   await e.tool('Картинка');
   await give(page, () => page.locator('.insp').getByRole('button', { name: /файл|картинк|компьютер/i }).first().click(), 'tests/fixtures/photo.heic');
-  await expect(page.locator('.insp .asset')).toHaveCount(1, { timeout: 10_000 });
+  await expect(page.locator('.insp .asset')).toHaveCount(1, within(10));
   await e.click(0, 300, 500);
   await expect.poll(async () => (await e.objects()).length).toBe(1);
   expect((await e.objects())[0]).toMatchObject({ kind: 'image' });
@@ -165,9 +165,9 @@ test('фото листа превращается в ровную страни�
   await page.goto('/app.html#/t/scan');
   const photo = Buffer.from(await page.evaluate(async () => ((await import('/tests/e2e/harness.ts' as string)) as typeof import('./harness')).deskPhoto()), 'base64');
   await give(page, () => page.getByRole('button', { name: 'Выбрать фото' }).click(), { name: 'Фото договора.jpg', mimeType: 'image/jpeg', buffer: photo });
-  await expect(page.getByRole('slider', { name: 'Левый верхний угол' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('slider', { name: 'Левый верхний угол' })).toBeVisible(within(10));
   await page.getByRole('button', { name: 'Собрать PDF' }).click();
-  await expect(page.locator('.results h2')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.results h2')).toBeVisible(within(20));
   await page.getByRole('button', { name: 'На стол' }).click();
   const sizes = await page.evaluate(async () => {
     const h = (await import('/tests/e2e/harness.ts' as string)) as typeof import('./harness');
@@ -191,7 +191,7 @@ test('файлы, брошенные мышью, ложатся на стол, �
   await expect(page.locator('.fsheet')).toHaveCount(2);
   await page.evaluate(() => { location.hash = '#/t/images-to-pdf'; });
   await page.locator('.btn.main').last().click();
-  await expect(page.locator('.results')).toContainText('2 страницы', { timeout: 20_000 });
+  await expect(page.locator('.results')).toContainText('2 страницы', within(20));
   await page.getByRole('button', { name: 'Задания' }).click();
   await expect(page.locator('.jobs, .jobs-list').first()).toContainText('Картинки в PDF');
 });

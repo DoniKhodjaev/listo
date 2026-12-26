@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { allow } from './bench';
+import { allow, within } from './bench';
 import { packs } from './packs';
 
 const H = '/tests/e2e/harness.ts';
@@ -24,7 +24,7 @@ test('договор переводится на английский, а сам
   await open(page, 'pdf');
   await page.getByLabel('На какой язык').selectOption('en');
   await run(page);
-  await expect(page.locator('.results')).toContainText('Договор en.pdf', { timeout: 40_000 });
+  await expect(page.locator('.results')).toContainText('Договор en.pdf', within(40));
   await expect(page.locator('.results')).toContainText('Язык документа: русский');
   const text = await read(page, 'Договор en.pdf');
   expect(text).toMatch(/Supplier/);
@@ -41,7 +41,7 @@ test('договор переводится на английский, а сам
   await again(page);
   await page.getByLabel('Что получить').selectOption('pair');
   await run(page);
-  await expect(page.locator('.results')).toContainText('Договор ru-en.pdf', { timeout: 40_000 });
+  await expect(page.locator('.results')).toContainText('Договор ru-en.pdf', within(40));
   expect(asked.length).toBe(first);
   expect(await read(page, 'Договор ru-en.pdf')).toMatch(/Поставщик[^]*Supplier/);
   expect((await page.evaluate(async (h) => (await import(h)).deskSizes('Договор ru-en.pdf'), H))[0].width).toBeCloseTo(595.28 * 2, 0);
@@ -57,7 +57,7 @@ test('скан сначала распознаётся, потом перево�
   await open(page, 'scan');
   await page.getByLabel('На какой язык').selectOption('en');
   await run(page);
-  await expect(page.locator('.results')).toContainText('Скан en.pdf', { timeout: 80_000 });
+  await expect(page.locator('.results')).toContainText('Скан en.pdf', within(80));
   expect(await read(page, 'Скан en.pdf')).toMatch(/Supplier/);
 });
 

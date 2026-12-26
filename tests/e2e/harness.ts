@@ -156,6 +156,11 @@ async function make(kind: string): Promise<PdfFile> {
       }]);
       return f;
     }
+    case 'dated': {
+      // Запрос на одного: остаётся только дата, она вписывается сама
+      const [f] = await call('makeRequest', [await sample('pdf'), { from: { name: 'Анна' }, queue: false, dates: 'dd.mm.yyyy', people: [{ id: 'a', name: 'Пётр' }], spots: [{ id: '1', who: 'a', kind: 'date', page: 0, x: 60, y: 400, w: 90, h: 20, must: true }] }]);
+      return f;
+    }
     case 'signed-a': case 'signed-b': {
       const a = kind === 'signed-a';
       const mark = { picture: await picture(300, 100) };

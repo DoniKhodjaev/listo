@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { allow } from './bench';
+import { allow, within } from './bench';
 
 const HARNESS = '/tests/e2e/harness.ts';
 
@@ -12,7 +12,7 @@ test('после остановки распознавание не доделы
   await page.evaluate(() => { location.hash = '/t/ocr'; });
   await page.getByLabel('Заменить имеющийся текст').check();
   await page.locator('.bench-do .btn').click();
-  await expect(page.getByRole('heading', { name: /Распознано страниц: [1-3] из/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: /Распознано страниц: [1-3] из/ })).toBeVisible(within(30));
   await page.getByRole('button', { name: 'Остановить' }).click();
   await expect(page.getByRole('button', { name: 'Остановить' })).toBeHidden({ timeout: 1000 });
   const before = born;
@@ -45,7 +45,7 @@ test('«Заменить имеющийся текст» не удваивает
   await page.evaluate(() => { location.hash = '/t/ocr'; });
   await page.getByLabel('Заменить имеющийся текст').check();
   await page.locator('.bench-do .btn').click();
-  await expect(page.locator('.results')).toContainText('Распознано: 2 страницы', { timeout: 40_000 });
+  await expect(page.locator('.results')).toContainText('Распознано: 2 страницы', within(40));
   await page.getByRole('button', { name: 'На стол' }).click();
   const texts: Record<string, string> = await page.evaluate(async (h) => (await import(h)).deskTexts(), HARNESS);
   const [was, now] = ['Договор.pdf', 'Договор с текстом.pdf'].map((n) => texts[n].match(/[а-яё]{4,}/gi)!.length);
@@ -74,16 +74,16 @@ test('загрузку LibreOffice можно остановить и начат
   await expect.poll(() => gone).toBe(1);
   await page.unroute('**/soffice.wasm.gz');
   await page.locator('.bench-do .btn').click();
-  await expect(page.locator('.results h2')).toContainText('Готово', { timeout: 30_000 });
+  await expect(page.locator('.results h2')).toContainText('Готово', within(30));
 });
 
 test('когда LibreOffice не загрузился или не запустился, виноватым назван не файл', async ({ page }) => {
   allow(45);
   await page.route('**/soffice.data.gz', (r) => r.abort());
   await toPdf(page);
-  await expect(page.locator('.toast')).toContainText('Проверьте интернет', { timeout: 15_000 });
+  await expect(page.locator('.toast')).toContainText('Проверьте интернет', within(15));
   await page.unroute('**/soffice.data.gz');
   await page.route('**/office-worker.js', (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'Cross-Origin-Embedder-Policy': 'require-corp' }, body: 'throw new Error("нет")' }));
   await toPdf(page);
-  await expect(page.locator('.toast')).toContainText('LibreOffice не запустился', { timeout: 15_000 });
+  await expect(page.locator('.toast')).toContainText('LibreOffice не запустился', within(15));
 });

@@ -109,3 +109,57 @@ test('в файле без запроса зовёт в редактор, пов
   await page.getByRole('button', { name: 'Открыть запрос' }).click();
   await expect(page.getByText('Анна просит подписать', { exact: false })).toBeVisible();
 });
+
+test('«Найти места» срабатывает, даже если документ ещё открывается', async ({ page }) => {
+  allow(45);
+  await page.goto('/app.html');
+  await page.evaluate(async (h) => (await import(h)).deskSamples('pdf'), HARNESS);
+  await page.goto('/app.html#/t/ask-signatures');
+  await expect(page.locator('.pv')).toBeVisible();
+  // После перезагрузки движок PDF приходит позже нажатия: кнопка на экране уже есть, а листа ещё нет
+  let give = () => {};
+  const engine = new Promise<void>((ok) => { give = ok; });
+  await page.route('**/pdfium.wasm*', async (r) => { await engine; await r.continue(); });
+  await page.reload();
+  await page.getByRole('button', { name: 'Найти места' }).click();
+  await expect(page.locator('.pv')).toHaveCount(0);
+  give();
+  await expect(page.locator('.spot-box')).toHaveCount(4);
+  // Второе нажатие ничего не удваивает и не говорит, что строк нет
+  await page.getByRole('button', { name: 'Найти места' }).click();
+  await expect(page.getByText('Все найденные места уже отмечены.')).toBeVisible();
+  await expect(page.locator('.spot-box')).toHaveCount(4);
+});
+
+test('пока идёт работа, можно взять другой документ: чужое на него не попадает', async ({ page }) => {
+  allow(45);
+  const sheets = page.locator('.strip .fsheet-hit');
+  /** Нажать кнопку и тут же, до ответа, взять второй документ */
+  const pressAndLeave = async (name: string) => {
+    await sheets.first().click();
+    await expect(page.locator('.pv')).toBeVisible();
+    await page.getByRole('button', { name }).evaluate((b: HTMLElement) => {
+      b.click();
+      document.querySelectorAll<HTMLElement>('.strip .fsheet-hit')[1].click();
+    });
+    await expect(page.locator('[aria-busy], .find:disabled')).toHaveCount(0);
+  };
+
+  await page.goto('/app.html');
+  await page.evaluate(async (h) => (await import(h)).deskSamples('pdf', 'scan'), HARNESS);
+  await page.goto('/app.html#/t/ask-signatures');
+  await pressAndLeave('Найти места');
+  await expect(page.locator('.pv')).toBeVisible();
+  await expect(page.locator('.spot-box')).toHaveCount(0);
+  await sheets.first().click();
+  await expect(page.locator('.spot-box')).toHaveCount(4);
+
+  await page.evaluate(async (h) => {
+    (await (await import(h)).desk()).useDesk.setState({ files: [], picked: [] });
+    await (await import(h)).deskSamples('dated', 'dated');
+  }, HARNESS);
+  await page.goto('/app.html#/t/sign-request');
+  await pressAndLeave('Подписать');
+  await expect(page.getByRole('button', { name: 'Подписать', exact: true })).toBeVisible();
+  await expect(page.getByText('Подписали все.', { exact: false })).toHaveCount(0);
+});
