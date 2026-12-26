@@ -71,7 +71,8 @@ export class Take {
     take.scale = await page.evaluate(() => devicePixelRatio);
     take.finger = finger;
     if (at) { take.at = at; if (!finger) await page.mouse.move(...at); }
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 50));
+    // Останавливаем часы чуть впереди: на занятом компьютере «сейчас» успевает стать прошлым
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000));
     for (let k = 0; k < 30; k++) await take.step();
     return take;
   }

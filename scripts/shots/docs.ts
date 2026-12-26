@@ -124,7 +124,9 @@ export const proxy = () => make('proxy');
 /** Скан: лист лёг криво, бумага серая, края тёмные */
 export async function scanOf(f: PdfFile, tilt = 1.4): Promise<PdfFile> {
   const [r] = await call('rasterize', [f, { dpi: 200, look: 'scan', quality: 0.82, keepText: false, tilt, noise: 0.45, grayScan: true }]);
-  return { name: `${words().scan}${f.name[0].toLowerCase()}${f.name.slice(1)}`, bytes: r.bytes };
+  // По-английски названия документов пишут с большой буквы и после запятой
+  const name = lang() === 'ru' ? f.name[0].toLowerCase() + f.name.slice(1) : f.name;
+  return { name: words().scan + name, bytes: r.bytes };
 }
 
 export async function stamp(wear = 0.3, seed = 11, dpi = 600): Promise<{ png: Uint8Array; width: number; height: number }> {

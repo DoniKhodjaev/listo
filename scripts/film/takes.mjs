@@ -194,21 +194,25 @@ export const TAKES = {
     await take.hold(0.1);
     await take.click();
     take.mark('run');
-    for (let k = 0; k < 240 && !(await page.locator('.results h2').count()); k++) await take.frame();
+    // Пока миниатюры рисуются, съёмка стоит: на занятом компьютере они появляются позже
+    await take.settle(() => document.querySelector('.results h2') && !document.querySelector('.results .spin'));
+    await page.waitForTimeout(500);
     take.mark('done');
     await take.hold(1.6);
     take.save();
     await page.context().close();
   },
 
-  /** Скан и то, что из него прочитал Listo: две картинки и слова с местами */
-  async scan(stage, lang, dir) {
+  /** Картинки для ролика: скан, то, что Listo из него прочитал, и печать */
+  async art(stage, lang, dir) {
     const page = await stage.app({ lang });
     const raw = await page.evaluate(() => S.rawScan(3.4));
     const { webp, ...rest } = await page.evaluate(() => S.recognized(3.4));
+    const seal = await page.evaluate(() => S.sealPicture());
     mkdirSync(dir, { recursive: true });
     writeFileSync(`${dir}/raw.webp`, Buffer.from(raw, 'base64'));
     writeFileSync(`${dir}/clean.webp`, Buffer.from(webp, 'base64'));
+    writeFileSync(`${dir}/seal.png`, Buffer.from(seal, 'base64'));
     writeFileSync(`${dir}/words.json`, JSON.stringify(rest));
     console.log(`${dir}: слов ${rest.words.length}`);
     await page.context().close();
@@ -314,7 +318,11 @@ export const TAKES = {
     await take.move(place.x + 46, place.y + 4, 0.55, ease.hand, 12);
     await take.click();
     take.mark('stamped');
-    await take.hold(1.2);
+    await take.hold(0.45);
+    // Коснуться пустого места: рамка уходит, остаётся подписанный лист
+    await take.move(place.x + 250, place.y - 92, 0.5, ease.hand, 12);
+    await take.click();
+    await take.hold(0.9);
     take.save();
     await page.context().close();
   },

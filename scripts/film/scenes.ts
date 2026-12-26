@@ -80,6 +80,14 @@ export function button(name: string, within = ''): [number, number] {
   return [r.x + r.width / 2, r.y + r.height / 2];
 }
 
+/** Печать отдельной картинкой */
+export async function sealPicture(): Promise<string> {
+  const { png } = await docs.stamp(0.3, 11, 900);
+  let text = '';
+  for (const b of png) text += String.fromCharCode(b);
+  return btoa(text);
+}
+
 /** Договор в редакторе на телефоне, открыт на подписях. В библиотеке пока только печать */
 export async function phoneEditor(): Promise<string> {
   const s = await docs.stamp();
