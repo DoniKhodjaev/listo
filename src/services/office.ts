@@ -9,9 +9,9 @@ import type { Ctx } from './ocr';
 /**
  * Word, Excel и PowerPoint превращает в PDF настоящий LibreOffice, собранный для браузера.
  * Он тяжёлый (74 МБ, скачивается один раз), поэтому берёт файлы по одному.
- * Изредка, когда процессор занят целиком, он встаёт и сам уже не очнётся: тогда запускаем его заново.
+ * Если он встал, сам уже не очнётся: тогда запускаем его заново.
  */
-const ATTEMPTS = 4;
+const ATTEMPTS = 3;
 const BASE = () => new URL('./vendor/libreoffice/', document.baseURI).href;
 
 interface Reply {
@@ -39,9 +39,15 @@ async function unzip(stream: ReadableStream<Uint8Array>): Promise<ReadableStream
   return head?.[0] === 0x1f && head[1] === 0x8b ? all.pipeThrough(new DecompressionStream('gzip') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>) : all;
 }
 
-let parts: Promise<{ wasm: string; data: string }> | null = null;
+interface Parts {
+  code: WebAssembly.Module;
+  data: string;
+}
 
-function unpack(ctx: Ctx): Promise<{ wasm: string; data: string }> {
+let parts: Promise<Parts> | null = null;
+
+/** Код браузер готовит один раз. На медленном компьютере это десятки секунд, и повторный запуск не должен тратить их снова */
+function unpack(ctx: Ctx): Promise<Parts> {
   parts ??= (async () => {
     const sizes = [0, 0];
     const got = [0, 0];
@@ -56,12 +62,14 @@ function unpack(ctx: Ctx): Promise<{ wasm: string; data: string }> {
           c.enqueue(chunk);
         },
       });
-      const stream = await unzip(r.body.pipeThrough(count));
-      return URL.createObjectURL(await new Response(stream, { headers: { 'Content-Type': type } }).blob());
+      return new Response(await unzip(r.body.pipeThrough(count)), { headers: { 'Content-Type': type } });
     };
     try {
-      const [wasm, data] = await Promise.all([one('soffice.wasm.gz', 'application/wasm', 0), one('soffice.data.gz', 'application/octet-stream', 1)]);
-      return { wasm, data };
+      const [code, data] = await Promise.all([
+        WebAssembly.compileStreaming(one('soffice.wasm.gz', 'application/wasm', 0)),
+        one('soffice.data.gz', 'application/octet-stream', 1).then((r) => r.blob()),
+      ]);
+      return { code, data: URL.createObjectURL(data) };
     } catch (e) {
       ctx.signal?.throwIfAborted();
       console.warn('LibreOffice:', (e as Error).message);
@@ -80,7 +88,7 @@ const WHY: Record<string, string> = texts({
 class Office {
   private worker: Worker | null = null;
   private seq = 0;
-  /** Сколько секунд занял последний запуск: по нему видно, насколько быстр компьютер и занят ли он */
+  /** Сколько секунд занял последний запуск. Быстрому компьютеру хватает одной, медленному и занятому на всё нужно больше */
   private pace = 1;
   private wait = new Map<number, { ok: (r: Reply) => void; no: (e: Error) => void }>();
 
@@ -116,7 +124,7 @@ class Office {
 
   private async start(ctx: Ctx, patience: number): Promise<void> {
     if (this.worker) return;
-    const { wasm, data } = await unpack(ctx);
+    const { code, data } = await unpack(ctx);
     ctx.signal?.throwIfAborted();
     ctx.progress(0.55, t('Запускаю LibreOffice'));
     const began = performance.now();
@@ -132,22 +140,23 @@ class Office {
     w.onerror = () => this.stop();
     // Не запустился сам: файл тут ни при чём, и человеку об этом нужно сказать иначе
     const failed = (e: Error) => { throw e.name === 'AbortError' || e.message === 'timeout' ? e : new Error('start'); };
-    await this.ask({ type: 'init', sofficeJs: `${BASE()}soffice.js`, sofficeWasm: wasm, sofficeData: data, sofficeWorkerJs: `${BASE()}soffice.worker.js` }, 20_000 * patience, ctx.signal).catch(failed);
+    await this.ask({ type: 'init', code, sofficeJs: `${BASE()}soffice.js`, sofficeWasm: `${BASE()}soffice.wasm`, sofficeData: data, sofficeWorkerJs: `${BASE()}soffice.worker.js` }, 20_000 * patience, ctx.signal).catch(failed);
     this.pace = Math.min(10, Math.max(1, (performance.now() - began) / 1000));
   }
 
   async convert({ bytes, spare, warn: hurt }: OfficeFile, ext: string, filter: string | undefined, ctx: Ctx): Promise<Uint8Array> {
     let last: Error | null = null;
-    // Если встал на повреждённом файле, то не из-за занятого процессора, и долго пробовать незачем
+    // Повреждённый файл остановит его и в третий раз, долго пробовать незачем
     const attempts = hurt ? 2 : ATTEMPTS;
     for (let attempt = 0; attempt < attempts; attempt++) {
       ctx.signal?.throwIfAborted();
-      // Зависший не должен держать человека долго, а тяжёлому документу с каждым разом даём вдвое больше времени
+      // Тяжёлому документу с каждым разом даём вдвое больше времени
       const patience = 2 ** attempt;
       try {
         await this.start(ctx, patience);
         ctx.progress(0.65 + attempt * 0.05, attempt ? t`Пробую ещё раз (${attempt + 1} из ${attempts})` : t('Превращаю в PDF'));
-        const wait = (Math.max(8_000, this.pace * 4_000) + (bytes.length / 1e6) * 5_000 * this.pace) * patience;
+        // На повреждённом файле LibreOffice скорее встал, чем думает, и держать человека долго незачем
+        const wait = ((hurt ? 8_000 : 20_000) + (bytes.length / 1e6) * 5_000) * this.pace * patience;
         const r = await this.ask({ type: 'convert', inputData: ((attempt && spare) || bytes).slice(), inputExt: ext, outputFormat: 'pdf', filterOptions: filter }, wait, ctx.signal);
         const res = r.data ?? r.outputData ?? (r.result instanceof Uint8Array ? r.result : r.result?.data);
         if (!res?.length) throw new Error(t('пустой результат'));

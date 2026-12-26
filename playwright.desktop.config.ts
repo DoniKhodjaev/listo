@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: 'tests/desktop',
   fullyParallel: true,
-  workers: 3,
+  workers: process.env.CI ? 2 : 3,
   // Компьютеры GitHub медленнее обычных, особенно Mac
   timeout: process.env.CI ? 240_000 : 90_000,
   expect: { timeout: process.env.CI ? 15_000 : 5_000 },

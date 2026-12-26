@@ -49,7 +49,7 @@ The core does not know where it runs. Everything external, from files to image d
 
 LibreOffice and shared memory between threads work only if the page is opened with the COOP and COEP headers. The server sends them, and if it can't, `src/offline/sw.js` adds them.
 
-LibreOffice takes documents one at a time. Its build keeps four threads ready, and a new one can't start while the main one is busy, so without spare threads it hangs. `public/office-worker.js` prepares the spares. If LibreOffice hangs anyway, `src/services/office.ts` closes it and tries again. `src/core/ops/office-lock.ts` decrypts documents with a password: LibreOffice itself does not accept passwords in this build.
+LibreOffice takes documents one at a time. Its build keeps four threads ready, and a new one can't start while the main one is busy, so without spare threads it hangs. `public/office-worker.js` prepares the spares. It also switches off the build’s own `main`: LibreOffice would start twice at once, and on a computer with few free threads the two starts wait for each other forever. If LibreOffice hangs anyway, `src/services/office.ts` closes it and tries again. `src/core/ops/office-lock.ts` decrypts documents with a password: LibreOffice itself does not accept passwords in this build.
 
 ## Links inside a document
 

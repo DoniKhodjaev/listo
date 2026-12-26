@@ -183,8 +183,8 @@ it('LibreOffice, распознавание и шрифты работают в�
   await expect(page.locator('.fsheet')).toContainText('Письмо.rtf');
   await page.evaluate(() => { location.hash = '#/t/office-to-pdf'; });
   await page.locator('.btn.main').last().click();
-  // На занятом компьютере LibreOffice не укладывается в первые 20 секунд, и программа запускает его заново: на 40, потом на 80
-  await expect(page.locator('.results')).toContainText('Письмо.pdf', { timeout: 150_000 });
+  // На медленном Mac одна только подготовка LibreOffice занимает десятки секунд
+  await expect(page.locator('.results')).toContainText('Письмо.pdf', { timeout: 90_000 });
   await page.evaluate(() => { location.hash = '#/sample'; });
   await expect(page.locator('.fsheet').filter({ hasText: 'Договор поставки' })).toBeVisible();
   await page.getByRole('button', { name: 'Действия с файлом Письмо.rtf' }).click();
@@ -297,6 +297,8 @@ it('телефон присылает снимок в сканер и забир
     await expect(dialog.getByRole('status')).toHaveText('Жду телефон');
     const first = (await dialog.locator('.qr[data-url]').getAttribute('data-url'))!;
     expect(first).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[\w-]{22}\/#[\w-]{43}\.ru$/);
+    // Пока код рисуется, на его месте крутится индикатор: на занятом компьютере это несколько секунд
+    await expect(dialog.locator('.qr .spin')).toHaveCount(0, { timeout: 30_000 });
     // Код на экране читается камерой и ведёт на этот же адрес
     await expect(dialog).toHaveCSS('opacity', '1');
     await expect(async () => {

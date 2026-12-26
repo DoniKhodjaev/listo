@@ -23,7 +23,7 @@ test.skip(!EXE, 'LISTO_EXE не указан: проверять нечего');
 
 /** Собранная программа закрыта для отладчика Node, поэтому смотрим на неё снаружи, как на браузер */
 test('собранная программа открывает файл, работает с LibreOffice и запоминает стол', async () => {
-  test.setTimeout(120_000);
+  test.setTimeout(process.env.CI ? 240_000 : 120_000);
   const dir = await mkdtemp(path.join(os.tmpdir(), 'оттиск сборка '));
   const data = path.join(dir, 'данные');
   const releases = 'https://github.com/DoniKhodjaev/listo/releases';
@@ -64,7 +64,7 @@ test('собранная программа открывает файл, раб�
     if (FILE) expect((await a.page.evaluate(() => window.listo!.latest())).file).toBe(`${releases}/download/v99.0.0/${FILE}`);
     await a.page.evaluate(() => { location.hash = '#/t/office-to-pdf'; });
     await a.page.locator('.btn.main').last().click();
-    await expect(a.page.locator('.results')).toContainText('Письмо.pdf', { timeout: 60_000 });
+    await expect(a.page.locator('.results')).toContainText('Письмо.pdf', { timeout: 90_000 });
     // Переводчик и страница для телефона тоже лежат внутри сборки
     await packs(a.page);
     await a.page.evaluate(() => { location.hash = '#/t/translate'; });

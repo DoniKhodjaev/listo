@@ -5,13 +5,15 @@ import { allow, within } from './bench';
 const HARNESS = '/tests/e2e/harness.ts';
 const script = (body: string) => ({ contentType: 'text/javascript', headers: { 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'same-origin' }, body });
 
-/** Записывать, сколько готовых потоков остаётся у LibreOffice, когда он берёт очередной */
+/** Записывать, сколько готовых потоков остаётся у LibreOffice, когда он берёт очередной, и когда он готов к работе */
 const COUNT = `
 const inner = self.importScripts.bind(self);
 self.importScripts = (...urls) => {
   inner(...urls);
   const take = self.PThread.getNewWorker, say = new BroadcastChannel('threads');
   self.PThread.getNewWorker = function () { say.postMessage(this.unusedWorkers.length - 1); return take.call(this); };
+  const tell = self.postMessage.bind(self);
+  self.postMessage = (m, ...rest) => { if (m.type === 'ready') say.postMessage('ready'); tell(m, ...rest); };
 };`;
 
 /** Перевести файл и записать, что в это время видел человек */
@@ -37,14 +39,18 @@ test('Word с большими фотографиями переводится, 
   await page.route('**/office-worker.js', (r) => r.fulfill(script(readFileSync('public/office-worker.js', 'utf8') + COUNT)));
   await page.goto('/app.html');
   await page.evaluate(() => {
-    const free: number[] = [];
-    new BroadcastChannel('threads').onmessage = (e) => free.push(e.data);
-    Object.assign(window, { free });
+    const log: (number | 'ready')[] = [];
+    new BroadcastChannel('threads').onmessage = (e) => log.push(e.data);
+    Object.assign(window, { log });
   });
   const r = await convert(page, 'photos');
   expect(r.pages).toBeGreaterThan(1);
-  // Без свободного потока LibreOffice встаёт навсегда, а на занятом компьютере ему нужно больше обычного
-  const free = await page.evaluate(() => (window as unknown as { free: number[] }).free);
+  const log = await page.evaluate(() => (window as unknown as { log: (number | 'ready')[] }).log);
+  // Для запуска хватает одного потока. Второй значит, что рядом стартовала main самого LibreOffice,
+  // а на слабом компьютере два запуска ждут друг друга вечно
+  expect(log.indexOf('ready')).toBe(1);
+  // Без свободного потока LibreOffice встаёт навсегда, а большому документу их нужно больше обычного
+  const free = log.filter((x) => x !== 'ready');
   expect(free.length).toBeGreaterThan(2);
   expect(Math.min(...free)).toBeGreaterThanOrEqual(4);
 });
@@ -59,7 +65,7 @@ test('зависший LibreOffice запускается заново, а от�
   expect(cancelled.error).toBe('AbortError');
   expect(cancelled.ms).toBeLessThan(4500);
   const r = await convert(page, 'table');
-  expect(r.labels).toContain('Пробую ещё раз (2 из 4)');
+  expect(r.labels).toContain('Пробую ещё раз (2 из 3)');
   expect(r.pages).toBeGreaterThan(0);
 });
 
