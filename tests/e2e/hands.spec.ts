@@ -75,6 +75,26 @@ test('объекты выравниваются, раскладываются п
   expect(e.errors).toEqual([]);
 });
 
+test('подпись рисуется в поле и сразу оказывается на курсоре', async ({ page }) => {
+  const e = await start(page, 'pdf');
+  await e.tool('Подпись');
+  await page.getByRole('button', { name: 'Создать подпись' }).click();
+  // Safari на iPhone не видит запрета прокрутки на самом рисунке: палец двигал окно, и росчерк пропадал
+  await expect(page.locator('.pad')).toHaveCSS('touch-action', 'none');
+  const box = (await page.getByRole('img', { name: 'Поле для подписи' }).boundingBox())!;
+  await e.drag([box.x + 60, box.y + 140], [box.x + 180, box.y + 40]);
+  await e.drag([box.x + 180, box.y + 40], [box.x + 330, box.y + 130]);
+  await expect(page.getByText('Распишитесь здесь')).toBeHidden();
+  await page.getByRole('button', { name: 'Убрать последний штрих' }).click();
+  await page.getByRole('button', { name: 'Сохранить подпись' }).click();
+  await e.click(0, 200, 140);
+  await expect.poll(async () => (await e.objects()).length).toBe(1);
+  // Остался один штрих, снизу вверх: подпись вышла не шире пера, а во весь росчерк
+  const [o] = await e.objects();
+  expect(o.w / o.h).toBeCloseTo(120 / 100, 0);
+  expect(e.errors).toEqual([]);
+});
+
 test('подпись снимается с фотографии и ложится на лист без серого фона', async ({ page }) => {
   const e = await start(page, 'pdf');
   await e.tool('Подпись');
