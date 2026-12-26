@@ -43,7 +43,7 @@ const it = test.extend<{ box: { dir: string; env: Record<string, string>; lang: 
         const errors: string[] = [];
         page.on('pageerror', (e) => errors.push(e.message));
         // LibreOffice на медленном компьютере собирается дольше десяти секунд и сама об этом пишет: это не ошибка
-        page.on('console', (m) => { if (m.type() === 'error' && !/warn:|LOK|run dependencies|^dependency: |end of list/.test(m.text())) errors.push(m.text()); });
+        page.on('console', (m) => { if (m.type() === 'error' && !/warn:|LOK|run dependencies|^dependency: |end of list/.test(m.text())) errors.push(`${m.text()} ${m.location().url}`); });
         await page.waitForSelector('main');
         return { app, page, errors };
       },
@@ -633,6 +633,7 @@ it('macOS: без окна программа ждёт в доке, а файл 
   await app.evaluate(({ app }, p) => app.emit('open-file', { preventDefault() {} }, p), second);
   const again = await back;
   await expect(again.locator('.ed-tab')).toContainText('Второй.pdf');
-  await again.getByRole('link', { name: 'Инструменты' }).first().click();
+  // Язык в настройках не выбирали, поэтому новое окно говорит на языке системы, а он может быть любым
+  await again.locator('.nav a').first().click();
   await expect(again.locator('.fsheet')).toHaveCount(2);
 });

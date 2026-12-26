@@ -12,7 +12,8 @@ test('Chrome считает сайт программой: описание бе
     await page.goto(site.url);
     await page.evaluate((lang) => localStorage.setItem('listo.settings', JSON.stringify({ lang })), lang);
     await page.goto(`${site.url}app.html`);
-    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    // Первый раз страница перезагружает себя, чтобы LibreOffice получил общую память. Спрашивать о ней раньше рано
+    await expect.poll(() => page.evaluate(() => crossOriginIsolated).catch(() => false), { timeout: 15_000 }).toBe(true);
     const cdp = await context.newCDPSession(page);
     const { url, errors } = await cdp.send('Page.getAppManifest');
     expect(url).toContain(lang === 'ru' ? 'manifest.ru.webmanifest' : 'manifest.webmanifest');
