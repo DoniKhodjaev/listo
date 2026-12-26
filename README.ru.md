@@ -19,6 +19,8 @@
   <a href="#что-понадобится"><img alt="Linux: deb и AppImage" src="https://img.shields.io/badge/Linux-deb%20%7C%20AppImage-blue.svg" /></a>
   <a href="#что-понадобится"><img alt="Chrome подходит" src="https://img.shields.io/badge/Chrome-%D0%BF%D0%BE%D0%B4%D1%85%D0%BE%D0%B4%D0%B8%D1%82-blue.svg" /></a>
   <a href="#что-понадобится"><img alt="Edge подходит" src="https://img.shields.io/badge/Edge-%D0%BF%D0%BE%D0%B4%D1%85%D0%BE%D0%B4%D0%B8%D1%82-blue.svg" /></a>
+  <a href="#что-понадобится"><img alt="Firefox подходит" src="https://img.shields.io/badge/Firefox-%D0%BF%D0%BE%D0%B4%D1%85%D0%BE%D0%B4%D0%B8%D1%82-blue.svg" /></a>
+  <a href="#что-понадобится"><img alt="Safari подходит" src="https://img.shields.io/badge/Safari-%D0%BF%D0%BE%D0%B4%D1%85%D0%BE%D0%B4%D0%B8%D1%82-blue.svg" /></a>
   <a href="#на-чём-собран"><img alt="PDFium внутри" src="https://img.shields.io/badge/PDFium-%D0%B2%D0%BD%D1%83%D1%82%D1%80%D0%B8-blueviolet.svg" /></a>
   <a href="#на-чём-собран"><img alt="LibreOffice внутри" src="https://img.shields.io/badge/LibreOffice-%D0%B2%D0%BD%D1%83%D1%82%D1%80%D0%B8-blueviolet.svg" /></a>
   <a href="#на-чём-собран"><img alt="Tesseract внутри" src="https://img.shields.io/badge/Tesseract-%D0%B2%D0%BD%D1%83%D1%82%D1%80%D0%B8-blueviolet.svg" /></a>
@@ -66,6 +68,12 @@ Listo — бесплатная программа для PDF с открытым
 | **Пачки файлов** | Инструменты берут сразу много файлов. Сценарий проводит их через все шаги и может следить за папкой |
 
 Все инструменты с настройками: [docs/FEATURES.ru.md](docs/FEATURES.ru.md).
+
+### Просмотр с маркером
+
+Откройте PDF и читайте: Listo помнит страницу, на которой вы остановились. Выделяйте маркером, подчёркивайте, пишите заметки и отвечайте на чужие. Всё это сохраняется в самом файле обычными пометками PDF, поэтому их видно и в других программах.
+
+<p><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/viewer-ru-dark.webp"><img alt="Просмотр: договор с пометками двух цветов, слева их список, поверх листа открыта переписка о размере пени" src="docs/img/viewer-ru-light.webp"></picture></p>
 
 ### Один сценарий на всю пачку
 
@@ -117,7 +125,7 @@ Listo — бесплатная программа для PDF с открытым
 
 ### Что понадобится
 
-- **В браузере:** Chrome, Edge или другой браузер на основе Chromium. Firefox и Safari мы не проверяли.
+- **В браузере:** Chrome, Edge, Firefox или Safari, на компьютере или на телефоне. Самые старые подходящие версии: Chrome и Edge 111, Firefox 121, Safari 16.4.
 - **На Windows:** Windows 10 или 11, 64 бита, и около 430 МБ на диске.
 - **На Mac:** macOS 13 или новее, чип Apple или процессор Intel, и около 400 МБ на диске.
 - **На Linux:** Ubuntu 22.04, Debian 12 или другая 64-разрядная система не старше их, и около 400 МБ на диске.

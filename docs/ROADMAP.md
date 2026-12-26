@@ -6,18 +6,12 @@ What is planned for the next versions of Listo. There are no dates: a version co
 
 Missing a tool, or would you change the order? [Open an issue](../../../issues).
 
-## 1.3: phones and other browsers
-
-- **iPhone and Android** — try every tool on real phones and fix what is awkward there.
-- **Safari and Firefox** — so far Listo has only been tested in Chromium browsers.
-- **Microsoft Store** — installation without the Windows warning about an unknown publisher.
-
 ## 1.4: working with documents
 
 - **Pages straight from a scanner** — without a separate app and files in between.
 - **A timestamp in digital signatures** — to show when the document was signed.
-- **Replies to notes** — discuss a document right inside it.
 - **Measuring on drawings** — length and area at the scale of the sheet.
+- **Microsoft Store** — installation without the Windows warning about an unknown publisher.
 
 ## 1.5: languages and the command line
 

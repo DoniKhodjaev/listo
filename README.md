@@ -19,6 +19,8 @@
   <a href="#what-you-need"><img alt="Linux: deb and AppImage" src="https://img.shields.io/badge/Linux-deb%20%7C%20AppImage-blue.svg" /></a>
   <a href="#what-you-need"><img alt="Chrome supported" src="https://img.shields.io/badge/Chrome-supported-blue.svg" /></a>
   <a href="#what-you-need"><img alt="Edge supported" src="https://img.shields.io/badge/Edge-supported-blue.svg" /></a>
+  <a href="#what-you-need"><img alt="Firefox supported" src="https://img.shields.io/badge/Firefox-supported-blue.svg" /></a>
+  <a href="#what-you-need"><img alt="Safari supported" src="https://img.shields.io/badge/Safari-supported-blue.svg" /></a>
   <a href="#built-on"><img alt="PDFium inside" src="https://img.shields.io/badge/PDFium-inside-blueviolet.svg" /></a>
   <a href="#built-on"><img alt="LibreOffice inside" src="https://img.shields.io/badge/LibreOffice-inside-blueviolet.svg" /></a>
   <a href="#built-on"><img alt="Tesseract inside" src="https://img.shields.io/badge/Tesseract-inside-blueviolet.svg" /></a>
@@ -66,6 +68,12 @@ Your documents stay on your computer. The site only delivers the app, and your o
 | **Many files** | Tools take many files at once. A workflow takes them through all the steps and can watch a folder |
 
 Every tool with its settings: [docs/FEATURES.md](docs/FEATURES.md).
+
+### A viewer with a highlighter
+
+Open a PDF and read: Listo remembers the page where you stopped. Highlight, underline, write notes and reply to other people’s. All of it is saved in the file itself as ordinary PDF annotations, so other apps show them too.
+
+<p><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/viewer-en-dark.webp"><img alt="The viewer: an agreement with marks in two colors, their list on the left and an open thread about the late delivery penalty" src="docs/img/viewer-en-light.webp"></picture></p>
 
 ### One workflow for the whole stack
 
@@ -117,7 +125,7 @@ How this is built inside: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ### What you need
 
-- **In the browser:** Chrome, Edge or another browser based on Chromium. We have not tested Firefox and Safari.
+- **In the browser:** Chrome, Edge, Firefox or Safari, on a computer or a phone. The oldest versions that will do are Chrome and Edge 111, Firefox 121 and Safari 16.4.
 - **On Windows:** Windows 10 or 11, 64-bit, and about 430 MB of disk space.
 - **On a Mac:** macOS 13 or later, an Apple chip or an Intel processor, and about 400 MB of disk space.
 - **On Linux:** Ubuntu 22.04, Debian 12 or another 64-bit system that is not older, and about 400 MB of disk space.
