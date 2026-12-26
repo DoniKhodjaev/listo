@@ -45,6 +45,24 @@ describe('пометки, которые уже есть в файле', () => {
     list[3].strokes![0].forEach((v, i) => expect(v).toBeCloseTo([100, 300, 140, 340, 180, 300][i], 1));
   });
 
+  it('переписка под пометкой сохраняется и читается снова, на листе её не видно', async () => {
+    const f = await makePdf({ pages: 1, text: () => [''] });
+    const day = Date.UTC(2026, 11, 3, 11, 5);
+    const replies = [{ author: 'Пётр', date: day, text: 'Согласен' }, { text: 'Готово\nпроверьте' }];
+    const mark = { kind: 'mark', style: 'highlight', color: '#a6e3a1', boxes: [{ x: 50, y: 90, w: 120, h: 14 }], text: 'В начало', author: 'Анна' };
+    const out = await run(f, [{ ...mark, replies }, { kind: 'note', text: 'Одна', color: '#ffe066', x: 300, y: 200 }]);
+    expect((await inspect(out.bytes)).ok).toBe(true);
+    const list = readNotes(await loadPdf(out));
+    expect(list.map((n) => [n.text, n.replies.length])).toEqual([['В начало', 2], ['Одна', 0]]);
+    expect(list[0].replies[0]).toEqual({ author: 'Пётр', date: day, text: 'Согласен' });
+    expect(list[0].replies[1].text).toBe('Готово\nпроверьте');
+    // Ответы стоят за пометкой, поэтому её место в списке прежнее. Удаляют её вместе с ними.
+    expect(await withPdfium(out, (d) => d.annotCount(0))).toBe(4);
+    const less = { name: f.name, bytes: await bake(out, { objects: [], erase: { 0: { notes: [list[0].at] } }, assets: {} }, ctx) };
+    expect(readNotes(await loadPdf(less)).map((n) => n.text)).toEqual(['Одна']);
+    expect(await withPdfium(less, (d) => d.annotCount(0))).toBe(1);
+  });
+
   it('рисунок пометкой виден на странице и не становится её частью', async () => {
     const f = await makePdf({ pages: 1, text: () => [''] });
     const line = { kind: 'ink', color: '#2b3fa8', width: 6, x: 100, y: 300, w: 200, h: 0.1, strokes: [Array.from({ length: 21 }, (_, i) => [i / 20, 0.5, 0.5]).flat()] };

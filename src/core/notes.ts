@@ -78,9 +78,7 @@ export function readNotes(doc: PDFDocument): FileNote[] {
       const a = annots.lookup(i);
       if (!(a instanceof PDFDict)) continue;
       const kind = KINDS[String(a.lookup(N('Subtype'))).slice(1)];
-      const flags = a.lookup(N('F'));
-      // Спрятанное автором не показываем
-      if (!kind || (flags instanceof PDFNumber && flags.asNumber() & 2)) continue;
+      if (!kind) continue;
       const said: Reply = { author: words(a.lookup(N('T'))) || undefined, date: dateOf(a.lookup(N('M'))) ?? dateOf(a.lookup(N('CreationDate'))), text: words(a.lookup(N('Contents'))) };
       const parent = a.get(N('IRT'));
       if (parent instanceof PDFRef) {
@@ -88,6 +86,9 @@ export function readNotes(doc: PDFDocument): FileNote[] {
         if (said.text && !a.has(N('State'))) answers.push({ to: parent.toString(), reply: said });
         if (String(a.lookup(N('RT'))) !== '/Group') continue;
       }
+      // Спрятанное автором не показываем. Ответы прячет и сам Acrobat: на листе им рисовать нечего.
+      const flags = a.lookup(N('F'));
+      if (flags instanceof PDFNumber && flags.asNumber() & 2) continue;
       const rect = numbers(a.lookup(N('Rect')));
       if (rect.length < 4 || rect.some((v) => !Number.isFinite(v))) continue;
       const box = boxAround(pairs(rect.slice(0, 4), at));

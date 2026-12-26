@@ -6,7 +6,7 @@ import { embedImage, FontBook, geometry, loadPdf, newPdf, pagesToForms, placeFor
 import { baseline, fontBytes, layLines, startsPara, stretchGap } from '../fonts';
 import { Painter } from '../painter';
 import { sniffImage } from '../light';
-import { dropNotes } from '../notes';
+import { dropNotes, type Reply } from '../notes';
 import { withPdfium, type Box, type Erase } from '../pdfium';
 import { cropRaster, removeBackground, trimAlpha } from '../pixels';
 import { rework } from '../rework';
@@ -40,6 +40,8 @@ interface Base {
   /** Кто и когда оставил пометку. Не сказано — человек за этой программой и сейчас. */
   author?: string;
   date?: number;
+  /** Ответы на пометку: в файле они остаются разговором под ней */
+  replies?: Reply[];
 }
 
 export interface TextObj extends Base {
@@ -315,20 +317,20 @@ class Baker {
   }
 
   /** Пометка по стандарту: её видят и могут убрать другие программы */
-  private annotation(page: PDFPage, box: Box, form: PageForm, { author = this.input.author, date }: { author?: string; date?: number }, dict: Record<string, unknown>): PDFRef {
+  private annotation(page: PDFPage, box: Box, form: PageForm, { author = this.input.author, date, replies = [] }: Pick<Base, 'author' | 'date' | 'replies'>, dict: Record<string, unknown>): PDFRef {
     const g = geometry(page);
     if (g.rot) {
       const [a, b, c, d] = visualToUser(g);
       (this.doc.context.lookup(form.ref) as PDFStream).dict.set(N('Matrix'), this.doc.context.obj([a, b, c, d, 0, 0]));
     }
     const { context } = this.doc;
-    const ref = context.register(context.obj({
-      Type: 'Annot', F: 4, Rect: visualRect(g, box.x, box.y, box.w, box.h), P: page.ref, AP: { N: form.ref },
-      M: PDFString.fromDate(date ? new Date(date) : new Date()), ...(author ? { T: PDFHexString.fromText(author) } : {}), ...dict,
-    } as never));
+    const Rect = visualRect(g, box.x, box.y, box.w, box.h);
+    const said = (by: string | undefined, at: number | undefined) => ({ Type: 'Annot', Rect, P: page.ref, M: PDFString.fromDate(at ? new Date(at) : new Date()), ...(by ? { T: PDFHexString.fromText(by) } : {}) });
+    const ref = context.register(context.obj({ ...said(author, date), F: 4, AP: { N: form.ref }, ...dict } as never));
+    const list = [ref, ...replies.map((r) => context.register(context.obj({ ...said(r.author, r.date), Subtype: 'Text', F: 30, IRT: ref, Contents: PDFHexString.fromText(r.text) } as never)))];
     const annots = page.node.Annots();
-    if (annots) annots.push(ref);
-    else page.node.set(N('Annots'), context.obj([ref]));
+    if (annots) list.forEach((x) => annots.push(x));
+    else page.node.set(N('Annots'), context.obj(list));
     return ref;
   }
 
