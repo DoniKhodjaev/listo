@@ -94,11 +94,13 @@ body:focus { outline: 0; }
 .fsheet.small { --h: 76px; width: 84px; }
 .fsheet.small .fname { margin-top: 9px; font-size: 0.75rem; -webkit-line-clamp: 1; }
 .fsheet.small .fmeta, .fsheet.small:not(.active) .fsheet-menu { display: none; }
-.fsheet.small .fsheet-menu.ibtn { width: 26px; height: 26px; right: calc((100% - min(100%, var(--h) * var(--ratio))) / 2 + 4px); top: calc(var(--h) - 30px); }
+/* Меню висит на углу маленького листа: иначе оно закрыло бы его середину */
+.fsheet.small .fsheet-menu.ibtn { width: 26px; height: 26px; right: calc((100% - min(100%, var(--h) * var(--ratio))) / 2 - 10px); top: calc(var(--h) - 20px); box-shadow: 0 0 0 2px var(--canvas); }
 .fsheet.small .tick { width: 18px; height: 18px; right: -8px; top: -8px; }
 .fsheet.small .blank b { font-size: 0.8125rem; }
 .fsheet.small:is(.picked, .active) .sheet { outline-width: 2.5px; outline-offset: 2px; }
-.sheets.strip { flex-wrap: nowrap; gap: 12px; overflow-x: auto; padding: 12px 6px 10px; margin: -6px -6px 0; }
+/* В низком окне прокручивается весь стол, а полоска с файлами остаётся в свой рост */
+.sheets.strip { flex: none; flex-wrap: nowrap; gap: 12px; overflow-x: auto; padding: 12px 6px 10px; margin: -6px -6px 0; }
 .sheets.strip.all { flex-wrap: wrap; max-height: 40vh; }
 
 .dropping { box-shadow: inset 0 0 0 3px var(--accent) !important; }
@@ -159,7 +161,18 @@ body:focus { outline: 0; }
 .bench-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 34px; }
 .bench-bar h1, .bench-bar h2 { font-size: 1.25rem; }
 .bench-bar .grow { flex: 1; }
-.desk .bench-bar { margin-bottom: 18px; }
+/* Две последние кнопки переходят на новую строку только вместе: одна она там выглядела бы забытой */
+.last-two { display: inline-flex; align-items: center; justify-content: inherit; gap: inherit; }
+.desk .bench-bar { container: bar / inline-size; margin-bottom: 18px; }
+/* Рядом с заголовком кнопкам уже не поместиться: он занимает свою строку, а они все вместе встают под ним */
+@container bar (max-width: 900px) {
+  .desk h1 { flex: 1 0 100%; line-height: 30px; }
+  .desk .grow { display: none; }
+  /* «Снять выбор» остаётся у заголовка и не сдвигает остальные */
+  .desk h1:has(~ .unpick) { flex: 1 0 calc(100% - 134px); }
+}
+@container bar (min-width: 440px) and (max-width: 660px) { .desk .btn.small { padding-inline: 10px; } }
+@container bar (max-width: 284px) { .desk :is(.btn.small:not(.main), .split > .btn:first-child) .icon { display: none; } }
 .desk .sheets { max-height: 58vh; overflow: auto; padding: 14px 14px 16px; margin: -14px; }
 
 .tip-line { display: flex; align-items: center; justify-content: center; gap: 6px 10px; margin: 16px 0 -8px; color: var(--ink-2); font-size: 0.875rem; line-height: 1.4; }
@@ -243,7 +256,7 @@ body:focus { outline: 0; }
 .results-do { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 8px; }
 
 /* ---------- Превью ---------- */
-.pv { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 380px; position: relative; }
+.pv { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 300px; position: relative; }
 .pv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 36px; justify-content: center; font-size: 0.875rem; color: var(--ink-2); }
 .pv-bar .num { white-space: nowrap; }
 .pv-bar .seg { margin-left: 12px; }
@@ -380,11 +393,7 @@ button.sheet.closer { cursor: zoom-in; }
   .desk { padding: 14px 14px 20px; border-radius: var(--r-l); }
   .tip-line { display: grid; grid-template-columns: 1fr auto; justify-items: start; margin: 16px 0 -8px 14px; }
   .tip-line .btn { grid-area: 2 / 1; }
-  .desk .bench-bar { gap: 6px; }
-  .desk .bench-bar h1 { flex: 1 0 100%; }
-  /* Рядом с заголовком «Снять выбор» не сдвигает остальные кнопки */
-  .desk .bench-bar:has(.unpick) h1 { flex: 1 0 calc(100% - 134px); }
-  .desk .bench-bar .grow { display: none; }
+  .desk .bench-bar { gap: 6px 4px; }
   .bench-mat { padding-inline: 14px; }
   .invite { padding: 26px 6px; }
   .phone-box { flex-direction: column; align-items: stretch; }
@@ -397,6 +406,7 @@ button.sheet.closer { cursor: zoom-in; }
   .maker-view { position: static; }
   .page-screen { padding: 24px 16px 40px; }
   .page-screen h1 { font-size: 1.75rem; }
+  .bench-bar .split > .btn:has(> .long) { padding-inline: 10px 8px; }
   dialog.modal, dialog.modal.wide { width: 100vw; max-width: none; margin: auto 0 0; border-radius: var(--r-l) var(--r-l) 0 0; max-height: calc(92dvh - var(--keys)); }
   dialog.modal[open] { animation-name: sheet-up; }
   .modal-head { padding-left: 18px; }
@@ -406,4 +416,8 @@ button.sheet.closer { cursor: zoom-in; }
 @media (max-width: 520px) {
   .two { grid-template-columns: 1fr; }
   .pv-bar .seg { margin-left: 0; }
+}
+@media (max-width: 340px) {
+  .bench-bar { column-gap: 4px; }
+  .bench-mat { padding-inline: 8px; }
 }

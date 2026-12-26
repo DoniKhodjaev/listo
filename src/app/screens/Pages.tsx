@@ -279,8 +279,10 @@ export default function Pages({ fileId }: { fileId?: string }) {
           {stacks.length > 1 && <Button size="small" icon="stack" onClick={joinStacks}>{t('Сложить в один')}</Button>}
           {hidden.length > 0 && <Button size="small" onClick={() => bringBack(hidden.map((f) => f.id))}>{t`Вернуть на доску: ${hidden.length}`}</Button>}
           <MoreSources><Button size="small" icon="plus" aria-label={t('Добавить файлы')} onClick={() => void openDialog('.pdf')}><span className="long">{t('Добавить файлы')}</span></Button></MoreSources>
-          {changed.length > 0 && <Button size="small" icon="check" onClick={() => void toDesk(changed)}>{t('Обновить на столе')}</Button>}
-          <Button main size="small" icon="download" onClick={() => void save(changed.length ? changed : stacks, t('Страницы.zip'))}>{changed.length && changed.length < stacks.length ? t`Скачать изменённые: ${changed.length}` : t('Скачать')}</Button>
+          <span className="last-two">
+            {changed.length > 0 && <Button size="small" icon="check" onClick={() => void toDesk(changed)}>{t('Обновить на столе')}</Button>}
+            <Button main size="small" icon="download" onClick={() => void save(changed.length ? changed : stacks, t('Страницы.zip'))}>{changed.length && changed.length < stacks.length ? t`Скачать изменённые: ${changed.length}` : t('Скачать')}</Button>
+          </span>
         </div>
         {stacks.map((s, k) => (
           <StackRow

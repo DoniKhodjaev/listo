@@ -42,6 +42,60 @@ for (const locale of ['ru-RU', 'en-US']) {
   });
 }
 
+test('в низком окне файлы инструмента видны целиком, а меню не закрывает середину маленького листа', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 480 });
+  await page.goto('/app.html');
+  await page.evaluate(async (h) => (await import(h)).deskSamples('pdf', 'form'), '/tests/e2e/harness.ts');
+  await page.goto('/app.html#/t/compress');
+  const strip = page.locator('.sheets.strip');
+  await expect(strip.locator('.fsheet.active')).toHaveCount(1);
+  await expect(page.locator('.pv')).toBeVisible();
+  expect(await strip.evaluate((x) => x.scrollHeight - x.clientHeight)).toBeLessThanOrEqual(0);
+  const under = await strip.locator('.fsheet.active .fsheet-hit').evaluate((x) => { const r = x.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)!.closest('button')!.className; });
+  expect(under).toBe('fsheet-hit');
+});
+
+for (const locale of ['ru-RU', 'en-US']) {
+  test.describe(locale, () => {
+    test.use({ locale });
+    test('ни на какой ширине одна кнопка не остаётся на строке без соседей', async ({ page }) => {
+      allow(40);
+      await page.goto('/app.html');
+      await page.evaluate(async (h) => (await import(h)).deskSamples('pdf', 'form', 'book'), '/tests/e2e/harness.ts');
+      /** Ряды кнопок сверху вниз: сколько кнопок в каждом. 305 остаётся от 320, когда место занимает полоса прокрутки, а страниц ещё уже не бывает. */
+      const rows = (bar: string) => page.locator(bar).evaluate((x) => {
+        if (document.documentElement.clientWidth < 305) return [];
+        const mid = [...x.querySelectorAll('button')].filter((b) => b.checkVisibility()).map((b) => { const r = b.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); });
+        const out: { y: number; n: number }[] = [];
+        for (const y of mid) { const row = out.find((r) => Math.abs(r.y - y) < 8); if (row) row.n++; else out.push({ y, n: 1 }); }
+        return out.map((r) => r.n);
+      });
+      const sweep = async (what: string, bar: string, from: number) => {
+        for (const width of [305, 320, 340, 360, 390, 430, 480, 500, 560, 600, 640, 667, 700, 768, 800, 844, 900, 932, 980, 1024, 1100, 1180, 1280, 1366].filter((w) => w >= from)) {
+          await page.setViewportSize({ width, height: 800 });
+          await page.waitForTimeout(40);
+          expect.soft(await rows(bar), `${what}, ${width}`).not.toContain(1);
+        }
+      };
+      await sweep('стол', '.desk .bench-bar', 305);
+      await page.evaluate(() => { location.hash = '#/t/compress'; });
+      await sweep('инструмент', '.bench-mat > .bench-bar', 305);
+      await page.evaluate(() => { location.hash = '#/'; });
+      await page.locator('.desk .fsheet-hit').first().click();
+      // «Снять выбор» стоит рядом с заголовком, поэтому считаем только остальные
+      await page.locator('.unpick').evaluate((x) => { x.style.visibility = 'hidden'; x.setAttribute('hidden', ''); });
+      await page.evaluate(() => { location.hash = '#/pages'; });
+      await expect(page.locator('.leaf canvas[data-ready]').first()).toBeVisible();
+      await sweep('страницы', '.board-bar', 305);
+      await page.locator('.leaf-hit').first().click();
+      await page.locator('.float-bar').getByRole('button', { name: /Повернуть вправо|Rotate right/ }).click();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.last-two button')).toHaveCount(2);
+      await sweep('страницы после правки', '.board-bar', 360);
+    });
+  });
+}
+
 test('в невысоком окне и на телефоне не налезают друг на друга настройки редактора', async ({ page }) => {
   allow(60);
   const e = await start(page, 'pdf');

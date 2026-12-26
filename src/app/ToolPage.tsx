@@ -184,8 +184,10 @@ export function BenchFiles({ files, chosen, current, accept, pdf, onActive, chil
         {files.length > 12 && strip && <Button size="small" onClick={() => setAll(!all)}>{all ? t('Свернуть') : t('Показать все')}</Button>}
         <span className="grow" />
         {files.length > 1 && <SortFiles />}
-        <MoreSources><Button size="small" icon="plus" aria-label={t('Добавить')} onClick={() => void openDialog(accept)}><span className="long">{t('Добавить')}</span></Button></MoreSources>
-        <IconButton icon="trash" label={t('Убрать взятые файлы со стола')} onClick={() => removeFiles(chosen.map((f) => f.id))} />
+        <span className="last-two">
+          <MoreSources><Button size="small" icon="plus" aria-label={t('Добавить')} onClick={() => void openDialog(accept)}><span className="long">{t('Добавить')}</span></Button></MoreSources>
+          <IconButton icon="trash" label={t('Убрать взятые файлы со стола')} onClick={() => removeFiles(chosen.map((f) => f.id))} />
+        </span>
       </div>
       {(!strip || files.length > 1 || files[0].locked) && (
         <div className={strip ? (all ? 'sheets strip all' : 'sheets strip') : 'sheets'}>
