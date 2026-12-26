@@ -553,6 +553,26 @@ test('курсор встаёт в поле во время самого кас�
   }
 });
 
+test('телефон на боку: над клавиатурой осталась полоска, и поле видно в ней целиком', { tag: '@chrome' }, async ({ browser }) => {
+  // Столько оставляет Safari в iOS 26: окно 874×338, а клавиатура занимает 277
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 874, height: 338 } });
+  try {
+    const page = await context.newPage();
+    await page.goto('/app.html');
+    await page.evaluate(async (h) => (await import(h)).deskSamples('pdf'), '/tests/e2e/harness.ts');
+    await page.goto('/app.html#/t/protect');
+    const field = page.locator('.bench-fields input[type=password]').first();
+    await field.tap();
+    await expect(field).toBeFocused();
+    await softKeys(page, 277);
+    await expect.poll(() => field.evaluate((x) => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.bottom <= 61; })).toBe(true);
+    await page.keyboard.type('abc');
+    await expect(field).toHaveValue('abc');
+  } finally {
+    await context.close();
+  }
+});
+
 test('на планшете поля инструмента и главная кнопка встают над клавиатурой', { tag: '@chrome' }, async ({ browser }) => {
   // Планшет лежит, планшет стоит, большой телефон лежит: на нём над клавиатурой остаются одни поля
   for (const [width, height, keys, button] of [[1180, 820, 400, true], [820, 1180, 420, true], [932, 370, 190, false]] as const) {

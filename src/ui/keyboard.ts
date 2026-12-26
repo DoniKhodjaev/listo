@@ -20,7 +20,8 @@ function reveal(): void {
   field.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   // Когда прокручивается сама страница, нижним краем считается край экрана, а не клавиатуры. Браузер обычно поднимает поле сам, и тогда добавить нечего.
   const { top, bottom } = field.getBoundingClientRect();
-  scrollBy(0, Math.max(0, Math.min(bottom + 12 - innerHeight + covered, top - 60)));
+  const head = document.querySelector('.top')?.getBoundingClientRect().bottom ?? 0;
+  scrollBy(0, Math.max(0, Math.min(bottom + 12 - innerHeight + covered, top - head - 8)));
 }
 
 /**
