@@ -1,22 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Word } from '@/core/layout';
 import { tongue } from '@/core/tongue';
-import { lang, langTitle, num, t } from '@/i18n';
+import { lang, langTitle, num, t, texts } from '@/i18n';
 import type { Tool } from '@/tools/types';
 import type { View } from '@/worker/views';
 import { Icon } from '@/ui/icons';
 import { Button, Field, IconButton, Select, Slider } from '@/ui/kit';
 import { useView } from '@/ui/PageCanvas';
+import { system } from '@/ui/system';
 import { DropZone, Invite } from '../DeskView';
 import { pickOnly } from '../desk';
 import { go } from '../router';
 import { ToolHead } from '../ToolPage';
+import { real, speaks, voiceFor } from '../voices';
 import { MarkedPage, PageBar, Strip, usePdfs, type Spot } from './Stage';
 
 interface Phrase {
   text: string;
   words: Word[];
 }
+
+/** Голоса даёт система, и добавляют их в каждой по-своему */
+const VOICES = texts({
+  windows: 'В Windows их добавляют так: Параметры, «Время и язык», «Речь», «Добавить голоса».',
+  mac: 'В macOS их добавляют в Системных настройках, в разделе «Универсальный доступ».',
+  linux: 'Поставьте пакет speech-dispatcher-espeak-ng, а если такого нет, speech-dispatcher и espeak-ng. Потом откройте Listo заново.',
+  other: 'Их добавляют в настройках системы.',
+});
 
 /** Страница по фразам: по ним идёт чтение и подсветка */
 async function phrases(view: View, page: number): Promise<Phrase[]> {
@@ -63,10 +73,12 @@ function rows(words: Word[]): Spot[] {
 
 const synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis;
 
+const heard = () => real(synth?.getVoices() ?? []);
+
 function useVoices(): SpeechSynthesisVoice[] {
-  const [list, set] = useState<SpeechSynthesisVoice[]>(() => synth?.getVoices() ?? []);
+  const [list, set] = useState<SpeechSynthesisVoice[]>(heard);
   useEffect(() => {
-    const load = () => set(synth?.getVoices() ?? []);
+    const load = () => set(heard());
     load();
     synth?.addEventListener('voiceschanged', load);
     return () => synth?.removeEventListener('voiceschanged', load);
@@ -90,8 +102,8 @@ export default function ReadAloud({ tool }: { tool: Tool }) {
   const ready = list.key === key && !!key;
   const items = ready ? list.items : [];
   const speech = useMemo(() => tongue(list.items.map((p) => p.text).join(' ')) || lang(), [list]);
-  const speaks = (v: SpeechSynthesisVoice) => v.lang.toLowerCase().split(/[-_]/)[0] === speech;
-  const voice = voices.find((v) => v.name === name) ?? voices.find((v) => speaks(v) && v.localService) ?? voices.find(speaks) ?? voices[0];
+  const suits = (v: SpeechSynthesisVoice) => speaks(v, speech);
+  const voice = voices.find((v) => v.name === name) ?? voiceFor(voices, speech);
   const skip = useRef(0);
 
   useEffect(() => {
@@ -169,9 +181,9 @@ export default function ReadAloud({ tool }: { tool: Tool }) {
       <aside className="bench-panel">
         <ToolHead tool={tool} />
         <div className="bench-fields">
-          {!synth || !voices.length ? <p className="note warn">{t('В системе не нашлось голосов. В Windows их добавляют так: Параметры, «Время и язык», «Речь», «Добавить голоса».')}</p> : (
-            <Field label={t('Голос')} hint={voice && !speaks(voice) ? (voices.some(speaks) ? t`Документ на другом языке (${langTitle(speech)}). Для него в списке есть свой голос.` : t`Голоса для этого языка (${langTitle(speech)}) в системе нет. Выбранный прочитает текст с акцентом или пропустит его.`) : undefined}>
-              <Select label={t('Голос')} value={voice?.name ?? ''} onValue={setName} options={[...voices].sort((a, b) => +speaks(b) - +speaks(a)).map((v) => [v.name, `${v.name.replace(/^Microsoft /, '').replace(/ - .*/, '')} (${v.lang})`] as const)} />
+          {!synth || !voices.length ? <p className="note warn">{t('В системе не нашлось голосов.')} {VOICES[system]}</p> : (
+            <Field label={t('Голос')} hint={voice && !suits(voice) ? (voices.some(suits) ? t`Документ на другом языке (${langTitle(speech)}). Для него в списке есть свой голос.` : t`Голоса для этого языка (${langTitle(speech)}) в системе нет. Выбранный прочитает текст с акцентом или пропустит его.`) : undefined}>
+              <Select label={t('Голос')} value={voice?.name ?? ''} onValue={setName} options={[...voices].sort((a, b) => +suits(b) - +suits(a)).map((v) => [v.name, `${v.name.replace(/^Microsoft /, '').replace(/ - .*/, '')} (${v.lang})`] as const)} />
             </Field>
           )}
           <Field label={t('Скорость')} value={`${num(rate)}×`}><Slider label={t('Скорость')} min={0.5} max={2.5} step={0.1} value={rate} onValue={setRate} /></Field>

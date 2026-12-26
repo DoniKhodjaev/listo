@@ -113,6 +113,10 @@ test('сведения, контрольные суммы и чтение всл
       setTimeout(() => u.onend?.(new Event('end') as SpeechSynthesisEvent), 60);
     };
     SpeechSynthesis.prototype.cancel = () => {};
+    // Так выглядит список в Linux: простой русский голос в нём не первый, а рядом его подражания
+    const voices = [['Afrikaans', 'af'], ['Russian (Classic)', 'ru-CL'], ['Russian+Adam', 'ru'], ['Russian', 'ru']];
+    SpeechSynthesis.prototype.getVoices = () => voices.map(([name, lang]) => ({ name, lang, voiceURI: name, localService: true, default: false }));
+    Object.defineProperty(SpeechSynthesisUtterance.prototype, 'voice', { writable: true, value: null });
   });
   await page.goto('/app.html');
   await put(page, 'pdf', 'scan');
@@ -128,6 +132,9 @@ test('сведения, контрольные суммы и чтение всл
   await expect(page.locator('.field, .page-screen')).toContainText(['Ни у одного файла такой суммы нет']);
   await goto(page, '/t/read-aloud');
   await expect(page.locator('.reader canvas')).toBeVisible();
+  const voice = page.getByLabel('Голос');
+  await expect(voice).toHaveValue('Russian');
+  await expect(voice.locator('option')).toHaveText(['Russian (Classic) (ru-CL)', 'Russian (ru)', 'Afrikaans (af)']);
   await page.getByRole('button', { name: 'Читать', exact: true }).click();
   await expect(page.locator('.reader .mark').first()).toBeVisible();
   // Дочитала первую страницу и сама перешла ко второй
