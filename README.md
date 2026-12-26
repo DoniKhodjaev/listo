@@ -36,18 +36,18 @@ Your documents stay on your computer. The site only delivers the app, and your o
 
 [Open Listo in the browser](https://donikhodjaev.github.io/listo/) or [download it for Windows](../../releases/latest).
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark) and (max-width: 640px)" srcset="docs/img/highlights-en-dark-phone.webp">
   <source media="(max-width: 640px)" srcset="docs/img/highlights-en-light-phone.webp">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/highlights-en-dark.webp">
   <img alt="95 tools: 88 for PDF and 7 for images. 50 languages for scans, English and Russian are built in. 14 translation languages: download once, then work offline. 16 blend modes for stamps, signatures and images. 0 files sent to a server: your computer does the work." src="docs/img/highlights-en-light.webp">
-</picture>
+</picture></p>
 
 > *Listo* is Spanish for “ready”. Before version 1.1 the app was called Ottisk. Listo installs in its place and keeps the files and settings.
 
 ## What it can do
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/editor-en-dark.webp"><img alt="Editor: a signed agreement and a delivery note side by side, a stamp is being placed on the note" src="docs/img/editor-en-light.webp"></picture>
+<p><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/editor-en-dark.webp"><img alt="Editor: a signed agreement and a delivery note side by side, a stamp is being placed on the note" src="docs/img/editor-en-light.webp"></picture></p>
 
 | Area | What’s inside |
 | --- | --- |
@@ -74,7 +74,7 @@ Set up the steps once and run them on any number of files. The ready workflow �
 | **Letter of authority** | 400 KB | 30 KB | 84 |
 | **Delivery note** | 410 KB | 32 KB | 97 |
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/workflow-en-dark.webp"><img alt="A workflow of four steps: straighten the scan, remove blank pages, recognize text, compress. Next to it, a page after the workflow" src="docs/img/workflow-en-light.webp"></picture>
+<p><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/workflow-en-dark.webp"><img alt="A workflow of four steps: straighten the scan, remove blank pages, recognize text, compress. Next to it, a page after the workflow" src="docs/img/workflow-en-light.webp"></picture></p>
 
 ## Why Listo?
 
@@ -135,12 +135,12 @@ How this is built inside: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Download `Listo-Setup` from [Releases](../../releases/latest) and run it. The folder and a desktop shortcut are under “Options”. Listo also appears in the Start menu.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark) and (max-width: 640px)" srcset="docs/img/setup-en-dark-phone.webp">
   <source media="(max-width: 640px)" srcset="docs/img/setup-en-light-phone.webp">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/setup-en-dark.webp">
   <img alt="The installer: the word Listo and an Install button. While files are being unpacked, the last letter fills with blue. At the end the letter is whole and the window says “Ready”" src="docs/img/setup-en-light.webp">
-</picture>
+</picture></p>
 
 The app has no paid publisher signature, so Windows shows “Windows protected your PC”. Choose “More info”, then “Run anyway”.
 
@@ -160,7 +160,7 @@ Type it in the search field, for example “merge” or “password”, or open 
 
 Download it, put it back on the desk or pass it on to the next tool.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/home-en-dark.webp"><img alt="Five files on the desk, the search field and the most used tools below" src="docs/img/home-en-light.webp"></picture>
+<p><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/home-en-dark.webp"><img alt="Five files on the desk, the search field and the most used tools below" src="docs/img/home-en-light.webp"></picture></p>
 
 ### Run from source
 

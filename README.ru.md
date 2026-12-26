@@ -36,18 +36,18 @@ Listo — бесплатная программа для PDF с открытым
 
 [Откройте Listo в браузере](https://donikhodjaev.github.io/listo/ru/) или [скачайте программу для Windows](../../releases/latest).
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark) and (max-width: 640px)" srcset="docs/img/highlights-ru-dark-phone.webp">
   <source media="(max-width: 640px)" srcset="docs/img/highlights-ru-light-phone.webp">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/highlights-ru-dark.webp">
   <img alt="95 инструментов: 88 для PDF и 7 для картинок. 50 языков для сканов, русский и английский уже внутри. 14 языков перевода: скачайте словарь, дальше без интернета. 16 видов наложения для печатей, подписей и картинок. 0 файлов на сервере: всё считает ваш компьютер." src="docs/img/highlights-ru-light.webp">
-</picture>
+</picture></p>
 
 > *Listo* по-испански значит «готово». До версии 1.1 программа называлась «Оттиск». Listo ставится на её место и сохраняет файлы и настройки.
 
 ## Что умеет
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/editor-ru-dark.webp"><img alt="Редактор: рядом открыты подписанный договор и акт, на акт ложится печать" src="docs/img/editor-ru-light.webp"></picture>
+<p><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/editor-ru-dark.webp"><img alt="Редактор: рядом открыты подписанный договор и акт, на акт ложится печать" src="docs/img/editor-ru-light.webp"></picture></p>
 
 | Раздел | Что внутри |
 | --- | --- |
@@ -74,7 +74,7 @@ Listo — бесплатная программа для PDF с открытым
 | **Доверенность** | 410 КБ | 32 КБ | 79 |
 | **Акт** | 415 КБ | 32 КБ | 85 |
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/workflow-ru-dark.webp"><img alt="Сценарий из четырёх шагов: выровнять скан, убрать пустые страницы, распознать текст, сжать. Рядом страница после сценария" src="docs/img/workflow-ru-light.webp"></picture>
+<p><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/workflow-ru-dark.webp"><img alt="Сценарий из четырёх шагов: выровнять скан, убрать пустые страницы, распознать текст, сжать. Рядом страница после сценария" src="docs/img/workflow-ru-light.webp"></picture></p>
 
 ## Почему Listo?
 
@@ -135,12 +135,12 @@ Listo — бесплатная программа для PDF с открытым
 
 Скачайте `Listo-Setup` из раздела [Releases](../../releases/latest) и запустите. Папку и ярлык на рабочем столе можно выбрать в «Параметрах». В меню «Пуск» Listo появится сам.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark) and (max-width: 640px)" srcset="docs/img/setup-ru-dark-phone.webp">
   <source media="(max-width: 640px)" srcset="docs/img/setup-ru-light-phone.webp">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/setup-ru-dark.webp">
   <img alt="Установщик: слово Listo и кнопка «Установить». Пока файлы распаковываются, последняя буква заполняется синим. В конце буква целая, а в окне написано «Готово»" src="docs/img/setup-ru-light.webp">
-</picture>
+</picture></p>
 
 У программы нет платной подписи издателя, и Windows покажет окно «Система Windows защитила ваш компьютер». Нажмите «Подробнее», потом «Выполнить в любом случае».
 
@@ -160,7 +160,7 @@ Listo — бесплатная программа для PDF с открытым
 
 Скачайте его, положите обратно на стол или передайте следующему инструменту.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/home-ru-dark.webp"><img alt="Пять файлов на столе, ниже строка поиска и самые нужные инструменты" src="docs/img/home-ru-light.webp"></picture>
+<p><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/home-ru-dark.webp"><img alt="Пять файлов на столе, ниже строка поиска и самые нужные инструменты" src="docs/img/home-ru-light.webp"></picture></p>
 
 ### Запустить из исходного кода
 
