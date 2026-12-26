@@ -88,7 +88,7 @@ input[type='search']::-webkit-search-cancel-button { appearance: none; width: 20
 .hero > .do { margin-top: clamp(24px, 2.2vw, 32px); }
 .hero-work { position: relative; flex: 1; width: calc(21 * var(--cm)); min-height: calc(8.6 * var(--cm)); margin-top: clamp(36px, 5.6svh, 68px); }
 
-.contract { position: absolute; inset: 0 auto auto 0; width: calc(21 * var(--cm)); min-height: calc(24 * var(--cm)); padding: calc(1.5 * var(--cm)) calc(2 * var(--cm)); border-radius: 3px 3px 0 0; isolation: isolate; text-align: left; font: calc(var(--cm) * 0.4233) / 1.42 'Times New Roman', 'Liberation Serif', Tinos, serif; letter-spacing: 0; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.contract { position: absolute; inset: 0 auto auto 0; width: calc(21 * var(--cm)); min-height: calc(24 * var(--cm)); padding: calc(1.5 * var(--cm)) calc(2 * var(--cm)); border-radius: 3px 3px 0 0; isolation: isolate; text-align: left; font: calc(var(--cm) * 0.4233) / 1.42 'Times New Roman', 'Liberation Serif', Tinos, serif; letter-spacing: 0; cursor: crosshair; -webkit-user-select: none; user-select: none; }
 .contract p { max-width: none; margin: 0 0 0.85em; text-wrap: wrap; }
 .contract h2 { margin: 0 0 0.8em; font: 700 1.25em/1.2 'Times New Roman', 'Liberation Serif', Tinos, serif; letter-spacing: 0; }
 .contract table { width: 100%; margin-bottom: 1em; }
@@ -130,7 +130,7 @@ input[type='search']::-webkit-search-cancel-button { appearance: none; width: 20
 .try { display: grid; gap: clamp(32px, 4vw, 60px); padding-block: var(--gap) 0; }
 .try-box { --cm: clamp(22px, 2.95vw, 43px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, 392px); align-items: center; width: 100%; padding: clamp(14px, 1.7vw, 22px); overflow: clip; }
 .try-work { display: grid; place-items: center; padding: calc(0.7 * var(--cm)); }
-.bill { position: relative; width: min(100%, calc(15.5 * var(--cm))); padding: calc(1.2 * var(--cm)) calc(1.3 * var(--cm)) calc(1.5 * var(--cm)); border-radius: 3px; isolation: isolate; font: calc(var(--cm) * 0.44) / 1.4 'Times New Roman', 'Liberation Serif', Tinos, serif; letter-spacing: 0; user-select: none; -webkit-user-select: none; }
+.bill { position: relative; width: min(100%, calc(15.5 * var(--cm))); padding: calc(1.2 * var(--cm)) calc(1.3 * var(--cm)) calc(1.5 * var(--cm)); border-radius: 3px; isolation: isolate; font: calc(var(--cm) * 0.44) / 1.4 'Times New Roman', 'Liberation Serif', Tinos, serif; letter-spacing: 0; -webkit-user-select: none; user-select: none; }
 .bill table { width: 100%; }
 .bill th, .bill td { padding: 0.42em 0.6em; border: 1px solid #c7c7cc; }
 .bill th { background: #f2f2f4; font-weight: 700; }
@@ -417,6 +417,9 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
   .engines td:nth-child(2) { grid-row: 2; grid-column: 1 / -1; color: var(--ink-2); }
   .home tr { display: grid; padding-block: 12px; border-top: 1px solid var(--line); }
   .home :is(th, td) { width: auto; padding: 0; border: 0; }
+}
+@media (max-width: 400px) {
+  .show .seg span { padding-inline: 11px; }
 }
 @media (max-width: 380px) {
   .go.small span { display: none; }

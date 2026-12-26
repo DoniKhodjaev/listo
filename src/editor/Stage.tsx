@@ -232,6 +232,9 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
       const from = [el.scrollLeft, el.scrollTop];
       track(e, { move: (ev) => el.scrollTo(from[0] - ev.clientX + e.clientX, from[1] - ev.clientY + e.clientY) }, { slack: 0 });
     };
+    // Firefox в Linux по щелчку колёсиком вставляет выделенное в другой программе
+    const middle = (e: MouseEvent) => { if (e.button === 1) e.preventDefault(); };
+    el.addEventListener('auxclick', middle);
     el.addEventListener('wheel', wheel, { passive: false });
     el.addEventListener('touchstart', touch, { passive: false });
     el.addEventListener('touchmove', touch, { passive: false });
@@ -243,6 +246,7 @@ export function Stage({ doc, pane, rows, pad = 24, gap = 26, slides = false, han
     addEventListener('keydown', space);
     addEventListener('keyup', space);
     return () => {
+      el.removeEventListener('auxclick', middle);
       el.removeEventListener('wheel', wheel);
       el.removeEventListener('touchstart', touch);
       el.removeEventListener('touchmove', touch);

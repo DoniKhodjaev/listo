@@ -184,7 +184,7 @@
 .shutter:active { scale: 0.92; }
 .quad-stage { flex: 1; min-height: 360px; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
 .quad-box { container-type: size; display: grid; place-items: center; min-height: 300px; }
-.quad { position: relative; touch-action: none; user-select: none; width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); }
+.quad { position: relative; touch-action: none; -webkit-user-select: none; user-select: none; width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); }
 .quad img { width: 100%; height: 100%; }
 .quad svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .quad b { position: absolute; width: 34px; height: 34px; translate: -50% -50%; border-radius: 50%; cursor: grab; display: grid; place-items: center; }

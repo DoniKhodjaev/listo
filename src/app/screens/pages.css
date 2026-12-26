@@ -11,7 +11,7 @@
 
 .leaves { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--w) + 22px), 1fr)); gap: 14px 0; padding: 10px 0 4px; }
 .leaf { position: relative; display: grid; justify-items: center; padding: 0 11px; }
-.leaf-hit { display: grid; grid-template-rows: calc(var(--w) * 1.414) auto; justify-items: center; gap: 9px; touch-action: pan-y; cursor: grab; border-radius: 8px; -webkit-touch-callout: none; user-select: none; }
+.leaf-hit { display: grid; grid-template-rows: calc(var(--w) * 1.414) auto; justify-items: center; gap: 9px; touch-action: pan-y; cursor: grab; border-radius: 8px; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .leaf-hit > .sheet { align-self: end; display: block; overflow: visible; transition: translate 0.25s var(--ease), box-shadow 0.25s; }
 .leaf-hit:hover > .sheet { translate: 0 -2px; box-shadow: var(--sheet-lift); }
 .leaf-hit > .num { font-size: 0.75rem; color: var(--ink-3); }
