@@ -8,8 +8,8 @@ import { touch } from '@/ui/system';
 import { settle } from './files';
 import { showPage, useEditor } from './state';
 
-/** Поиск по документу: Ctrl+F. plain — только искать: заменять текст в просмотре не предлагаем. */
-export function FindBar({ doc, view, plain }: { doc: string; view: View; plain?: boolean }) {
+/** Поиск по документу: Ctrl+F. view нет, пока документ читается: слово уже можно набрать. plain — только искать: заменять текст в просмотре не предлагаем. */
+export function FindBar({ doc, view, plain }: { doc: string; view?: View; plain?: boolean }) {
   const found = useEditor((s) => (s.found?.doc === doc ? s.found : null));
   const [q, setQ] = useState(found?.query ?? '');
   const [exact, setExact] = useState(false);
@@ -21,6 +21,7 @@ export function FindBar({ doc, view, plain }: { doc: string; view: View; plain?:
   useEffect(() => { if (touch && found) return; input.current?.focus(); input.current?.select(); }, []);
   useEffect(() => {
     if (!q.trim()) return useEditor.setState({ found: null });
+    if (!view) return;
     let live = true;
     const t = setTimeout(async () => {
       setBusy(true);
@@ -43,9 +44,10 @@ export function FindBar({ doc, view, plain }: { doc: string; view: View; plain?:
   };
   const close = () => useEditor.setState({ find: false, found: null });
   const n = found?.list.length ?? 0;
+  const wait = busy || (!view && !!q.trim());
   return (
     <div className="findbar" role="search">
-      <Icon name={busy ? 'spinner' : 'magnifier'} className={busy ? 'spin' : undefined} />
+      <Icon name={wait ? 'spinner' : 'magnifier'} className={wait ? 'spin' : undefined} />
       <input
         ref={input} value={q} placeholder={t('Найти в документе')} aria-label={t('Найти в документе')} onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {

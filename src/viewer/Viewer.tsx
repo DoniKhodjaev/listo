@@ -70,7 +70,7 @@ function looks(id: string, look: Look, turned: boolean): (MenuItem | null)[] {
 
 export default function Viewer({ fileId, page }: { fileId?: string; page?: string }) {
   const shell = useShell('view', t('Просмотр'), fileId, page);
-  const { id, files, tabs, open } = shell;
+  const { id, file, files, tabs, open } = shell;
   const d = useEditor((s) => (id ? s.docs[id] : undefined));
   const find = useEditor((s) => s.find);
   const tool = useReader((s) => s.tool);
@@ -94,9 +94,9 @@ export default function Viewer({ fileId, page }: { fileId?: string; page?: strin
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const doc = current();
-      if (!doc || document.querySelector('dialog[open]')) return;
+      if (document.querySelector('dialog[open]') || sharedKey(e, doc, open)) return;
+      if (!doc) return;
       const r = useReader.getState();
-      if (sharedKey(e, doc, open)) return;
       const stop = (fn: () => void) => { e.preventDefault(); fn(); };
       if (e.code === 'Escape' && !typingIn(e)) {
         if (r.card) return closeCard();
@@ -193,6 +193,7 @@ export default function Viewer({ fileId, page }: { fileId?: string; page?: strin
         {look.open && !full && (d && v ? <Side doc={d} view={v} extras={extras} marks={marks} /> : <aside className="side" />)}
         {look.open && !full && <button type="button" className="side-veil" aria-label={t('Закрыть панель')} onClick={() => setLook({ open: false })} />}
         <section className="pane" aria-label={files.find((f) => f.id === id)?.name ?? t('Документ не выбран')}>
+          {find && !full && file && (v || !(file.locked || file.broken)) && <FindBar key={file.id} doc={file.id} view={v} plain />}
           {id ? <Opened key={id} id={id}>{(v, source) => <Reading id={id} view={v} source={source} marks={marks} links={extras.links} />}</Opened> : (
             <div className="pane-pick mat">
               <h2>{t('Какой документ открыть?')}</h2>
@@ -217,7 +218,6 @@ function byPage<T extends { page: number }>(list: T[]): Map<number, T[]> {
 
 function Reading({ id, view, source, marks, links }: { id: string; view: View; source: DeskFile; marks: Mark[]; links: PageLink[] }) {
   const pane = useEditor((s) => s.pane);
-  const find = useEditor((s) => s.find);
   const objects = useEditor((s) => s.docs[id]?.objects);
   const look = useReader((s) => s.look);
   const tool = useReader((s) => s.tool);
@@ -254,7 +254,6 @@ function Reading({ id, view, source, marks, links }: { id: string; view: View; s
       >
         {(i, z, near) => <Leaf key={i} doc={id} index={i} view={view} z={z} near={near} turn={turn} fields={fields} {...found(i)} links={jumps.get(i) ?? NO_LINKS} marks={onPage.get(i) ?? NO_MARKS} />}
       </Stage>
-      {find && !full && <FindBar doc={id} view={view} plain />}
       {!full && <Palette />}
       <Back id={id} />
       {full ? <FullBar id={id} count={view.pages.length} /> : <span className="rd-at num" aria-hidden="true"><Now id={id} /> / {view.pages.length}</span>}

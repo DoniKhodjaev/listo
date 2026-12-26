@@ -38,7 +38,7 @@ export function Pane({ index, ...on }: { index: number } & PaneEvents) {
         </header>
       )}
       {id ? <Opened key={id} id={id}>{(view, source) => <Canvas id={id} index={index} view={view} source={source} {...on} />}</Opened> : <Choice files={files} pane={index} onOpen={on.onOpen} />}
-      {find && active && id && view && <FindBar doc={id} view={view} />}
+      {find && active && file && (view || !(file.locked || file.broken)) && <FindBar doc={file.id} view={view} />}
     </section>
   );
 }

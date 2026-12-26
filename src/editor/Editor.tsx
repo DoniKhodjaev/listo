@@ -53,9 +53,8 @@ export default function Editor({ fileId, page }: { fileId?: string; page?: strin
     const key = (e: KeyboardEvent) => {
       const s = useEditor.getState();
       const doc = current();
-      if (!doc || document.querySelector('dialog[open]')) return;
-      if (sharedKey(e, doc, open)) return;
-      if (typingIn(e)) return;
+      if (document.querySelector('dialog[open]') || sharedKey(e, doc, open)) return;
+      if (!doc || typingIn(e)) return;
       const ctrl = e.ctrlKey || e.metaKey;
       const stop = (fn: () => void) => { e.preventDefault(); fn(); };
       const mine = doc.objects.filter((o) => doc.selected.includes(o.id));

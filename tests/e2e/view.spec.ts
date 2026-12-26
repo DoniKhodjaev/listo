@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { copied, read, within } from './bench';
+import { allow, copied, read, within } from './bench';
 
 const at = (page: Page, id: string) => page.evaluate((id) => window.E.useEditor.getState().at[id] ?? 0, id);
 /** Строка листа: рамка и слова */
@@ -267,6 +267,43 @@ test('на скане нечего выделять: маркер ложится
   expect(m).toMatchObject({ kind: 'mark', style: 'highlight' });
   expect([m.x, m.y, m.w, m.h].map(Math.round)).toEqual([100, 200, 300, 60]);
   expect(e.errors).toEqual([]);
+});
+
+for (const place of ['view', 'editor']) test(`документ ещё читается, а слово для поиска уже набирают: ${place}`, async ({ page }) => {
+  allow(45);
+  await page.goto('/app.html');
+  const [id] = await page.evaluate(async () => (await import('/tests/e2e/harness.ts' as string)).deskSamples('pdf') as Promise<string[]>);
+  await expect(page.locator('.fsheet img')).toBeVisible();
+  await page.goto(`/app.html#/${place}/${id}`);
+  await expect(page.locator('.page').first()).toBeVisible();
+  // После перезагрузки движок PDF приходит позже клавиш
+  let give = () => {};
+  const engine = new Promise<void>((ok) => { give = ok; });
+  await page.route('**/pdfium.wasm*', async (r) => { await engine; await r.continue(); });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.pane-pick .spin')).toBeVisible();
+  await page.evaluate(() => addEventListener('keydown', (e) => { (window as { mine?: boolean }).mine = e.defaultPrevented; }));
+  const mine = () => page.evaluate(() => (window as { mine?: boolean }).mine);
+  // Сохранять и печатать пока нечего, но и окна браузера «Сохранить страницу» тут быть не должно
+  await page.keyboard.press('Control+s');
+  expect(await mine()).toBe(true);
+  await page.keyboard.press('Control+f');
+  expect(await mine()).toBe(true);
+  const field = page.getByRole('search').getByRole('textbox');
+  await expect(field).toBeFocused();
+  await page.keyboard.type('Поставщик');
+  await expect(page.locator('.page')).toHaveCount(0);
+  give();
+  await expect(page.locator('.findbar .num')).toContainText('1 из');
+  await expect(field).toHaveValue('Поставщик');
+  await expect(field).toBeFocused();
+  // Из документа то же нажатие возвращает к слову, и его сразу можно набрать заново
+  await page.locator('.canvas').focus();
+  await expect(field).not.toBeFocused();
+  await page.keyboard.press('Control+f');
+  await expect(field).toBeFocused();
+  await page.keyboard.type('Покупатель');
+  await expect(field).toHaveValue('Покупатель');
 });
 
 test('документ открывается двойным щелчком и там, где остановились', async ({ page }) => {

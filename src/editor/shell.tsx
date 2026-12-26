@@ -49,19 +49,30 @@ export const native = (id: string | null | undefined) => !!id && hasPlace(fileBy
 
 export const typingIn = (e: Event) => !!(e.target as Element | null)?.closest?.('input, textarea, select');
 
-/** Клавиши, которые в просмотре и в редакторе значат одно и то же. Возвращает, обработано ли нажатие. */
-export function sharedKey(e: KeyboardEvent, doc: Doc, open: (list: DeskFile[]) => void): boolean {
+/**
+ * Клавиши, которые в просмотре и в редакторе значат одно и то же. Возвращает, обработано ли нажатие.
+ * Пока документ читается, его здесь нет, но и браузеру такое нажатие отдавать нельзя: он откроет свой поиск или предложит сохранить страницу.
+ */
+export function sharedKey(e: KeyboardEvent, doc: Doc | undefined, open: (list: DeskFile[]) => void): boolean {
   if (!e.ctrlKey && !e.metaKey) return false;
   const s = useEditor.getState();
+  const id = s.panes[s.pane];
+  if (!id && e.code !== 'KeyO') return false;
   const everywhere: Record<string, () => void> = {
-    KeyS: () => { endTyping(); void save(doc.id, e.shiftKey ? 'as' : native(doc.id) ? 'place' : 'download'); },
-    KeyP: () => { endTyping(); void print(doc.id).catch(toastError); },
-    KeyF: () => useEditor.setState({ find: true }),
+    KeyS: () => { endTyping(); void save(id!, e.shiftKey ? 'as' : native(id) ? 'place' : 'download'); },
+    KeyP: () => { endTyping(); void print(id!).catch(toastError); },
+    KeyF: () => {
+      useEditor.setState({ find: true });
+      // Поле уже открыто, а курсор в документе: возвращаем его к слову
+      const field = document.querySelector<HTMLInputElement>('.findbar input');
+      field?.focus();
+      field?.select();
+    },
     KeyO: () => void openDialog('', true).then((f) => open(f), toastError),
   };
   const outside: Record<string, () => void> = {
-    KeyZ: () => (e.shiftKey ? redo : undo)(doc.id),
-    KeyY: () => redo(doc.id),
+    KeyZ: () => (e.shiftKey ? redo : undo)(id!),
+    KeyY: () => redo(id!),
     Equal: () => setZoom(s.pane, s.real[s.pane] * 1.2),
     Minus: () => setZoom(s.pane, s.real[s.pane] / 1.2),
     Digit0: () => setZoom(s.pane, null),
@@ -69,7 +80,7 @@ export function sharedKey(e: KeyboardEvent, doc: Doc, open: (list: DeskFile[]) =
   const run = everywhere[e.code] ?? (typingIn(e) ? undefined : outside[e.code]);
   if (!run) return false;
   e.preventDefault();
-  run();
+  if (doc || e.code === 'KeyF' || e.code === 'KeyO') run();
   return true;
 }
 
