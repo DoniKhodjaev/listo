@@ -7,6 +7,22 @@ import { say } from './words.mjs';
 const windows = process.platform === 'win32';
 let seq = 0;
 
+/**
+ * Windows не даёт подменить файл, пока его кто-нибудь читает: антивирус, поиск или OneDrive. Они отпускают его за доли
+ * секунды, поэтому пробуем ещё. Кто держит дольше, тот открыл документ всерьёз, и об этом надо сказать.
+ */
+async function swap(temp, to) {
+  const end = Date.now() + (windows ? 2000 : 0);
+  for (let pause = 20; ; pause = Math.min(pause * 2, 250)) {
+    try {
+      return await rename(temp, to);
+    } catch (e) {
+      if (Date.now() >= end || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e;
+    }
+    await new Promise((ok) => setTimeout(ok, pause));
+  }
+}
+
 /** Сначала пишем рядом, потом подменяем: если свет погаснет посередине, старый файл уцелеет */
 export async function put(file, bytes) {
   // Ссылка на файл остаётся ссылкой: меняем то, на что она указывает
@@ -19,7 +35,7 @@ export async function put(file, bytes) {
     await writeFile(temp, bytes);
     // На флешке прав у файлов нет, и менять там нечего
     if (old) await chmod(temp, old.mode).catch(() => {});
-    await rename(temp, to);
+    await swap(temp, to);
   } catch (e) {
     await rm(temp, { force: true }).catch(() => {});
     // В папке нельзя заводить новые файлы, но этот менять можно

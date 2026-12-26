@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { _electron, chromium, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import jsQR from 'jsqr';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -154,8 +154,14 @@ it('повторно открытый файл остаётся одной вк�
   await expect(page.locator('.ed-tab i')).toHaveCount(0);
   const first = await readFile(next);
   await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('.ed-tab i')).toBeVisible();
+  // Свежий файл в этот миг читает антивирус или OneDrive
+  const reader = await open(next);
   await page.keyboard.press('ControlOrMeta+s');
-  await expect.poll(async () => (await readFile(next)).equals(first)).toBe(false);
+  await page.waitForTimeout(400);
+  await reader.close();
+  await expect(page.locator('.ed-tab i')).toHaveCount(0);
+  expect((await readFile(next)).equals(first)).toBe(false);
   expect((await readFile(file)).equals(other)).toBe(true);
   expect(errors).toEqual([]);
 });

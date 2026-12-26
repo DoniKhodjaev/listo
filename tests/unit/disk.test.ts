@@ -1,4 +1,5 @@
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { open } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -30,6 +31,24 @@ describe('запись на диск', () => {
     expect(readFileSync(at('Архив.pdf'), 'utf8')).toBe('старый');
     expect(readdirSync(dir)).toEqual(['Архив.pdf']);
     chmodSync(at('Архив.pdf'), 0o666);
+  });
+
+  it('файл, который в этот миг читает другая программа, всё равно записывается', async () => {
+    writeFileSync(at('Акт.pdf'), 'старый');
+    const reader = await open(at('Акт.pdf'));
+    setTimeout(() => void reader.close(), 300);
+    await put(at('Акт.pdf'), Buffer.from('новый'));
+    expect(readFileSync(at('Акт.pdf'), 'utf8')).toBe('новый');
+    expect(readdirSync(dir)).toEqual(['Акт.pdf']);
+  });
+
+  it.runIf(windows)('если файл так и не отпустили, прежний остаётся целым', async () => {
+    writeFileSync(at('Акт.pdf'), 'старый');
+    const reader = await open(at('Акт.pdf'));
+    await expect(put(at('Акт.pdf'), Buffer.from('новый'))).rejects.toMatchObject({ code: 'EPERM' });
+    await reader.close();
+    expect(readFileSync(at('Акт.pdf'), 'utf8')).toBe('старый');
+    expect(readdirSync(dir)).toEqual(['Акт.pdf']);
   });
 
   it.skipIf(windows)('права и ссылки на файл сохраняются', async () => {
