@@ -123,7 +123,7 @@ class Hand {
       const x = this.wait.get(m.id);
       this.wait.delete(m.id);
       if ('ok' in m) x?.ok(m.ok);
-      else x?.no(/memory|allocation|out of bounds/i.test(m.error) ? new UserError(t('Не хватило памяти для перевода. Закройте лишние вкладки и попробуйте ещё раз.'), 'memory') : saysNotLoaded(m.error) ? notLoaded() : new Error(m.error));
+      else x?.no(/memory|allocation|out of bounds|aborted/i.test(m.error) ? new UserError(t('Не хватило памяти для перевода. Закройте лишние вкладки и попробуйте ещё раз.'), 'memory') : saysNotLoaded(m.error) ? notLoaded() : new Error(m.error));
     };
     this.w.onerror = (e) => this.close(stopped(e));
   }
@@ -143,6 +143,8 @@ class Hand {
   }
 
   has = (pair: string) => this.pairs.has(pair);
+  /** Сколько словарей станет в потоке, если добавить эти */
+  with = (pairs: string[]) => new Set([...this.pairs, ...pairs]).size;
   go = async (pair: string, list: string[]) => (await this.ask({ t: 'go', pair, texts: list }))!;
 
   close(why: Error): void {
@@ -202,12 +204,12 @@ async function step(list: string[], pair: string, tell: (words: number) => void)
 
   const again: { i: number; html: string }[] = [];
   await run(ready.flatMap((html, i) => (html ? [{ i, html }] : [])), (i, html) => {
-    out[i] = phrases.after(ready[i], html);
+    out[i] = phrases.after(ready[i], html, list[i]);
     const missing = phrases.lost(ready[i], out[i]);
     if (missing.length) again.push({ i, html: phrases.guard(ready[i], missing) });
   });
   await run(again, (i, html) => {
-    const second = phrases.after(ready[i], html);
+    const second = phrases.after(ready[i], html, list[i]);
     const missing = phrases.lost(ready[i], second).length;
     if (missing < phrases.lost(ready[i], out[i]).length) out[i] = second;
     if (missing) lost.add(i);
@@ -219,8 +221,8 @@ async function translateAll(list: string[], pairs: string[], ctx: Ctx): Promise<
   const total = list.reduce((s, x) => s + words(x), 0) * pairs.length || 1;
   const size = Math.min(most(), Math.ceil(total / 300));
   clearTimeout(idle);
-  // Без работы поток с чужим словарём только занимает память
-  if (crew.some((h) => !pairs.some(h.has))) dismiss();
+  // Без работы поток с чужим словарём только занимает память. А больше трёх-четырёх словарей движок не вмещает и падает
+  if (crew.some((h) => !pairs.some(h.has) || h.with(pairs) > 3)) dismiss();
   while (crew.length < size) crew.push(new Hand());
   const stop = () => dismiss();
   ctx.signal?.addEventListener('abort', stop, { once: true });

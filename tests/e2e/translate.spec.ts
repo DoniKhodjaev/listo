@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { allow, within } from './bench';
 import { packs } from './packs';
@@ -81,6 +82,22 @@ test('связь пропала, пока загружался движок пе
   cut = false;
   await run(page);
   await expect(page.locator('.results')).toContainText('Готово', within(40));
+});
+
+test('один договор переводится на пять языков подряд', async ({ page }) => {
+  allow(100);
+  // Настоящий словарь с английского в проекте один, поэтому английско-русский работает за все остальные: важно, сколько словарей открыто, а не что в них
+  const models = JSON.parse(fs.readFileSync('src/services/mt-models.json', 'utf8'));
+  const to = ['es', 'de', 'fr', 'it', 'pt'];
+  for (const l of to) models[`en-${l}`] = models['en-ru'];
+  await page.route(/\/mt-models\.json/, (r) => r.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify(models)}` }));
+  await packs(page, undefined, (name) => (name === 'mt-ru-en' ? name : 'mt-en-ru'));
+  await open(page, 'pdf');
+  for (const l of to) {
+    await page.getByLabel('На какой язык').selectOption(l);
+    await run(page);
+    await expect(page.locator('.results')).toContainText(`Договор ${l}.pdf`, within(40));
+  }
 });
 
 test('без интернета программа говорит, что делать, а перевод на тот же язык не начинает', async ({ page }) => {

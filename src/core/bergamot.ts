@@ -31,12 +31,14 @@ export class Bergamot {
     };
     const vocabs = new b.AlignedMemoryList();
     for (const k of ['vocab', 'srcvocab', 'trgvocab']) if (files[k]) vocabs.push_back(put(files[k], 64));
-    // Настройки те же, с которыми словари работают в самом Firefox
+    // Настройки те же, с которыми словари работают в самом Firefox. Только max-length-factor там 2: короткая подпись, переведённая отдельно, обрывалась на полуслове
     const config = [
       'beam-size: 1', 'normalize: 1.0', 'word-penalty: 0', 'cpu-threads: 0', `gemm-precision: ${gemm}`, 'skip-cost: true', 'alignment: soft',
-      'quiet: true', 'quiet-translation: true', 'max-length-break: 128', 'mini-batch-words: 1024', 'workspace: 128', 'max-length-factor: 2.0', '',
+      'quiet: true', 'quiet-translation: true', 'max-length-break: 128', 'mini-batch-words: 1024', 'workspace: 128', 'max-length-factor: 3.0', '',
     ].join('\n');
-    this.models.set(pair, new b.TranslationModel(config, put(files.model, 256), put(files.lex, 64), vocabs, null));
+    // files.lex — список слов, из которых переводчик выбирает ответ: он составляется по соседним фразам, и так быстрее на четверть.
+    // Но когда на листе мало текста, нужных слов в нём нет: «Номер счета-факту», а покупателю не «оплачивает», а «выплачивается». Поэтому без него
+    this.models.set(pair, new b.TranslationModel(config, put(files.model, 256), put(new Uint8Array(0), 64), vocabs, null));
   }
 
   /** Перевести куски разметки. Теги переводчик расставит вокруг тех же слов. */
