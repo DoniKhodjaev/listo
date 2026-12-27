@@ -71,10 +71,18 @@ input[type='search']::-webkit-search-cancel-button { appearance: none; width: 20
 .logo { justify-self: start; display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 1.0625rem; letter-spacing: -0.02em; color: var(--ink); text-decoration: none; }
 .logo svg { width: 26px; height: 26px; }
 .bar nav { position: static; inset: auto; display: flex; gap: 30px; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible; font-size: 0.875rem; letter-spacing: -0.006em; }
-.bar nav a, .tongue { padding-block: 8px; color: var(--ink-2); text-decoration: none; }
-.bar nav a:hover, .tongue:hover { color: var(--ink); }
+.bar nav a, .tongue summary { padding-block: 8px; color: var(--ink-2); text-decoration: none; }
+.bar nav a:hover, .tongue summary:hover, .tongue[open] summary { color: var(--ink); }
 .bar-side { justify-self: end; display: flex; align-items: center; gap: 10px; }
-.tongue { font-size: 0.875rem; }
+.tongue { position: relative; font-size: 0.875rem; }
+.tongue summary { display: flex; align-items: center; gap: 5px; cursor: pointer; list-style: none; -webkit-user-select: none; user-select: none; }
+.tongue summary::-webkit-details-marker { display: none; }
+.tongue svg { width: 12px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; transition: rotate 0.2s var(--ease); }
+.tongue[open] svg { rotate: 180deg; }
+.tongue div { position: absolute; top: calc(100% + 6px); right: -10px; display: grid; min-width: 168px; padding: 6px; border-radius: 16px; background: var(--raised); box-shadow: var(--float); }
+.tongue a { padding: 9px 12px; border-radius: 10px; color: var(--ink); text-decoration: none; }
+.tongue a:hover { background: var(--fill); }
+.tongue [aria-current] { font-weight: 600; }
 .round { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--ink-2); }
 .round:hover { background: var(--fill); color: var(--ink); }
 .round svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
@@ -276,7 +284,7 @@ input[type='search']::-webkit-search-cancel-button { appearance: none; width: 20
 .tools { display: grid; gap: clamp(32px, 3.4vw, 54px); padding-block: var(--gap) 0; }
 .tools > * { width: 100%; }
 .tools-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 480px); gap: 20px 40px; align-items: center; }
-.tools-head input { width: 100%; height: 50px; padding: 0 20px 0 48px; border: 0; border-radius: 99px; background: var(--fill) 17px center / 20px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a90' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.500' cy='10.500' r='6.500'/%3E%3Cpath d='M15.500 15.500L20 20'/%3E%3C/svg%3E"); font-size: 1.0625rem; }
+.tools-head input { width: 100%; text-overflow: ellipsis; height: 50px; padding: 0 20px 0 48px; border: 0; border-radius: 99px; background: var(--fill) 17px center / 20px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a90' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.500' cy='10.500' r='6.500'/%3E%3Cpath d='M15.500 15.500L20 20'/%3E%3C/svg%3E"); font-size: 1.0625rem; }
 .tools-head input::placeholder { color: var(--ink-3); }
 .tools-all { columns: 4 240px; column-gap: 36px; }
 .tools-all details { break-inside: avoid-column; margin-bottom: 38px; }
@@ -397,6 +405,8 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
 .foot a { padding-block: 5px; color: var(--ink-2); text-decoration: none; }
 .foot a:hover { color: var(--ink); text-decoration: underline; }
 .foot .seg span { padding: 5px 13px; font-size: 0.8125rem; }
+.foot-tongues { display: flex; flex-wrap: wrap; gap: 6px 22px; width: 100%; }
+.foot-tongues [aria-current] { color: var(--ink); }
 
 /* ---------- Узкие экраны ---------- */
 @media (max-width: 1080px) {
@@ -409,8 +419,8 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
   .read-desk { grid-template-columns: minmax(0, 780px); }
   .read-card { justify-self: end; width: min(100% - 28px, 330px); margin: -18px 14px 0 0; }
 }
-/* Меню в русской шапке не помещается уже на планшете */
-@media (max-width: 1000px) {
+/* Русское и португальское меню не помещается уже на планшете */
+@media (max-width: 1080px) {
   .bar-in { grid-template-columns: 1fr auto; }
   .bar .tongue { display: none; }
   .bar-side { gap: 4px; }
@@ -420,8 +430,10 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
   .bar nav:not(:popover-open) { display: none; }
   .bar nav::backdrop { background: var(--veil); }
   .bar nav a { padding-block: 13px; color: var(--ink); }
-  .bar .narrow { display: block; }
   .bar nav a + a { border-top: 1px solid var(--line); }
+  .bar .narrow { display: flex; flex-wrap: wrap; gap: 4px 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .bar nav .narrow a { padding-block: 10px; border: 0; font-size: 1rem; letter-spacing: -0.012em; color: var(--ink-2); }
+  .bar nav .narrow [aria-current] { color: var(--ink); }
   /* Меню здесь нет, и язык остаётся в шапке */
   .plain .tongue { display: block; margin-right: 8px; }
 }
@@ -497,10 +509,8 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
   .ways th, .ways td { padding: 2px 0; border: 0; }
   .ways tbody th { font-weight: 650; font-size: 1.125rem; color: var(--ink); margin-bottom: 4px; }
   .ways tbody td { display: grid; grid-template-columns: 104px 1fr; }
-  .ways tbody td::before { content: 'App'; color: var(--ink-3); }
-  :lang(ru) .ways tbody td::before { content: 'Программа'; }
-  .ways tbody td:nth-of-type(1)::before { content: 'Browser'; }
-  :lang(ru) .ways tbody td:nth-of-type(1)::before { content: 'Браузер'; }
+  .ways tbody td::before { content: var(--app); color: var(--ink-3); }
+  .ways tbody td:nth-of-type(1)::before { content: var(--web); }
   .engines-box { padding: 32px 22px; }
   .engines tr { display: grid; grid-template-columns: 1fr auto; padding-block: 10px; border-bottom: 1px solid var(--line); }
   .engines :is(th, td) { padding: 0; border: 0; }
@@ -513,6 +523,8 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
   .show .seg span { padding-inline: 11px; }
 }
 @media (max-width: 380px) {
+  /* Осталось одно слово, и оно начинает фразу: по-немецки это «öffnen» */
+  .go.small { text-transform: capitalize; }
   .go.small span { display: none; }
   .show .seg span { padding-inline: 9px; font-size: 0.8125rem; }
   .ask-text h2, .scan-text h2 { font-size: 1.75rem; }
@@ -522,5 +534,10 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
   .flow-box table { font-size: 0.875rem; }
   .flow-box th, .flow-box td { padding-left: 8px; }
 }
-@media (max-width: 340px) { .show .seg span { padding-inline: 6px; } }
+@media (max-width: 340px) {
+  .show .seg span { padding-inline: 6px; }
+  .foot .seg span { padding-inline: 11px; }
+  .bar-in { gap: 10px; }
+  .plain .tongue { margin-right: 0; }
+}
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

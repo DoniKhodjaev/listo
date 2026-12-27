@@ -1,4 +1,5 @@
 import { chromium, expect, test } from '@playwright/test';
+import { LANGS } from '../../src/i18n/list';
 import { host } from './static';
 
 type Manifest = { icons: { src: string; sizes: string }[]; screenshots: { src: string; sizes: string }[]; shortcuts: { url: string }[] };
@@ -8,7 +9,7 @@ test('Chrome считает сайт программой: описание бе
   // В гостевом окне Chrome ничего не ставит, поэтому открываем обычный профиль. Пустой путь — временная папка
   const context = await chromium.launchPersistentContext('', { channel: 'chrome' });
   const page = context.pages()[0]!;
-  for (const lang of ['en', 'ru']) {
+  for (const [lang] of LANGS) {
     await page.goto(site.url);
     await page.evaluate((lang) => localStorage.setItem('listo.settings', JSON.stringify({ lang })), lang);
     await page.goto(`${site.url}app.html`);
@@ -16,7 +17,7 @@ test('Chrome считает сайт программой: описание бе
     await expect.poll(() => page.evaluate(() => crossOriginIsolated).catch(() => false), { timeout: 15_000 }).toBe(true);
     const cdp = await context.newCDPSession(page);
     const { url, errors } = await cdp.send('Page.getAppManifest');
-    expect(url).toContain(lang === 'ru' ? 'manifest.ru.webmanifest' : 'manifest.webmanifest');
+    expect(url).toContain(lang === 'en' ? '/manifest.webmanifest' : `/manifest.${lang}.webmanifest`);
     expect(errors).toEqual([]);
     expect(await cdp.send('Page.getInstallabilityErrors')).toEqual({ installabilityErrors: [] });
     const wrong = await page.evaluate(async (url) => {

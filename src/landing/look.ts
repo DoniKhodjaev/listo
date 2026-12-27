@@ -1,7 +1,8 @@
 // Язык и тема страницы. Они общие с программой, поэтому лежат под тем же именем, что и её настройки.
+import type { Lang } from '@/i18n/list';
 import { watchTaps } from '@/ui/taps';
 
-export const ru = document.documentElement.lang === 'ru';
+export const lang = document.documentElement.lang as Lang;
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 export const all = <T extends HTMLElement>(q: string, from: ParentNode = document) => [...from.querySelectorAll<T>(q)];
 export const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -45,5 +46,18 @@ document.addEventListener('click', (e) => {
     keep({ lang: a.dataset.lang });
     // Раздел, который человек читал, остаётся на месте и на другом языке
     if (location.hash) a.href = a.href.split('#')[0] + location.hash;
-  } else if (a.href.includes('app.html') && !read().lang) keep({ lang: ru ? 'ru' : 'en' });
+  } else if (a.href.includes('app.html') && !read().lang) keep({ lang });
 });
+
+/* Список языков закрывается сам: щелчком мимо, клавишей Esc и когда с него ушли клавишей Tab */
+{
+  const box = $<HTMLDetailsElement>('tongue');
+  const away = (e: Event) => { if (!box.contains((e as FocusEvent).relatedTarget as Node ?? e.target as Node)) box.open = false; };
+  document.addEventListener('pointerdown', away);
+  box.addEventListener('focusout', (e) => { if (e.relatedTarget) away(e); });
+  box.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !box.open) return;
+    box.open = false;
+    box.querySelector('summary')!.focus();
+  });
+}

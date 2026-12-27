@@ -8,10 +8,8 @@
     <meta name="description" content="[[Nothing: documents stay on your device. When Listo goes online and what for.||Ничего: документы остаются на вашем устройстве. Когда и зачем Listo выходит в интернет.]]" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
-    <!--url--><link rel="canonical" href="{{url}}[[||ru/]]privacy.html" />
-    <link rel="alternate" hreflang="en" href="{{url}}privacy.html" />
-    <link rel="alternate" hreflang="ru" href="{{url}}ru/privacy.html" />
-    <link rel="alternate" hreflang="x-default" href="{{url}}privacy.html" /><!--/url-->
+    <!--url--><link rel="canonical" href="{{url}}{{folder}}privacy.html" />
+    {{alternates}}<!--/url-->
     <link rel="icon" href="{{root}}favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="{{root}}apple-touch-icon.png" />
     <link rel="stylesheet" href="/src/landing/landing.css" />
@@ -23,7 +21,10 @@
       <div class="bar-in plain">
         <a class="logo" href="./" aria-label="[[Listo, home||Listo, главная]]">{{logo}}<span>Listo</span></a>
         <div class="bar-side">
-          <a class="tongue" href="{{other}}" lang="[[ru||en]]" hreflang="[[ru||en]]" data-lang="[[ru||en]]">[[Русский||English]]</a>
+          <details class="tongue" id="tongue">
+            <summary aria-label="[[Language||Язык]]: {{tongue}}">{{tongue}}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg></summary>
+            <div>{{tongues}}</div>
+          </details>
           <button type="button" class="round" id="theme" aria-label="[[Dark theme||Тёмная тема]]" aria-pressed="false">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.250" /><path d="M12 3.750a8.250 8.250 0 0 1 0 16.500z" /></svg>
           </button>

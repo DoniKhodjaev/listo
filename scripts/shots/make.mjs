@@ -1,25 +1,27 @@
 // Снимки программы для сайта и README: node scripts/shots/make.mjs [что…]
-// Запускает сборщик, открывает настоящее приложение в Chrome и снимает его на двух языках и в двух темах.
-// Что можно снять отдельно: stamp, scan, chain, translate, screens, phones, og, readme. Уточнить: en, ru, light, dark.
+// Запускает сборщик, открывает настоящее приложение в Chrome и снимает его на всех языках и в двух темах.
+// Что можно снять отдельно: stamp, scan, chain, translate, screens, phones, og, readme. Уточнить: язык (en, de…), light, dark.
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { LANGS as ALL } from '../../src/i18n/list.ts';
 import { LEAFLET } from './leaflet.mjs';
 import { highlights, setup } from './readme.mjs';
 
 const args = process.argv.slice(2);
 const pick = (all) => { const some = all.filter((x) => args.includes(x)); return some.length ? some : all; };
-const LANGS = pick(['en', 'ru']);
+const CODES = ALL.map(([code]) => code);
+const LANGS = pick(CODES);
 const THEMES = pick(['light', 'dark']);
-const only = args.filter((a) => !['en', 'ru', 'light', 'dark'].includes(a));
+const only = args.filter((a) => ![...CODES, 'light', 'dark'].includes(a));
 const want = (name) => !only.length || only.includes(name);
 const SITE = 'src/landing/img/';
 const DOCS = 'docs/img/';
-for (const d of [`${SITE}en`, `${SITE}ru`, DOCS]) mkdirSync(d, { recursive: true });
-const LOCALE = { en: 'en-US', ru: 'ru-RU' };
+for (const d of [...LANGS.map((lang) => `${SITE}${lang}`), DOCS]) mkdirSync(d, { recursive: true });
+const LOCALE = { en: 'en-US', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', pt: 'pt-BR', ru: 'ru-RU' };
 
 // Свой кэш, чтобы не мешать запущенному npm run dev
 const server = await createServer({ cacheDir: 'node_modules/.vite-shots', server: { port: 5199, strictPort: false }, logLevel: 'error' });
@@ -37,13 +39,27 @@ const browser = await chromium.launch({ channel: 'chrome' });
   await page.close();
 }
 
+/** Словари распознавания и перевода качаем один раз: на частые одинаковые запросы jsDelivr перестаёт отвечать */
+async function cached(route) {
+  const at = path.join('node_modules/.cdn', new URL(route.request().url()).pathname);
+  if (!existsSync(at)) {
+    const r = await route.fetch();
+    if (!r.ok()) return route.fulfill({ response: r });
+    mkdirSync(path.dirname(at), { recursive: true });
+    writeFileSync(at, await r.body());
+  }
+  return route.fulfill({ body: readFileSync(at), headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } });
+}
+
 async function open({ size = [1280, 800], theme = 'light', scale = 2, phone = false, lang = 'en' } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, colorScheme: theme, deviceScaleFactor: scale, isMobile: phone, hasTouch: phone, locale: LOCALE[lang] });
+  await context.route('https://cdn.jsdelivr.net/**', cached);
   const page = await context.newPage();
   page.setDefaultTimeout(40_000);
   page.on('pageerror', (e) => console.log('Ошибка на странице:', e.message));
   await page.goto(url);
   await page.evaluate(async () => { window.S = await import('/scripts/shots/scenes.ts'); });
+  await page.waitForFunction((code) => S.speaks() === code, lang);
   // Под нижней панелью у телефона полоска жестов: без неё углы снимка срезают подписи
   if (phone) await page.addStyleTag({ content: ':root { --dock: 74px !important; } .nav { padding-bottom: 18px !important; }' });
   return page;
@@ -52,6 +68,10 @@ async function open({ size = [1280, 800], theme = 'light', scale = 2, phone = fa
 async function shoot(page, file, quality = 0.82) {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(700);
+  await page.waitForFunction(() => [...document.querySelectorAll('.page canvas')].every((c) => {
+    const r = c.getBoundingClientRect();
+    return c.dataset.ready || r.bottom < 0 || r.top > innerHeight || !r.width;
+  }));
   const png = await page.screenshot();
   const webp = await page.evaluate(async ([b64, q]) => {
     const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
@@ -85,8 +105,8 @@ async function screens(lang, theme, phone) {
   await page.waitForFunction(() => document.querySelectorAll('.pagecard canvas[data-ready], .pcard canvas[data-ready], canvas[data-ready]').length >= 6);
   await page.waitForTimeout(900);
   await shoot(page, name('pages'));
-  // Сценарий нужен только README
-  if (!phone) {
+  // Сценарий нужен только README, а он на двух языках
+  if (!phone && ['en', 'ru'].includes(lang)) {
     await page.evaluate(() => { location.hash = '/scenarios/ready-scan'; });
     await page.waitForTimeout(1200);
     await shoot(page, name('workflow'));
@@ -125,12 +145,6 @@ const jobs = {
     const pdf = await sheet.pdf({ preferCSSPageSize: true, printBackground: true });
     await sheet.close();
     const page = await open({ scale: 1, lang });
-    // Словари лежат в node_modules, поэтому сеть не нужна
-    await page.route('https://cdn.jsdelivr.net/npm/@langle/**', async (route) => {
-      const [, name, file] = /@langle\/(mt-[a-z]+-[a-z]+)@[\d.]+\/(.+)$/.exec(route.request().url());
-      const at = `node_modules/@langle/${name}/${file}`;
-      return existsSync(at) ? route.fulfill({ body: readFileSync(at), headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } }) : route.fulfill({ status: 404 });
-    });
     const r = await page.evaluate(([b64, f, t]) => S.translated(b64, f, t), [pdf.toString('base64'), from, lang]);
     save(`${SITE}${lang}/leaflet-from.webp`, r.from);
     save(`${SITE}${lang}/leaflet-to.webp`, r.to);
@@ -142,7 +156,7 @@ const jobs = {
   og: () => each(async (lang) => {
     const context = await browser.newContext({ viewport: { width: 1200, height: 630 }, colorScheme: 'light', reducedMotion: 'reduce', locale: LOCALE[lang] });
     const page = await context.newPage();
-    await page.goto(lang === 'ru' ? `${site}ru/` : site);
+    await page.goto(lang === 'en' ? site : `${site}${lang}/`);
     await page.addStyleTag({ content: `
       ::-webkit-scrollbar { display: none; }
       :root { --bar: 92px !important; }
@@ -159,8 +173,9 @@ const jobs = {
     writeFileSync(`public/og.${lang}.jpg`, await page.screenshot({ type: 'jpeg', quality: 88 }));
     console.log(`public/og.${lang}.jpg`);
   }),
-  /** Картинки для README: полоса с числами, снимки программы со скруглёнными углами и окна установщика. Окна снимаются только в Windows, после node desktop/installer/build.mjs */
+  /** Картинки для README, а он на двух языках: полоса с числами, снимки программы со скруглёнными углами и окна установщика. Окна снимаются только в Windows, после node desktop/installer/build.mjs */
   readme: async () => {
+    const two = LANGS.filter((lang) => lang === 'en' || lang === 'ru');
     const app = await open({ scale: 1 });
     const n = await app.evaluate(async () => {
       const [{ TOOLS }, { OCR_LANGS }, { MT_TO }, { BLENDS }] = await Promise.all(['tools/registry', 'services/langs', 'services/mt-langs', 'tools/blends'].map((x) => import(`/src/${x}.ts`)));
@@ -182,9 +197,9 @@ const jobs = {
       }, png.toString('base64')));
       await page.close();
     };
-    const all = (run) => Promise.all(LANGS.flatMap((l) => THEMES.flatMap((t) => [false, true].map((phone) => run(l, t, phone, `${l}-${t}${phone ? '-phone' : ''}`)))));
+    const all = (run) => Promise.all(two.flatMap((l) => THEMES.flatMap((t) => [false, true].map((phone) => run(l, t, phone, `${l}-${t}${phone ? '-phone' : ''}`)))));
     await all((l, t, phone, name) => draw(`highlights-${name}`, highlights(l, t, phone, n)));
-    for (const l of LANGS) for (const t of THEMES) for (const x of ['viewer', 'editor', 'workflow', 'home']) {
+    for (const l of two) for (const t of THEMES) for (const x of ['viewer', 'editor', 'workflow', 'home']) {
       save(`${DOCS}${x}-${l}-${t}.webp`, await app.evaluate(async ([src, edge]) => {
         const bmp = await createImageBitmap(await (await fetch(src)).blob());
         const c = new OffscreenCanvas(bmp.width, bmp.height);
@@ -206,7 +221,7 @@ const jobs = {
     const dir = mkdtempSync(path.join(tmpdir(), 'listo-shots-'));
     server.config.server.fs.allow.push(dir.replaceAll('\\', '/'));
     try {
-      execFileSync(exe, ['shots', dir, '2', ''], { stdio: 'inherit' });
+      execFileSync(exe, ['shots', dir, '2', '', two.join()], { stdio: 'inherit' });
       await all((l, t, phone, name) => draw(`setup-${name}`, setup(l, t, phone, dir.replaceAll('\\', '/'))));
     } finally {
       rmSync(dir, { recursive: true, force: true });

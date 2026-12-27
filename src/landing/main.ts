@@ -1,11 +1,13 @@
 import { brought, type Brought } from '@/app/drop';
 import { rank } from '@/app/find';
 import { system } from '@/ui/system';
-import { $, all, calm, ru } from './look';
+import { $, all, calm, lang } from './look';
+import type { Said } from './said';
 
-/** Сайт говорит на языке страницы, а не программы */
-const say = (en: string, rus: string) => (ru ? rus : en);
-const root = ru ? '../' : './';
+/** Фразы на языке страницы лежат в ней самой, см. said.ts. По-английски говорит сам ключ. */
+const words = JSON.parse($('said').textContent!) as Partial<Record<Said, string>>;
+const say = (key: Said, about: string | number = '') => (words[key] ?? key).replace('{0}', () => String(about));
+const root = lang === 'en' ? './' : '../';
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
 /* ---------- Файл для своей системы ---------- */
@@ -257,7 +259,7 @@ $('screens').addEventListener('change', (e) => {
     const text = field.value.trim();
     if (!text) return;
     const [item, who, what] = ['li', 'b', 'p'].map((x) => document.createElement(x));
-    who.textContent = say('You', 'Вы');
+    who.textContent = say('You');
     what.textContent = text;
     item.append(who, what);
     talk.append(item);
@@ -287,7 +289,7 @@ $('screens').addEventListener('change', (e) => {
     const my = ++turn;
     const { imprint } = await import('./stamp');
     const f = new FormData(form);
-    const url = await imprint({ ring: String(f.get('ring')), ring2: say('paper and board * Bristol', 'мастерская бумаги * город Тверь'), center: String(f.get('center')), color: String(f.get('ink')) }, px);
+    const url = await imprint({ ring: String(f.get('ring')), ring2: say('paper and board * Bristol'), center: String(f.get('center')), color: String(f.get('ink')) }, px);
     if (my !== turn) return URL.revokeObjectURL(url);
     await Promise.all(all<HTMLImageElement>('[data-imprint]').map((i) => { i.src = url; return i.decode().catch(() => {}); }));
     ink = url;
@@ -341,19 +343,21 @@ $('screens').addEventListener('change', (e) => {
   spots.forEach((s, i) => s.addEventListener('click', () => {
     const on = s.getAttribute('aria-pressed') !== 'true';
     s.setAttribute('aria-pressed', String(on));
-    rows[i].textContent = on ? say('signed', 'подписано') : say('waiting', 'ждёт подписи');
+    rows[i].textContent = on ? say('signed') : say('waiting');
   }));
 }
 
 /* ---------- Поиск по скану ---------- */
 
+/** Слово и его место на листе в процентах: x, y, ширина, высота */
+interface Scan { width: number; height: number; words: [string, number, number, number, number][] }
 {
   const layer = $('scan-words');
   const form = $<HTMLFormElement>('scan-form');
   const input = form.querySelector('input')!;
   const count = $('scan-count');
-  const scan = (ru ? await import('./scan.ru.json') : await import('./scan.en.json')).default;
-  const words = scan.words as [string, number, number, number, number][];
+  const scan = await import.meta.glob<Scan>('./scan.*.json', { import: 'default' })[`./scan.${lang}.json`]!();
+  const words = scan.words;
   const ratio = scan.height / scan.width;
 
   // Настоящий текстовый слой: слова лежат там, где их нашло распознавание
@@ -373,13 +377,10 @@ $('screens').addEventListener('change', (e) => {
     spans.forEach((s, i) => { s.style.transform = `scaleX(${(((words[i][3] / 100) * box) / Math.max(1, wide[i])) * 1.02})`; });
   };
 
-  const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е');
+  // Точки над «ё» и чёрточки над чужими буквами искать не мешают. Число букв от этого не меняется
+  const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
   let line = '';
   const starts = words.map(([t]) => { const at = line.length; line += norm(t) + ' '; return at; });
-  const places = (n: number) => say(
-    `Found in ${n} ${n === 1 ? 'place' : 'places'}`,
-    `Нашлось ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'место' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'места' : 'мест'}`,
-  );
   const find = () => {
     const q = norm(input.value).trim().replace(/\s+/g, ' ');
     all('i', layer).forEach((i) => i.remove());
@@ -395,7 +396,7 @@ $('screens').addEventListener('change', (e) => {
         layer.append(mark);
       });
     }
-    count.textContent = n ? places(n) : say('Not on this scan. Try a part of the word.', 'Такого на скане нет. Попробуйте часть слова.');
+    count.textContent = n ? say('Matches: {0}', n) : say('Not on this scan. Try a part of the word.');
   };
   input.addEventListener('input', find);
   form.querySelector('.tries')!.addEventListener('click', (e) => {
@@ -465,18 +466,18 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.service
   const state = $('drop-state');
   const open = async (files: Brought[]) => {
     if (!files.length) return;
-    state.textContent = files.length === 1 ? say(`Opening “${files[0].file.name}”`, `Открываю «${files[0].file.name}»`) : say(`Opening ${files.length} files`, `Открываю файлов: ${files.length}`);
+    state.textContent = files.length === 1 ? say('Opening “{0}”', files[0].file.name) : say('Opening {0} files', files.length);
     const list = await Promise.all(files.map(async ({ file, handle }) => ({ name: file.name, handle, bytes: await file.arrayBuffer().then((b) => new Uint8Array(b), () => null) })));
     const bad = list.find((x) => !x.bytes?.length);
     if (bad) {
       state.textContent = bad.bytes
-        ? say(`“${bad.name}” is empty, there is nothing to open.`, `Файл «${bad.name}» пустой, открывать в нём нечего.`)
-        : say(`Could not read “${bad.name}”. Check that the file is still there, downloaded from the cloud and not in use by another program.`, `Не удалось прочитать «${bad.name}». Проверьте, что файл на месте, скачан из облака и не занят другой программой.`);
+        ? say('“{0}” is empty, there is nothing to open.', bad.name)
+        : say('Could not read “{0}”. Check that the file is still there, downloaded from the cloud and not in use by another program.', bad.name);
       return;
     }
     const taken = await import('@/app/incoming').then(({ leave }) => leave(list.flatMap(({ bytes, ...x }) => (bytes ? [{ ...x, bytes }] : [])))).catch(() => false);
     if (taken) location.href = `${root}app.html`;
-    else state.textContent = say('The browser did not let this page hand the file over. That happens in private windows. Open Listo and drop the file there.', 'Браузер не дал передать файл в программу. Так бывает в личном режиме. Откройте Listo и положите файл там.');
+    else state.textContent = say('The browser did not let this page hand the file over. That happens in private windows. Open Listo and drop the file there.');
   };
   $('pick').addEventListener('click', () => {
     const i = document.createElement('input');
@@ -502,8 +503,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.service
     show(false);
     // Папки раскрываем так же, как на столе
     void brought(e.dataTransfer!).then(({ list, folders }) => {
-      if (folders && !list.length) state.textContent = say('There are no files in this folder that Listo can open.', 'В папке нет файлов, которые открывает Listo.');
+      if (folders && !list.length) state.textContent = say('There are no files in this folder that Listo can open.');
       return open(list);
-    }, () => { state.textContent = say('This folder could not be read.', 'Не удалось прочитать папку.'); });
+    }, () => { state.textContent = say('This folder could not be read.'); });
   });
 }

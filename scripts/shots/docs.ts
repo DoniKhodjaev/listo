@@ -1,9 +1,10 @@
 // Документы-образцы для снимков экрана на сайте и в README. Все имена, номера и адреса вымышлены.
-import { SAMPLES } from '@/app/sample';
+import { SAMPLES } from '@/app/samples';
 import type { PdfFile } from '@/core/env';
-import { lang } from '@/i18n';
+import { lang, type Lang } from '@/i18n';
 import { htmlToPdf } from '@/services/dom2pdf';
 import { call } from '@/worker/client';
+import { PAPERS } from './papers';
 
 const quiet = { progress() {} };
 const pdf = async (name: string, html: string, o: Partial<Parameters<typeof htmlToPdf>[1]> = {}): Promise<PdfFile> => ({
@@ -20,7 +21,22 @@ const swatches = (words: { code: string; weight: string; size: string; pack: str
 const ruSwatch = swatches({ code: 'Артикул', weight: 'Плотность 120 г/м²', size: 'Лист 70 × 100 см', pack: 'Пачка 100 листов' });
 const enSwatch = swatches({ code: 'Item', weight: 'Weight 120 g/m²', size: 'Sheet 70 × 100 cm', pack: 'Ream of 100 sheets' });
 
-const TEXTS = {
+type Paper = [title: string, html: string];
+export interface Papers {
+  invoice: Paper;
+  act: Paper;
+  catalog: Paper;
+  proxy: Paper;
+  scan: string;
+  seal: string;
+  second: string;
+  names: readonly [string, string];
+  ring: { ring: string; ring2: string; center: string };
+  stampName: string;
+}
+
+const TEXTS: Record<Lang, Papers> = {
+  ...PAPERS,
   ru: {
     invoice: ['Счёт № 42', `
 <table style="margin-bottom:1.6em"><tr><td ${plain}><b style="font-size:20pt;color:#0062c6">ЛИСТ</b><br>Мастерская бумаги</td><td ${right}>г. Тверь, ул. Примерная, д. 5<br>+7 900 000-00-00<br>sklad@example.com</td></tr></table>
@@ -124,7 +140,7 @@ export const proxy = () => make('proxy');
 /** Скан: лист лёг криво, бумага серая, края тёмные */
 export async function scanOf(f: PdfFile, tilt = 1.4): Promise<PdfFile> {
   const [r] = await call('rasterize', [f, { dpi: 200, look: 'scan', quality: 0.82, keepText: false, tilt, noise: 0.45, grayScan: true }]);
-  // По-английски названия документов пишут с большой буквы и после запятой
+  // Названия документов на других языках и после запятой остаются с большой буквы
   const name = lang() === 'ru' ? f.name[0].toLowerCase() + f.name.slice(1) : f.name;
   return { name: words().scan + name, bytes: r.bytes };
 }

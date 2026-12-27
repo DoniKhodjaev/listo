@@ -205,7 +205,8 @@ test('сайт из подпапки: язык по браузеру и по в�
   const en = await visit('en-US');
   await expect(en.page).toHaveURL(site.url);
   await expect(en.page.locator('html')).toHaveAttribute('lang', 'en');
-  await en.page.getByRole('link', { name: 'Русский' }).first().click();
+  await en.page.locator('#tongue summary').click();
+  await en.page.getByRole('banner').getByRole('link', { name: 'Русский' }).click();
   await expect(en.page).toHaveURL(`${site.url}ru/`);
   await expect(en.page.locator('h1')).toContainText('инструментов для PDF');
   // Уйти, пока страница догружает свои файлы, для Firefox ошибка
@@ -218,7 +219,8 @@ test('сайт из подпапки: язык по браузеру и по в�
   const ru = await visit('ru-RU');
   await expect(ru.page).toHaveURL(`${site.url}ru/`);
   await ru.page.waitForLoadState('networkidle');
-  await ru.page.getByRole('link', { name: 'English' }).first().click();
+  await ru.page.locator('#tongue summary').click();
+  await ru.page.getByRole('banner').getByRole('link', { name: 'English' }).click();
   await expect(ru.page).toHaveURL(site.url);
   await expect(ru.page.locator('h1')).toContainText('tools for PDF');
   await ru.page.evaluate(async () => { for (const y of [0.25, 0.5, 0.75, 1]) { scrollTo(0, document.body.scrollHeight * y); await new Promise((r) => setTimeout(r, 300)); } });
@@ -227,6 +229,28 @@ test('сайт из подпапки: язык по браузеру и по в�
   expect([...en.errors, ...ru.errors]).toEqual([]);
   await en.context.close();
   await ru.context.close();
+  await site.stop();
+});
+
+test('новые языки в собранном сайте: страницы на месте, файлы к ним тоже', async ({ browser }) => {
+  const site = await host();
+  await Promise.all([['de-DE', 'de', 'Werkzeuge für PDF', /^Listo öffnen/, 'Werkzeuge'], ['es-ES', 'es', 'herramientas para PDF', /^Abrir/, 'Herramientas'], ['fr-FR', 'fr', 'outils pour PDF', /^Ouvrir/, 'Outils'], ['pt-BR', 'pt', 'ferramentas para PDF', /^Abrir/, 'Ferramentas']].map(async ([locale, lang, title, open, tools]) => {
+    const context = await browser.newContext({ locale: locale as string });
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(site.url);
+    await expect(page).toHaveURL(`${site.url}${lang}/`);
+    await expect(page.locator('h1')).toContainText((title as string).replace(' PDF', '\u00a0PDF'));
+    await page.evaluate(async () => { for (const y of [0.25, 0.5, 0.75, 1]) { scrollTo(0, document.body.scrollHeight * y); await new Promise((r) => setTimeout(r, 300)); } });
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('link', { name: open as RegExp }).first().click();
+    await expect(page).toHaveURL(/\/listo\/app\.html/);
+    await expect(page.getByRole('link', { name: tools as string }).first()).toBeVisible();
+    expect(errors).toEqual([]);
+    await context.close();
+  }));
+  expect(site.missed).toEqual([]);
   await site.stop();
 });
 
@@ -242,6 +266,7 @@ test('страница о данных: с сайта открывается н�
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/What Listo knows about\syou/);
   await page.getByRole('radio', { name: 'Dark' }).check({ force: true });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.locator('#tongue summary').click();
   await page.getByRole('banner').getByRole('link', { name: 'Русский' }).click();
   await expect(page).toHaveURL(`${site.url}ru/privacy.html`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Что Listo знает о\sвас/);

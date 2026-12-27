@@ -1,9 +1,10 @@
-import { defineConfig, runnerImport, type CSSOptions, type Plugin } from 'vite';
+import { defineConfig, normalizePath, runnerImport, type CSSOptions, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
+import { LANGS, type Lang } from './src/i18n/list.ts';
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
@@ -49,26 +50,62 @@ const site = (e: NodeJS.ProcessEnv) => ({
 
 const alias = { '@': fileURLToPath(new URL('./src', import.meta.url)) };
 
-const pages = () => runnerImport<typeof import('./src/landing/static')>(fileURLToPath(new URL('./src/landing/static.ts', import.meta.url)), { configFile: false, logLevel: 'error', resolve: { alias } });
+const describe = () => runnerImport<typeof import('./src/landing/static')>(fileURLToPath(new URL('./src/landing/static.ts', import.meta.url)), { configFile: false, logLevel: 'error', resolve: { alias } });
 
-/** Страницы сайта. У каждой один файл на все языки, а в папке языка лежит заготовка с тем же именем */
-const PAGE = /[\\/](ru[\\/])?(index|privacy)\.html$/;
+/** Описание сайта одно на все страницы. Собирается оно полсекунды, поэтому держим его, пока не поменялся исходник */
+let ready: ReturnType<typeof describe> | undefined;
+const pages = () => (ready ??= describe());
 
-/** Сайт на двух языках собирается из одних и тех же страниц, а списки инструментов и лицензий берутся из самой программы */
+const ROOT = fileURLToPath(new URL('.', import.meta.url));
+const NAMES = ['index', 'privacy'];
+const fileOf = (lang: Lang, name: string) => path.join(ROOT, lang === 'en' ? '' : lang, `${name}.html`);
+/** Страница сайта по её адресу: index.html английская, de/index.html немецкая. Папок с языками на диске нет, у каждой страницы один файл на все языки */
+const pageOf = (file: string) => {
+  const at = path.normalize(file);
+  for (const [lang] of LANGS) for (const name of NAMES) if (at === fileOf(lang, name)) return { lang, name };
+  return undefined;
+};
+const source = (name: string) => readFileSync(fileOf('en', name), 'utf8');
+
+/** Сайт на всех языках собирается из одних и тех же страниц, а списки инструментов и лицензий берутся из самой программы */
 const landing: Plugin = {
   name: 'landing',
-  // Русская страница читает английскую: пусть браузер обновит обе
+  resolveId: (id) => (pageOf(id) ? normalizePath(id) : null),
+  load(id) {
+    const page = pageOf(id);
+    return page && source(page.name);
+  },
   configureServer(server) {
-    server.watcher.on('change', (f) => { if (PAGE.test(f) || /[\\/]landing[\\/](static\.ts|\w+\.html)$/.test(f)) server.ws.send({ type: 'full-reload' }); });
+    server.watcher.on('all', () => { ready = undefined; });
+    server.watcher.on('change', (f) => { if (pageOf(f) || /[\\/]landing[\\/]((static|said)\.ts|words[\\/]\w+\.ts|\w+\.html)$/.test(f)) server.ws.send({ type: 'full-reload' }); });
+    // Без сборки сервер ищет страницу на диске, а там её нет
+    server.middlewares.use(async (req, res, next) => {
+      const at = new URL(req.url ?? '/', 'http://localhost').pathname.replace(/\/$/, '/index.html');
+      const page = pageOf(path.join(ROOT, at));
+      if (!page || page.lang === 'en') return next();
+      try {
+        const html = await server.transformIndexHtml(at, source(page.name), req.originalUrl);
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.end(html);
+      } catch (e) { next(e); }
+    });
   },
   transformIndexHtml: {
     order: 'pre',
-    async handler(html, { filename }) {
-      const [, ru, name] = PAGE.exec(filename) ?? [];
-      if (!name) return html;
-      const page = ru ? readFileSync(new URL(`./${name}.html`, import.meta.url), 'utf8') : html;
+    async handler(html, { filename, server }) {
+      const page = pageOf(filename);
+      if (!page) return html;
       const { module } = await pages();
-      return module.fill(page, { version, ...site(process.env) }, ru ? 'ru' : 'en', name === 'index' ? '' : `${name}.html`);
+      const asked = new Set<string>();
+      const out = module.fill(html, { version, ...site(process.env) }, page.lang, page.name === 'index' ? '' : `${page.name}.html`, asked);
+      // Без перевода посреди страницы осталась бы английская фраза. Пока её пишут, хватит и предупреждения
+      const lost = module.lost(page.lang, asked);
+      if (!lost.length) return out;
+      const text = `src/landing/words/${page.lang}.ts: нет перевода\n${lost.map((x) => `  ${x}`).join('\n')}`;
+      if (!server) throw new Error(text);
+      server.config.logger.warn(text);
+      return out;
     },
   },
   async generateBundle() {
@@ -84,7 +121,7 @@ const shots: Plugin = {
   name: 'shots',
   apply: 'build',
   generateBundle() {
-    for (const lang of ['en', 'ru']) for (const what of ['home', 'editor']) for (const size of ['', '-phone'])
+    for (const [lang] of LANGS) for (const what of ['home', 'editor']) for (const size of ['', '-phone'])
       this.emitFile({ type: 'asset', fileName: `img/${what}${size}-light.${lang}.webp`, source: readFileSync(new URL(`./src/landing/img/${lang}/${what}${size}-light.webp`, import.meta.url)) });
   },
 };
@@ -154,12 +191,9 @@ export default defineConfig({
     chunkSizeWarningLimit: 2500,
     rollupOptions: {
       input: {
-        index: fileURLToPath(new URL('./index.html', import.meta.url)),
-        ru: fileURLToPath(new URL('./ru/index.html', import.meta.url)),
-        privacy: fileURLToPath(new URL('./privacy.html', import.meta.url)),
-        ruPrivacy: fileURLToPath(new URL('./ru/privacy.html', import.meta.url)),
-        app: fileURLToPath(new URL('./app.html', import.meta.url)),
-        phone: fileURLToPath(new URL('./phone.html', import.meta.url)),
+        ...Object.fromEntries(LANGS.flatMap(([lang]) => NAMES.map((name) => [lang === 'en' ? name : `${lang}-${name}`, fileOf(lang, name)]))),
+        app: fileOf('en', 'app'),
+        phone: fileOf('en', 'phone'),
       },
     },
   },

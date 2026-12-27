@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
-  Одна страница на двух языках. Двойные квадратные скобки: [[English||Русский]].
-  Слова в фигурных скобках подставляет src/landing/static.ts, русскую версию по этому же файлу собирает ru/index.html.
+  Одна страница на всех языках. Двойные квадратные скобки: [[English||Русский]], остальные языки лежат в src/landing/words, ключом там служит английский текст.
+  Слова в фигурных скобках подставляет src/landing/static.ts. Страницы в папках de, es, fr, pt и ru собираются из этого же файла, см. vite.config.ts.
 -->
 <html lang="{{lang}}">
   <head>
@@ -13,23 +13,21 @@
     <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <meta property="og:type" content="website" />
-    <meta property="og:locale" content="[[en_US||ru_RU]]" />
+    <meta property="og:locale" content="{{locale}}" />
     <meta property="og:title" content="[[Listo: {{countTools}} for PDF||Listo: {{countTools}} для PDF]]" />
     <meta property="og:description" content="[[Free, open source, and your files stay with you.||Бесплатно, с открытым кодом, файлы остаются у вас.]]" />
     <meta property="og:image" content="{{url}}og.{{lang}}.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <!--url--><link rel="canonical" href="{{url}}[[||ru/]]" />
-    <link rel="alternate" hreflang="en" href="{{url}}" />
-    <link rel="alternate" hreflang="ru" href="{{url}}ru/" />
-    <link rel="alternate" hreflang="x-default" href="{{url}}" />
+    <!--url--><link rel="canonical" href="{{url}}{{folder}}" />
+    {{alternates}}
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "Listo",
-        "url": "{{url}}[[||ru/]]",
+        "url": "{{url}}{{folder}}",
         "image": "{{url}}og.{{lang}}.jpg",
         "inLanguage": "{{lang}}",
         "softwareVersion": "{{version}}",
@@ -42,7 +40,7 @@
     </script><!--/url-->
     <link rel="icon" href="{{root}}favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="{{root}}apple-touch-icon.png" />
-    <link rel="manifest" href="{{root}}manifest[[||.ru]].webmanifest" />
+    <link rel="manifest" href="{{root}}{{manifest}}" />
     <link rel="preload" href="{{root}}fonts/ui/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
     <!--ru--><link rel="preload" href="{{root}}fonts/ui/inter-cyrillic.woff2" as="font" type="font/woff2" crossorigin /><!--/ru-->
     <link rel="stylesheet" href="/src/landing/landing.css" />
@@ -61,10 +59,13 @@
           <a href="#tools">[[Tools||Инструменты]]</a>
           <a href="#download">[[Download||Скачать]]</a>
           <!--repo--><a href="{{repo}}">GitHub</a><!--/repo-->
-          <a class="narrow" href="{{other}}" lang="[[ru||en]]" hreflang="[[ru||en]]" data-lang="[[ru||en]]">[[Русский||English]]</a>
+          <div class="narrow" role="group" aria-label="[[Language||Язык]]">{{tongues}}</div>
         </nav>
         <div class="bar-side">
-          <a class="tongue" href="{{other}}" lang="[[ru||en]]" hreflang="[[ru||en]]" data-lang="[[ru||en]]">[[Русский||English]]</a>
+          <details class="tongue" id="tongue">
+            <summary aria-label="[[Language||Язык]]: {{tongue}}">{{tongue}}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg></summary>
+            <div>{{tongues}}</div>
+          </details>
           <button type="button" class="round" id="theme" aria-label="[[Dark theme||Тёмная тема]]" aria-pressed="false">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.250" /><path d="M12 3.750a8.250 8.250 0 0 1 0 16.500z" /></svg>
           </button>
@@ -330,7 +331,7 @@
             <!--/no-repo-->
           </tbody>
         </table>
-        <table class="ways">
+        <table class="ways" style="--web: '[[Browser||Браузер]]'; --app: '[[App||Программа]]'">
           <caption class="sr">[[What the app adds||Что добавляет программа]]</caption>
           <thead>
             <tr><td></td><th scope="col">[[Browser||Браузер]]</th><th scope="col">[[App||Программа]]</th></tr>
@@ -393,6 +394,7 @@
     </main>
 
     {{foot}}
+    <script type="application/json" id="said">{{said}}</script>
     <script type="module" src="/src/landing/main.ts"></script>
   </body>
 </html>

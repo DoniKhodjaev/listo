@@ -11,10 +11,13 @@
       localStorage.removeItem('ottisk.settings');
       s = JSON.parse(localStorage.getItem('listo.settings') || '{}');
     } catch (e) {}
-    var reads = (navigator.languages || [navigator.language]).some(function (l) { return /^(ru|be|kk|ky)\b/i.test(l); });
-    // На русскую страницу переводим только с английской и только если человек не выбирал сам
-    if (d.lang === 'en' && (s.lang ? s.lang === 'ru' : reads)) location.replace('{{root}}ru/{{page}}' + location.hash);
-    else if (d.lang === 'ru' && s.lang === 'en') location.replace('{{root}}{{page}}' + location.hash);
+    var all = '{{codes}}'.split(' '), near = {{near}};
+    var known = (navigator.languages || [navigator.language]).map(function (l) { l = l.toLowerCase().split('-')[0]; return near[l] || l; }).filter(function (l) { return all.indexOf(l) >= 0; });
+    // Так же выбирает программа, guessLang в src/i18n: английский в списке часто стоит первым просто так
+    var guess = known[0] === 'en' && known.indexOf('ru') >= 0 ? 'ru' : known[0] || 'en';
+    // Язык браузера решает только на английской странице: на остальные приходят по ссылке на свой язык. Выбор человека важнее всего
+    var want = all.indexOf(s.lang) >= 0 ? s.lang : d.lang === 'en' ? guess : d.lang;
+    if (want !== d.lang) location.replace('{{root}}' + (want === 'en' ? '' : want + '/') + '{{page}}' + location.hash);
     var t = s.theme || 'system';
     d.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
   })(document.documentElement);

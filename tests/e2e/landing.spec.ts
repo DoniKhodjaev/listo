@@ -1,4 +1,5 @@
 import { devices, expect, test, type Page } from '@playwright/test';
+import { LANGS } from '../../src/i18n/list';
 import { within } from './bench';
 
 const open = async (page: Page, at = '/ru/') => {
@@ -191,11 +192,11 @@ test('шапка размывает то, что под ней', async ({ page }
 
 test('поиск по скану подсвечивает слова, инструменты находятся по народным названиям', async ({ page }) => {
   await open(page);
-  await expect(page.locator('#scan-count')).toHaveText('Нашлось 2 места');
+  await expect(page.locator('#scan-count')).toHaveText('Совпадений: 2');
   await page.getByRole('button', { name: 'Соколов' }).click();
-  await expect(page.locator('#scan-count')).toHaveText('Нашлось 2 места');
+  await expect(page.locator('#scan-count')).toHaveText('Совпадений: 2');
   await page.getByLabel('Найти на скане').fill('31 января');
-  await expect(page.locator('#scan-count')).toHaveText('Нашлось 1 место');
+  await expect(page.locator('#scan-count')).toHaveText('Совпадений: 1');
   await expect(page.locator('#scan-words i')).toHaveCount(2);
   await page.getByLabel('Найти на скане').fill('жираф');
   await expect(page.locator('#scan-count')).toContainText('Такого на скане нет');
@@ -288,13 +289,17 @@ test('на телефоне меню открывается и ведёт к р�
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test('язык выбирается по браузеру, меняется ссылкой и запоминается вместе с программой', async ({ browser }) => {
+test('язык выбирается по браузеру, меняется в списке и запоминается вместе с программой', async ({ browser }) => {
   const page = await (await browser.newContext({ locale: 'ru-RU' })).newPage();
   // Русского читателя с английской страницы переводит на русскую
   await page.goto('/');
   await expect(page).toHaveURL(/\/ru\/$/);
   await expect(page.locator('h1')).toContainText('Файлы остаются у');
-  await page.locator('.bar .tongue').click();
+  const menu = page.locator('#tongue');
+  await menu.locator('summary').click();
+  await expect(menu.getByRole('link')).toHaveText(LANGS.map(([, title]) => title));
+  await expect(menu.locator('[aria-current]')).toHaveText('Русский');
+  await menu.getByRole('link', { name: 'English' }).click();
   await expect(page).toHaveURL(/localhost:\d+\/$/);
   await expect(page.locator('h1')).toContainText('Your files stay');
   expect(await page.evaluate(() => document.documentElement.lang)).toBe('en');
@@ -308,28 +313,70 @@ test('язык выбирается по браузеру, меняется сс
   await expect(page.getByRole('link', { name: 'Workflows' }).first()).toBeVisible();
 });
 
-test('на английской странице нет русских слов, и всё на ней работает', async ({ browser }) => {
-  const page = await (await browser.newContext({ locale: 'en-US' })).newPage();
-  const errors = await open(page, '/');
-  await expect(page.locator('.imprint.first')).toHaveCSS('opacity', '1', within(6));
-  const words = await page.evaluate(() => {
-    // Буква «Я» в значке перевода не слово
-    const icons = [...document.querySelectorAll('svg text')].map((e) => e.textContent);
-    const text = document.body.innerText + [...document.querySelectorAll('[aria-label],[placeholder],[alt]')].map((e) => ['aria-label', 'placeholder', 'alt'].map((a) => e.getAttribute(a) ?? '').join(' ')).join(' ');
-    return [...new Set(text.match(/[а-яё]+/gi) ?? [])].filter((w) => !icons.includes(w));
-  });
-  expect(words).toEqual(['Русский']);
-  await expect(page.locator('#scan-count')).toHaveText('Found in 3 places');
-  await page.getByRole('button', { name: '31 January' }).click();
-  await expect(page.locator('#scan-count')).toHaveText('Found in 1 place');
-  await page.getByPlaceholder('What do you need to do?').fill('merge');
-  await expect(page.locator('#tools-found li').first()).toContainText('Merge');
-  await page.locator('#stamper').press('Enter');
-  await expect(page.locator('.extra')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Clear extra stamps' }).click();
-  await expect(page.locator('.extra')).toHaveCount(0);
-  expect(errors).toEqual([]);
+test('с английской страницы переводит на язык браузера, если сайт его знает', async ({ browser }) => {
+  await Promise.all([['de-AT', 'de'], ['es-MX', 'es'], ['fr-CA', 'fr'], ['pt-BR', 'pt'], ['ja-JP', 'en']].map(async ([locale, lang]) => {
+    const context = await browser.newContext({ locale });
+    const page = await context.newPage();
+    await page.goto('/privacy.html');
+    await expect(page.locator('html')).toHaveAttribute('lang', lang!);
+    expect(new URL(page.url()).pathname).toBe(lang === 'en' ? '/privacy.html' : `/${lang}/privacy.html`);
+    await context.close();
+  }));
 });
+
+test('список языков закрывается щелчком мимо, клавишей Esc и уходом клавишей Tab', async ({ page }) => {
+  await open(page);
+  const menu = page.locator('#tongue');
+  const summary = menu.locator('summary');
+  const german = menu.getByRole('link', { name: 'Deutsch' });
+  await summary.click();
+  await expect(german).toBeVisible();
+  await page.locator('.hero .lead').click();
+  await expect(german).toBeHidden();
+  await summary.press('Enter');
+  await expect(german).toBeVisible();
+  await german.press('Escape');
+  await expect(german).toBeHidden();
+  await expect(summary).toBeFocused();
+  await summary.press('Enter');
+  await menu.getByRole('link').last().press('Tab');
+  await expect(german).toBeHidden();
+  await expect(page.locator('#theme')).toBeFocused();
+});
+
+const TALK = {
+  en: { matches: 'Matches', find: 'merge', tool: 'Merge', clear: 'Clear extra stamps' },
+  de: { matches: 'Treffer', find: 'zusammenfügen', tool: 'Zusammenfügen', clear: 'Weitere Stempel entfernen' },
+  es: { matches: 'Coincidencias', find: 'unir', tool: 'Unir', clear: 'Quitar los sellos de más' },
+  fr: { matches: 'Résultats\u00a0', find: 'fusionner', tool: 'Fusionner', clear: 'Effacer les tampons en trop' },
+  pt: { matches: 'Ocorrências', find: 'juntar', tool: 'Juntar', clear: 'Remover os carimbos a mais' },
+};
+for (const [lang, talk] of Object.entries(TALK)) {
+  test(`на странице ${lang} нет русских слов, и всё на ней работает`, async ({ browser }) => {
+    const page = await (await browser.newContext({ locale: lang })).newPage();
+    const errors = await open(page, lang === 'en' ? '/' : `/${lang}/`);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect(page.locator('.imprint.first')).toHaveCSS('opacity', '1', within(6));
+    const words = await page.evaluate(() => {
+      // Буква «Я» в значке перевода не слово
+      const icons = [...document.querySelectorAll('svg text')].map((e) => e.textContent);
+      const text = document.body.innerText + [...document.querySelectorAll('[aria-label],[placeholder],[alt],[title]')].map((e) => ['aria-label', 'placeholder', 'alt', 'title'].map((a) => e.getAttribute(a) ?? '').join(' ')).join(' ');
+      return [...new Set(text.match(/[а-яё]+/gi) ?? [])].filter((w) => !icons.includes(w));
+    });
+    expect(words).toEqual(['Русский']);
+    // Слово, с которого начинается поиск, на листе не одно, а число и месяц встречаются раз
+    await expect(page.locator('#scan-count')).toHaveText(new RegExp(`^${talk.matches}: ([2-9]|\\d\\d)$`));
+    await page.locator('.tries button').last().click();
+    await expect(page.locator('#scan-count')).toHaveText(`${talk.matches}: 1`);
+    await page.locator('#tools-form input').fill(talk.find);
+    await expect(page.locator('#tools-found li').first()).toContainText(talk.tool);
+    await page.locator('#stamper').press('Enter');
+    await expect(page.locator('.extra')).toHaveCount(1);
+    await page.getByRole('button', { name: talk.clear }).click();
+    await expect(page.locator('.extra')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
 
 test('тёмная тема включается кнопкой, меняет снимки и доходит до программы', async ({ page }) => {
   await open(page);
@@ -355,4 +402,65 @@ test('снимки программы переключаются', async ({ page
     await expect(page.locator(`figure[data-for=${id}] .on-light img`)).toBeVisible();
     await expect(page.locator('.show figure:visible')).toHaveCount(1);
   }
+});
+
+test('на любом языке и при любой ширине шапка помещается в строку, а страница не едет вбок', { tag: '@chrome' }, async ({ browser }) => {
+  test.setTimeout(120_000);
+  const wrong: string[] = [];
+  await Promise.all(LANGS.map(async ([lang]) => {
+    const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    await page.addInitScript((lang) => localStorage.setItem('listo.settings', JSON.stringify({ lang })), lang);
+    for (const at of ['', 'privacy.html']) {
+      await page.goto(`/${lang === 'en' ? '' : `${lang}/`}${at}`);
+      for (const width of [320, 360, 390, 430, 540, 620, 621, 700, 701, 768, 820, 860, 861, 940, 1000, 1001, 1024, 1060, 1080, 1100, 1140, 1180, 1200, 1280, 1366, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        wrong.push(...await page.evaluate(async (name) => {
+          // Сразу после смены ширины часть размеров ещё от прежнего окна
+          for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+          const bad: string[] = [];
+          const root = document.documentElement;
+          if (root.scrollWidth > innerWidth) bad.push(`страница шире окна на ${root.scrollWidth - innerWidth}`);
+          const seen = (e: Element) => e.checkVisibility() && e.getBoundingClientRect().width > 0;
+          // Соседи в шапке не заходят друг на друга, и каждый в одну строку
+          const row = [...document.querySelectorAll('.bar .logo, .bar nav:not(:popover-open) > a, .bar-side > *')].filter(seen).map((e) => [e.textContent!.trim().slice(0, 14) || e.id, e.getBoundingClientRect()] as const);
+          row.forEach(([text, r], i) => {
+            if (r.left < 0 || r.right > innerWidth) bad.push(`«${text}» за краем`);
+            if (r.height > 44) bad.push(`«${text}» в две строки`);
+            const next = row[i + 1];
+            if (next && next[1].left < r.right + 3) bad.push(`«${text}» заходит на «${next[0]}»`);
+          });
+          // Кнопки и переключатели не вылезают из своих мест
+          for (const e of document.querySelectorAll('.go, .ghost, .seg, .more, .foot a, .read-kit, .modes b, .modes span:not(.mode), .tries button, td, th, dt, dd')) {
+            if (!seen(e)) continue;
+            const r = e.getBoundingClientRect();
+            const scroller = e.closest('.pair, .contract, .bill, .note, .read-sheet');
+            if (!scroller && (r.left < -1 || r.right > innerWidth + 1)) bad.push(`«${e.textContent!.trim().slice(0, 24)}» за краем страницы`);
+            if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') bad.push(`«${e.textContent!.trim().slice(0, 24)}» не помещается: ${e.scrollWidth} из ${e.clientWidth}`);
+          }
+          return bad.map((x) => `${name}: ${x}`);
+        }, `${lang}/${at} ${width}`));
+      }
+    }
+    await context.close();
+  }));
+  expect(wrong).toEqual([]);
+});
+
+test('на телефоне языки лежат в меню, а на странице о данных в шапке', async ({ browser, browserName }) => {
+  const context = await browser.newContext({ locale: 'de-DE', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: browserName !== 'firefox' });
+  const page = await context.newPage();
+  await open(page, '/de/');
+  await expect(page.locator('#tongue')).toBeHidden();
+  await page.getByRole('button', { name: 'Menü' }).click();
+  const list = page.locator('#menu').getByRole('group', { name: 'Sprache' });
+  await expect(list.getByRole('link')).toHaveText(LANGS.map(([, title]) => title));
+  await list.getByRole('link', { name: 'Español' }).click();
+  await expect(page).toHaveURL(/\/es\/$/);
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Tus datos' }).click();
+  await expect(page).toHaveURL(/\/es\/privacy\.html$/);
+  await page.locator('#tongue summary').click();
+  await page.locator('#tongue').getByRole('link', { name: 'Português' }).click();
+  await expect(page).toHaveURL(/\/pt\/privacy\.html$/);
+  await context.close();
 });

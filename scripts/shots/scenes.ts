@@ -19,6 +19,9 @@ import { View } from '@/worker/views';
 import * as docs from './docs';
 import { SIGNATURES } from './signature';
 
+/** На каком языке уже говорит страница. Словарь приезжает чуть позже её самой, и снимать раньше нельзя: печать выйдет русской. */
+export const speaks = lang;
+
 export const put = async (...list: Promise<PdfFile>[]) => addBytes(await Promise.all(list)).map((f) => f.id);
 let ids: string[] = [];
 export const everything = async () => {
@@ -46,9 +49,10 @@ export async function library(): Promise<{ stamp: Asset; anna: Asset; mikhail: A
   return { stamp, anna, mikhail };
 }
 
-const box = async (id: string, page: number, text: string, nth = 0) => {
+// Слово целиком: немецкое «Stempel» есть и внутри «Stempelfarbe»
+const box = async (id: string, page: number, text: string) => {
   const v = await viewOf(fileById(id)!);
-  return (await v.find(text, { matchCase: true })).filter((h) => h.page === page)[nth].boxes[0];
+  return (await v.find(text, { matchCase: true, wholeWord: true })).filter((h) => h.page === page)[0].boxes[0];
 };
 
 /** Положить подпись или печать так, чтобы её центр попал в точку */
@@ -78,9 +82,16 @@ export async function pair(a: string, b: string): Promise<void> {
   const [mpB, lineB] = [await box(b, 0, seal), await box(b, 0, `/ ${first}`)];
   lay(b, 0, lib.anna, lineB.x - 32, lineB.y - 6);
   const id = lay(b, 0, lib.stamp, mpB.x + 50, mpB.y + 12, { angle: 6 });
-  showPage(a, 1);
   select(a, []);
   select(b, [id]);
+  // Пока окна встают по местам, масштаб ещё меняется и лист уезжает: показываем его последним
+  const sizes = () => [...document.querySelectorAll<HTMLElement>('.canvas')].map((c) => `${c.clientWidth} ${c.dataset.z}`).join();
+  for (let was = '', calm = 0; calm < 4;) {
+    await new Promise((r) => setTimeout(r, 100));
+    calm = was === sizes() ? calm + 1 : 0;
+    was = sizes();
+  }
+  showPage(a, 1);
 }
 
 /** Просмотр: договор с пометками и перепиской. Их поставили двое, в день подписания. */
@@ -140,7 +151,7 @@ export function toStamps(): void {
 /** Распознать скан и отдать картинку страницы со словами и их местами */
 export async function recognized(scale = 2.4): Promise<{ webp: string; width: number; height: number; words: [string, number, number, number, number][]; note: string }> {
   const scan = await docs.scanOf(await docs.proxy());
-  const [r] = await ocr(scan, { ...toolById('ocr')!.defaults, langs: ['rus', 'eng'], output: 'pdf', deskew: true } as never, { progress() {} });
+  const [r] = await ocr(scan, { ...toolById('ocr')!.defaults, output: 'pdf', deskew: true } as never, { progress() {} });
   const v = await View.open({ name: 'скан', bytes: r.bytes });
   const { width, height } = v.pages[0];
   const webp = await toWebp(await v.render(0, scale), 0.72);

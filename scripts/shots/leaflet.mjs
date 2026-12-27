@@ -41,7 +41,7 @@ export const LEAFLET = {
       ['10:00', 'Opening and a short tour', 'Main hall'],
       ['11:30', 'Exhibition of old books', 'Library'],
       ['13:00', 'How to make a book with your own hands', 'Second floor'],
-      ['15:00', 'Sale of colored paper', 'Shop'],
+      ['15:00', 'Sale of colored paper', 'Paper shop'],
     ],
     way: 'How to get there',
     path: 'The workshop is a ten-minute walk from the station. There is free parking behind the building. If you have questions, write to <a href="mailto:hello@example.com">hello@example.com</a>.',
