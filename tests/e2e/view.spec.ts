@@ -414,6 +414,8 @@ test('на телефоне слово выделяют удержанием, г
   await touch('touchMove', to[0], y);
   await touch('touchEnd');
   expect(await picked()).toBe(l.words.slice(1).map((w) => w.text).join(' '));
+  // Сразу после такого ведения Chrome ещё треть секунды не делает из касания щелчок, на пустой странице тоже. Человек быстрее палец не переставит.
+  await page.waitForTimeout(600);
   await page.locator('.pick-bar .swatch').first().tap();
   const list = await notes(page, id);
   expect(list.filter((n) => n.page === 0)).toMatchObject([{ kind: 'highlight' }]);
