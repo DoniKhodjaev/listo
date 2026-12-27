@@ -26,8 +26,8 @@
     <Resource Language="ru-RU" />
   </Resources>
   <Applications>
-    <!-- Id знает и desktop/opener.mjs: по нему Windows отличает программу внутри пакета -->
-    <Application Id="Listo" Executable="app\Listo.exe" EntryPoint="Windows.FullTrustApplication">
+    <!-- Id знает и desktop/opener.mjs: по нему Windows отличает программу внутри пакета. Без SupportsMultipleInstances команду для терминала объявить нельзя -->
+    <Application Id="Listo" Executable="app\Listo.exe" EntryPoint="Windows.FullTrustApplication" desktop4:SupportsMultipleInstances="true">
       <uap:VisualElements DisplayName="Listo" Description="Free PDF tools that work on your computer" BackgroundColor="transparent" Square150x150Logo="assets\Square150x150Logo.png" Square44x44Logo="assets\Square44x44Logo.png">
         <uap:DefaultTile Square71x71Logo="assets\SmallTile.png" Wide310x150Logo="assets\Wide310x150Logo.png" Square310x310Logo="assets\LargeTile.png">
           <uap:ShowNameOnTiles>
