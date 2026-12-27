@@ -39,6 +39,17 @@ const bytesOf = (v: FileValue | undefined, what: string) => {
   return v.bytes;
 };
 
+/** Подписать, а если просили, заверить время подписи у сервера */
+const signing: Tool['run'] = async (files, o, ctx) => {
+  const out = await op('sign', (o) => ({ ...o, pfx: bytesOf(o.pfx, t('Выберите файл сертификата. Его можно создать в разделе «Создать сертификат».')), image: o.visible === 'image' ? bytesOf(o.image, t('Выберите картинку подписи')) : undefined, reason: o.reason || undefined, location: o.location || undefined }))(files, o, ctx);
+  if (!o.time || !desktop) return out;
+  return Promise.all(out.map(async (f) => {
+    const query = await call('timeQuery', [f.bytes], { signal: ctx.signal });
+    const { bytes, by } = await call('putTime', [f.bytes, query, await desktop!.stampTime(String(o.clock).trim(), query)], { signal: ctx.signal });
+    return { ...f, bytes, note: t`метка времени: ${by}` };
+  }));
+};
+
 const PDF: Tool['takes'] = ['pdf'];
 const IMAGE: Tool['takes'] = ['image'];
 const ANY: Tool['takes'] = ['pdf', 'image', 'office', 'text', 'data'];
@@ -589,14 +600,19 @@ export const TOOLS: Tool[] = texts([
   },
   { id: 'unlock', title: 'Снять пароль', group: 'safe', takes: PDF, mode: 'each', action: 'Снять защиту', lead: 'Убирает запреты и пароль. Если файл не открывается без пароля, его нужно знать.', words: 'разблокировать расшифровать убрать пароль decrypt', fields: [], defaults: {}, run: op('unlock') },
   {
-    id: 'sign', title: 'Подписать сертификатом', group: 'safe', takes: PDF, mode: 'each', action: 'Подписать', lead: 'Ставит электронную подпись: любое изменение после неё будет заметно.', words: 'эцп электронная подпись сертификат pfx p12 цифровая',
+    id: 'sign', title: 'Подписать сертификатом', group: 'safe', takes: PDF, mode: 'each', action: 'Подписать', lead: 'Ставит электронную подпись: любое изменение после неё будет заметно.', words: 'эцп электронная подпись сертификат pfx p12 цифровая метка штамп времени tsa',
     fields: [
       { k: 'pfx', t: 'file', label: 'Сертификат', accept: '.pfx,.p12' }, { k: 'password', t: 'password', label: 'Пароль сертификата' }, { k: 'visible', t: 'seg', label: 'Отметка на странице', options: [['stamp', 'Рамка с данными'], ['image', 'Картинка'], ['none', 'Не показывать']] },
       { k: 'image', t: 'asset', label: 'Картинка подписи', types: ['signature', 'stamp', 'image'], when: (o) => o.visible === 'image' }, { k: 'page', t: 'number', label: 'Страница (0 — последняя)', min: 0, max: 99999, when: (o) => o.visible !== 'none' }, { k: 'corner', t: 'select', label: 'Угол', options: [['br', 'Справа снизу'], ['bl', 'Слева снизу'], ['tr', 'Справа сверху'], ['tl', 'Слева сверху']], when: (o) => o.visible !== 'none' },
       mmField('width', 'Ширина', 200, (o) => o.visible !== 'none'), mmField('margin', 'Отступ', 100, (o) => o.visible !== 'none'), { k: 'reason', t: 'text', label: 'Причина', placeholder: 'Утверждаю' }, { k: 'location', t: 'text', label: 'Место' },
+      ...(desktop ? [
+        { k: 'time', t: 'check', label: 'Метка времени', hint: 'Независимый сервер заверит, что к этому часу подпись уже стояла. Он получит только её отпечаток, документ останется у вас.' },
+        { k: 'clock', t: 'text', label: 'Сервер меток времени', hint: 'Подойдёт любой, который понимает RFC 3161', when: (o) => !!o.time },
+      ] satisfies FieldDef[] : []),
       { k: '_', t: 'note', text: 'Сертификаты с ГОСТ-ключами (КриптоПро) здесь не работают: для них нужна лицензированная программа.' },
+      ...(desktop ? [] : [{ k: '_time', t: 'note', text: 'Метку времени к подписи добавляет программа для компьютера: браузер к таким серверам не пускает.' }] satisfies FieldDef[]),
     ],
-    defaults: { password: '', visible: 'stamp', page: 0, corner: 'br', width: 70, margin: 15, reason: '', location: '' }, run: op('sign', (o) => ({ ...o, pfx: bytesOf(o.pfx, t('Выберите файл сертификата. Его можно создать в разделе «Создать сертификат».')), image: o.visible === 'image' ? bytesOf(o.image, t('Выберите картинку подписи')) : undefined, reason: o.reason || undefined, location: o.location || undefined })),
+    defaults: { password: '', visible: 'stamp', page: 0, corner: 'br', width: 70, margin: 15, reason: '', location: '', time: false, clock: 'http://timestamp.digicert.com' }, run: signing,
   },
   { id: 'ask-signatures', title: 'Запросить подписи', group: 'safe', takes: PDF, mode: 'all', action: 'Подготовить файл', screen: 'request', fields: [], defaults: {}, lead: 'Отмечает, где кому подписать, и готовит письмо с файлом. Регистрация и сервер не нужны.', words: 'договор согласование подписант отправить на подпись esign docusign подписать нескольким' },
   { id: 'sign-request', title: 'Подписать по запросу', group: 'safe', takes: PDF, mode: 'all', action: 'Подписать', screen: 'sign-request', fields: [], defaults: {}, lead: 'Проводит по всем местам, которые вам отметили в присланном файле.', words: 'прислали на подпись подписать договор esign запрос' },

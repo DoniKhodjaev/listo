@@ -16,7 +16,7 @@ import { fileFor, latest } from './latest.mjs';
 import { EDITOR, template } from './menu.mjs';
 import { Phone } from './phone.mjs';
 import { Update } from './update.mjs';
-import { fetchFile, stopFetch, urlToPdf } from './web.mjs';
+import { fetchFile, stampTime, stopFetch, urlToPdf } from './web.mjs';
 import { guess, knows, lang, say, speak } from './words.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -256,6 +256,7 @@ const api = {
   urlToPdf,
   fetchFile: (url) => fetchFile(url, (share) => { if (win && !win.isDestroyed()) win.webContents.send('fetched', share); }),
   stopFetch,
+  stampTime,
   async fonts() {
     const list = await systemFonts();
     fontFiles = new Set(list.map((f) => f.file));

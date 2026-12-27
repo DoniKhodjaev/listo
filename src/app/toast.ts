@@ -27,9 +27,11 @@ export function explain(e: unknown): string {
   const x = e as Error & { code?: unknown; told?: boolean };
   // У ошибок браузера код бывает числом
   if (typeof x?.code === 'string') return x.message;
+  // О своей ошибке программа уже всё сказала человеку: искать её причину в коде незачем
+  if (x?.told) return t`Не получилось: ${x.message}`;
   console.error(e);
   const text = x?.message || String(e);
-  if (x?.told || /[а-яё]/i.test(text)) return t`Не получилось: ${text}`;
+  if (/[а-яё]/i.test(text)) return t`Не получилось: ${text}`;
   if (saysNotLoaded(text)) return notLoaded().message;
   if (x?.name === 'QuotaExceededError') return t('На диске не хватает места. Освободите его и повторите.');
   if (x?.name === 'NotAllowedError') return t('Браузер не дал доступ. Разрешите его в настройках сайта и повторите.');

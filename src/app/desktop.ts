@@ -67,6 +67,8 @@ export interface DesktopApi {
   /** Файл из интернета: программе ответит и сайт, который не пускает к себе чужие страницы */
   fetchFile(url: string, on: (share: number) => void): Promise<{ url: string; disposition: string | null; type: string; bytes: Uint8Array }>;
   stopFetch(): Promise<void>;
+  /** Метка времени от сервера: страницам в браузере такие серверы не отвечают */
+  stampTime(server: string, query: Uint8Array): Promise<Uint8Array>;
   onPhone(cb: (e: PhoneEvent) => void): () => void;
   /** Ход работы на кнопке в панели задач: от 0 до 1, null убирает */
   progress(value: number | null): void;

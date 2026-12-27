@@ -48,6 +48,43 @@ export async function urlToPdf(url, o) {
   }
 }
 
+/**
+ * Попросить метку у сервера, который выбрал человек. Уходит только короткий запрос с отпечатком подписи.
+ * Наружу эта дверь узкая: длинного не пошлёт, а в ответ примет одну лишь метку.
+ */
+export async function stampTime(server, query) {
+  const target = URL.canParse(server) ? new URL(server) : null;
+  if (!target || !/^https?:$/.test(target.protocol)) throw new Error(say().needHttp);
+  if (!(query?.length < 200)) throw new Error('query');
+  const silent = () => new Error(say().clockSilent(target.host));
+  const strange = () => new Error(say().notClock(target.host));
+  let r;
+  try {
+    r = await net.fetch(target.href, {
+      method: 'POST', body: Buffer.from(query), headers: { 'Content-Type': 'application/timestamp-query', Accept: 'application/timestamp-reply' },
+      signal: AbortSignal.timeout(20_000), credentials: 'omit', referrerPolicy: 'no-referrer', bypassCustomProtocolHandlers: true,
+    });
+  } catch (e) {
+    throw /ERR_NAME_NOT_RESOLVED/.test(e.message) ? new Error(say().noSite(target.hostname)) : /ERR_INTERNET_DISCONNECTED/.test(e.message) ? new Error(say().offline) : silent();
+  }
+  if (r.status >= 500 || r.status === 429) throw silent();
+  if (!r.ok || !/^application\/timestamp-reply\b/i.test(r.headers.get('content-type') ?? '')) {
+    void r.body?.cancel().catch(() => {});
+    throw strange();
+  }
+  const parts = [];
+  let n = 0;
+  try {
+    for await (const part of r.body) {
+      parts.push(part);
+      n += part.length;
+      if (n > 100_000) break;
+    }
+  } catch { throw silent(); }
+  if (n > 100_000) throw strange();
+  return new Uint8Array(Buffer.concat(parts));
+}
+
 const LIMIT = 1024 * 2 ** 20;
 let stop = null;
 export const stopFetch = () => stop?.abort();

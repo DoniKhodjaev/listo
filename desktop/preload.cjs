@@ -40,6 +40,7 @@ contextBridge.exposeInMainWorld('listo', {
     try { return await ask('fetchFile', url); } finally { ipcRenderer.off('fetched', hear); }
   },
   stopFetch: () => ask('stopFetch'),
+  stampTime: (server, query) => ask('stampTime', server, query),
   explorer: () => ask('explorer'),
   setExplorer: (menu) => ask('setExplorer', menu),
   opener: () => ask('opener'),

@@ -9,6 +9,7 @@ import { baseName, mm, plural } from '../pages';
 import { compact, decrypt, looksEncrypted, reason, runQpdf } from '../qpdf';
 import { rework } from '../rework';
 import { pdfOut, plain } from './organize';
+import { readToken, TIME_TOKEN, TST, type TimeInfo } from './timestamp';
 
 const N = (k: string) => PDFName.of(k);
 
@@ -432,6 +433,10 @@ export interface SignatureInfo {
   inTime: boolean | null;
   /** Почему проверить не получилось. Если получилось, пусто */
   note: string;
+  /** Метка времени: когда подпись уже точно стояла */
+  time?: TimeInfo;
+  /** Это метка времени на весь документ, а не чья-то подпись */
+  clock?: boolean;
 }
 
 const HASHES: Record<string, string> = { '1.3.14.3.2.26': 'SHA-1', '2.16.840.1.101.3.4.2.1': 'SHA-256', '2.16.840.1.101.3.4.2.2': 'SHA-384', '2.16.840.1.101.3.4.2.3': 'SHA-512' };
@@ -490,7 +495,7 @@ export async function verifySignatures(file: PdfFile): Promise<SignatureInfo[]> 
   }
 }
 
-async function checkCms(der: Uint8Array, signed: Uint8Array, date?: string): Promise<Pick<SignatureInfo, 'signer' | 'algorithm' | 'integrity' | 'inTime' | 'note' | 'date'>> {
+async function checkCms(der: Uint8Array, signed: Uint8Array, date?: string): Promise<Pick<SignatureInfo, 'signer' | 'algorithm' | 'integrity' | 'inTime' | 'note' | 'date' | 'time' | 'clock'>> {
   const pk = await import('pkijs');
   const asn = await import('asn1js');
   const parsed = asn.fromBER(der.slice().buffer);
@@ -511,12 +516,19 @@ async function checkCms(der: Uint8Array, signed: Uint8Array, date?: string): Pro
     from: cert.notBefore.value, to: cert.notAfter.value,
     selfSigned: cert.issuer.isEqual(cert.subject),
   } : null;
+  const clock = sd.encapContentInfo.eContentType === TST;
   const attr = who.signedAttrs?.attributes.find((a) => a.type === '1.2.840.113549.1.9.5');
-  const when = (attr?.values[0] as { toDate?: () => Date } | undefined)?.toDate?.() ?? (date ? new Date(date) : null);
-  const inTime = signer && when ? when >= signer.from && when <= signer.to : null;
+  const said = (attr?.values[0] as { toDate?: () => Date } | undefined)?.toDate?.() ?? (date ? new Date(date) : null);
+  const when = clock ? pk.TSTInfo.fromBER(sd.encapContentInfo.eContent!.getValue()).genTime : said;
+  const token = (who.unsignedAttrs?.attributes.find((a) => a.type === TIME_TOKEN)?.values[0] as { valueBeforeDecodeView?: Uint8Array } | undefined)?.valueBeforeDecodeView;
+  const time = token && (await readToken(token, who.signature.valueBlock.valueHexView).catch((): TimeInfo => ({ at: '', by: '—', ok: false })));
+  // Часы подписавшего могли врать, часам сервера верим больше
+  const sure = time?.ok ? new Date(time.at) : when;
+  const inTime = signer && sure ? sure >= signer.from && sure <= signer.to : null;
+  const more = { ...(time && { time }), ...(clock && { clock }) };
   const digest = who.digestAlgorithm.algorithmId;
   if (digest.startsWith('1.2.643')) {
-    return { signer, algorithm: t('ГОСТ Р 34.10-2012'), integrity: 'unknown', inTime, date: when?.toISOString() ?? date, note: t('Подпись по ГОСТ. Владельца и срок показываем, а целостность проверяйте в КриптоАРМ или на Госуслугах.') };
+    return { signer, algorithm: t('ГОСТ Р 34.10-2012'), integrity: 'unknown', inTime, ...more, date: when?.toISOString() ?? date, note: t('Подпись по ГОСТ. Владельца и срок показываем, а целостность проверяйте в КриптоАРМ или на Госуслугах.') };
   }
   const alg = `${HASHES[digest] ?? digest}`;
   let ok = false;
@@ -526,14 +538,14 @@ async function checkCms(der: Uint8Array, signed: Uint8Array, date?: string): Pro
     ok = !!r.signatureVerified;
     // Подпись может нести свой текст внутри себя: тогда она верна для него, и его ещё надо сверить с документом.
     // У метки времени внутри лежит время, а с документом её уже сверила библиотека
-    const inside = sd.encapContentInfo.eContentType === '1.2.840.113549.1.9.16.1.4' ? undefined : sd.encapContentInfo.eContent?.getValue();
+    const inside = clock ? undefined : sd.encapContentInfo.eContent?.getValue();
     if (ok && inside) ok = [signed, new Uint8Array(await crypto.subtle.digest('SHA-1', signed as BufferSource))].some((x) => same(x, new Uint8Array(inside)));
   } catch (e) {
     why = (e as { message?: string }).message ?? '';
     ok = false;
-    if (/unsupported|not support|unknown/i.test(why)) return { signer, algorithm: alg, integrity: 'unknown', inTime, date: when?.toISOString() ?? date, note: t('Этот алгоритм подписи браузер не поддерживает') };
+    if (/unsupported|not support|unknown/i.test(why)) return { signer, algorithm: alg, integrity: 'unknown', inTime, ...more, date: when?.toISOString() ?? date, note: t('Этот алгоритм подписи браузер не поддерживает') };
   }
-  return { signer, algorithm: alg, integrity: ok ? 'ok' : 'broken', inTime, date: when?.toISOString() ?? date, note: '' };
+  return { signer, algorithm: alg, integrity: ok ? 'ok' : 'broken', inTime, date: when?.toISOString() ?? date, note: '', ...more };
 }
 
 function pdfDate(s: string): string | undefined {

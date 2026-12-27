@@ -1,16 +1,18 @@
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { _electron, chromium, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { spawn } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import jsQR from 'jsqr';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
+import forge from 'node-forge';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type {} from '../../src/app/desktop';
+import { makeClock } from '../clock';
 import { packs } from '../e2e/packs';
 
 const ROOT = process.cwd();
@@ -444,6 +446,70 @@ it('файл по ссылке скачивает сама программа, �
   } finally {
     server.close();
   }
+});
+
+/** Сертификат с ключом в файле PFX */
+async function pfx(file: string, name: string, password: string): Promise<string> {
+  const key = forge.pki.privateKeyFromPem(generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs1', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } }).privateKey);
+  const cert = forge.pki.createCertificate();
+  cert.publicKey = forge.pki.setRsaPublicKey(key.n, key.e);
+  cert.serialNumber = '01';
+  cert.validity.notBefore = new Date(Date.now() - 86_400_000);
+  cert.validity.notAfter = new Date(Date.now() + 365 * 86_400_000);
+  cert.setSubject([{ name: 'commonName', value: name }]);
+  cert.setIssuer([{ name: 'commonName', value: name }]);
+  cert.sign(key, forge.md.sha256.create());
+  await writeFile(file, Buffer.from(forge.asn1.toDer(forge.pkcs12.toPkcs12Asn1(key, [cert], password, { algorithm: '3des' })).getBytes(), 'latin1'));
+  return file;
+}
+
+it('подпись получает метку от сервера времени, а о плохом адресе программа говорит понятно', async ({ box }) => {
+  const at = new Date(Date.now() - 3600_000);
+  const clock = await makeClock({ at });
+  const asked: { type?: string; size: number }[] = [];
+  const server = createServer(async (req, res) => {
+    const body: Buffer[] = [];
+    for await (const part of req) body.push(part as Buffer);
+    if (req.url === '/page') return void res.writeHead(200, { 'Content-Type': 'text/html' }).end('<p>Это сайт</p>');
+    if (req.url === '/busy') return void res.writeHead(503).end();
+    asked.push({ type: req.headers['content-type'], size: Buffer.concat(body).length });
+    res.writeHead(200, { 'Content-Type': 'application/timestamp-reply' }).end(await clock.answer(Buffer.concat(body)));
+  });
+  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const { app, page, errors } = await box.start(await paper(path.join(box.dir, 'Договор.pdf'), 'Contract'));
+  await page.evaluate(() => { location.hash = '#/t/sign'; });
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: /Выбрать файл .pfx/ }).click()]);
+  await chooser.setFiles(await pfx(path.join(box.dir, 'anna.pfx'), 'Anna Petrova', 'pfx1'));
+  await page.getByLabel('Пароль сертификата').fill('pfx1');
+  await expect(page.getByLabel('Сервер меток времени')).toBeHidden();
+  await page.getByLabel('Метка времени').check();
+  // По этому адресу обычный сайт
+  await page.getByLabel('Сервер меток времени').fill(`${url}/page`);
+  await page.locator('.btn.main').last().click();
+  await expect(page.getByText('не сервер меток времени').first()).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel('Сервер меток времени').fill(`${url}/busy`);
+  await page.locator('.btn.main').last().click();
+  await expect(page.getByText('не ответил. Попробуйте ещё раз').first()).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel('Сервер меток времени').fill(url);
+  await page.locator('.btn.main').last().click();
+  await expect(page.locator('.results')).toContainText('метка времени: Проверочный сервер времени', { timeout: 20_000 });
+  // На сервер ушёл один короткий запрос, а не документ
+  expect(asked).toEqual([{ type: 'application/timestamp-query', size: asked[0].size }]);
+  expect(asked[0].size).toBeLessThan(90);
+  const target = path.join(box.dir, 'Подписан.pdf');
+  await answer(app, { save: target });
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await expect(page.locator('.toast').filter({ hasText: 'Сохранено' })).toBeVisible();
+  await page.getByRole('button', { name: 'На стол' }).click();
+  await page.evaluate(() => { location.hash = '#/t/verify'; });
+  const card = page.locator('.sign-card');
+  await expect(card).toContainText('Anna Petrova', { timeout: 20_000 });
+  await expect(card).toContainText('Документ не меняли после подписи');
+  await expect(card.locator('dt', { hasText: 'Метка времени' })).toBeVisible();
+  await expect(card).toContainText('Проверочный сервер времени');
+  server.close();
+  expect(errors).toEqual([]);
 });
 
 it('ошибку программы человек видит на своём языке, без советов починить файл', async ({ box }) => {

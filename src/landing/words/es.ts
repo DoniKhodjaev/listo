@@ -211,6 +211,8 @@ export const ES: Record<string, string> = {
   'Its dictionary downloads from <a href="https://www.jsdelivr.com/terms/privacy-policy">jsDelivr</a>, a public storage for files of open projects.': 'Su diccionario se descarga de <a href="https://www.jsdelivr.com/terms/privacy-policy">jsDelivr</a>, un almacén público para archivos de proyectos abiertos.',
   'You open a file by its link or turn a web page into a PDF': 'Abres un archivo por su enlace o conviertes una página web en PDF',
   'Listo asks the site whose address you gave.': 'Listo consulta el sitio cuya dirección has dado.',
+  'You add a timestamp to a digital signature': 'Añades un sello de tiempo a una firma digital',
+  'The fingerprint of the signature goes to the timestamp server. By default it is a server of the company DigiCert. Neither the signature nor the document can be restored from the fingerprint.': 'La huella digital de la firma va al servidor de sellado de tiempo. De forma predeterminada es un servidor de la empresa DigiCert. A partir de la huella no se pueden recuperar ni la firma ni el documento.',
   'Once a day in the app for your computer': 'Una vez al día en la aplicación de escritorio',
   'Listo asks GitHub for the number of the latest version. To stop this, turn off “Tell me about new versions” in Settings.': 'Listo pregunta a GitHub el número de la última versión. Para que no lo haga, desactiva “Avisarme de las versiones nuevas” en Ajustes.',
   'You click “Update”': 'Haces clic en “Actualizar”',

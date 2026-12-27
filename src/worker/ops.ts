@@ -5,6 +5,7 @@ import * as decorate from '@/core/ops/decorate';
 import * as optimize from '@/core/ops/optimize';
 import * as security from '@/core/ops/security';
 import * as officeLock from '@/core/ops/office-lock';
+import * as timestamp from '@/core/ops/timestamp';
 import * as text from '@/core/ops/text';
 import * as convertOut from '@/core/ops/convert-out';
 import * as convertIn from '@/core/ops/convert-in';
@@ -22,7 +23,7 @@ import * as reading from '@/core/ops/reading';
 import * as session from './session';
 
 /** Всё, что можно попросить у движка по имени */
-export const ops = { ...organize, ...decorate, ...optimize, ...security, ...officeLock, ...text, ...convertOut, ...convertIn, ...forms, ...baker, ...stamps, ...composer, ...scanner, ...translator, ...digester, ...requests, ...archiver, ...imager, ...reading, ...session };
+export const ops = { ...organize, ...decorate, ...optimize, ...security, ...timestamp, ...officeLock, ...text, ...convertOut, ...convertIn, ...forms, ...baker, ...stamps, ...composer, ...scanner, ...translator, ...digester, ...requests, ...archiver, ...imager, ...reading, ...session };
 
 export type Ops = typeof ops;
 type Fn = (...a: never[]) => unknown;

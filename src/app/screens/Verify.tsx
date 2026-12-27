@@ -40,7 +40,7 @@ export default function Verify({ tool }: { tool: Tool }) {
         {file && !list && !error && <p role="status"><Icon name="spinner" className="spin" />{' '}{t('Проверяю')}</p>}
         {list && !list.length && <p className="note">{t('Электронных подписей в файле нет. Картинка подписи или печати на странице подписью не считается: её мог поставить кто угодно.')}</p>}
         <div className="signs">{list?.map((s, i) => <Card key={i} s={s} />)}</div>
-        {!!list?.length && <p className="hint" style={{ maxWidth: '72ch' }}>{t('Проверка показывает, что документ не меняли после подписи. Выдан ли сертификат настоящим удостоверяющим центром и не отозван ли он, решает тот, кто этому центру доверяет.')}</p>}
+        {!!list?.length && <p className="hint" style={{ maxWidth: '72ch' }}>{t('Проверка показывает, что документ не меняли после подписи. Выдан ли сертификат настоящим удостоверяющим центром и не отозван ли он, решает тот, кто этому центру доверяет.')}{list.some((s) => s.time || s.clock) && ` ${t('Метка времени надёжна настолько, насколько вы доверяете серверу, который её поставил.')}`}</p>}
       </div>
     </>
   );
@@ -48,7 +48,8 @@ export default function Verify({ tool }: { tool: Tool }) {
 
 function Card({ s }: { s: SignatureInfo }) {
   const broken = s.integrity === 'broken';
-  const unsure = s.integrity === 'unknown' || !s.whole || s.inTime === false;
+  const late = s.time?.ok === false;
+  const unsure = s.integrity === 'unknown' || !s.whole || s.inTime === false || late;
   const tone = broken ? 'bad' : unsure ? 'warn' : 'good';
   const text = broken
     ? t('После подписи документ изменили. Доверять ему нельзя: попросите подписать заново.')
@@ -58,7 +59,9 @@ function Card({ s }: { s: SignatureInfo }) {
         ? t('Подписанная часть цела, но после подписи к файлу что-то добавили: другую подпись, пометку или правку.')
         : s.inTime === false
           ? t('Документ цел, но в момент подписи сертификат не действовал.')
-          : t('Документ не меняли после подписи.');
+          : late
+            ? t('Документ цел, но метка времени от другой подписи или её меняли. Время в ней не подтверждено.')
+            : s.clock ? t('Это метка времени: с этого момента документ не меняли.') : t('Документ не меняли после подписи.');
   return (
     <article className="sign-card">
       <span className={`seal ${tone}`}><Icon name={broken ? 'x' : unsure ? 'warning' : 'check'} size={24} /></span>
@@ -67,7 +70,8 @@ function Card({ s }: { s: SignatureInfo }) {
         <p>{text}</p>
         <dl>
           {s.signer?.organization && <><dt>{t('Организация')}</dt><dd>{s.signer.organization}</dd></>}
-          {s.date && <><dt>{t('Когда подписан')}</dt><dd>{moment(s.date)}</dd></>}
+          {s.date && <><dt>{s.clock ? t('Метка времени') : t('Когда подписан')}</dt><dd>{moment(s.date)}</dd></>}
+          {s.time && <><dt>{t('Метка времени')}</dt><dd>{s.time.ok ? t`${moment(s.time.at)}, сервер ${s.time.by}` : t('не подходит к этой подписи')}</dd></>}
           {s.reason && <><dt>{t('Причина')}</dt><dd>{s.reason}</dd></>}
           {s.location && <><dt>{t('Место')}</dt><dd>{s.location}</dd></>}
           {s.signer && <><dt>{t('Сертификат')}</dt><dd>{s.signer.selfSigned ? t('самоподписанный: личность никто не проверял') : t`выдан: ${s.signer.issuer}`}</dd></>}
