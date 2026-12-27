@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LABELS } from '@/core/labels';
 import { Phrases } from '@/core/phrases';
 
 const ru = new Phrases('en', 'ru', ['The garden belongs to everyone.', 'Riverside Garden Rules']);
@@ -72,5 +73,102 @@ describe('правка после перевода', () => {
     expect(lost).toEqual(['GB29 NWBK 6016 1331 9268 19']);
     expect(ru.guard(src, lost)).toBe('IBAN <code>GB29 NWBK 6016 1331 9268 19</code>');
     expect(ru.after('Write to a@b.com before Friday', 'Написать на  <code>a@b.com</code>До пятницы')).toBe('Написать на <code>a@b.com</code> до пятницы');
+  });
+});
+
+describe('знак номера', () => {
+  const says = (from: string, to: string, src: string, out: string) => {
+    const p = new Phrases(from, to, [src]);
+    return p.known(src) ?? p.after(p.before(src), out, src);
+  };
+  it('в каждом языке свой, что бы ни напечатал переводчик', () => {
+    const src = 'Supply agreement No. 18';
+    for (const [to, out, want] of [
+      ['es', 'Acuerdo de suministro n.o 18', 'Acuerdo de suministro n.º 18'], ['de', 'Liefervertrag Nr 18', 'Liefervertrag Nr. 18'],
+      ['fr', 'Accord de fourniture no 18', 'Accord de fourniture n° 18'], ['it', 'Accordo di fornitura n. 18', 'Accordo di fornitura n. 18'],
+      ['pt', 'Acordo de fornecimento não. 18', 'Acordo de fornecimento n.º 18'], ['pl', 'Umowa dostawy nie. 18', 'Umowa dostawy nr 18'],
+      ['uk', 'Договір поставки No 18', 'Договір поставки № 18'], ['nl', 'Leveringsovereenkomst nr 18', 'Leveringsovereenkomst nr. 18'],
+      ['ro', 'Acord de furnizare nr 18', 'Acord de furnizare nr. 18'], ['tr', 'Tedarik sözleşmesi Hayır. 18', 'Tedarik sözleşmesi No. 18'],
+      ['vi', 'Thỏa thuận cung cấp Không. 18', 'Thỏa thuận cung cấp số 18'], ['id', 'Perjanjian pasokan No 18', 'Perjanjian pasokan No. 18'], ['ru', 'Соглашение о поставках No 18', 'Соглашение о поставках № 18'],
+    ] as const) expect(says('en', to, src, out), to).toBe(want);
+  });
+  it('переводчик видит «№», а не «No.», которое он читает как «нет»', () => {
+    const pl = new Phrases('en', 'pl', []);
+    expect(pl.before('Contract No. 18')).toBe('Contract № 18');
+    expect(pl.before('contract no. A-18')).toBe('contract № A-18');
+    expect(pl.before('<b>Contract No.</b> 18')).toBe('<b>Contract №</b> 18');
+    expect(pl.before('Clauses Nos. 3 and 4')).toBe('Clauses № 3 and 4');
+    expect(pl.before('No. 5 is missing')).toBe('Number 5 is missing');
+    expect(pl.before('Invoice No.')).toBe('Invoice number');
+    expect(pl.before('Passport No.:')).toBe('Passport number:');
+    expect(pl.before('No. of pages')).toBe('Number of pages');
+  });
+  it('настоящее «нет» остаётся на месте', () => {
+    const pl = new Phrases('en', 'pl', []);
+    for (const s of ['No, thank you.', 'The answer is no. 18 people came.', 'There are no 18th century books.', 'No one came.']) expect(pl.before(s)).toBe(s);
+    expect(pl.after('No, thank you.', 'Nie, dziękuję.')).toBe('Nie, dziękuję.');
+    expect(new Phrases('en', 'tr', []).after('No, thank you.', '- Hayır, teşekkür ederim.')).toBe('Hayır, teşekkür ederim.');
+  });
+  it('одинокий номер и надпись большими буквами', () => {
+    expect(new Phrases('en', 'de', []).known('No. 18/2026')).toBe('Nr. 18/2026');
+    expect(new Phrases('en', 'ru', []).known('No. 18')).toBe('№ 18');
+    expect(new Phrases('ru', 'en', []).known('№ 18')).toBe('No. 18');
+    expect(says('en', 'pl', 'SUPPLY AGREEMENT No. 18', 'Umowa dostawy nr 18')).toBe('UMOWA DOSTAWY NR 18');
+  });
+  it('в русском документе', () => {
+    expect(en.before('Закон N 44-ФЗ')).toBe('Закон № 44-ФЗ');
+    expect(en.before('№ договора')).toBe('Номер договора');
+    expect(en.after('Паспорт №', 'Passport No')).toBe('Passport No.');
+    expect(en.before('Счёт № 1042 от 5 мая')).toBe('Счёт-фактура № 1042 от 5 мая');
+    expect(en.before('Оплата по счёту № 15')).toBe('Оплата по счёту-фактуре № 15');
+    for (const s of ['Расчётный счёт № 40702', 'Счёт № 40702810500000001234', 'Открыт счёт № 15 в банке']) expect(en.before(s)).toBe(s);
+  });
+});
+
+describe('подписи в документах', () => {
+  it('есть на всех языках, на которые программа переводит', () => {
+    const said = (to: string, s: string) => new Phrases('en', to, []).known(s);
+    expect(['es', 'de', 'fr', 'it', 'pt', 'pl', 'uk', 'nl', 'ro', 'tr', 'vi', 'id'].map((l) => said(l, 'Seal'))).toEqual(['Sello', 'Siegel', 'Cachet', 'Timbro', 'Carimbo', 'Pieczęć', 'М.П.', 'Stempel', 'Ștampila', 'Mühür', 'Đóng dấu', 'Stempel']);
+    expect(said('de', 'VAT')).toBe('MwSt.');
+    expect(said('de', 'Total:')).toBe('Gesamt:');
+    expect(said('es', 'BILL TO')).toBe('FACTURAR A');
+    // Заглавная «i» по-турецки с точкой
+    expect(said('tr', 'DATE OF ISSUE')).toBe('VERİLİŞ TARİHİ');
+  });
+  it('в таблице нет пустых и лишних строк', () => {
+    const seen = new Set<string>();
+    for (const { en, to } of LABELS) {
+      for (const s of en) {
+        expect(seen.has(s.toLowerCase()), s).toBe(false);
+        seen.add(s.toLowerCase());
+      }
+      for (const [lang, s] of Object.entries(to)) expect(s.trim(), `${en[0]} ${lang}`).toBe(s);
+      expect(Object.values(to).every(Boolean), en[0]).toBe(true);
+    }
+  });
+});
+
+describe('название фирмы', () => {
+  const de = new Phrases('en', 'de', ['The garden is open every day of the year.']);
+  it('остаётся как есть', () => {
+    for (const s of ['Riverside Garden Ltd', 'Green Valley Foods LLC', 'Smith &amp; Sons Inc.', 'RIVERSIDE GARDEN LTD', 'Blue Mountain Trading Co.']) expect(de.known(s), s).toBe(s);
+    expect(new Phrases('de', 'en', []).known('Müller Gartenbau GmbH')).toBe('Müller Gartenbau GmbH');
+    expect(de.before('Agreement Between Riverside Garden Ltd And Green Valley Foods LLC')).toBe('Agreement between Riverside Garden Ltd and Green Valley Foods LLC');
+  });
+  it('обычную надпись за название не принимает', () => {
+    for (const s of ['Garden Rules', 'Limited Liability Company', 'The Company', 'Same As Above', 'Corporate Policy']) expect(de.known(s), s).toBeNull();
+    expect(de.before('Riverside Garden Handbook')).toBe('Riverside garden handbook');
+  });
+});
+
+describe('надпись большими буквами', () => {
+  it('переводится обычными, а печатается снова большими', () => {
+    const de = new Phrases('en', 'de', []);
+    expect(de.before('GENERAL TERMS AND CONDITIONS')).toBe('General terms and conditions');
+    expect(de.after('General terms and conditions', 'Allgemeine Geschäftsbedingungen', 'GENERAL TERMS AND CONDITIONS')).toBe('ALLGEMEINE GESCHÄFTSBEDINGUNGEN');
+    // Коды и сокращения не трогаем
+    expect(de.before('IBAN GB29 NWBK 6016 1331 9268 19')).toBe('IBAN GB29 NWBK 6016 1331 9268 19');
+    expect(de.before('VAT INVOICE')).toBe('VAT invoice');
+    expect(de.after('Terms &amp; conditions', 'Bedingungen &amp; mehr', 'TERMS &amp; CONDITIONS')).toBe('BEDINGUNGEN &amp; MEHR');
   });
 });

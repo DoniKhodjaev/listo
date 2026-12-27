@@ -1,131 +1,74 @@
+import { LABELS } from './labels';
+
 /**
  * Подготовка текста к переводу и правка после него.
  * Модель переводит предложения хорошо, а короткие надписи, сокращения и длинные номера портит:
  * «Seal» у неё «тюлень», «No. 18» — «нет. 18», а в номере счёта может пропасть ноль.
  */
 
-/** Надписи, у которых в документе одно значение. Первое английское слово идёт в обратный перевод. */
-const PAIRS = `
-seal|М.П.
-stamp|Печать
-signature|Подпись
-signatures|Подписи
-signed|Подписано
-signed by|Подписал
-date|Дата
-date of birth|Дата рождения
-place of birth|Место рождения
-date of issue|Дата выдачи
-issued by|Кем выдан
-valid until|Действителен до
-full name|Ф. И. О.
-surname, first name, middle name|Фамилия, имя, отчество
-first name|Имя
-last name/surname|Фамилия
-middle name|Отчество
-address|Адрес
-registered address|Адрес регистрации
-phone|Телефон
-tel.|Тел.
-mobile|Мобильный телефон
-fax|Факс
-email/e-mail|Эл. почта
-website|Сайт
-page|Страница
-total|Итого
-grand total|Всего
-subtotal|Промежуточный итог
-amount|Сумма
-quantity|Количество
-qty/qty.|Кол-во
-price|Цена
-unit price|Цена за единицу
-unit|Ед. изм.
-item/item name|Наименование
-description|Описание
-discount|Скидка
-tax|Налог
-vat|НДС
-invoice|Счёт
-due date|Срок оплаты
-bill to|Плательщик
-ship to|Получатель
-supplier|Поставщик
-buyer|Покупатель
-seller|Продавец
-customer|Заказчик
-client|Клиент
-contractor|Исполнитель
-tenant|Арендатор
-landlord|Арендодатель
-borrower|Заёмщик
-lender|Займодавец
-employer|Работодатель
-employee|Работник
-director|Директор
-general director|Генеральный директор
-chief accountant|Главный бухгалтер
-position|Должность
-department|Отдел
-company|Компания
-contents/table of contents|Содержание
-how to get there/how to find us|Как добраться
-chapter|Глава
-section|Раздел
-appendix/annex|Приложение
-figure|Рисунок
-note|Примечание
-notes|Примечания
-yes|Да
-no|Нет
-approved|Утверждаю
-agreed|Согласовано
-draft|Черновик
-sample|Образец
-copy|Копия
-original|Оригинал
-confidential|Конфиденциально
-urgent|Срочно
-paid|Оплачено
-to|Кому
-from|От кого
-subject|Тема
-nationality/citizenship|Гражданство
-sex|Пол
-male|Мужской
-female|Женский
-country|Страна
-city|Город
-street|Улица
-postcode/zip code/zip|Почтовый индекс
-passport|Паспорт
-bank details|Банковские реквизиты
-account number/account no.|Номер счёта
-liability|Ответственность
-delivery|Доставка
-warranty|Гарантия
-no.|№
-`;
-
 const EXTRA_RU_EN: Record<string, string> = {
   'печать': 'Seal', 'подпись, печать': 'Signature, seal', 'расшифровка подписи': 'Printed name', 'фио': 'Full name', 'ф.и.о.': 'Full name', 'ф. и. о': 'Full name', 'фамилия, имя, отчество': 'Full name',
   'кому выдан': 'Issued to', 'код подразделения': 'Issuing authority code', 'серия': 'Series', 'номер': 'Number', '№ п/п': 'No.', '№': 'No.', 'п/п': 'No.', 'наименование товара': 'Item', 'ед.': 'Unit',
   'инн': 'TIN', 'кпп': 'KPP', 'огрн': 'OGRN', 'огрнип': 'OGRNIP', 'бик': 'BIC', 'р/с': 'Account No.', 'к/с': 'Correspondent account', 'расчётный счёт': 'Account number', 'расчетный счет': 'Account number', 'корреспондентский счёт': 'Correspondent account',
   'реквизиты': 'Bank details', 'реквизиты сторон': 'Details of the parties', 'счет': 'Invoice', 'оглавление': 'Contents', 'утверждено': 'Approved', 'заемщик': 'Borrower', 'подрядчик': 'Contractor', 'всего к оплате': 'Total due', 'в том числе ндс': 'Including VAT', 'без ндс': 'Excluding VAT',
-  'договор': 'Agreement', 'приказ': 'Order', 'акт': 'Certificate', 'акт выполненных работ': 'Certificate of completion', 'доверенность': 'Power of attorney', 'справка': 'Certificate', 'заявление': 'Application', 'накладная': 'Delivery note',
+  'сторона а': 'Party A', 'сторона б': 'Party B', 'договор': 'Agreement', 'приказ': 'Order', 'акт': 'Certificate', 'акт выполненных работ': 'Certificate of completion', 'доверенность': 'Power of attorney', 'справка': 'Certificate', 'заявление': 'Application', 'накладная': 'Delivery note',
 };
 
 const tidy = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
-const EN_RU = new Map<string, string>();
+/** Готовые надписи с английского, по языкам перевода */
+const FROM_EN: Record<string, Map<string, string>> = {};
 const RU_EN = new Map<string, string>();
-for (const row of PAIRS.trim().split('\n')) {
-  const [en, ru] = row.split('|');
-  const list = en.split('/');
-  for (const x of list) EN_RU.set(tidy(x), ru);
-  RU_EN.set(tidy(ru), list[0][0].toUpperCase() + list[0].slice(1));
+for (const { en, to } of LABELS) {
+  for (const [code, x] of Object.entries(to)) for (const name of en) (FROM_EN[code] ??= new Map()).set(tidy(name), x);
+  RU_EN.set(tidy(to.ru), en[0][0].toUpperCase() + en[0].slice(1));
 }
 RU_EN.set('ндс', 'VAT');
 for (const [ru, en] of Object.entries(EXTRA_RU_EN)) RU_EN.set(tidy(ru), en);
+
+/* ---------- Знак номера ---------- */
+
+/** Как в языке пишут номер документа. «No.» переводчик принимает за слово «нет», поэтому получает от нас «№», а ответ мы приводим к этой записи */
+const SIGN: Record<string, string> = {
+  en: 'No.', ru: '№', uk: '№', de: 'Nr.', fr: 'n°', es: 'n.º', it: 'n.', pt: 'n.º', pl: 'nr', nl: 'nr.', ro: 'nr.', tr: 'No.', vi: 'số', id: 'No.',
+};
+/** Во что переводчик всё же превращает знак: в слово «нет» или «номер» */
+const SLIPS: Record<string, string> = {
+  ru: '[Нн]ет|[Нн]омер', uk: '[Нн]і|[Нн]омер', de: '[Nn]ein', fr: '[Nn]on', it: '[Nn]on', pt: '[Nn]ão', pl: '[Nn]ie', nl: '[Nn]ee|[Gg]een', ro: '[Nn]u', tr: '[Hh]ayır', vi: '[Kk]hông', id: '[Tt]idak(?: ada)?',
+};
+/** Между знаком и самим номером бывает разметка: «<b>No.</b> 18» */
+const TO_DIGIT = '(?=(?:<[^>]*>|\\s)*(?:\\p{Lu}{1,4}[-–/]?)?\\d)';
+const near = (sign: string) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${sign})\\s?${TO_DIGIT}`, 'gu');
+const EN_SIGN = near('N[Oo][Ss]?\\.|N[Rr][Ss]?\\.|nrs?\\.|[Nn]\\.?[º°]');
+/** Без точки или с маленькой буквы это номер, только если перед ним стоит название: «Contract No 18», «agreement no. 18» */
+const EN_LATER = near('(?<=\\p{L}{2}\\s)No|(?<=\\p{L}{3}\\s)no\\.');
+const NOT_A_NAME = /(?:^|\s)(?:is|was|are|were|say|says|said|answer|answered|and|but|or|then|there|with|had|has|have|yes)\s$/i;
+const RU_SIGN = near('(?<=\\p{L}\\s)N(?!\\s?[\\d.,]+\\s?°)');
+const ANY_SIGN = near('№|N[or]?|n[or]\\.|[Nn][or]?\\.?[º°]|[Nn]\\.|[Nn](?:ro|úm)\\.?');
+const LONE = /^(?:№|N[Oo]\.?|N[Rr]\.?|nr\.?|no\.|[Nn]\.|[Nn]\.?[º°])\s?(\d[\d/–-]*)$/;
+/** Слово «номер» в начале надписи: «N.º de factura», «N. fattura» */
+const WORD: Record<string, string> = { ru: 'Номер', es: 'Número', pt: 'Número', fr: 'Numéro', it: 'Numero' };
+const HEAD = /^(?:№|N(?:\.?[º°]|\.|úm\.?))\s?(?=\p{Ll}{2})/u;
+
+const upFirst = (s: string) => s[0].toUpperCase() + s.slice(1);
+const putSign = (sign: string) => (m: string, ...rest: unknown[]) => {
+  const all = rest.at(-1) as string;
+  const next = all[(rest.at(-2) as number) + m.length];
+  return next === '<' ? sign : `${sign} `;
+};
+
+/** «Invoice No.» и «No. of pages»: знак стоит вместо слова */
+const enLabel = (s: string) => s
+  .replace(/\bNo\.\s+of\b/g, 'Number of')
+  .replace(/^(\s*)((?:[A-Z][\w.'’/-]*\s+){1,4})(?:No|NO)\.?(?=\s*:?\s*$)/, (all, gap: string, name: string) => {
+    if (NOT_A_NAME.test(name)) return all;
+    return `${gap}${name.replace(/^Tel\.?\s/, 'Telephone ')}${name === name.toUpperCase() && /[A-Z]{3}/.test(name) ? 'NUMBER' : 'number'}`;
+  });
+
+const fromEnglish = (html: string) => {
+  const s = html.replace(EN_SIGN, putSign('№')).replace(EN_LATER, (m, ...rest) => (NOT_A_NAME.test((rest.at(-1) as string).slice(0, rest.at(-2) as number)) ? m : putSign('№')(m, ...rest)));
+  // В начале фразы «№ 5» переводчик всё равно путает с «нет»
+  return inText(s, enLabel).replace(/^((?:<[^>]*>|\s)*)№ ?(?=(?:<[^>]*>|\s)*\d.*\p{L}{2})/u, (_, a: string) => `${a}Number `);
+};
 
 const LATIN: Record<string, string> = {
   А: 'A', Б: 'B', В: 'V', Г: 'G', Д: 'D', Е: 'E', Ё: 'E', Ж: 'Zh', З: 'Z', И: 'I', Й: 'Y', К: 'K', Л: 'L', М: 'M', Н: 'N', О: 'O', П: 'P', Р: 'R', С: 'S', Т: 'T', У: 'U', Ф: 'F', Х: 'Kh', Ц: 'Ts', Ч: 'Ch', Ш: 'Sh', Щ: 'Shch', Э: 'E', Ю: 'Yu', Я: 'Ya',
@@ -137,6 +80,12 @@ type Rule = [RegExp, string | ((m: string, a: string, at: number, all: string) =
 /** Точка сокращения бывает заодно и концом предложения: тогда её оставляем */
 const last = (r: RegExp, to: string): Rule => [r, (m, a, at, all) => `${a}${to}${/^\s+[А-ЯЁ]/.test(all.slice(at + m.length)) ? '.' : ''}`];
 const RU_SHORT: Rule[] = [
+  // «Счёт № 1042» — документ для оплаты. Номер счёта в банке длиннее, и рядом обычно написано, что счёт банковский
+  [/(?<!(?:расч[её]тн|лицев|корр?еспондентск|текущ|депозитн|валютн|личн|ссудн|карточн)\p{L}*\s|\p{L})сч[её]т([ауе]|ом)?(?=(?:\s+на\s+оплату)?\s*(?:№|N)\s?(?:\p{L}{1,4}[-–/]?)?\d{1,9}(?!\d))/giu, (w: string, end = '', at: number, all: string) => {
+    if (/банк|(?<!\p{L})бик(?!\p{L})/iu.test(all)) return w;
+    const e = end.toLowerCase();
+    return `${/^С/.test(w) ? 'С' : 'с'}чёт${e}-фактур${{ а: 'ы', у: 'е', е: 'е', ом: 'ой' }[e as string] ?? 'а'}`;
+  }],
   [/(^|[\s(,;])г\.\s?(?=[А-ЯЁ])/g, '$1'], last(/(\d{4})\s?г\./g, ' года'), last(/(\d{4})\s?(?:гг|г\.\s?г)\./g, ' годов'),
   [/(^|[\s(,;])ул\.\s?(?=[А-ЯЁ\d])/g, '$1улица '], [/(^|[\s(,;])пер\.\s?(?=[А-ЯЁ\d])/g, '$1переулок '], [/(^|[\s(,;])(?:пр-т|пр-кт|просп\.)\s?(?=[А-ЯЁ\d])/g, '$1проспект '],
   [/(^|[\s(,;])наб\.\s?(?=[А-ЯЁ])/g, '$1набережная '], [/(^|[\s(,;])пл\.\s?(?=[А-ЯЁ])/g, '$1площадь '], [/(^|[\s(,;])обл\./g, '$1область'], [/(^|[\s(,;])р-н(?=[\s,.])/g, '$1район'],
@@ -155,8 +104,22 @@ const EN_SHORT: Rule[] = [
 const DE_SHORT: Rule[] = [[/\bz\.\s?B\./g, 'zum Beispiel'], [/\bd\.\s?h\./g, 'das heißt'], [/\bu\.\s?a\./g, 'unter anderem'], [/\busw\./g, 'und so weiter'], [/\bbzw\./g, 'beziehungsweise'], [/\bca\./g, 'circa'], [/\bAbs\.\s?(?=\d)/g, 'Absatz '], [/\bArt\.\s?(?=\d)/g, 'Artikel ']];
 
 /** Слова, которые в английском заголовке пишут с большой буквы, хотя это не имена */
-const TITLE = new Set(`a about access account accounts action address administration advice after agenda agreement all amendment amount analysis and annex annual appeal appendix application applications approach are as assessment at attendance audit authority background bank basic before benefits best board budget building business by calculation certificate change changes chapter chart check checklist choice claim client code committee common community company comparison completion compliance conclusion conclusions conditions conduct confidentiality contact contacts content contents contract contracts control copy cost costs customer daily data date dates day days deadline decision declaration definition definitions delivery department description design details development director discussion disputes distribution document documents draft duration duties education effect electronic employee employees employer employment energy environment equipment estimate evaluation event events evidence example examples executive expenses experience fees figure figures final finance financial first for force form forms from further future garden general getting glossary goals governing group guarantee guide guidelines handbook health history home hours house how in income industry information inspection installation instruction instructions insurance interest internal international introduction invoice is issue issues it job key language last law lease legal letter level liability library license limitation limits list loan local long maintenance management manager manual market material materials measures medical meeting members membership message method methods minutes model monthly name national new next no notes notice notification number objectives obligations of offer office on open operation operations options or order orders organization our outline overview owner page paper part parties party payment payments performance period personal phone plan planning plans plots policy position practice presentation price prices pricing privacy problem procedure procedures process product production products professional program project projects property proposal protection provisions public purchase purpose quality quantity quarterly questions quick quotation rates rate receipt recommendations record records reference references register registration regulations release remarks rental report reports request requirements research resolution resources responsibilities responsibility results return review rights risk risks room rules safety sale sales sample schedule school scope second section security service services settlement short signature signatures simple site software solution specification specifications staff standard standards start statement statistics status steps storage strategy structure student students study subject summary supplier supply support survey system systems table tax team technical term termination terms test testing the third time to tools total training transfer types understanding unit update use user users using validity value versus version view warranty water week weekly what when where who why with work working works year yearly you your`.split(' '));
-const SMALL = /^(?:a|an|and|as|at|but|by|for|from|in|nor|of|on|or|per|the|to|vs|with)$/;
+const TITLE = new Set(`a about access account accounts action address administration advice after agenda agreement all amendment amount analysis and annex annual appeal appendix application applications approach are as assessment at attendance audit authority background bank basic before benefits best board budget building business by calculation certificate change changes chapter chart check checklist choice claim client code committee common community company comparison completion compliance conclusion conclusions conditions conduct confidentiality contact contacts content contents contract contracts control copy cost costs customer daily data date dates day days deadline decision declaration definition definitions delivery department description design details development director discussion disputes distribution document documents draft duration duties education effect electronic employee employees employer employment energy environment equipment estimate evaluation event events evidence example examples executive expenses experience fees figure figures final finance financial first for force form forms from further future garden general getting glossary goals governing group guarantee guide guidelines handbook health history home hours house how in income industry information inspection installation instruction instructions insurance interest internal international introduction invoice is issue issues it job key language last law lease legal letter level liability library license limitation limits list loan local long maintenance management manager manual market material materials measures medical meeting members membership message method methods minutes model monthly name national new next no notes notice notification number objectives obligations of offer office on open operation operations options or order orders organization our outline overview owner page paper part parties party payment payments performance period personal phone plan planning plans plots policy position practice presentation price prices pricing privacy problem procedure procedures process product production products professional program project projects property proposal protection provisions public purchase purpose quality quantity quarterly questions quick quotation rates rate receipt recommendations record records reference references register registration regulations release remarks rental report reports request requirements research resolution resources responsibilities responsibility results return review rights risk risks room rules safety sale sales sample schedule school scope second section security service services settlement short signature signatures simple site software solution specification specifications staff standard standards start statement statistics status steps storage strategy structure student students study subject summary supplier supply support survey system systems table tax team technical term termination terms test testing the third time to tools total training transfer types understanding unit update use user users using validity value versus version view warranty water week weekly what when where who why with work working works year yearly you your acceptance additional advance agency appointment arbitration assignment attorney authorization bid bill birth breach card cash claims commercial completed confirmation considerations consent cooperation corporate correct court credit currency damages death debt decree deed deposit divorce driving entire estate exclusive execution expiry extension foreign goods grant holder identity indemnification indemnity intellectual joint judgment jurisdiction justice labor labour legislation lender licence loans marriage maturity merchandise minimum maximum miscellaneous mortgage mutual notarized notary notices obligation packing partnership penalties penalty power preliminary principal private proof purchaser receiving refund regular related remuneration renewal rent repair repayment representation representations residence resident return salary seal severability shipment shipping stamp storage sworn tenant terms trade translation transportation true unpaid urgent venue visa void waiver warehouse warranties witness written`.split(' '));
+/** Название фирмы узнаём по форме в конце: «Riverside Garden Ltd». Имя не переводят */
+const FIRM = /(?:\p{Lu}[\p{L}\d.'’-]*,?\s+(?:(?:of|and|&|&amp;|de|del|la|du|und|y|e|et)\s+)?){1,6}(?:Ltd|LTD|LLC|LLP|Inc|INC|Corp|CORP|PLC|plc|GmbH|GMBH|Ltda|Lda|Kft|SARL|SAS|S\.A\.S|S\.A|S\.L|S\.p\.A|S\.r\.l|B\.V|N\.V|Oy|ApS|Co(?=\.))(?!\p{L})\.?/gu;
+const LONE_FIRM = new RegExp(`^${FIRM.source}$`, 'u');
+/** Короткие слова, которые среди больших букв можно принять за сокращение */
+const SHORT = new Set(`act add age ago aid aim air all am any ask bad bag be big box boy bus but buy can car cut day did do dog due each eat end eye far fee few fix fly fun gas get go got had has he her him his hot if ill in into its key kid law lay let lie lot low man map may me men met mix must my net new nor not now odd off oil old on one our out own pay per pet put raw red rent rest row run same see set she shall six so such sum sun tax ten than that them then they this tie tip too top toy try two up us use very via war was way we well were wet who whom win yes yet`.split(' '));
+const ACRONYM = /^(?:IBAN|SWIFT|GDPR|HTTPS?|NATO|UNESCO|UNICEF|ASAP|INCOTERMS)$/;
+const SMALL = /^(?:a|an|and|as|at|but|by|for|from|in|nor|of|on|or|per|the|to|vs|with|between|among|within|during|without|under|over|into|about|against|via|until|upon)$/;
+
+/** Надпись большими буквами. Коды и одиночные сокращения сюда не попадают */
+const isLoud = (text: string) => {
+  const s = text.replace(/\b(?:Nos?|Nr)\.?(?=\s*(?:\d|:?$))/g, '');
+  const w = s.match(/\p{L}{2,}/gu) ?? [];
+  return s === s.toUpperCase() && (w.length > 1 || (w[0]?.length ?? 0) > 5);
+};
+const shout = (html: string, lang: string) => inText(html, (s) => s.split(/(&\w+;)/).map((x) => (/^&\w+;$/.test(x) ? x : x.toLocaleUpperCase(lang))).join(''));
 
 const inText = (html: string, fn: (s: string) => string) => html.split(/(<[^>]*>)/).map((p) => (p[0] === '<' ? p : fn(p))).join('');
 const bare = (html: string) => html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -201,32 +164,66 @@ export class Phrases {
 
   /** Короткая надпись, для которой перевод известен заранее */
   known(html: string): string | null {
-    const map = this.from === 'en' && this.to === 'ru' ? EN_RU : this.from === 'ru' && this.to === 'en' ? RU_EN : null;
-    if (!map || html.length > 48 || html.includes('<')) return null;
+    if (html.length > 48 || html.includes('<')) return null;
+    const lone = LONE.exec(bare(html).trim());
+    if (lone && SIGN[this.to]) return `${upFirst(SIGN[this.to])} ${lone[1]}`;
+    if (LONE_FIRM.test(html.trim())) return html;
+    const map = this.from === 'en' ? FROM_EN[this.to] : this.from === 'ru' && this.to === 'en' ? RU_EN : null;
+    if (!map) return null;
     const [, head, body, tail] = /^([("«]?)(.*?)([)"»]?\s*:?)$/.exec(bare(html).trim())!;
     const hit = map.get(tidy(body)) ?? map.get(tidy(body.replace(/\.$/, '')));
     if (!hit) return null;
+    if (hit[0] === '=') return head + hit.slice(1) + tail;
     const caps = body === body.toUpperCase() && /\p{L}{3}/u.test(body);
     const small = /^\p{Ll}/u.test(body) && /^\p{Lu}[\p{Ll} ]/u.test(hit);
-    return head + (caps ? hit.toUpperCase() : small ? hit[0].toLowerCase() + hit.slice(1) : hit) + tail;
+    return head + (caps ? hit.toLocaleUpperCase(this.to) : small ? hit[0].toLocaleLowerCase(this.to) + hit.slice(1) : hit) + tail;
   }
 
   before(html: string): string {
     const rules = this.from === 'ru' ? RU_SHORT : this.from === 'en' ? EN_SHORT : this.from === 'de' ? DE_SHORT : [];
-    let out = inText(html, (s) => rules.reduce((x, [r, to]) => x.replace(r, to as string), s));
+    let out = inText(this.from === 'en' && isLoud(bare(html)) ? this.quiet(html) : html, (s) => rules.reduce((x, [r, to]) => x.replace(r, to as string), s));
     if (this.from === 'ru' && this.to !== 'uk') out = inText(out, initials);
-    if (this.from === 'en' && (this.to === 'ru' || this.to === 'uk')) out = inText(out, (s) => s.replace(/\b(?:Nos?|Nr)\.\s?(?=\d)/g, '№ '));
+    if (this.from === 'en') out = fromEnglish(out);
+    // «Invoice № 18 is paid» по-турецки теряет само слово «счёт». С «numbered» всё на месте: «18 sayılı fatura»
+    if (this.to === 'tr') out = out.replace(/№(?= ?(?:\p{Lu}{1,4}[-–/]?)?\d[\d/–-]*\s(?:is|was|are|were|has|have|shall|will|must|may|can)\b)/gu, 'numbered');
+    else if (this.from === 'ru') out = out.replace(RU_SIGN, putSign('№'));
+    if (WORD[this.from]) out = out.replace(HEAD, `${WORD[this.from]} `);
     if (this.from === 'zh' || this.from === 'ja') out = inText(out, (s) => s.replace(CJK_GAP, ''));
     if (this.from === 'en' && this.isTitle(bare(out))) {
       let first = true;
-      out = inText(out, (s) => s.replace(/[A-Za-z][A-Za-z’'-]*/g, (w) => {
-        const low = w.toLowerCase();
-        const keep = first || (w.length > 1 && w === w.toUpperCase()) || !(SMALL.test(low) || TITLE.has(low) || this.lower.has(low));
-        first = false;
-        return keep ? w : low;
-      }));
+      out = inText(out, (s) => {
+        // «Agreement Between Riverside Garden Ltd»: само название начинается после предлога
+        const firms = [...s.matchAll(FIRM)].map((m) => [m.index + (/^.*\b(?:Between|With|By|To|For|From|And|The)\s/.exec(m[0])?.[0].length ?? 0), m.index + m[0].length]);
+        return s.replace(/[A-Za-z][A-Za-z’'-]*/g, (w, at: number) => {
+          const low = w.toLowerCase();
+          const keep = first || (w.length > 1 && w === w.toUpperCase()) || firms.some(([a, b]) => at >= a && at < b) || !(SMALL.test(low) || TITLE.has(low) || this.lower.has(low));
+          first = false;
+          return keep ? w : low;
+        });
+      });
     }
     return out;
+  }
+
+  /** «SUPPLY AGREEMENT» → «Supply agreement»: большие буквы переводчик читает хуже. Сокращения остаются как были */
+  private quiet(html: string): string {
+    const long = (bare(html).match(/[A-Z]{2,}/g)?.length ?? 0) > 15;
+    let fresh = true;
+    return inText(html, (s) => s.replace(/(?<![\dA-Z]|\d-)[A-Z][A-Z’']*(?!-?\d)|[.!?:]\s/g, (w) => {
+      if (/^[.!?:]/.test(w)) {
+        fresh = true;
+        return w;
+      }
+      const low = w.toLowerCase();
+      const common = SMALL.test(low) || SHORT.has(low) || TITLE.has(low) || this.lower.has(low);
+      if (!common && (w.length < 4 || !/[AEIOUY]/.test(w) || ACRONYM.test(w))) {
+        fresh = false;
+        return w;
+      }
+      const keep = fresh || !(common || long);
+      fresh = false;
+      return keep ? w[0] + low.slice(1) : low;
+    }));
   }
 
   /** «Terms And Conditions Of Sale»: каждое слово с большой буквы */
@@ -236,14 +233,15 @@ export class Phrases {
     return main.length > 1 && words.length < 16 && !/[.!?]\s+\S/.test(s.replace(/\bNo\.\s/g, '')) && main.every((w) => /^[A-Z]/.test(w)) && main.some((w) => /[a-z]/.test(w));
   }
 
-  /** html — то, что вернула before(), out — ответ переводчика */
-  after(html: string, out: string): string {
+  /** html — то, что вернула before(), out — ответ переводчика, source — надпись до подготовки */
+  after(html: string, out: string, source = html): string {
     const src = bare(html).trim();
-    let s = out.replace(/ +<code>/g, ' <code>').replace(/<\/code>(\p{L}|\d)/gu, (_, c: string) => `</code> ${/<\/code>\s*\p{Lu}/u.test(html) ? c : c.toLowerCase()}`);
-    if (/№|\bNo\.?\s?\d|\bNr\.?\s?\d/.test(src)) {
-      if (this.to === 'ru' || this.to === 'uk') s = inText(s, (x) => x.replace(/(^|[^\p{L}])(?:No|Nr|Нет|нет|Ні|ні|Номер|номер)\.? ?(?=\d)/gu, '$1№ '));
-      if (this.to === 'en') s = inText(s, (x) => x.replace(/\bNo ?(?=\d)/g, 'No. '));
-    }
+    // Точка знака номера бывает и снаружи разметки: «<b>Nr</b>. 18»
+    let s = out.replace(/((?:<\/[^>]*>)+)\.(?=\s*\d)/g, '.$1').replace(/ +<code>/g, ' <code>').replace(/<\/code>(\p{L}|\d)/gu, (_, c: string) => `</code> ${/<\/code>\s*\p{Lu}/u.test(html) ? c : c.toLowerCase()}`);
+    s = this.signs(src, s);
+    // К короткой фразе переводчик иногда приписывает тире или перевёрнутый вопрос, как в субтитрах
+    if (!/^[-–—•]/.test(src)) s = s.replace(/^((?:<[^>]*>|\s)*)[-–—]\s+/, '$1');
+    if (this.to === 'es') s = inText(s, (x) => x.replace(src.includes('?') ? /(?!)/ : /¿/g, '').replace(src.includes('!') ? /(?!)/ : /¡/g, ''));
     for (const [, unit, sup] of src.matchAll(/(\p{L}{1,2})([²³])/gu)) {
       const n = sup === '²' ? '2' : '3';
       s = inText(s, (x) => x.replace(new RegExp(`(^|[^\\p{L}])(${unit}|м|см|мм|км|m|cm|mm|km)${n}(?!\\d)`, 'gu'), `$1$2${sup}`));
@@ -262,12 +260,34 @@ export class Phrases {
     if (this.to === 'ru' || this.to === 'uk') s = inText(s, (x) => x.replace(/(\d\s)(\p{Lu}\p{Ll}+)(?=\s\d{4}(?!\d))/gu, (all, d: string, m: string) => (MONTHS.test(m) ? d + m.toLowerCase() : all)));
     // Регистр первой буквы и знак в конце — как в исходном тексте
     const first = /\p{L}/u.exec(src)?.[0];
-    if (first && /^\p{Lu}/u.test(src) && first !== first.toLowerCase()) s = s.replace(/^((?:<[^>]*>|[\s"“«„'(])*)(\p{Ll})/u, (_, a: string, c: string) => a + c.toUpperCase());
-    else if (first && first !== first.toUpperCase() && this.to !== 'de' && /^\p{Ll}/u.test(src)) s = s.replace(/^((?:<[^>]*>|\s)*)(\p{Lu})(?=\p{Ll})/u, (_, a: string, c: string) => a + c.toLowerCase());
+    if (first && /^\p{Lu}/u.test(src) && first !== first.toLowerCase()) s = s.replace(/^((?:<[^>]*>|[\s"“«„'(])*)(\p{Ll})/u, (_, a: string, c: string) => a + c.toLocaleUpperCase(this.to));
+    else if (first && first !== first.toUpperCase() && this.to !== 'de' && /^\p{Ll}/u.test(src)) s = s.replace(/^((?:<[^>]*>|\s)*)(\p{Lu})(?=\p{Ll})/u, (_, a: string, c: string) => a + c.toLocaleLowerCase(this.to));
     const end = bare(s).trimEnd();
-    if (/[.。]$/.test(end) && !/[.。…]$/.test(src) && !/\.\p{L}{0,2}\.$/u.test(end)) s = s.replace(/[.。]((?:<\/[^>]*>|\s)*)$/, '$1');
+    if (/[.。]$/.test(end) && !/[.。…]$/.test(src) && !/(?:\.\p{L}{0,2}|\d{4}\s?[rг]|\bNo)\.$/u.test(end)) s = s.replace(/[.。]((?:<\/[^>]*>|\s)*)$/, '$1');
     if (/:$/.test(src) && !/:$/.test(end)) s = `${s.trimEnd()}:`;
-    return s;
+    const was = bare(source);
+    const loud = this.from === 'en' ? isLoud(was) : was !== src && was === was.toUpperCase() && src !== src.toUpperCase() && /\p{L}{3}/u.test(was);
+    return loud ? shout(s, this.to) : s;
+  }
+
+  /** Знак номера у переводчика выходит какой угодно: «No 18», «n.o 18», «não. 18». Ставим принятый в языке */
+  private signs(src: string, out: string): string {
+    const sign = SIGN[this.to];
+    const count = src.match(ANY_SIGN)?.length ?? 0;
+    if (!sign) return out;
+    let s = out;
+    if (count) {
+      const caps = src === src.toUpperCase() && /\p{L}{3}/u.test(src);
+      const slip = SLIPS[this.to] ? `|${SLIPS[this.to]}` : '';
+      let left = count;
+      s = s.replace(near(`(?:№|N[OoRr]|n[or]|[Nn]\\.?\\s?[oº°]|[Nn]|SỐ|[Ss]ố${slip})\\.?`), (m, ...rest) => {
+        if (left-- <= 0) return m;
+        const start = !bare((rest.at(-1) as string).slice(0, rest.at(-2) as number)).trim();
+        return putSign(caps ? sign.toUpperCase() : start ? upFirst(sign) : sign)(m, ...rest);
+      });
+    }
+    // «Счёт №»: точку в конце переводчик теряет
+    return this.to === 'en' ? s.replace(/\bNo(s?) (?=\d)/g, 'No$1. ').replace(/\bNo(?=\s*:?$)/, /(?:№|N[r.º°]+)\s*:?$/.test(src) ? 'No.' : 'No') : s;
   }
 
   /** Вернуть на место цифры, которые изменились при переводе */
