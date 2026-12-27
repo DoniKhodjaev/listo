@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { t } from '@/i18n';
+import { quoted, t } from '@/i18n';
 import type { Tool } from '@/tools/types';
 import { call } from '@/worker/client';
 import { Button, Field, IconButton, Input } from '@/ui/kit';
@@ -39,7 +39,7 @@ export default function Checksum({ tool }: { tool: Tool }) {
             <Input value={want} onValue={setWant} spellCheck={false} aria-label={t('Сумма для сверки')} />
           </Field>
         )}
-        {same.length > 0 && <p className="note good">{t`Совпадает: «${same.map((s) => s.name).join('», «')}» точно тот самый файл.`}</p>}
+        {same.length > 0 && <p className="note good">{t`Совпадает: ${same.map((s) => quoted(s.name)).join(', ')} точно тот самый файл.`}</p>}
         <div className="sums">
           {sums.map((s, i) => (
             <article key={i} className={same.includes(s) ? 'sum same' : 'sum'}>

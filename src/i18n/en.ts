@@ -336,7 +336,7 @@ export const EN: Record<string, string> = {
   'Вставьте её сюда, подойдёт и SHA-256, и SHA-1': 'Paste it here, SHA-256 or SHA-1',
   'Ни у одного файла такой суммы нет: файл другой или его изменили.': 'None of the files has this checksum: it\'s a different file, or the file was changed.',
   'Сумма для сверки': 'Checksum to compare',
-  'Совпадает: «{0}» точно тот самый файл.': 'Match: “{0}” is exactly that file.',
+  'Совпадает: {0} точно тот самый файл.': 'Match: {0} is exactly that file.',
   'Скопировать SHA-256': 'Copy SHA-256',
   'Скопировать SHA-1': 'Copy SHA-1',
   // app/screens/Compare.tsx

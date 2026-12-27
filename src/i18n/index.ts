@@ -37,7 +37,10 @@ export const missing = new Set<string>();
 
 export function t(s: string | TemplateStringsArray, ...args: unknown[]): string {
   const out = look(typeof s === 'string' ? s : keyOf(s));
-  return args.length ? out.replace(/\{(\d)\}/g, (_, i) => String(args[+i])) : out;
+  return args.length ? out.replace(/\{(\d)\}/g, (hole, i, at: number) => {
+    const word = String(args[+i]);
+    return /[«“]/.test(out[at - 1] ?? '') && /[»”]/.test(out[at + hole.length] ?? '') ? nested(word) : word;
+  }) : out;
 }
 
 /* ---------- Таблицы ---------- */
@@ -122,8 +125,17 @@ export function dayTime(ms: number): string {
 }
 const two = (n: number) => String(n).padStart(2, '0');
 
+/** Имя, которое встаёт в кавычки. Свои наружные оно теряет: «Ромашка», а не ««Ромашка»». Внутренние становятся другими: «ООО „Ромашка“». */
+function nested(s: string): string {
+  if (/^(«[^«»]+»|“[^“”]+”|„[^„“]+“|"[^"]+")$/.test(s)) return s.slice(1, -1);
+  if (now !== 'ru') return s.replaceAll('“', '‘').replaceAll('”', '’');
+  if (!s.includes('«')) return s;
+  // Ёлочки и лапки меняются местами. Без „ знак “ английский, его не трогаем.
+  return s.replace(s.includes('„') ? /[«»„“]/g : /[«»]/g, (c) => '„“«»'['«»„“'.indexOf(c)]);
+}
+
 /** Имя или слова в кавычках того языка, на котором говорит программа */
-export const quoted = (s: string): string => (now === 'ru' ? `«${s}»` : `“${s}”`);
+export const quoted = (s: string): string => (now === 'ru' ? `«${nested(s)}»` : `“${nested(s)}”`);
 
 /** Название настройки внутри фразы: с маленькой буквы, но «PDF» и «Russian» остаются как есть */
 export const inline = (s: string): string => (/^\p{Lu}(?!\p{Lu})/u.test(s) && !/^Russian/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);

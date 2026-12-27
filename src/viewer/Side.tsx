@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OutlineNode } from '@/core/outline';
 import type { Extras } from '@/core/ops/reading';
 import type { View } from '@/worker/views';
-import { t } from '@/i18n';
+import { quoted, t } from '@/i18n';
 import { Icon } from '@/ui/icons';
 import { Button, Field, IconButton, Segmented } from '@/ui/kit';
 import { toTool } from '@/editor/shell';
@@ -104,7 +104,7 @@ function Notes({ doc, view, marks }: { doc: string; view: View; marks: Mark[] })
   const name = <Field label={t('Имя в пометках')}><MyName /></Field>;
   if (!marks.length) return <div className="side-none"><Icon name="highlighter" size={26} /><p>{t('Пометок пока нет. Выделите текст или возьмите маркер.')}</p>{name}</div>;
   const pages = [...new Set(marks.map((m) => m.page))];
-  const say = (m: Mark) => [words.get(m.key) && `«${words.get(m.key)}»`, m.text, ...m.replies.map((r) => `${r.author ? `${r.author}: ` : ''}${r.text}`)].filter(Boolean).join('\n  ') || MARK_NAMES[m.kind];
+  const say = (m: Mark) => [words.get(m.key) && quoted(words.get(m.key)!), m.text, ...m.replies.map((r) => `${r.author ? `${r.author}: ` : ''}${r.text}`)].filter(Boolean).join('\n  ') || MARK_NAMES[m.kind];
   const all = () => pages.map((p) => `${t`Лист ${p + 1}`}\n${marks.filter((m) => m.page === p).map((m) => `• ${say(m)}`).join('\n')}`).join('\n\n');
   return (
     <div className="side-list notes">
