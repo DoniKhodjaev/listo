@@ -81,16 +81,16 @@ jobs:
       - name: Собрать пакет для Microsoft Store
         if: runner.os == 'Windows'
         run: npm run store
-      - name: Поставить пакет рядом с Listo, открыть им документ, удалить
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: ./tests/setup/store.ps1 -Package (Get-Item release/Listo-Store.msix).FullName -Setup (Get-Item release/Listo-Setup.exe).FullName
       - uses: actions/upload-artifact@v7
         if: runner.os == 'Windows'
         with:
           name: store
           path: release/Listo-Store.msix
           retention-days: 30
+      - name: Поставить пакет рядом с Listo, открыть им документ, удалить
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./tests/setup/store.ps1 -Package (Get-Item release/Listo-Store.msix).FullName -Setup (Get-Item release/Listo-Setup.exe).FullName
       - uses: actions/upload-artifact@v7
         if: always() && runner.os == 'Windows'
         with:

@@ -89,7 +89,10 @@ try {
 
   Write-Step 'Удаление'
   Remove-AppxPackage $app.PackageFullName
-  Assert-Gone 'от программы из магазина ничего не осталось' $app.InstallLocation, "$env:LOCALAPPDATA\Packages\$($app.PackageFamilyName)", "$env:LOCALAPPDATA\Microsoft\WindowsApps\listo.exe"
+  # Папку пакета Windows убирает уже после того, как команда ответила
+  $left = $app.InstallLocation, "$env:LOCALAPPDATA\Packages\$($app.PackageFamilyName)", "$env:LOCALAPPDATA\Microsoft\WindowsApps\listo.exe"
+  for ($i = 0; $i -lt 60 -and ($left | Where-Object { Test-Path $_ }); $i++) { Start-Sleep -Milliseconds 500 }
+  Assert-Gone 'от программы из магазина ничего не осталось' $left
   Invoke-App check $listo en
   Write-Step 'Listo с сайта и всё, что в нём было, на месте'
 

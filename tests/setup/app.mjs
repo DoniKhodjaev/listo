@@ -1,5 +1,5 @@
 // Заглядывает в установленную программу снаружи, как в страницу браузера. Нужен проверкам real.ps1, store.ps1 и real.sh.
-// node tests/setup/app.mjs fill   <Ottisk.exe>        файл на столе, тёмная тема, имя автора, меню Проводника. Программа остаётся открытой
+// node tests/setup/app.mjs fill   <программа>         файл на столе, тёмная тема, имя автора, меню Проводника. Программа остаётся открытой
 // node tests/setup/app.mjs check  <Listo.exe> <язык>  всё это на месте и после обновления. Программа закрывается
 // node tests/setup/app.mjs store  <listo.exe> <язык>  то же у программы из Microsoft Store, а меню Проводника она не предлагает
 // node tests/setup/app.mjs update <Listo> <файл>      вышла версия 99.0.0, и вот её файл. Нажимает «Обновить» и ждёт, пока программа скачает его и закроется
@@ -77,6 +77,12 @@ if (what === 'update') {
 }
 
 const sheet = page.locator('.fsheet');
+if (what === 'fill') {
+  // Присланный PDF Listo с версии 1.3 сразу открывает для чтения, а Ottisk показывал его на столе. Дальше нужен стол
+  await page.waitForFunction(() => location.hash.startsWith('#/view/') || document.querySelector('.fsheet'));
+  await wait(2000);
+  await page.evaluate(() => { location.hash = '#/'; });
+}
 await sheet.first().waitFor();
 assert.equal(await sheet.count(), 1, 'на столе один файл');
 assert.match(await sheet.innerText(), /Договор на поставку/);
