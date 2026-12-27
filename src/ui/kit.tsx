@@ -240,25 +240,28 @@ export interface MenuItem {
 /** Меню у кнопки или в точке клика */
 export function Menu({ at, items, onClose }: { at: { x: number; y: number; w?: number; h?: number }; items: (MenuItem | null)[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<CSSProperties>({ left: at.x, top: at.y + (at.h ?? 0) + 4, visibility: 'hidden' });
+  /** Где был фокус до меню */
+  const back = useRef<HTMLElement | null>(null);
+  // Место меню находит до первого показа. Прятать его на это время нельзя: невидимому фокус не достаётся, и клавиши идут мимо
+  const [pos, setPos] = useState<CSSProperties>({ left: at.x, top: at.y + (at.h ?? 0) + 4 });
   useLayoutEffect(() => {
+    back.current ??= document.activeElement as HTMLElement | null;
     const r = ref.current!.getBoundingClientRect();
     let x = at.x;
     let y = at.y + (at.h ?? 0) + 4;
     if (x + r.width > innerWidth - 8) x = Math.max(8, at.x + (at.w ?? 0) - r.width);
     if (y + r.height > innerHeight - 8) y = Math.max(8, at.y - r.height - 4);
     setPos({ left: x, top: y });
-    ref.current!.querySelector('button')?.focus({ preventScroll: true });
+    ref.current!.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true });
   }, [at.x, at.y, at.w, at.h]);
   useEffect(() => {
-    const back = document.activeElement as HTMLElement | null;
     const out = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
     addEventListener('pointerdown', out, true);
     addEventListener('blur', onClose);
     return () => {
       removeEventListener('pointerdown', out, true);
       removeEventListener('blur', onClose);
-      if (back?.isConnected && document.activeElement === document.body) back.focus({ preventScroll: true });
+      if (back.current?.isConnected && document.activeElement === document.body) back.current.focus({ preventScroll: true });
     };
   }, [onClose]);
   const move = (d: number) => {

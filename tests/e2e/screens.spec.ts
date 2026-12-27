@@ -247,3 +247,26 @@ test('набранное не пропадает, если экран перер
   await page.keyboard.press('ArrowDown');
   await expect(font).not.toHaveValue(was);
 });
+
+test('меню слушается клавиатуры: стрелки ходят по пунктам, Esc закрывает, а фокус возвращается на место', async ({ page }) => {
+  await page.goto('/app.html#/sample');
+  const sheet = page.locator('.fsheet').first();
+  const dots = sheet.getByRole('button', { name: /^Действия с файлом/ });
+  const items = page.getByRole('menuitem');
+  await dots.focus();
+  await page.keyboard.press('Enter');
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(items.nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(items).toHaveCount(0);
+  await expect(dots).toBeFocused();
+  // Меню в точке щелчка закрывает та же клавиша
+  await sheet.click({ button: 'right' });
+  await expect(items.first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(items).toHaveCount(0);
+});
