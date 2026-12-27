@@ -17,7 +17,8 @@ Comments in the code are in Russian. Names of files and functions are in English
 | `src/tools` | The list of tools with their settings |
 | `src/app` | The desk with files, screens, workflows, library, settings |
 | `src/editor` | The page editor |
-| `src/viewer` | The viewer: text selection, comments, page view |
+| `src/viewer` | The viewer: text selection, comments, measuring, page view |
+| `src/terminal`, `terminal.html` | The `listo` command: takes it apart, runs the tools, shows help |
 | `src/ui` | Buttons, fields, icons, colors of both themes |
 | `src/i18n` | The words of the interface in six languages |
 | `src/landing`, `index.html`, `privacy.html` | The site: the page about the app and the page about your data, in six languages |
@@ -113,11 +114,19 @@ There is no server, so a signature request is written into the PDF itself: who s
 
 The file arrives by email, so `readRequest()` only trusts what looks like a real request.
 
+## Timestamps
+
+A digital signature takes its time from the clock of the computer, and that clock can be wrong. A timestamp comes from an independent server and confirms that the signature already existed by that hour. `src/core/ops/timestamp.ts` writes the request by RFC 3161 and checks the answer, `stampTime()` in `desktop/web.mjs` sends it. The server only gets a fingerprint of the signature.
+
+The answer goes into the space reserved for the signature. The signed parts of the file don't change, so the signature stays valid. Browsers don't let pages talk to such servers, that is why only the desktop app has this setting.
+
 ## Where else files come from
 
 **A link.** `src/services/links.ts` turns a sharing link from Google Drive, Dropbox, Yandex Disk or SharePoint into the address of the file itself. In the browser, the site has to allow such requests. The desktop app does not have this limit.
 
 **A phone.** The desktop app shows a QR code, and the phone opens the page `phone.html` with it. The key is in the address after the hash sign, and the browser never sends that part over the network. The content is encrypted both ways with AES-256-GCM. The server in `desktop/phone.mjs` lives only while the window with the code is open and answers one phone.
+
+**A scanner.** `desktop/scan.mjs` gathers all scanners into one list. The ones in the local network are found by `desktop/mdns.mjs` and operated by `desktop/escl.mjs`, with no drivers: they speak eSCL, also known as AirScan. A scanner with a cable answers through the system. On Windows `desktop/wia.mjs` reaches its driver with the help of a small program, `desktop/win/Scan.cs`. On Linux `desktop/sane.mjs` runs `scanimage` from SANE. On macOS only network scanners work.
 
 **File Explorer.** The user turns on the right-click menu in Settings. `desktop/explorer.mjs` writes it to this user's part of the registry, administrator rights are not needed. The same setting and the uninstaller remove it.
 
@@ -180,6 +189,8 @@ Text selection is our own, not the browser’s: `src/viewer/pick.ts` takes the w
 
 `readExtras()` in `src/core/ops/reading.ts` reads the comments of other programs together with the answers to them. When you change such a comment, it becomes an ordinary object, and the old one leaves the file on saving. `src/editor/reading.ts` remembers where you stopped.
 
+Measuring takes three files. `src/core/measure.ts` turns points on the page into real length and area. `src/viewer/snap.ts` makes the points stick to corners and lines of the drawing. `src/core/measure-pdf.ts` stores the measurements and the scale the way the PDF standard describes them, and reads them from the files of other programs.
+
 ## Add a tool
 
 1. Write an operation in `src/core/ops`. It receives a file, settings and `ctx` with the progress of the job, and returns a list of files. Throw errors meant for people through `UserError` and explain in them what to do.
@@ -222,6 +233,7 @@ When the user clicks “Update”, `desktop/update.mjs` downloads this file and 
 - **The data** is in a folder of its own, `Listo Store`. Windows keeps new files of such apps apart from all others, and if two copies of Listo shared a folder, their databases would damage each other. The first time, `desktop/home.mjs` copies everything made in Listo from the site.
 - **The File Explorer menu** is missing: other programs can't see what such an app writes to the registry.
 - **The app for PDF** is known to Windows by the name of the package, `storeId` in `desktop/opener.mjs` puts it together.
+- **The `listo` command** is declared in the manifest, so there is nothing to turn on.
 
 | Variable | What for |
 | --- | --- |
@@ -230,12 +242,35 @@ When the user clicks “Update”, `desktop/update.mjs` downloads this file and 
 | `LISTO_TEST=1` | do not open the print dialog, do not write to recent files or the registry |
 | `LISTO_LATEST`, `LISTO_UPDATE` | what GitHub would answer and where to take the file of the new version, for tests |
 | `LISTO_STORE=1` | behave as the app from Microsoft Store, for tests |
+| `LISTO_SCAN`, `LISTO_WIA` | the port of a pretend scanner and the helper to use instead of the real one, for tests |
+| `LISTO_LANG` | the language of the `listo` command |
+| `LISTO_SCREEN` | on Windows, whether a person sees the answers of the command and how wide the console is. The helper `bin\listo.exe` sets it |
+| `LISTO_ERRORS` | on macOS, the number of the channel for errors and progress. The script `desktop/unix/listo` sets it |
+| `LISTO_PROGRAM`, `LISTO_KEY` | what `bin\listo.exe` starts and which registry key it changes, for tests |
 | `LISTO_URL` | open the program from this address instead of `dist`: this is how `npm run desktop:dev` works |
 | `SITE_REPO`, `SITE_URL` | at build time: the addresses of the repository and the site, if the hosting did not report them |
 
+## The listo command
+
+[Listo in the terminal](COMMAND-LINE.md) is for people who use the command. This is how it works inside.
+
+The words of a command follow two dashes: `Listo.exe -- merge a.pdf b.pdf`. When `desktop/start.mjs` sees them, it starts `desktop/terminal.mjs` instead of the window. That one opens an invisible page, `terminal.html`, and the same tools do the work there. The page lives in memory only, so it doesn't get in the way of an open window or of other commands.
+
+| File | What is in it |
+| --- | --- |
+| `src/terminal/options.ts` | takes a command apart. The options, their values and limits come from the settings of the tools, so a new tool works in the terminal right away |
+| `src/terminal/help.ts` | help, written from the same settings |
+| `src/terminal/work.ts` | finds the files, runs a tool or a workflow, puts the results in their places |
+| `desktop/named.mjs` | the files named in the command. The page can't open any others |
+| `desktop/command.mjs` | the switch in the settings that turns the command on |
+| `desktop/win/Command.cs` | `bin\listo.exe` for Windows. A program with a window can't use the console there, so this helper stands between them. It also adds its folder to PATH |
+| `desktop/unix/listo` | a script for macOS and Linux. It lets Chromium work without a screen and keeps the notes that Chromium and macOS write for developers out of the terminal |
+
+Every example in the guide is checked: `tests/unit/command-line.test.ts` reads it and makes sure the program understands the command.
+
 ## Work without the internet
 
-During a build `vite.config.ts` writes a list of all files with their fingerprints into `dist/sw.js`. When a new version comes out, the browser downloads only what has changed. If a download breaks off, `src/app/offline.ts` continues it by itself while the page is open. LibreOffice downloads separately, on the first conversion from Word, Excel or PowerPoint. Language packs for recognition and translation have caches of their own and are not affected by updates.
+During a build `vite.config.ts` writes a list of all files with their fingerprints into `dist/sw.js`. When a new version comes out, the browser downloads only what has changed. If a download breaks off, `src/app/offline.ts` continues it by itself while the page is open. LibreOffice downloads separately, on the first conversion from Word, Excel or PowerPoint. Language packs for recognition and translation have caches of their own and are not affected by updates. In the desktop app they are ordinary files in the data folder, see `desktop/shelf.mjs`: this way the window and the `listo` command share them.
 
 ## Licenses
 

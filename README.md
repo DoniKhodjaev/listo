@@ -55,17 +55,17 @@ Your documents stay on your computer. The site only delivers the app, and your o
 
 | Area | What’s inside |
 | --- | --- |
-| **Viewer** | Read a document from where you stopped, highlight text, write notes and answer other people’s, search, open the contents or go full screen |
+| **Viewer** | Read a document from where you stopped, highlight text, write notes and answer other people’s, measure length and area on a drawing, search, open the contents or go full screen |
 | **Editor** | Rewrite text on the page, add a signature or a stamp with 16 blend modes, cut a piece out of one file and place it in another, black out data, fill in forms |
 | **Pages** | Merge, split, rotate, move pages between documents, make a booklet or a poster |
-| **Scans** | Recognize text in 59 languages, straighten the page, remove shadows and blank pages, scan with a camera |
+| **Scans** | Recognize text in 59 languages, straighten the page, remove shadows and blank pages, bring in pages straight from a scanner or a camera |
 | **Conversion** | Word, Excel, PowerPoint, images, HTML, ebooks and emails to PDF. PDF to Word, Excel, PowerPoint, images, HTML, Markdown, EPUB and PDF/A |
 | **Translation and summary** | Translate a document together with its layout, from 42 languages into 40. Get the main points, dates and amounts with page numbers. With a local Ollama model, ask questions about the text |
-| **Signatures** | Sign by hand or with a certificate, ask others to sign by email, gather their copies into one file, verify a signature |
+| **Signatures** | Sign by hand or with a certificate, add a timestamp, ask others to sign by email, gather their copies into one file, verify a signature |
 | **Protection** | Password, removal of phone, passport and card numbers, cleaning of hidden data |
 | **Forms** | Turn the blanks of a document into fields, fill in a form for every row of a spreadsheet, gather the answers into one table |
 | **Images** | Compress, resize, crop, rotate, convert, add a watermark, hide a face or a number |
-| **Many files** | Tools take many files at once. A workflow takes them through all the steps and can watch a folder |
+| **Many files** | Tools take many files at once. A workflow takes them through all the steps and can watch a folder. The `listo` command does the same in a terminal |
 
 Every tool with its settings: [docs/FEATURES.md](docs/FEATURES.md).
 
@@ -149,9 +149,11 @@ How this is built inside: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | --- | --- | --- |
 | **Open a PDF** | drop it on the desk | also with a double click |
 | **Saving** | to downloads, and in Chrome and Edge also to a folder or over the original file | to any folder or over the original file |
+| **Pages from a scanner** | no | from the glass or the document feeder, one side or both |
 | **Photos and files from a phone** | the scanner opens on the phone itself | over your Wi-Fi, encrypted |
 | **Web page to PDF** | from a saved page | also by its address |
-| **A new version** | appears by itself | the app tells you and gives you the link |
+| **Work from a terminal** | no | with [the `listo` command](docs/COMMAND-LINE.md) |
+| **A new version** | appears by itself | the “Update” button on Windows and in the AppImage, a link elsewhere |
 
 The site can be installed too: it gets an icon and its own window, and in Chrome and Edge PDFs open with a double click. What to press in your browser is in Listo’s Settings, under “Installing”.
 
@@ -213,6 +215,20 @@ Download it, put it back on the desk or pass it on to the next tool.
 
 <p><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/home-en-dark.webp"><img alt="Five files on the desk, the search field and the most used tools below" src="docs/img/home-en-light.webp"></picture></p>
 
+### From the terminal
+
+Tools and workflows also run without the window. The `listo` command is turned on in the settings of the app, under “Terminal”, and the deb package adds it by itself.
+
+```sh
+# Compress every PDF in a folder
+listo compress reports -o small
+
+# Take scans through a ready workflow
+listo run "Clean up a scan" scans -o done
+```
+
+How to write a command, what it tells scripts and how to keep a password out of sight: [docs/COMMAND-LINE.md](docs/COMMAND-LINE.md).
+
 ### Run from source
 
 ```sh
@@ -246,6 +262,7 @@ You can host your own copy of the site for free, on GitHub Pages or anywhere els
 | You choose a new pair of languages for translation | its dictionary, 12 to 75 MB, from the same place |
 | You open a file from a link | the file, straight from its site |
 | You turn a web page into PDF by its address | that page |
+| You add a timestamp to a signature | the answer of the time server. It sees only a fingerprint of the signature |
 | Once a day in the desktop app | the number of the latest version, from GitHub. You can turn this off in Settings |
 | You click “Update” | the new version, from GitHub, about 200 MB |
 
@@ -261,6 +278,7 @@ Files between a phone and the app on your computer travel over your Wi-Fi, encry
 ## Documentation
 
 - [What Listo can do](docs/FEATURES.md) — every tool with its settings, the keys of the editor, languages and file formats
+- [Listo in the terminal](docs/COMMAND-LINE.md) — the `listo` command: examples, options and answers for scripts
 - [How Listo works](docs/ARCHITECTURE.md) — the path of a file, the engines, and how to add a tool
 - [Host your own copy](docs/HOSTING.md) — GitHub Pages, Vercel, Netlify or a server of your own
 - [Contributing](docs/CONTRIBUTING.md) — commands, checks and how a new version is released

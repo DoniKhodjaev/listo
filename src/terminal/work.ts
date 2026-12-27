@@ -148,7 +148,7 @@ async function sourcesOf(c: Command, job: Job, io: Terminal, bad: (name: string,
   for (const word of c.files) {
     const found = word === '-' ? [INPUT] : await io.find(word);
     const fit = found.filter((s) => s.chosen || job.takes.includes(kindOf(s.name)));
-    if (!fit.length) await bad(word, found.length || /[*?]/.test(word) ? t('подходящих файлов нет') : t('такого файла нет'));
+    if (!fit.length) await bad(word, found.length || /[*?]/.test(word) ? t`подходящих файлов нет, здесь годятся ${kindList(job.takes)}` : t('такого файла нет'));
     for (const s of fit) {
       // Обложку в начало и в конец человек поставил нарочно, а под маску она попала сама
       if (seen.has(s.path) && !(s.chosen && job.together)) continue;
@@ -163,7 +163,7 @@ async function fileOf(s: Source, c: Command, job: Job, io: Terminal): Promise<Pd
   let name = s.name;
   const bytes = s === INPUT ? await io.input() : await io.read(s.path);
   if (s === INPUT) name = `stdin.${kindOf('', bytes) === 'pdf' ? 'pdf' : sniffImage(bytes) ?? (job.takes.includes('text') ? 'txt' : 'pdf')}`;
-  if (!job.takes.includes(kindOf(name, bytes))) throw new UserError(t`не подходит, этот инструмент берёт ${kindList(job.takes)}`);
+  if (!job.takes.includes(kindOf(name, bytes))) throw new UserError(t`не подходит, здесь годятся ${kindList(job.takes)}`);
   return { name, bytes, password: c.password };
 }
 

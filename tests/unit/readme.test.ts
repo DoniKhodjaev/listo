@@ -18,7 +18,7 @@ const NUMBERS = {
   'README.ru.md': ['ru', [`${TOOLS.length} инструментов:`, `${TOOLS.length - pictures} для PDF и ${pictures} для картинок`, `${OCR_LANGS.length} языков для сканов`, `на ${OCR_LANGS.length} языках`, `${MT_TO.length} языков перевода`, `с ${MT_FROM.length} языков на ${MT_TO.length}`, `${blends} видов наложения`]],
 } as const;
 
-const DOCS = ['README', 'docs/ARCHITECTURE', 'docs/CONTRIBUTING', 'docs/FEATURES', 'docs/HOSTING', 'docs/ROADMAP'].flatMap((x) => [`${x}.md`, `${x}.ru.md`]);
+const DOCS = ['README', 'docs/ARCHITECTURE', 'docs/COMMAND-LINE', 'docs/CONTRIBUTING', 'docs/FEATURES', 'docs/HOSTING', 'docs/ROADMAP'].flatMap((x) => [`${x}.md`, `${x}.ru.md`]);
 const prose = (f: string) => read(f).replace(/```[\s\S]*?```/g, '');
 /** Якорь раздела, каким его делает GitHub */
 const anchors = (f: string) => [...prose(f).matchAll(/^#{1,6} (.+)$/gm)].map((m) => m[1]!.replace(/[`*]/g, '').trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M}\- _]/gu, '').replace(/ /g, '-'));

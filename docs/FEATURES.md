@@ -11,6 +11,7 @@ This list is built from the app itself with `npm run features`. There are 95 too
 - [Editor](#editor)
 - [Arrange pages](#arrange-pages)
 - [Workflows](#workflows)
+- [The command line](#the-command-line)
 - [Tools](#tools)
 - [Signatures from other people](#signatures-from-other-people)
 - [Blend modes](#blend-modes)
@@ -138,6 +139,17 @@ A chain of actions that runs on a batch of files with one button. An error in on
 
 Your own workflows can be saved to a file and given to someone else.
 
+## The command line
+
+The `listo` command works without the app window: from a terminal, on a schedule or from your own script. It runs 83 of the 95 tools and all workflows, and takes files, folders and patterns such as `*.pdf`. It comes with the desktop app; the site does not have it.
+
+```sh
+listo compress reports -o small
+listo run "Clean up a scan" scans -o done
+```
+
+How to turn it on and write commands: [Listo in the terminal](COMMAND-LINE.md).
+
 ## Tools
 
 ### Pages
@@ -237,7 +249,7 @@ Your own workflows can be saved to a file and given to someone else.
 | --- | --- | --- |
 | **Add password** | Encrypts the file and, if needed, blocks printing, copying and editing. | password to open, password to lift restrictions, printing, allow copying text, allow editing, allow comments, allow filling in fields, allow rearranging pages, encryption |
 | **Remove password** | Removes restrictions and the password. If the file needs a password to open, you have to know it. | nothing |
-| **Sign with a certificate** | Adds a digital signature: any change made after it will be noticed. | certificate, certificate password, mark on the page, signature picture, page, corner, width, distance, reason, location |
+| **Sign with a certificate** | Adds a digital signature: any change made after it will be noticed. | certificate, certificate password, mark on the page, signature picture, page, corner, width, distance, reason, location, timestamp (app only) |
 | **Request signatures** | Marks who signs where and prepares an email with the file. No account or server needed. | signers, places to sign, date, initials and text, order of signing, due date, message |
 | **Sign a request** | Takes you through every place marked for you in the file you received. | your signature, initials and date |
 | **Collect signatures** | Combines the signatures from returned copies into one file and adds a page showing who signed and when. | nothing |

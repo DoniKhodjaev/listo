@@ -1,9 +1,10 @@
 /** Описание возможностей на двух языках. Названия и пояснения берутся из самой программы, поэтому не расходятся с ней. */
 import { REDACT_LABELS } from '@/app/labels';
 import { presets } from '@/app/scenarios';
-import { inline as low, setLang, t, type Lang } from '@/i18n';
+import { inline as low, plural, setLang, t, type Lang } from '@/i18n';
 import { OCR_LANGS } from '@/services/langs';
 import { MT_FROM, MT_TO, within } from '@/services/mt-langs';
+import { runnable } from '@/terminal/options';
 import { BLENDS } from '@/tools/blends';
 import { PLACES, TOOLS, toolById } from '@/tools/registry';
 import { GROUPS, type Tool } from '@/tools/types';
@@ -32,9 +33,11 @@ async function features(lang: Lang): Promise<string> {
     'sign-request': say('your signature, initials and date', 'ваша подпись, инициалы и дата'),
     'check-pdfa': say('version of the standard', 'версия стандарта'),
   };
+  // А эти настройки программа показывает, но сайт без них обходится
+  const APP: Record<string, string> = { sign: say('timestamp (app only)', 'метка времени (только в программе)') };
   type Label = { label?: string; unit?: string };
   const label = (f: Label) => low(f.label!.replace(/ \(.*?\)/, '')) + (f.unit && /больше|мельче|larger|smaller/.test(f.label!) ? ` (${f.unit})` : '');
-  const settings = (x: Tool) => OWN[x.id] ?? ([...new Set(x.fields.filter((f) => f.t !== 'note' && 'label' in f && f.label).map((f) => label(f as Label)))].join(', ') || nothing);
+  const settings = (x: Tool) => OWN[x.id] ?? ([...new Set(x.fields.filter((f) => f.t !== 'note' && 'label' in f && f.label).map((f) => label(f as Label)).concat(APP[x.id] ?? []))].join(', ') || nothing);
   const group = ([id, title]: readonly [string, string]) => {
     const list = TOOLS.filter((x) => x.group === id);
     return `### ${t(title)}\n\n${table([say('Tool', 'Инструмент'), say('What it does', 'Что делает'), say('Settings', 'Что настраивается')], list.map((x) => [bold(x.title) + (x.desktop ? say(' (app only)', ' (только в программе)') : ''), x.lead, settings(x)]))}`;
@@ -176,6 +179,17 @@ ${place.scenario.lead} ${say(
 ${presets().map((s) => `- ${bold(s.name)}: ${s.steps.map((x) => low(toolById(x.tool)!.title)).join(', ')}`).join('\n')}
 
 ${say('Your own workflows can be saved to a file and given to someone else.', 'Свои сценарии сохраняются в файл, их можно передать другому человеку.')}`],
+
+    [say('The command line', 'Командная строка'), `${say(
+      `The \`listo\` command works without the app window: from a terminal, on a schedule or from your own script. It runs ${runnable().length} of the ${TOOLS.length} tools and all workflows, and takes files, folders and patterns such as \`*.pdf\`. It comes with the desktop app; the site does not have it.`,
+      `Команда \`listo\` работает без окна программы: из терминала, по расписанию или из вашего скрипта. Ей доступны ${runnable().length} ${plural(runnable().length, 'инструмент', 'инструмента', 'инструментов')} из ${TOOLS.length} и все сценарии, а берёт она файлы, папки и маски вроде \`*.pdf\`. Команда есть в приложении для компьютера, на сайте её нет.`)}
+
+\`\`\`sh
+listo compress ${say('reports -o small', 'отчёты -o сжатые')}
+listo run "${presets()[0]!.name}" ${say('scans -o done', 'сканы -o готово')}
+\`\`\`
+
+${say('How to turn it on and write commands: [Listo in the terminal](COMMAND-LINE.md).', 'Как её включить и как писать команды: [Listo в терминале](COMMAND-LINE.ru.md).')}`],
 
     [say('Tools', 'Инструменты'), GROUPS.map(group as never).join('\n\n')],
 

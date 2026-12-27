@@ -49,6 +49,14 @@ describe('справка', () => {
     expect(manual(toolById('page-numbers')!, 200)).toContain('Только с --anchor tl, tr, ml, mr, bl или br.');
     expect(manual(toolById('ocr')!, 100)).toMatch(/uzb_cyrl/);
     expect(manual(toolById('page-numbers')!, 100)).toContain('{всего}');
+    // Варианты названы так же, как в окне: WebP и Word с маленькой буквы были бы ошибкой
+    expect(manual(toolById('to-images')!, 100)).toMatch(/^ +webp +WebP$/m);
+  });
+
+  it('не зовёт перетаскивать листы мышью: в терминале порядок задают словами', () => {
+    const text = manual(toolById('merge')!, 1000);
+    expect(text).not.toContain('перетаскиванием');
+    expect(text).toContain('в каком вы их назвали');
   });
 
   it('подсказывает, как открыть окно программы', () => {

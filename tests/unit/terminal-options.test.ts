@@ -199,6 +199,9 @@ describe('остальные команды', () => {
     expect(parse(['-h']).what).toBe('help');
     expect(parse(['help', 'merge'])).toMatchObject({ what: 'help', tool: { id: 'merge' } });
     expect(parse(['merge', 'a.pdf', '--help'])).toMatchObject({ what: 'help', tool: { id: 'merge' } });
+    // О самих командах рассказывает общая справка
+    for (const w of ['run', 'workflows', 'help', '--help']) expect(parse(['help', w]), w).toMatchObject({ what: 'help', tool: undefined });
+    expect(parse(['run', '--help']).what).toBe('help');
     expect(parse(['tools']).what).toBe('tools');
     expect(parse(['workflows']).what).toBe('workflows');
     expect(parse(['--version']).what).toBe('version');

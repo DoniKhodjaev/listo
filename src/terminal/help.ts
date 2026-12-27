@@ -132,7 +132,7 @@ function describe(o: Option, tool: Tool): string {
   if (o.values) {
     const long = o.values.some(([, , title]) => title) && o.values.length < 12;
     const left = Math.max(...o.values.map(([name]) => name.length));
-    if (long) lines.push(...o.values.map(([name, , title]) => (title ? name.padEnd(left + 2, '\u00a0') + (f.t === 'font' ? title : inline(title)) : name)));
+    if (long) lines.push(...o.values.map(([name, , title]) => (title ? name.padEnd(left + 2, '\u00a0') + title : name)));
     else lines.push(o.values.map(([name, , title]) => (title && f.t === 'blend' ? `${name} ${inline(title)}` : name)).join(', '));
   }
   return lines.join('\n');
@@ -142,8 +142,10 @@ export function manual(tool: Tool, width: number): string {
   const options = optionsOf(tool);
   const sites = tool.id === 'url-to-pdf';
   const what = sites ? ` <${t('адрес')}>` : tool.mode === 'none' ? '' : ` ${t('файлы…')}`;
+  // В окне порядок меняют мышью, а здесь его задают сами слова команды
+  const lead = tool.id === 'merge' ? t('Складывает файлы в один PDF: документы, картинки, таблицы вперемешку. Они идут в том порядке, в каком вы их назвали, а файлы из папки — по номерам и алфавиту.') : tool.lead;
   return page([
-    wrap(`${tool.title}\n${tool.lead}`, width).join('\n'),
+    wrap(`${tool.title}\n${lead}`, width).join('\n'),
     `  listo ${tool.id}${what} [${t('параметры')}]`,
     !!tool.takes.length && wrap(t`Берёт: ${kindList(tool.takes)}.`, width).join('\n'),
     !!options.length && section(t('Параметры'), table(options.map((o) => [written(o), describe(o, tool)]), width, 2, 26)),

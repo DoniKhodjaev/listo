@@ -296,7 +296,11 @@ const empty = (what: Command['what']): Command => ({ what, opts: {}, paths: [], 
 /** @param secret переменная окружения с паролем */
 export function parse(words: string[], secret: Secret = () => undefined): Command {
   const [first, ...rest] = words;
-  if (!first || first === 'help' || first === '-h' || first === '--help') return { ...empty('help'), tool: rest[0] ? toolFor(rest[0]) : undefined };
+  if (!first || first === 'help' || first === '-h' || first === '--help') {
+    // О самих командах, таких как run, рассказывает общая справка
+    const tool = rest.find((w) => !w.startsWith('-') && !COMMANDS.some((x) => x === w));
+    return { ...empty('help'), tool: tool ? toolFor(tool) : undefined };
+  }
   if (first === '--version' || first === 'version') return empty('version');
   if (first === 'tools' || first === 'workflows') return empty(first);
   const c = first === 'run' ? workflow(rest, secret) : single(toolFor(first), rest, secret);

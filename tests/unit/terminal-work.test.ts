@@ -172,9 +172,9 @@ describe('исходные файлы', () => {
     expect(await work(parse(['compress', 'д']), x.io)).toBe(0);
     expect(x.out).toEqual(['д/a, сжатый.pdf']);
     expect(await work(parse(['compress', 'з.docx']), x.io)).toBe(1);
-    expect(x.err.at(-1)).toBe('з.docx: не подходит, этот инструмент берёт PDF');
+    expect(x.err.at(-1)).toBe('з.docx: не подходит, здесь годятся PDF');
     expect(await work(parse(['compress', 'д/c*']), x.io)).toBe(1);
-    expect(x.err.at(-1)).toBe('д/c*: подходящих файлов нет');
+    expect(x.err.at(-1)).toBe('д/c*: подходящих файлов нет, здесь годятся PDF');
   });
 
   it('PDF без расширения всё равно PDF', async () => {
