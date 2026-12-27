@@ -51,21 +51,24 @@ const alias = { '@': fileURLToPath(new URL('./src', import.meta.url)) };
 
 const pages = () => runnerImport<typeof import('./src/landing/static')>(fileURLToPath(new URL('./src/landing/static.ts', import.meta.url)), { configFile: false, logLevel: 'error', resolve: { alias } });
 
-/** Сайт на двух языках собирается из одного index.html, а списки инструментов и лицензий берутся из самой программы */
+/** Страницы сайта. У каждой один файл на все языки, а в папке языка лежит заготовка с тем же именем */
+const PAGE = /[\\/](ru[\\/])?(index|privacy)\.html$/;
+
+/** Сайт на двух языках собирается из одних и тех же страниц, а списки инструментов и лицензий берутся из самой программы */
 const landing: Plugin = {
   name: 'landing',
   // Русская страница читает английскую: пусть браузер обновит обе
   configureServer(server) {
-    server.watcher.on('change', (f) => { if (/[\\/]index\.html$|[\\/]landing[\\/]static\.ts$/.test(f)) server.ws.send({ type: 'full-reload' }); });
+    server.watcher.on('change', (f) => { if (PAGE.test(f) || /[\\/]landing[\\/](static\.ts|\w+\.html)$/.test(f)) server.ws.send({ type: 'full-reload' }); });
   },
   transformIndexHtml: {
     order: 'pre',
     async handler(html, { filename }) {
-      const ru = /[\\/]ru[\\/]index\.html$/.test(filename);
-      if (!ru && !html.includes('{{tools}}')) return html;
-      const page = ru ? readFileSync(new URL('./index.html', import.meta.url), 'utf8') : html;
+      const [, ru, name] = PAGE.exec(filename) ?? [];
+      if (!name) return html;
+      const page = ru ? readFileSync(new URL(`./${name}.html`, import.meta.url), 'utf8') : html;
       const { module } = await pages();
-      return module.fill(page, { version, ...site(process.env) }, ru ? 'ru' : 'en');
+      return module.fill(page, { version, ...site(process.env) }, ru ? 'ru' : 'en', name === 'index' ? '' : `${name}.html`);
     },
   },
   async generateBundle() {
@@ -153,6 +156,8 @@ export default defineConfig({
       input: {
         index: fileURLToPath(new URL('./index.html', import.meta.url)),
         ru: fileURLToPath(new URL('./ru/index.html', import.meta.url)),
+        privacy: fileURLToPath(new URL('./privacy.html', import.meta.url)),
+        ruPrivacy: fileURLToPath(new URL('./ru/privacy.html', import.meta.url)),
         app: fileURLToPath(new URL('./app.html', import.meta.url)),
         phone: fileURLToPath(new URL('./phone.html', import.meta.url)),
       },

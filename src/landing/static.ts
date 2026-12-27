@@ -18,6 +18,8 @@ import strike from '@phosphor-icons/core/regular/text-strikethrough.svg?raw';
 import underline from '@phosphor-icons/core/regular/text-underline.svg?raw';
 import chainEn from './chain.en.json';
 import chainRu from './chain.ru.json';
+import early from './early.html?raw';
+import foot from './foot.html?raw';
 import { READING } from './reading';
 import scanEn from './scan.en.json';
 import scanRu from './scan.ru.json';
@@ -204,20 +206,28 @@ const en = collect('en');
 await setLang('ru');
 const FACTS = { en, ru: collect('ru') };
 
-/** Для поисковиков: карта с обеими страницами и robots.txt. Его читают только в корне домена, поэтому в папке он не нужен */
+/** Для поисковиков: карта со всеми страницами и robots.txt. Его читают только в корне домена, поэтому в папке он не нужен */
 export function forSearch(url: string): Record<string, string> {
   const home = url.replace(/\/?$/, '/');
-  const also = [['en', ''], ['ru', 'ru/'], ['x-default', '']].map(([l, to]) => `<xhtml:link rel="alternate" hreflang="${l}" href="${home}${to}"/>`).join('');
-  const page = (to: string) => `<url><loc>${home}${to}</loc>${also}</url>`;
+  const both = (name: string) => {
+    const also = [['en', ''], ['ru', 'ru/'], ['x-default', '']].map(([l, to]) => `<xhtml:link rel="alternate" hreflang="${l}" href="${home}${to}${name}"/>`).join('');
+    return ['', 'ru/'].map((to) => `<url><loc>${home}${to}${name}</loc>${also}</url>`).join('');
+  };
   return {
-    'sitemap.xml': `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${page('')}${page('ru/')}</urlset>\n`,
+    'sitemap.xml': `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${both('')}${both('privacy.html')}</urlset>\n`,
     ...(new URL(home).pathname === '/' && { 'robots.txt': `User-agent: *\nAllow: /\nSitemap: ${home}sitemap.xml\n` }),
   };
 }
 
-export function fill(html: string, site: Site, lang: Lang): string {
+/** Куски, общие для всех страниц. Первая строка в них: зачем кусок нужен, читателю сайта она ни к чему */
+const PARTS: Record<string, string> = Object.fromEntries(Object.entries({ early, foot }).map(([k, s]) => [k, s.replace(/^<!--.*?-->\s*/, '').trim()]));
+
+/** page: имя файла страницы, у главной его нет */
+export function fill(html: string, site: Site, lang: Lang, page = ''): string {
   const values: Record<string, string> = {
     ...FACTS[lang],
+    page,
+    other: FACTS[lang].other + page,
     version: site.version,
     repo: site.repo ? `https://github.com/${site.repo}` : '',
     url: site.url ? site.url.replace(/\/?$/, '/') : FACTS[lang].root,
@@ -229,7 +239,7 @@ export function fill(html: string, site: Site, lang: Lang): string {
   const keep: Record<string, boolean> = { ru: lang === 'ru', url: !!site.url, repo: !!site.repo, 'no-repo': !site.repo, linkedin: !!AUTHOR.linkedin };
   // Кусок бывает и внутри другого куска
   const cut = (s: string): string => s.replace(/<!--(ru|url|repo|no-repo|linkedin)-->([\s\S]*?)<!--\/\1-->/g, (_, k: string, inner: string) => (keep[k] ? cut(inner) : ''));
-  return cut(html.replace(/^(<!doctype html>\s*)<!--[\s\S]*?-->\s*/, '$1'))
+  return cut(html.replace(/^(<!doctype html>\s*)<!--[\s\S]*?-->\s*/, '$1').replace(/\{\{(early|foot)\}\}/g, (_, k: string) => PARTS[k]!))
     .replace(/\[\[([\s\S]*?)\|\|([\s\S]*?)\]\]/g, lang === 'ru' ? '$2' : '$1')
     .replace(/\{\{(\w+)\}\}/g, (all, k: string) => values[k] ?? all);
 }

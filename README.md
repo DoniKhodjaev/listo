@@ -249,7 +249,7 @@ You can host your own copy of the site for free, on GitHub Pages or anywhere els
 | Once a day in the desktop app | the number of the latest version, from GitHub. You can turn this off in Settings |
 | You click “Update” | the new version, from GitHub, about 200 MB |
 
-Files between a phone and the app on your computer travel over your Wi-Fi, encrypted and with no server in between. A language model, if you want one, runs in [Ollama](https://ollama.com/) on the same computer.
+Files between a phone and the app on your computer travel over your Wi-Fi, encrypted and with no server in between. A language model, if you want one, runs in [Ollama](https://ollama.com/) on the same computer. All of this in one place: [What Listo knows about you](https://openlisto.com/privacy.html).
 
 ## What it can’t do
 

@@ -20,7 +20,7 @@ Comments in the code are in Russian. Names of files and functions are in English
 | `src/viewer` | The viewer: text selection, comments, page view |
 | `src/ui` | Buttons, fields, icons, colors of both themes |
 | `src/i18n` | Russian and English |
-| `src/landing`, `index.html`, `ru/index.html` | The page about the app in two languages |
+| `src/landing`, `index.html`, `privacy.html`, `ru` | The site: the page about the app and the page about your data, in two languages |
 | `src/phone`, `phone.html` | The page a phone opens to exchange files |
 | `src/offline` | Work without the internet |
 | `desktop` | The app for Windows, macOS and Linux |
@@ -155,7 +155,7 @@ The Russian text itself is the key of a translation. The English strings are in 
 
 `npm run i18n -- --check` finds strings without a translation, unused strings in the dictionary and Russian text that nobody wrapped. If a string is Russian on purpose, put `/* ru */` before it. The texts of the app's own dialogs are in `desktop/words.mjs`, the texts of the phone page in `src/phone/words.ts`.
 
-The page about the app is built from one `index.html`: `[[English||Русский]]` becomes the language you need, and `src/landing/static.ts` fills in `{{…}}`.
+Each page of the site is one file for both languages, `index.html` and `privacy.html`: `[[English||Русский]]` becomes the language you need, and `src/landing/static.ts` fills in `{{…}}`. The bottom of the page and the script that picks the language and the theme are shared: `foot.html` and `early.html` in `src/landing`.
 
 ## Themes
 

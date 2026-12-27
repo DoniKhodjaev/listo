@@ -2,9 +2,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AUTHOR } from '@/author';
 import { READING } from '@/landing/reading';
+import { EN } from '@/i18n/en';
 import { fill, forSearch } from '@/landing/static';
 
-const html = readFileSync('index.html', 'utf8').replace(/\r\n/g, '\n');
+const read = (name: string) => readFileSync(name, 'utf8').replace(/\r\n/g, '\n');
+const html = read('index.html');
+const data = read('privacy.html');
 const site = { version: '9.8.7', repo: 'someone/listo', url: 'https://example.com/listo' };
 
 describe('страница сайта', () => {
@@ -39,9 +42,27 @@ describe('страница сайта', () => {
     expect(page).not.toMatch(/github\.com\/[^"/]+\/listo/i);
   });
 
-  it('карта сайта знает обе страницы, а robots.txt есть только в корне домена', () => {
+  it.each(['en', 'ru'] as const)('%s: страница о данных заполнена, ведёт на ту же страницу другого языка, а сайт ведёт на неё', (lang) => {
+    const page = fill(data, site, lang, 'privacy.html');
+    expect(page).not.toMatch(/\{\{|\[\[|\]\]|<!--\/?(ru|url|repo|no-repo|linkedin)-->/);
+    expect(page).toContain(`<link rel="canonical" href="https://example.com/listo/${lang === 'ru' ? 'ru/' : ''}privacy.html" />`);
+    expect(page).toContain(`href="${lang === 'ru' ? '../' : './ru/'}privacy.html" lang="${lang === 'ru' ? 'en' : 'ru'}"`);
+    expect(fill(html, site, lang)).toContain('href="./privacy.html"');
+  });
+
+  it.each(['en', 'ru'] as const)('%s: страница о данных называет всех, к кому Listo обращается через интернет', (lang) => {
+    const page = fill(data, site, lang, 'privacy.html');
+    // Чужие адреса, куда программе разрешено ходить, перечислены в её правилах безопасности
+    const allowed = /"connect-src ([^"]*)"/.exec(read('desktop/main.mjs'))![1]!.match(/https?:\/\/\S+/g);
+    expect(allowed).toEqual(['https://cdn.jsdelivr.net', 'http://127.0.0.1:11434']);
+    for (const name of ['jsDelivr', 'Ollama', 'GitHub']) expect(page).toContain(name);
+    // Кнопки названы так же, как в программе
+    for (const name of ['Стереть всё', 'Сообщать о новых версиях', 'Обновить']) expect(page).toContain(lang === 'ru' ? `«${name}»` : `“${EN[name]}”`);
+  });
+
+  it('карта сайта знает все страницы, а robots.txt есть только в корне домена', () => {
     const own = forSearch('https://example.com');
-    expect([...own['sitemap.xml']!.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1])).toEqual(['https://example.com/', 'https://example.com/ru/']);
+    expect([...own['sitemap.xml']!.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1])).toEqual(['https://example.com/', 'https://example.com/ru/', 'https://example.com/privacy.html', 'https://example.com/ru/privacy.html']);
     expect(own['sitemap.xml']!.match(/hreflang="ru" href="https:\/\/example\.com\/ru\/"/g)).toHaveLength(2);
     expect(own['robots.txt']).toContain('Sitemap: https://example.com/sitemap.xml');
     const folder = forSearch('https://example.com/listo/');

@@ -46,26 +46,7 @@
     <link rel="preload" href="{{root}}fonts/ui/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
     <!--ru--><link rel="preload" href="{{root}}fonts/ui/inter-cyrillic.woff2" as="font" type="font/woff2" crossorigin /><!--/ru-->
     <link rel="stylesheet" href="/src/landing/landing.css" />
-    <script>
-      // Язык и тема общие с программой. Решаем до первой отрисовки, чтобы экран не мигал
-      (function (d) {
-        d.classList.add('js');
-        var s = {};
-        try {
-          // До версии 1.1 программа называлась Ottisk: настройки переезжают под новое имя
-          var old = localStorage.getItem('ottisk.settings');
-          if (old && !localStorage.getItem('listo.settings')) localStorage.setItem('listo.settings', old);
-          localStorage.removeItem('ottisk.settings');
-          s = JSON.parse(localStorage.getItem('listo.settings') || '{}');
-        } catch (e) {}
-        var reads = (navigator.languages || [navigator.language]).some(function (l) { return /^(ru|be|kk|ky)\b/i.test(l); });
-        // На русскую страницу переводим только с английской и только если человек не выбирал сам
-        if (d.lang === 'en' && (s.lang ? s.lang === 'ru' : reads)) location.replace('{{root}}ru/' + location.hash);
-        else if (d.lang === 'ru' && s.lang === 'en') location.replace('{{root}}' + location.hash);
-        var t = s.theme || 'system';
-        d.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
-      })(document.documentElement);
-    </script>
+    {{early}}
   </head>
   <body>
     <a class="skip" href="#main">[[Skip to content||К содержанию]]</a>
@@ -411,31 +392,7 @@
       </section>
     </main>
 
-    <footer class="foot">
-      <div class="foot-by" id="author">
-        <p><b>{{author}}</b> <span>[[The author of Listo||Автор Listo]]</span></p>
-        <p class="do">
-          <!--linkedin--><a class="ghost" href="{{linkedin}}" rel="me noopener">LinkedIn</a><!--/linkedin-->
-          <a class="ghost" href="{{github}}" rel="me noopener">GitHub</a>
-        </p>
-      </div>
-      <div class="foot-in">
-        <p>[[Listo {{version}}, MIT license||Listo {{version}}, лицензия MIT]]</p>
-        <nav aria-label="[[Links at the bottom of the page||Ссылки внизу страницы]]">
-          <a href="{{app}}">[[Open Listo||Открыть Listo]]</a>
-          <a href="{{root}}licenses.txt">[[Licenses of the projects inside||Лицензии проектов внутри]]</a>
-          <!--repo--><a href="{{repo}}">[[Source code||Исходный код]]</a>
-          <a href="{{repo}}/issues">[[Report a problem||Сообщить об ошибке]]</a><!--/repo-->
-          <a href="{{other}}" lang="[[ru||en]]" hreflang="[[ru||en]]" data-lang="[[ru||en]]">[[Русский||English]]</a>
-        </nav>
-        <fieldset class="seg" id="themes">
-          <legend class="sr">[[Theme||Тема]]</legend>
-          <label><input type="radio" name="theme" value="system" checked /><span>[[System||Как в системе]]</span></label>
-          <label><input type="radio" name="theme" value="light" /><span>[[Light||Светлая]]</span></label>
-          <label><input type="radio" name="theme" value="dark" /><span>[[Dark||Тёмная]]</span></label>
-        </fieldset>
-      </div>
-    </footer>
+    {{foot}}
     <script type="module" src="/src/landing/main.ts"></script>
   </body>
 </html>

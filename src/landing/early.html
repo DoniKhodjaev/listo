@@ -1,0 +1,21 @@
+<!-- Голова каждой страницы сайта -->
+<script>
+  // Язык и тема общие с программой. Решаем до первой отрисовки, чтобы экран не мигал
+  (function (d) {
+    d.classList.add('js');
+    var s = {};
+    try {
+      // До версии 1.1 программа называлась Ottisk: настройки переезжают под новое имя
+      var old = localStorage.getItem('ottisk.settings');
+      if (old && !localStorage.getItem('listo.settings')) localStorage.setItem('listo.settings', old);
+      localStorage.removeItem('ottisk.settings');
+      s = JSON.parse(localStorage.getItem('listo.settings') || '{}');
+    } catch (e) {}
+    var reads = (navigator.languages || [navigator.language]).some(function (l) { return /^(ru|be|kk|ky)\b/i.test(l); });
+    // На русскую страницу переводим только с английской и только если человек не выбирал сам
+    if (d.lang === 'en' && (s.lang ? s.lang === 'ru' : reads)) location.replace('{{root}}ru/{{page}}' + location.hash);
+    else if (d.lang === 'ru' && s.lang === 'en') location.replace('{{root}}{{page}}' + location.hash);
+    var t = s.theme || 'system';
+    d.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
+  })(document.documentElement);
+</script>

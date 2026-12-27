@@ -207,6 +207,33 @@ test('сайт из подпапки: язык по браузеру и по в�
   await site.stop();
 });
 
+test('страница о данных: с сайта открывается на его языке, язык и тема переключаются на месте', async ({ browser }) => {
+  const site = await host();
+  const context = await browser.newContext({ locale: 'en-US' });
+  const page = await context.newPage();
+  const wrong: string[] = [];
+  page.on('pageerror', (e) => wrong.push(e.message));
+  await page.goto(site.url);
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Your data' }).click();
+  await expect(page).toHaveURL(`${site.url}privacy.html`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/What Listo knows about\syou/);
+  await page.getByRole('radio', { name: 'Dark' }).check({ force: true });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('banner').getByRole('link', { name: 'Русский' }).click();
+  await expect(page).toHaveURL(`${site.url}ru/privacy.html`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Что Listo знает о\sвас/);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  // Язык уже выбран: ссылка на английскую страницу приводит на русскую
+  await page.goto(`${site.url}privacy.html`);
+  await expect(page).toHaveURL(`${site.url}ru/privacy.html`);
+  await page.getByRole('banner').getByRole('link', { name: 'Listo, главная' }).click();
+  await expect(page).toHaveURL(`${site.url}ru/`);
+  expect(wrong).toEqual([]);
+  expect(site.missed).toEqual([]);
+  await context.close();
+  await site.stop();
+});
+
 test('русская страница открывается и без сервера', async ({ page }) => {
   const site = await host();
   await page.goto(`${site.url}app.html`);

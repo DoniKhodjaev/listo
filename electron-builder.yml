@@ -11,6 +11,7 @@ files:
   - '!dist/sw.js'
   # Сайт программе не нужен, а его картинки весят больше неё самой
   - '!dist/index.html'
+  - '!dist/privacy.html'
   - '!dist/ru/**'
   - '!dist/assets/*.webp'
   - '!dist/_headers'
