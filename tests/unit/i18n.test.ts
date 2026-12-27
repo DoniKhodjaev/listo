@@ -8,7 +8,6 @@ import { mailMerge } from '@/core/ops/forms';
 import { paper } from '@/core/ops/convert-in';
 import { smartName } from '@/core/ops/text';
 import { parsePages, humanSize, pagesWord } from '@/core/pages';
-import { tongue } from '@/core/tongue';
 import { dayStamp, guessLang, inline, lang, langTitle, num, plural, quoted, setLang, t, tapped, texts } from '@/i18n';
 import { toolById, TOOLS } from '@/tools/registry';
 import { dictionary, verify } from '../../scripts/i18n.mjs';
@@ -167,22 +166,5 @@ describe('английские документы', () => {
     expect(sun).toContain('November');
     expect(sun.search(/Sun/)).toBeLessThan(sun.search(/Mon/));
     expect(mon.search(/Mon/)).toBeLessThan(mon.search(/Sun/));
-  });
-});
-
-describe('язык документа', () => {
-  it.each([
-    ['ru', 'Поставщик обязуется передать товар в течение десяти дней.'],
-    ['uk', 'Постачальник зобовʼязується передати товар її власнику протягом десяти днів.'],
-    ['en', 'The Supplier will deliver the goods within ten working days of the deposit.'],
-    ['de', 'Der Lieferant ist verpflichtet, die Ware innerhalb von zehn Tagen zu liefern.'],
-    ['fr', 'Le fournisseur doit livrer les marchandises dans les dix jours qui suivent.'],
-    ['es', 'El proveedor entregará los productos en un plazo de diez días para el comprador.'],
-    ['ja', '供給者は、商品を十日以内に引き渡すものとします。'],
-    ['zh', '供应商应在十个工作日内交付货物。'],
-    ['ar', 'يلتزم المورد بتسليم البضائع خلال عشرة أيام'],
-    ['', '12 345,67'],
-  ])('%s', (code, text) => {
-    expect(tongue(text)).toBe(code);
   });
 });

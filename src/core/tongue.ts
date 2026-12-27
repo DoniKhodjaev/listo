@@ -5,53 +5,123 @@ const SCRIPTS: [RegExp, string][] = [
   [/[ऀ-ॿ]/g, 'hi'], [/[ก-๿]/g, 'th'], [/[가-힯]/g, 'ko'], [/[぀-ヿ]/g, 'ja'], [/[一-鿿]/g, 'zh'],
 ];
 
-/** Служебные слова: они встречаются в любом тексте и почти не повторяются между языками */
-const WORDS: Record<string, string> = {
-  en: 'the and of to in is that for with this are be by on not from or as it was',
-  de: 'der die und das ist nicht mit den von zu ein eine für auf sich dem auch wird oder im',
-  fr: 'le la les et des est une dans que pour qui du par pas sur vous avec au ce sont',
-  es: 'el los las que del por una con para es se en al como más su lo este está',
-  it: 'il di che è per una con non del della sono si da gli anche nel alla dei più le',
-  pt: 'o que não uma para com os do da em por mais dos como ao são se na no você',
-  pl: 'nie jest się na do że to jak od przez dla oraz są lub być jego tym który po',
-  cs: 'je se na že to s ve pro jsou nebo by jak podle byl které jeho při tak ze jako',
-  sk: 'je sa na že to pre sú alebo ako podľa bol ktoré jeho pri tak zo by nie od sú',
-  nl: 'de het een en van niet is dat op te zijn voor met aan die ook wordt naar bij of',
-  sv: 'och att det som en är av för på med den till inte har om ett eller vi kan från',
-  da: 'og at det en er af for på med den til ikke har som et der de kan vi eller',
-  nb: 'og at det en er av for på med den til ikke har som et kan vi eller fra ble',
-  fi: 'ja on ei se että oli hän mutta ovat tai kun joka myös niin mukaan sekä kuin ole tämä',
-  et: 'ja on ei see et ka oli kui või mis ning tema selle aga kes ta nii oma pärast',
-  lv: 'un ir ar no par uz ka vai kas lai tas bet pēc tiek arī nav pie šis var kā',
-  lt: 'ir yra kad su iš į tai kaip bet ar buvo jis pagal arba nuo bei apie dėl kurie gali',
-  hu: 'a az és hogy nem is egy ez van meg de volt csak már vagy mint ha el lehet sem',
-  ro: 'și de la în cu nu este că din pe pentru care mai sunt o fi sau prin au al',
-  tr: 've bir bu için ile olarak da de çok daha olan gibi en kadar sonra ancak veya her ne',
-  hr: 'je i u na se da su za od koji ili što kao biti s ne bio iz nije te',
-  sl: 'je in v na se da so za ki ali kot biti z ne bil iz ni pa tudi po',
-  vi: 'và của là có cho được không trong với một các này người đã khi để những từ về theo',
-  id: 'dan yang di dengan untuk dari ini pada adalah tidak dalam atau akan oleh itu ke sebagai juga dapat ada',
+/**
+ * Служебные слова встречаются в любом тексте. У похожих языков многие из них общие, поэтому такое слово значит меньше,
+ * а решают слова, которые есть только в одном: «etter» и «efter», «kerana» и «karena», «sa» и «se».
+ * В конце списка слова из счетов и договоров: в таблице связного текста может не быть вовсе.
+ * Перед словами стоят буквы языка, которых нет среди a–z: чужая буква говорит против языка.
+ */
+const LATIN: Record<string, [letters: string, words: string]> = {
+  en: ['', 'the and of to in is that for with this are be by on not from or as it was an at have has had he she they we you i his her their our your will would can could may must shall should if when then there which who what where but all any no more than only do does did been were after before about into out up us my me its two three year years day days always never some other please here now these those how date amount total payment within page price number contract'],
+  de: ['äöüß', 'der die und das ist nicht mit den von zu ein eine für auf sich dem auch wird oder im ich du er sie es wir ihr war waren hat haben werden wurde wenn als dann so dieser diese dieses alle sehr mehr nur noch schon bis ohne zwischen über unter muss kann können sein seine ihre vor während was wo aber nach bei aus durch des einen einem einer am zum zur kein keine um an man wurden unser unsere unserem unseren euer eure zwei drei jahr jahre tag tage immer nie einige anderen ihrem ihren bitte sowie uns hier jetzt datum betrag menge preis gesamt zahlung innerhalb tagen seite nummer vertrag rechnung'],
+  fr: ['àâæçèéêëîïôœùûüÿ', 'le la les et des est une dans que pour qui du par pas sur vous avec au ce sont un de je il elle nous ils était été ont être si quand cette ces cet tous toutes chaque très plus encore sans entre sous doit peut son sa ses leur leurs notre votre avant pendant où mais après ne en aux se on ou quelque nos vos autre autres ainsi ici soit soient parce quel aussi même deux trois montant prix quantité paiement jours facture contrat numéro page'],
+  es: ['áéíóúüñ', 'el los las que del por una con para es se en al como más su lo este está la y no un sus yo ella cuando hasta después donde tiene tienen puede pueden hacer años días hay sin usted ya también fue muy pero si son le han ser esta estos todos cada entre sobre desde hace nos nuestro durante mientras algún alguna nuestra nuestros otro otra así aquí sea sean porque e u antes cualquier fecha precio importe cantidad pago factura contrato número'],
+  it: ['àèéìíîòóùú', 'il it di che è per una con non del della sono si da gli anche nel alla dei più le un la lo io lui lei noi era stato stata ha hanno essere se quando questo questa questi tutti ogni molto solo ancora già fino senza tra sotto deve può suo sua suoi prima cosa dove ma dopo al nella dal dalla sul delle degli alle ci e durante mentre qualche nostro nostra altro altra così qui sia siano perché qualsiasi loro nei nelle dello prezzo importo quantità pagamento giorni fattura contratto numero'],
+  pt: ['àáâãçéêíóôõúü', 'o que não uma para com os do da em por mais dos como ao são se na no você um pelo pela num numa muito ou já também foi é sua seu eu ele ela quando até depois onde tem têm pode podem fazer anos dias há sem isso isto esse está nenhum ninguém deve devem nos nas aos das às entre sobre todos ser mas nem durante enquanto algum alguma nosso nossa nossos outro outra assim aqui seja sejam porque e antes qualquer lhe preço valor quantidade pagamento fatura contrato número data'],
+  pl: ['ąćęłńóśźż', 'nie jest się na do że to jak od przez dla oraz są lub być jego tym który po i w z ja on ona był była było byli będzie jeśli kiedy gdy tak ten ta te tego wszystkie każdy bardzo tylko jeszcze już bez między nad pod musi może które swój przed co gdzie ale ze za o czy nic nikt także aby został można mamy macie nasz nasza naszą naszej wasz twój dwa trzy rok roku lat dzień dni zawsze nigdy nas was nam wam ich jej jednak prosimy oni będą mogą wszyscy cena kwota ilość razem płatności zapłaty faktura umowa data'],
+  cs: ['áčďéěíňóřšťúůýž', 'je se na že to s ve pro jsou nebo by jak podle byl které jeho při tak ze jako není který která i ale po od do byla bylo byly být může musí když ještě již už jen si jste jsme jsem její jejich tento každý mezi více co kde před přes pouze aby pokud protože vám nám dnů k v tyto také než až a mají má toto tato této naší naši vaše váš vás náš naše můžete mohou budete bude budou nebude každou všechny všechno všech bez dokud potom nyní vždy nikdy dva dvě tři rok roku den dne týden hodin hodiny nikdo své kterou kterém našeho podmínky společnosti cena částka množství celkem faktura smlouva datum'],
+  sk: ['áäčďéíĺľňóôŕšťúýž', 'je sa na že to pre sú alebo ako podľa bol ktoré jeho pri tak zo by nie od ktorý ktorá aj ale po do bola bolo boli byť môže musí keď ešte už len si ste sme som jej ich tento každý medzi veľmi viac čo kde pred cez iba aby ak vám nám rokov dní k v tieto tiež než až so vo nás a majú má toto táto tejto našej našu vaše váš vás náš naše môžete môžu musia budete bude budú nebude každú všetky všetko všetkých bez kým pretože potom teraz vždy nikdy dva dve tri rok roku deň dňa týždeň hodín hodiny nikto nikdo svoje svoju ktorú ktorom nášho podmienky spoločnosti prosím tým toho cena suma množstvo spolu faktúra zmluva dátum'],
+  nl: ['áéëïóöüè', 'de het een en van niet is dat op te zijn voor met aan die ook wordt naar bij of in ik hij zij ze wij we heeft hebben was werd als maar om er uit door over tot deze dit nog geen meer kan moet worden haar hun wat waar toen dan na onder tussen uw je alle veel zeer zonder omdat iets hoe jaar dag dagen twee drie elke ons onze kunt wilt heb hebt men zich volgende andere terwijl tijdens tegen gebruikt datum prijs bedrag aantal totaal betaling factuur overeenkomst'],
+  sv: ['åäöé', 'och att det som en är av för på med den till inte har om ett eller vi kan från han hon jag de var när ska skall mycket mellan utan nu upp ut sig dig mig något några mer också vara blev blir vad efter men så detta dessa alla varje två hans hennes deras sin sitt sina under över innan måste du man din dem vem år första både kommer därför sedan tre stor stora vill ditt mitt dagar alltid aldrig liten arbete in vatten vid ingen datum pris belopp antal summa betalning faktura avtal'],
+  da: ['æøåé', 'og at det en er af for på med den til ikke har som et der de kan vi eller han hun jeg var når skal må meget mellem uden nu op ud sig dig mig noget nogen mere også være blev bliver blive hvad efter men så dette denne alle hver to hans hendes deres sin fra ved om før havde været hvor kun gennem jer jeres vores egen andre andet måtte gør få gå sådan uge uger endnu end næsten igen tilbage ingen blevet hvis du man din dem hvem hvert år første både kommer fordi siden sted tre stor store vil dit mit dage altid aldrig lille arbejde ind vand samt dato pris beløb antal betaling faktura aftale'],
+  nb: ['æøåéòôó', 'og at det en er av for på med den til ikke har som et de kan vi eller han hun jeg var når skal må mye mellom uten nå opp ut seg deg meg noe noen mer også være ble blir bli hva etter men så dette denne alle hver to hans hennes deres sin fra ved om før hadde vært hvor bare gjennom slik dere vårt vår egen andre annet måtte gjør få gå uke uker ennå enn nesten igjen tilbake ingen blitt hvis å du man din dem hvem hvert år første både kommer fordi siden sted tre stor store vil ditt mitt dager alltid aldri lite liten dersom vann arbeid inn dato pris beløp antall betaling faktura avtale'],
+  fi: ['äöåšž', 'ja on ei se että oli hän mutta ovat tai kun joka myös niin mukaan sekä kuin ole tämä sen hänen he minä me olen olla ollut olivat jos kaikki pitää voi voivat täytyy mitä hyvin enemmän vain vielä jo kanssa ilman yli jotka jonka jossa siitä sitä ennen jälkeen koska sillä tämän tässä ne niiden oma ettei eivät asti olemme olette teidät teitä meidät meitä meidän teidän heidän sinun minun voit voitte voidaan tulee jokaisen jokainen jokaisella vuoden vuotta vuonna päivän päivää viikon paljon aikaan kolme kaksi yksi viimeistään kunnes saakka aina nyt koko eri lisäksi vuoksi aikana mikä missä miten joita joiden joissa monet useita uusi välillä mukana siihen tätä nämä te hinta määrä summa yhteensä maksu lasku sopimus päivämäärä'],
+  et: ['äõöüšž', 'ja on ei see et ka oli kui või mis ning selle seda tema nad ma me nii aga kuid pärast enne kes kus siis oma üks kaks kõik iga peab võib saab olema olid mitte midagi väga rohkem ainult veel juba koos ilma kuni alates vahel üle poolt pole ole olla neid meie teie nende mille kuidas ta ära ühe tuleb korral meil teil neil veidi paljud viimase kahe kolme ühel ühes igal kohta palun jaoks järgmise järgmised aasta aastat päeva saavad peavad võivad siin seal nüüd alati oleme olete teid meid sinu minu tal mul sul kelle mida milles palju kogu sama kas ehk samuti ajal vastavalt tõttu lisaks jooksul alla keegi eest vastu hind kogus summa kokku arve leping kuupäev'],
+  lv: ['āčēģīķļņšūž', 'un ir ar no par uz ka vai kas lai tas bet pēc tiek arī nav pie šis var kā es viņš viņa mēs jūs viņi bija būs ja kad tad tā to šī šo visi visas katrs ļoti vairāk tikai vēl jau līdz bez starp jābūt kuri kura savu jūsu mūsu nevar pirms laikā ko kur gan nekā tās tam tie šajā jo esam esat jums mums viss divi trīs gads gadu diena dienu pret pats ikviens tomēr savas esmu cena summa daudzums kopā rēķins līgums datums'],
+  lt: ['ąčęėįšųūž', 'ir yra kad su iš į tai kaip bet ar buvo jis pagal arba nuo bei apie dėl kurie gali aš ji mes jūs jie bus jei kai taip šis ši šio visi kiekvienas labai daugiau tik dar jau iki be tarp po turi kuris kuri savo jūsų mūsų negali nėra prieš metu kas kur tačiau nei tam jų jos jo o per už esame esate jums mums visų visas du dvi trys metai metų diena dienų pats kiekviena esu kaina suma kiekis viso sąskaita sutartis data'],
+  hu: ['áéíóöőúüű', 'a az és hogy nem is egy ez van meg de volt csak már vagy mint ha el lehet sem én mi lesz kell amikor akkor így ezt azt minden nagyon több még között alatt után előtt nélkül fel ki be ami aki amely mert saját ön nincs senki semmi ahol szerint által illetve azonban voltak vannak ezek azok pedig te ők itt ott most mindig soha két három másik új lett kérjük önnek minket önt mely nap év évben ár összeg mennyiség összesen fizetési számla szerződés dátum'],
+  ro: ['ăâîșțşţ', 'și de la în cu nu este că din pe pentru care mai sunt o fi sau prin au al a un eu el ea noi ei era va dacă când acest această acesta toate toți fiecare foarte doar încă până fără între peste trebuie poate lui lor sa său nostru înainte ce unde însă decât după fost ale se am ați mult multe noastră noștri dumneavoastră dvs vă ne le nici aici acum alt altă doi două trei an ani zile acestei acestui pot trebui unui unei ori ca preț valoare cantitate plată factură contract'],
+  tr: ['çğıöşüâîû', 've bir bu için ile olarak da de çok daha olan gibi en kadar sonra ancak veya her ne değil ama var yok ise ben biz siz onlar olduğu olduğunu tarafından göre önce üzere arasında üzerinde içinde eğer hiç tüm iki sadece olur oldu edilir olabilir gerekir nasıl zaman sahip o onun mi olması ya idi ki yıl gün bunu bunun ayrıca yoktur vardır sizin bizim onların hiçbir karşı hakkında etmek bütün bile diğer yeni ederiz edin içindir şu bunlar tarih fiyat tutar miktar toplam ödeme fatura sözleşme'],
+  az: ['çəğıöşü', 'və bir bu üçün ilə olaraq da də çox daha olan kimi ən qədər sonra ancaq ya hər nə deyil amma var yox isə mən biz siz onlar olduğu olduğunu tərəfindən görə əvvəl üzrə arasında üzərində əgər heç bütün iki yalnız olur oldu edilir bilər lazımdır necə zaman onun öz lakin həm onu olmalıdır idi ki il gün bunu bunun həmçinin yoxdur vardır sizin bizim onların qarşı haqqında etmək belə digər yeni edirik edin sizə bunlar bəzi hansı baxmayaraq tarix qiymət məbləğ miqdar cəmi ödəniş faktura müqavilə'],
+  uz: ['', 'va bu bilan uchun ham esa yoki emas kerak bo lgan lib edi edilgan ekan uning ular biz men siz shu har bir hamda lekin agar deb barcha keyin oldin tomonidan yicha orqali yil kun so ni qilish qilgan mumkin yo q hech faqat juda yana endi qanday nima kim qayerda chunki uni ularning bizning sizning ichida haqda haqida oldi qarshi bunda bunday uchinchi ikki uch besh menga sizga bizga ga da dan sana narx summa miqdor jami shartnoma tomon'],
+  hr: ['čćđšž', 'je i u na se da su za od koji ili što kao biti s ne bio iz nije te a po do bila bilo bili bi može mora kad kada još već samo ste smo sam njegov njihov tako to ovaj ova ovo svaki između vrlo više gdje prije ako jer vam nam nisu će nakon ali tijekom koja koje takođe šta ko posle hiljada roku sve bez nema neće ćete ćemo svi ima imaju naš naše vaš vaše vas svaka svaku treba ih ga joj jo dok zbog godine godina dan dana mjesto mesto ovog ukoliko želite morate možete moraju dva tri njih mu datum cijena cena iznos količina ukupno plaćanja račun ugovor'],
+  sl: ['čšž', 'je in v na se da so za ki ali kot biti z ne bil iz ni pa tudi po bila bilo bili bi lahko mora ko še že samo ste smo sem tako to ta te vsak med zelo več kaj kjer pred če ker vam nas nam niso bo bodo kateri kar oziroma vendar pri ga jih s o od do katerem svoje ne vse brez nima dni zaradi treba naš naše vaš vaše vas vsaka vsakdo vsako vsaj zato dokler nihče sme let leta dan oba dva tri njih mu jo oz lani datum cena znesek količina skupaj plačila račun pogodba'],
+  vi: ['àáâãèéêìíòóôõùúýăđĩũơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ', 'và của là có cho được không trong với một các này người đã khi để những từ về theo tôi bạn anh cô chúng họ sẽ nếu thì như đó tất cả mỗi rất nhiều hơn chỉ vẫn còn đến giữa trên dưới năm ngày phải thể nào gì trước sau cũng nhưng vào ra lại bị tại xin quý vị ông bà bằng do bởi đang hai ba cùng hay hoặc'],
+  id: ['', 'dan yang di dengan untuk dari ini pada adalah tidak dalam atau akan oleh itu ke sebagai juga dapat ada karena bahwa bisa uang harus yaitu hanya sedangkan setelah selama setiap namun seperti menjadi saat sangat tersebut maupun jika kami mereka dia saya lebih sudah belum secara telah terhadap kepada anda jam mobil kantor perusahaan sebelum sampai semua orang satu dua kita kamu rumah pukul senin jumat minggu maret agustus desember juli juni pajak toko polisi bapak ibu besok sore karyawan informasi formulir tanggal persen kedua mempunyai memiliki hingga ketika ingin tetapi masa tiga bagian kota serta kemudian antara bagaimana beberapa menit biaya sebagian besar lainnya mencoba silakan pernah pesan lagi sekali hari tahun bulan harga jumlah total pembayaran faktur kontrak'],
+  ms: ['', 'dan yang di dengan untuk dari ini pada adalah tidak dalam atau akan oleh itu ke sebagai juga boleh ada kerana bahawa wang mesti iaitu hanya manakala selepas selama setiap tetapi seperti menjadi semasa sangat tersebut hendaklah jika kami mereka dia saya lebih sudah belum secara telah bagi kepada anda daripada ialah tempoh sahaja kereta pejabat syarikat sebarang apabila perlu sebelum hingga semua orang satu dua kita awak rumah isnin jumaat ahad mac ogos disember julai jun cukai kedai polis encik puan esok petang pekerja maklumat borang tarikh peratus ia kedua mempunyai sehingga sekiranya mahu lagi fail mesej masa tiga hendak bahagian bandar beliau serta kemudian dahulu sila antara bagaimana beberapa minit kos supaya ingin sekali hari tahun minggu bulan harga jumlah bayaran invois kontrak'],
+  ca: ['àçèéíïòóúü', 'ca amb els les és una un per i no que del dels al als més molt ja també va són seva seu seus jo ell ella quan fins després on té tenen pot poden fer anys dies hi ha qualsevol sense aquest aquesta aquests o però si tot tots cap ho ens el la en es de han ser entre sobre com ni durant mentre algun alguna nostre nostra nostres altre altra així aquí sigui siguin perquè abans li pel pels preu import quantitat pagament factura contracte'],
+  gl: ['áéíïñóúü', 'unha non dun dunha polo pola nun nunha o ao aos á ás do da dos das coa co máis moi ou xa tamén foi é son súa seu eu el ela os as a que para se cando ata despois onde como este esta ten teñen pode poden ser facer hai calquera sen entre sobre todos ninguén deben debe un en con por no na pero días anos nin cun cunha nos nas durante mentres algún algunha ningunha ti vostede teu teus súas seus noso nosa nosos isto iso aquí outro outra outros sexa sexan teña aínda e antes polos polas lle ambas prezo importe cantidade pagamento factura contrato'],
+  eu: ['ñüç', 'eta da ez ere bat du dira izan hau edo dute egin baina behar beste bere zen den duen ditu baino arte oso gure zure dago zuen nahi ondoren gabe bada denean guztiak gehiago bakarrik oraindik artean urte egun nola non nor zer horiek hori haiek ziren zituen gainean aurretik ezin daiteke dezake bezala egiten izango dela ditugu gara zara guk zuk hiru bi urtean egunean zaio dio diote zuten zion ditzake ditzakezu baita edozein batean baten batek horren honen bezain prezioa zenbatekoa kopurua guztira ordaintzeko faktura kontratua data'],
+  sq: ['çë', 'dhe të në e i për me që një nuk është nga së si u do ka janë kjo ky më ose por kur ishte mund duhet unë ai ajo ne ju ata kishte nëse këtë gjithë çdo shumë vetëm ende deri pa midis mbi vjet ditë tij saj tyre tuaj para gjatë çfarë ku pas jeni asnjë kanë se tha kemi keni jemi juaj tonë tuaja dy tre vit kundër disa këto ato këta mos duke cila cili asaj çmimi shuma sasia totali pagesa fatura kontrata'],
+  af: ['áèéêëíîïóôöúûü', 'die het n en van nie is dat op te wees vir met aan wat ook word na by of in ek hy sy ons julle hulle was as maar om daar uit deur oor tot hierdie nog geen meer kan moet haar waar toe dan onder tussen u jou jy alle baie teen sonder omdat niks sal wil kon moes nadat indien een gee gaan jare dae daardie elke my binne asseblief dit hoe jaar dag twee drie nommer byna neem kry maak sien ander terwyl tydens volgende hê alles elkeen datum prys bedrag hoeveelheid totaal betaling faktuur kontrak'],
+  tl: ['ñ', 'ang ng sa na at ay mga para hindi o kung siya ito kanyang ako ikaw kami tayo kayo sila ni si mula isang may maaaring dapat din rin nang noong upang pero ngunit lahat bawat mas lamang pa hanggang walang wala taon araw iyong inyong aming ating kanilang bago habang ano saan sino kapag ayon iba namin natin ninyo nila amin atin dalawa tatlo bagong mahal lang ba kaya dahil ilang marami sana iyon petsa presyo halaga kabuuan bayad kontrata'],
+  is: ['áæéíðóöúýþ', 'og að er í á sem við til ekki það um með en var fyrir af hann hún þeir þær þau ég þú eru voru hefur hafa verður verið vera eða ef þegar þá svo eftir frá úr milli mjög meira bara enn nú hvað hvar hver allir allt öll þessi þetta sína sinn mun má getur skal yfir án því þess þeirra höfum hafið erum eruð okkar ykkar ykkur okkur tveir þrír ár dagur daga gegn sumir þessir vil viljum þitt þinn mitt minn ekkert engin verð upphæð magn samtals greiðsla reikningur samningur dagsetning'],
 };
-const SETS = Object.entries(WORDS).map(([code, list]) => [code, new Set(list.split(' '))] as const);
+const CYRILLIC: typeof LATIN = {
+  ru: ['абвгдеёжзийклмнопрстуфхцчшщыьэюя', 'и в не на что с по для это от как или из к а но был была было были его её их при до если также может который которые которая только уже ещё все быть того этого есть нет мы вы они он она я когда где так чтобы без между после перед во со об у же бы ли нас вас вам нам за о ко всем всех вся всё наш наша нашей наши ваш ваше ваша два две три год года лет день дня дней всегда никогда каждый каждого нужно нельзя могут будет будут дата цена сумма количество итого оплата счёт договор'],
+  uk: ['абвгґдеєжзиіїйклмнопрстуфхцчшщьюя', 'і в у не на що з до для це від як або та а але був була було були його її їх при якщо також може який які яка тільки вже ще всі бути того цього є немає ми ви вони він вона я коли де так щоб без між після перед із зі про за й нас вас вам нам дуже більше цей ця ці всім всіх усі усім наш наша нашої наші ваш ваше ваша два дві три рік року років день дня днів завжди ніколи кожен кожного потрібно можна можуть буде будуть щодо дата ціна сума кількість разом оплата рахунок договір'],
+  be: ['абвгдеёжзійклмнопрстуўфхцчшыьэюя', 'і у не на што з да для гэта ад як або а але быў была было былі яго яе іх пры калі таксама можа які якія якая толькі ўжо яшчэ ўсе быць таго гэтага ёсць няма мы вы яны ён яна я дзе так каб без паміж пасля перад са пра за ж нас вас вам нам вельмі больш гэты гэтыя павінны па усім усіх наш наша нашай нашы ваш ваша два дзве тры год года гадоў дзень дня дзён заўсёды ніколі кожны кожнага трэба можна могуць будзе будуць ў дата цана сума колькасць разам аплата рахунак дагавор'],
+  bg: ['абвгдежзийклмнопрстуфхцчшщъьюя', 'и в не на че с от за да се е са като или а но беше бяха бил била било били при до ако също може който която които което само вече още всички бъде бъдат има няма ние вие те той тя аз когато така без между след преди по ли ни ви си му им този тази това тези много повече трябва ще със във един една всеки всяка ги го я нашата нашия нашето вашата вашето ваш два две три година години ден дни винаги никога могат моля най през част дата цена сума количество общо плащане фактура договор'],
+  sr: ['абвгдђежзијклљмнњопрстћуфхцчџш', 'и у не на да са од за се је су као или а али био била било били његов при до ако такође може који која које само већ још сви бити има нема ми ви они он она ја када где тако без између након после пре из по ли нас вас вам нам овај ова ово веома више мора ће један једна што шта није нису с док свако свака сваки ко смо сте сам бих би јер због године година дана све сва наш наша наше вашу ваше два две три дан увек никада треба могу буде буду молимо ову овог тога кога неко датум цена износ количина укупно плаћања рачун уговор'],
+  kk: ['абвгдеёжзийклмнопрстуфхцчшщыіэюяәғқңөұүһ', 'және бұл мен үшін да де бар жоқ емес керек болып болған деп бойынша оның олар біз сіз бір екі үш осы сол немесе егер кейін дейін тек өте жаңа күн жыл ішінде туралы арқылы барлық әр күні бағасы сомасы саны барлығы төлем шарт'],
+  uz: ['абвгдеёжзийклмнопрстуфхцчшъэюяўқғҳ', 'ва бу билан учун ҳам эса ёки эмас керак бўлган бўлиб эди экан унинг улар биз мен сиз шу ҳар бир ҳамда лекин агар деб барча кейин олдин томонидан бўйича орқали йил кун сўм ни қилиш қилган мумкин йўқ ҳеч фақат жуда яна энди қандай нима ким чунки уни ичида ҳақда ҳақида'],
+};
+
+interface Known {
+  code: string;
+  script: string;
+  letters: Set<string>;
+  words: Set<string>;
+}
+const KNOWN = ([['latn', LATIN], ['cyrl', CYRILLIC]] as const).flatMap(([script, table]) => Object.entries(table).map(([code, [letters, words]]): Known => ({
+  code, script, letters: new Set((script === 'latn' ? 'abcdefghijklmnopqrstuvwxyz' : '') + letters), words: new Set(words.split(' ')),
+})));
+/** В скольких языках есть это слово */
+const SHARED = new Map<string, number>();
+for (const { words } of KNOWN) for (const w of words) SHARED.set(w, (SHARED.get(w) ?? 0) + 1);
+
+/** Боснийский, хорватский и сербский латиницей по словам почти не отличаются, и модель перевода у них одна */
+const kin = (code: string) => (code === 'bs' ? 'hr' : code);
+
+/**
+ * Слова текста и сколько раз встретилась каждая буква. Буквы имён не считаем: «Çağlar» бывает и в английском письме.
+ * Твёрдый знак перед «е» и «я» пишут и русские, а перед согласной только болгары и узбеки.
+ */
+function look(text: string): { words: string[]; letters: Map<string, number> } {
+  const words: string[] = [];
+  const letters = new Map<string, number>();
+  for (const w of text.normalize('NFC').replace(/\p{Lm}/gu, '’').match(/[\p{L}\p{M}]+/gu) ?? []) {
+    const low = w.toLowerCase();
+    words.push(low);
+    if (w[0] === low[0]) for (const c of low.replace(/ъ(?=[еёюя])/g, '')) letters.set(c, (letters.get(c) ?? 0) + 1);
+  }
+  return { words, letters };
+}
+
+const strange = (letters: Map<string, number>, known: Known) => {
+  let n = 0;
+  for (const [c, k] of letters) if (!known.letters.has(c)) n += k;
+  return n;
+};
 
 /** Код языка вроде «ru» или «en». Пустая строка, если букв почти нет. */
 export function tongue(text: string): string {
   const sample = text.slice(0, 20_000);
-  const [script, letters] = SCRIPTS.map(([re, name]) => [name, sample.match(re)?.length ?? 0] as const).reduce((a, b) => (b[1] > a[1] ? b : a));
-  if (letters < 3) return '';
-  const has = (re: RegExp) => (sample.match(re)?.length ?? 0) / letters;
-  if (script === 'cyrl') {
-    if (has(/[ђјљњћџ]/gi) > 0.01) return 'sr';
-    if (has(/[әғқңұһ]/gi) > 0.01) return 'kk';
-    if (has(/ў/gi) > 0.002) return 'be';
-    if (has(/[їєґ]/gi) > 0.002 || has(/і/gi) > 0.02) return 'uk';
-    return has(/ъ/gi) > 0.008 && !/[ыэё]/i.test(sample) ? 'bg' : 'ru';
-  }
+  const [script, count] = SCRIPTS.map(([re, name]) => [name, sample.match(re)?.length ?? 0] as const).reduce((a, b) => (b[1] > a[1] ? b : a));
+  if (count < 3) return '';
+  const has = (re: RegExp) => (sample.match(re)?.length ?? 0) / count;
   if (script === 'arab') return has(/[پچژگک]/g) > 0.01 ? 'fa' : 'ar';
   // В японском тексте иероглифов часто больше, чем каны
   if (script === 'zh') return has(/[぀-ヿ]/g) > 0.05 ? 'ja' : 'zh';
-  if (script !== 'latn') return script;
-  const words = sample.toLowerCase().match(/[\p{L}]+/gu) ?? [];
-  const score = SETS.map(([code, set]) => [code, words.reduce((n, w) => n + +set.has(w), 0)] as const).reduce((a, b) => (b[1] > a[1] ? b : a));
-  return score[1] ? score[0] : 'en';
+  if (script !== 'latn' && script !== 'cyrl') return script;
+  const { words, letters } = look(sample);
+  // Служебных слов может и не быть, например в счёте. Тогда решают буквы, а без особых букв остаётся первый в списке
+  let best = '';
+  let top = -Infinity;
+  for (const known of KNOWN) {
+    if (known.script !== script) continue;
+    const score = words.reduce((s, w) => s + (known.words.has(w) ? 1 / SHARED.get(w)! : 0), 0) - 2 * strange(letters, known);
+    if (score > top) [best, top] = [known.code, score];
+  }
+  return best;
+}
+
+/** Кусок документа на языке `from` уже написан на языке `to`. Сравниваем только эти два: так похожие языки различаются надёжнее. */
+export function already(text: string, from: string, to: string): boolean {
+  if ((text.match(/\p{L}{2,}/gu)?.length ?? 0) < 8 || kin(from) === kin(to)) return false;
+  const [a, b] = [from, to].map((code) => KNOWN.find((x) => x.code === kin(code)));
+  if (!a || !b || a.script !== b.script) return tongue(text) === kin(to);
+  const { words, letters } = look(text);
+  const lead = words.reduce((s, w) => s + +b.words.has(w) - +a.words.has(w), 0) + 2 * (strange(letters, a) - strange(letters, b));
+  return lead > 1;
 }
