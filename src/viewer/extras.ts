@@ -3,7 +3,7 @@ import type { Extras } from '@/core/ops/reading';
 import { toPdfFile, type DeskFile } from '@/app/desk';
 import { call } from '@/worker/client';
 
-export const NOTHING: Extras = { outline: [], links: [], notes: [] };
+export const NOTHING: Extras = { outline: [], links: [], notes: [], scales: [], dots: {} };
 
 const known = new WeakMap<DeskFile, Extras>();
 const asked = new WeakMap<DeskFile, Promise<Extras>>();

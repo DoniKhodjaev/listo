@@ -21,6 +21,7 @@ import { Card, PickBar } from './Card';
 import { extrasNow } from './extras';
 import { closeCard, dropMarks, markAt, marksOf, without, type Mark } from './marks';
 import { around, between, caretAt, linesNow, loadLines, pick, under, type Caret } from './pick';
+import { useMeasuring } from './Ruler';
 import { shownBox, toSheet, turned, type Turn } from './spread';
 import { setReadTool, useReader } from './state';
 
@@ -92,6 +93,8 @@ function Open({ doc, index, view, z, turn, fields, hits, now, links, marks }: Pr
     return toSheet([(e.clientX - r.left) / z, (e.clientY - r.top) / z], info, turn);
   };
   const scroller = () => ref.current?.closest<HTMLElement>('.canvas');
+  const open = card && marks.find((m) => m.key === card.key);
+  const ruler = useMeasuring({ doc, index, view, z, turn, marks, open: open || undefined, at, scroller });
   const caret = (e: PointerEvent) => caretAt(e, doc, view);
   const parts = (a: Caret, b: Caret) => between((p) => linesNow(view, p), a, b);
 
@@ -298,11 +301,13 @@ function Open({ doc, index, view, z, turn, fields, hits, now, links, marks }: Pr
     if (tool === 'note') return putNote(e);
     if (tool === 'pen') return draw(e);
     if (tool === 'wipe') return wipe(e);
+    if (tool === 'measure') return ruler.down(e);
     markText(e, tool);
   };
 
   const hover = (e: Press) => {
     if (e.pointerType !== 'mouse' || e.buttons || full) return;
+    if (tool === 'measure') return ruler.hover(e);
     const q = at(e);
     const m = tool === 'pen' ? undefined : markAt(marks, q, tool === 'wipe' ? 2 : 0);
     if (m?.key !== hot?.key) setHot(m ?? null);
@@ -322,7 +327,6 @@ function Open({ doc, index, view, z, turn, fields, hits, now, links, marks }: Pr
 
   const part = picked?.parts.find((p) => p.page === index);
   const drawn = trace?.parts.find((p) => p.page === index);
-  const open = card && marks.find((m) => m.key === card.key);
   const live = tool === 'text' || tool === 'hand';
   const below = objects.filter((o) => o.under);
   const size = { width: turned(info, turn).w * z, height: turned(info, turn).h * z };
@@ -331,8 +335,8 @@ function Open({ doc, index, view, z, turn, fields, hits, now, links, marks }: Pr
   return (
     <>
       <div
-        ref={ref} className={['page sheet', `r-${tool}`, onText && 'on-text', hot && 'on-mark'].filter(Boolean).join(' ')} style={spun(turn, info.width * z, info.height * z)}
-        onPointerDown={down} onPointerMove={hover} onPointerLeave={() => { setHot(null); setOnText(false); }}
+        ref={ref} className={['page sheet', `r-${tool}`, onText && 'on-text', (hot || ruler.onLabel) && 'on-mark'].filter(Boolean).join(' ')} style={spun(turn, info.width * z, info.height * z)}
+        onPointerDown={down} onPointerMove={hover} onPointerLeave={() => { setHot(null); setOnText(false); ruler.leave(); }}
       >
         {below.map((o) => <ObjectView key={o.id} o={o} z={z} doc={doc} quiet />)}
         <PageCanvas view={view} page={index} width={info.width * z} erase={erase} transparent={below.length > 0} rank={2} />
@@ -350,7 +354,8 @@ function Open({ doc, index, view, z, turn, fields, hits, now, links, marks }: Pr
         {sketch && <ObjectView o={sketch} z={z} doc={doc} quiet />}
         {area && <i className="area" style={css(area, z)} />}
         {hot && !open && hot.text && <i className="hot" data-tip={hot.text.length > 300 ? `${hot.text.slice(0, 300)}…` : hot.text} style={css(hot.box, z)} />}
-        {open && open.boxes.map((b, i) => <i key={i} className="frame thin" style={css(b, z, 2)} />)}
+        {open && !open.ruler && open.boxes.map((b, i) => <i key={i} className="frame thin" style={css(b, z, 2)} />)}
+        {ruler.node}
         {ends?.map((p, i) => p.page === index && <Knob key={i} end={!!i} box={i ? p.boxes.at(-1)! : p.boxes[0]} z={z} onMove={(e) => {
           const to = caretAt(e, doc, view);
           const now = useReader.getState().picked;

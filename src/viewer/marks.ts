@@ -1,8 +1,10 @@
-import type { InkObj, MarkObj, NoteObj, Obj } from '@/core/ops/bake';
+import type { InkObj, MarkObj, MeasureObj, NoteObj, Obj } from '@/core/ops/bake';
+import { over, type Measure } from '@/core/measure';
 import type { FileNote, NoteKind, Reply } from '@/core/notes';
 import type { Box } from '@/core/pdfium';
+import { isMeasure } from '@/core/shapes';
 import { uid } from '@/app/db';
-import { around, fromStrokes, inside, type Point } from '@/editor/geometry';
+import { absolute, around, fromPoints, fromStrokes, inside, type Point } from '@/editor/geometry';
 import { change, discard, docOf, showPage, type Snap } from '@/editor/state';
 import { texts } from '@/i18n';
 import type { IconName } from '@/ui/icons';
@@ -20,24 +22,41 @@ export interface Mark {
   author?: string;
   date?: number;
   replies: Reply[];
-  own?: MarkObj | NoteObj | InkObj;
+  /** Измерение: его точки на листе, масштаб, толщина линии и кегль подписи */
+  ruler?: Ruler;
+  own?: OwnMark;
   file?: FileNote;
+}
+export type OwnMark = MarkObj | NoteObj | InkObj | MeasureObj;
+export interface Ruler {
+  measure: Measure;
+  pts: Point[];
+  width: number;
+  size: number;
 }
 
 export const MARK_NAMES: Record<NoteKind, string> = texts({
-  highlight: 'Маркер', underline: 'Подчёркнуто', strike: 'Зачёркнуто', squiggly: 'Волнистая линия', note: 'Заметка', ink: 'Рисунок', text: 'Надпись', stamp: 'Штамп', shape: 'Фигура', file: 'Вложение',
+  highlight: 'Маркер', underline: 'Подчёркнуто', strike: 'Зачёркнуто', squiggly: 'Волнистая линия', note: 'Заметка', ink: 'Рисунок', text: 'Надпись', stamp: 'Штамп', shape: 'Фигура', length: 'Длина', path: 'Ломаная', area: 'Площадь', file: 'Вложение',
 });
 export const MARK_ICONS: Record<NoteKind, IconName> = {
-  highlight: 'highlighter', underline: 'textU', strike: 'textS', squiggly: 'textU', note: 'note', ink: 'pen', text: 'textT', stamp: 'stamp', shape: 'shapes', file: 'file',
+  highlight: 'highlighter', underline: 'textU', strike: 'textS', squiggly: 'textU', note: 'note', ink: 'pen', text: 'textT', stamp: 'stamp', shape: 'shapes', length: 'ruler', path: 'lineSegments', area: 'polygon', file: 'file',
 };
 
-const isMark = (o: Obj): o is MarkObj | NoteObj | InkObj => o.kind === 'mark' || o.kind === 'note' || o.kind === 'ink';
+const isMark = (o: Obj): o is OwnMark => o.kind === 'mark' || o.kind === 'note' || o.kind === 'ink' || isMeasure(o);
 
-const fromObj = (o: MarkObj | NoteObj | InkObj): Mark => ({
-  key: o.id, page: o.page, kind: o.kind === 'mark' ? o.style : o.kind, box: { x: o.x, y: o.y, w: o.w, h: o.h }, boxes: o.kind === 'mark' ? o.boxes : [o],
-  color: o.color, text: o.text ?? '', author: o.author, date: o.date, replies: o.replies ?? [], own: o,
+const fromObj = (o: OwnMark): Mark => ({
+  key: o.id, page: o.page, kind: o.kind === 'mark' ? o.style : o.kind === 'shape' ? o.measure.what : o.kind, box: { x: o.x, y: o.y, w: o.w, h: o.h }, boxes: o.kind === 'mark' ? o.boxes : [o],
+  color: o.kind === 'shape' ? o.stroke : o.color, text: o.text ?? '', author: o.author, date: o.date, replies: o.replies ?? [], own: o,
+  ...(o.kind === 'shape' && { ruler: { measure: o.measure, pts: absolute(o), width: o.width, size: o.size ?? 10 } }),
 });
-const fromFile = (n: FileNote): Mark => ({ key: `f${n.page}:${n.at}`, page: n.page, kind: n.kind, box: n.kind === 'ink' || n.kind === 'note' ? n.box : around(n.boxes), boxes: n.boxes, color: n.color, text: n.text, author: n.author, date: n.date, replies: n.replies, file: n });
+const pairs = (flat: number[]) => Array.from({ length: flat.length >> 1 }, (_, i): Point => [flat[i * 2], flat[i * 2 + 1]]);
+const rulerOf = (n: FileNote): Ruler | undefined => (n.measure && n.points ? { measure: n.measure, pts: pairs(n.points), width: n.width ?? 1, size: n.size ?? 10 } : undefined);
+const fromFile = (n: FileNote): Mark => {
+  const ruler = rulerOf(n);
+  const at = ruler && fromPoints(ruler.pts);
+  const box = at ? { x: at.x, y: at.y, w: at.w, h: at.h } : n.kind === 'ink' || n.kind === 'note' ? n.box : around(n.boxes);
+  return { key: `f${n.page}:${n.at}`, page: n.page, kind: n.kind, box, boxes: at ? [box] : n.boxes, color: n.color, text: n.text, author: n.author, date: n.date, replies: n.replies, file: n , ruler };
+};
 
 /** Все пометки документа по порядку чтения */
 export function marksOf(d: Snap, notes: FileNote[]): Mark[] {
@@ -65,22 +84,31 @@ function strokesOf(m: Mark): { strokes: Point[][]; width: number } | null {
 }
 
 export function markAt(list: Mark[], at: Point, slack = 0): Mark | undefined {
+  const deep = new Set<Mark>();
   const hits = list.filter((m) => {
+    if (m.ruler) {
+      const how = over({ ...m.ruler, ...fromPoints(m.ruler.pts) }, at, slack);
+      if (how === 'inside') deep.add(m);
+      return !!how;
+    }
     const ink = m.kind === 'ink' && strokesOf(m);
     return ink ? inside(m.box, at, 6 + slack) && nearInk(at, ink.strokes, ink.width / 2 + 4 + slack) : m.boxes.some((b) => inside(b, at, 0.5 + slack));
   });
-  // Заметка на абзаце, который весь выделен маркером, ловится первой
-  return hits.sort((a, b) => a.box.w * a.box.h - b.box.w * b.box.h)[0];
+  // Заметка на абзаце, который весь выделен маркером, ловится первой, а комната — последней: внутри неё свои размеры
+  return hits.sort((a, b) => +deep.has(a) - +deep.has(b) || a.box.w * a.box.h - b.box.w * b.box.h)[0];
 }
 
 /* ---------- Поменять и убрать ---------- */
 
 /** Пометку из файла можно перекрасить и дописать: на её месте появляется такая же своя */
-export const canChange = (m: Mark) => !!m.own || ['highlight', 'underline', 'strike', 'squiggly', 'note'].includes(m.kind) || (m.kind === 'ink' && !!m.file?.strokes?.length);
+export const canChange = (m: Mark) => !!m.own || ['highlight', 'underline', 'strike', 'squiggly', 'note'].includes(m.kind) || (m.kind === 'ink' && !!m.file?.strokes?.length) || !!m.ruler;
 
-function ours(n: FileNote): MarkObj | NoteObj | InkObj {
+/** Такая же пометка, но своя: из файла её взяли, чтобы поменять */
+export function ours(n: FileNote): OwnMark {
   const base = { id: uid(), page: n.page, author: n.author, date: n.date, replies: n.replies.length ? n.replies : undefined };
   if (n.kind === 'note') return { ...base, kind: 'note', text: n.text, color: n.color ?? '#ffe066', x: n.box.x, y: n.box.y, w: 20, h: 20 };
+  const ruler = rulerOf(n);
+  if (ruler) return { ...base, kind: 'shape', shape: ruler.measure.what === 'area' ? 'poly' : 'line', stroke: n.color ?? '#bf3420', opacity: n.opacity, text: n.text || undefined, width: ruler.width, size: ruler.size, measure: ruler.measure, ...fromPoints(ruler.pts) };
   const more = { ...base, opacity: n.opacity, text: n.text || undefined, color: n.color ?? '#ffe066' };
   if (n.kind === 'ink') return { ...more, kind: 'ink', note: true, width: n.width ?? 1, ...fromStrokes(n.strokes!.map((s) => Array.from({ length: Math.floor(s.length / 2) }, (_, i) => [s[i * 2], s[i * 2 + 1], 0.5]).flat())) };
   return { ...more, kind: 'mark', style: n.kind as MarkObj['style'], boxes: n.boxes, ...around(n.boxes) };
@@ -101,7 +129,8 @@ export function dropMarks(doc: string, list: Mark[]): void {
 /** Возвращает новый ключ: пометка из файла после первой правки становится своей */
 export function editMark(doc: string, m: Mark, p: { color?: string; text?: string; replies?: Reply[] }): string {
   const o = m.own ?? ours(m.file!);
-  const next = { ...o, ...p } as Obj;
+  const { color, ...rest } = p;
+  const next = { ...o, ...rest, ...(color && (o.kind === 'shape' ? { stroke: color } : { color })) } as Obj;
   change(doc, (d) => (m.own ? { objects: d.objects.map((x) => (x.id === o.id ? next : x)) } : { ...without(d, [m]), objects: [...d.objects, next] }), p.text !== undefined ? `note:${o.id}` : '');
   return o.id;
 }

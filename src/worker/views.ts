@@ -176,6 +176,8 @@ export class View {
   lines = (page: number): Promise<Line[]> => this.kept(this.text, page, () => this.ask('viewText', [this.key, page], 2));
   blocks = (page: number): Promise<Block[]> => this.kept(this.parts, page, () => this.ask('viewBlocks', [this.key, page], 2));
   images = (page: number): Promise<ImageRef[]> => this.kept(this.pics, page, () => this.ask('viewImages', [this.key, page], 2));
+  /** Линии чертежа. Копию не держим: из них сразу строят сетку. */
+  strokes = (page: number): Promise<Float32Array> => this.ask('viewStrokes', [this.key, page], 2);
 
   scan(page: number, dpi: number, clean: boolean, signal?: AbortSignal, o: { read?: Box[]; region?: Box } = {}): Promise<OpResult<'viewScan'>> {
     // Кусок вырезали ножницами: его ждут, а целые листы читаются впрок

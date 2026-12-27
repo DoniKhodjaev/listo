@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { said, totals } from '@/core/measure';
 import type { OutlineNode } from '@/core/outline';
 import type { Extras } from '@/core/ops/reading';
 import type { View } from '@/worker/views';
@@ -104,8 +105,11 @@ function Notes({ doc, view, marks }: { doc: string; view: View; marks: Mark[] })
   const name = <Field label={t('Имя в пометках')}><MyName /></Field>;
   if (!marks.length) return <div className="side-none"><Icon name="highlighter" size={26} /><p>{t('Пометок пока нет. Выделите текст или возьмите маркер.')}</p>{name}</div>;
   const pages = [...new Set(marks.map((m) => m.page))];
-  const say = (m: Mark) => [words.get(m.key) && quoted(words.get(m.key)!), m.text, ...m.replies.map((r) => `${r.author ? `${r.author}: ` : ''}${r.text}`)].filter(Boolean).join('\n  ') || MARK_NAMES[m.kind];
-  const all = () => pages.map((p) => `${t`Лист ${p + 1}`}\n${marks.filter((m) => m.page === p).map((m) => `• ${say(m)}`).join('\n')}`).join('\n\n');
+  const size = (m: Mark) => (m.ruler ? `${MARK_NAMES[m.kind]} ${said(m.ruler.measure, m.ruler.pts)}` : '');
+  const sum = totals(marks.flatMap((m) => m.ruler ?? []));
+  const sums = [sum.length && t`Общая длина ${sum.length}`, sum.area && t`Общая площадь ${sum.area}`].filter((x) => !!x) as string[];
+  const say = (m: Mark) => [size(m), words.get(m.key) && quoted(words.get(m.key)!), m.text, ...m.replies.map((r) => `${r.author ? `${r.author}: ` : ''}${r.text}`)].filter(Boolean).join('\n  ') || MARK_NAMES[m.kind];
+  const all = () => pages.map((p) => `${t`Лист ${p + 1}`}\n${marks.filter((m) => m.page === p).map((m) => `• ${say(m)}`).join('\n')}`).concat(sums.length ? sums.join('\n') : []).join('\n\n');
   return (
     <div className="side-list notes">
       {pages.map((p) => (
@@ -115,8 +119,9 @@ function Notes({ doc, view, marks }: { doc: string; view: View; marks: Mark[] })
             <button key={m.key} type="button" className="nt" aria-current={m.key === card || undefined} onClick={() => { reveal(doc, m); away(); }}>
               <span className="nt-chip" style={{ background: m.color ? `color-mix(in srgb, ${m.color} 32%, transparent)` : undefined }}><Icon name={MARK_ICONS[m.kind]} size={15} /></span>
               <span className="nt-body">
+                {m.ruler && <b>{size(m)}</b>}
                 {m.text && <b>{m.text}</b>}
-                {words.get(m.key) ? <q>{words.get(m.key)}</q> : !m.text && <b>{MARK_NAMES[m.kind]}</b>}
+                {words.get(m.key) ? <q>{words.get(m.key)}</q> : !m.text && !m.ruler && <b>{MARK_NAMES[m.kind]}</b>}
                 {m.replies.length > 0 && <small>{t`Ответов: ${m.replies.length}`}</small>}
                 {signed(m) && <small>{signed(m)}</small>}
               </span>
@@ -125,6 +130,7 @@ function Notes({ doc, view, marks }: { doc: string; view: View; marks: Mark[] })
         </section>
       ))}
       <footer>
+        {sums.length > 0 && <p className="sums num">{sums.map((x) => <span key={x}>{x}</span>)}</p>}
         <Button size="small" icon="copy" onClick={() => void copyText(all())}>{t('Скопировать пометки')}</Button>
         {name}
       </footer>

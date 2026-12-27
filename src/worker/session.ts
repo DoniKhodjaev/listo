@@ -88,6 +88,11 @@ export async function viewImages(key: string, page: number): Promise<ImageRef[]>
   return (await opened(key)).images(page);
 }
 
+/** Линии чертежа: к ним прилипают измерения */
+export async function viewStrokes(key: string, page: number): Promise<Float32Array> {
+  return (await opened(key)).strokes(page);
+}
+
 export async function viewFind(key: string, query: string, o: { matchCase?: boolean; wholeWord?: boolean }): Promise<{ page: number; boxes: Box[] }[]> {
   const d = await opened(key);
   const out: { page: number; boxes: Box[] }[] = [];

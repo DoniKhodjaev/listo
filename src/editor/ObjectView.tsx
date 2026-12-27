@@ -1,7 +1,8 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { startsPara } from '@/core/fonts';
+import { art, PAPER, TINT, WHAT } from '@/core/measure';
 import { DASHES, inkPath, shapePaths } from '@/core/shapes';
-import type { FieldObj, InkObj, MarkObj, Obj, ShapeObj, TextObj } from '@/core/ops/bake';
+import type { FieldObj, InkObj, MarkObj, MeasureObj, Obj, ShapeObj, TextObj } from '@/core/ops/bake';
 import { View } from '@/worker/views';
 import { Icon } from '@/ui/icons';
 import { PageCanvas } from '@/ui/PageCanvas';
@@ -16,7 +17,7 @@ export const KIND_NAMES: Record<Obj['kind'], string> = texts({
 });
 
 /** Как назвать объект человеку: печать остаётся печатью, а не «вырезкой» */
-export const titleOf = (o: Obj): string => ((o.kind === 'image' || o.kind === 'pdf') && pictureOf(o.asset)?.title) || KIND_NAMES[o.kind];
+export const titleOf = (o: Obj): string => (o.kind === 'shape' && o.measure && WHAT[o.measure.what]) || ((o.kind === 'image' || o.kind === 'pdf') && pictureOf(o.asset)?.title) || KIND_NAMES[o.kind];
 
 /** Объект на странице. Тот же вид, что получится в файле. z — пикселей в пункте. */
 export const ObjectView = memo(function ObjectView({ o, z, editing, doc, quiet }: { o: Obj; z: number; editing?: boolean; doc: string; quiet?: boolean }) {
@@ -41,7 +42,7 @@ function Body({ o, z, editing, doc }: { o: Obj; z: number; editing?: boolean; do
       return <span className="clip"><Pic id={o.asset} style={{ width: `${100 / c.w}%`, height: `${100 / c.h}%`, left: `${(-c.x / c.w) * 100}%`, top: `${(-c.y / c.h) * 100}%` }} /></span>;
     }
     case 'pdf': return <PdfPic id={o.asset} page={o.source} width={o.w * z} />;
-    case 'shape': return <ShapeBody o={o} z={z} />;
+    case 'shape': return o.measure ? <MeasureBody o={o as MeasureObj} z={z} /> : <ShapeBody o={o} z={z} />;
     case 'ink': return <InkBody o={o} z={z} />;
     case 'mark': return <MarkBody o={o} z={z} />;
     case 'note': return (
@@ -173,6 +174,25 @@ export function ShapeBody({ o, z }: { o: ShapeObj; z: number }) {
       ))}
       {/* Тонкую линию трудно поймать: невидимая полоса пошире принимает щелчок */}
       {shapePaths(o).filter((s) => !s.solid).map((s, i) => <path key={`h${i}`} d={s.d} className="hit" strokeWidth={Math.max(o.width, 10 / z)} />)}
+    </svg>
+  );
+}
+
+/** Измерение: линия, засечки и подпись стоят там же, где встанут в файле */
+function MeasureBody({ o, z }: { o: MeasureObj; z: number }) {
+  const a = art(o);
+  const { label: l, box: b } = a;
+  const color = o.stroke ?? '#bf3420';
+  return (
+    <svg className="measure" style={{ left: b.x * z, top: b.y * z }} width={b.w * z} height={b.h * z} viewBox={`${b.x} ${b.y} ${b.w} ${b.h}`}>
+      {a.closed && <path d={a.line} fill={color} fillOpacity={TINT} />}
+      <path d={a.line} className="thin" fill="none" stroke={color} strokeWidth={o.width} strokeLinejoin="round" />
+      {a.ticks && <path d={a.ticks} className="thin" fill="none" stroke={color} strokeWidth={o.width} />}
+      <path d={a.line} className="hit" strokeWidth={Math.max(o.width, 10 / z)} />
+      <g transform={`translate(${l.x} ${l.y}) rotate(${l.angle})`}>
+        <rect x={-l.w / 2} y={-l.h / 2} width={l.w} height={l.h} rx={l.size * 0.28} fill="#fff" fillOpacity={PAPER} />
+        <text y={l.size * 0.35} fontSize={l.size} fill={color} textAnchor="middle">{l.text}</text>
+      </g>
     </svg>
   );
 }

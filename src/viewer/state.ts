@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { Measure, Unit } from '@/core/measure';
 import type { MarkObj } from '@/core/ops/bake';
 import type { Box } from '@/core/pdfium';
 import { setSettings, useSettings } from '@/app/settings';
@@ -8,7 +9,7 @@ import type { TextPick } from '@/editor/words';
 import type { Caret } from './pick';
 import type { Spread, Turn } from './spread';
 
-export type ReadTool = 'text' | 'hand' | 'highlight' | 'underline' | 'strike' | 'note' | 'pen' | 'wipe';
+export type ReadTool = 'text' | 'hand' | 'highlight' | 'underline' | 'strike' | 'note' | 'pen' | 'measure' | 'wipe';
 
 /** Как человек читает: помнится между запусками */
 export interface Look {
@@ -23,9 +24,11 @@ export interface Look {
   line: string;
   note: string;
   pen: { color: string; width: number };
+  /** Что меряют, в каких единицах и каким цветом */
+  measure: { what: Measure['what']; unit: Unit; color: string };
 }
 
-const LOOK: Look = { open: innerWidth > 1180, tab: 'pages', spread: 'one', fit: 'width', paper: 'white', marker: '#ffe066', line: '#bf3420', note: '#ffe066', pen: { color: '#bf3420', width: 1.6 } };
+const LOOK: Look = { open: innerWidth > 1180, tab: 'pages', spread: 'one', fit: 'width', paper: 'white', marker: '#ffe066', line: '#bf3420', note: '#ffe066', pen: { color: '#bf3420', width: 1.6 }, measure: { what: 'length', unit: /-US$/.test(navigator.language) ? 'ft' : 'm', color: '#bf3420' } };
 
 /** В узком окне и на телефоне панель лежит поверх листа: там её открывают, когда нужна */
 const narrow = matchMedia('(max-width: 900px)');

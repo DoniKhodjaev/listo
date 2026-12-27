@@ -46,7 +46,7 @@ The desk, the library and the workflows are shared by all open tabs. While Listo
 
 ## Viewer
 
-Read a document with a highlighter, notes in the margins, search, contents and full screen. A document opens where you stopped reading.
+Read a document with a highlighter, notes in the margins, measurements on drawings, search, contents and full screen. A document opens where you stopped reading.
 
 | Tool | Key | What it does |
 | --- | --- | --- |
@@ -57,9 +57,12 @@ Read a document with a highlighter, notes in the margins, search, contents and f
 | **Strike through** | S | Strikes the text out. |
 | **Note** | N | Puts a note on the page. |
 | **Pen** | P | Draws freehand and follows the pressure. |
+| **Measure** | M | Measures length and area on a drawing at its scale. |
 | **Eraser** | D | Removes comments you drag over, including those made in other programs. |
 
 Comments are saved in the file itself, so Adobe Acrobat and other programs show them too. Comments from other people are listed next to yours: you can recolor them, answer them or delete them. Fields of a ready form are filled in right here.
+
+Measure works with length, a polyline and area together with its perimeter. Points snap to the corners and lines of the drawing. Listo takes the scale from the page if it is written there or stored in the file. You can also choose it from a list, type your own or draw a line along a dimension you know. Measurements are saved as ordinary comments that other programs show too, and the list on the left adds up the total length and area.
 
 The panel on the left shows the pages, the table of contents and all comments. The view can be changed without touching the file: whole page or full width, two pages side by side, rotation, warm or dark paper, full screen. On a phone, two taps zoom in on that place, and two more take you back. In full screen, tap the right or left side to turn the page and the middle to show the buttons.
 
@@ -71,6 +74,7 @@ The panel on the left shows the pages, the table of contents and all comments. T
 | F | full screen |
 | Ctrl+F, Ctrl+C, Ctrl+A | find, copy the selected text, select everything |
 | Alt+← | back after a jump by a link |
+| Enter, Backspace, Shift, Ctrl | while measuring: finish, remove the last point, keep the line straight, do not snap to the drawing |
 | Esc | put the tool down |
 
 ## Editor

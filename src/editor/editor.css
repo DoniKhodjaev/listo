@@ -149,6 +149,12 @@
 .o-shape, .o-ink { pointer-events: none; }
 .o-shape path:not(.thin, .hit) { pointer-events: auto; }
 .hit { fill: none; stroke: transparent; pointer-events: stroke; }
+.measure { position: absolute; overflow: visible; }
+.measure text { font-family: Arial, 'Liberation Sans', Helvetica, sans-serif; white-space: pre; }
+.o-shape .measure rect { pointer-events: auto; }
+/* Число измерения: в карточке просмотра и в свойствах редактора */
+.facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; font-size: 0.875rem; color: var(--ink-2); }
+.facts output { width: 100%; color: var(--ink); font-size: 1.375rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; }
 .mk { position: absolute; mix-blend-mode: multiply; }
 .o .black, .o .white { position: absolute; inset: 0; background: #000; }
 .o .white { background: #fff; outline: 1px dashed #a1a1a8; }

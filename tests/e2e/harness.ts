@@ -1,6 +1,6 @@
 // Загружается прямо в страницу приложения: те же операции, что и у кнопок, но без кликов.
 import { runTool } from '@/app/run';
-import { PDFDocument, PDFHexString, PDFName, PDFString, type PDFRef } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFHexString, PDFName, PDFString, rgb, type PDFRef } from '@cantoo/pdf-lib';
 import { SAMPLES } from '@/app/samples';
 import { newPdf, savePdf } from '@/core/doc';
 import type { PdfFile } from '@/core/env';
@@ -82,6 +82,18 @@ async function make(kind: string): Promise<PdfFile> {
       const a = await sample('pdf');
       const [r] = await call('merge', [[a, a, a], { bookmarks: true, padOdd: false }]);
       return { name: 'Три договора.pdf', bytes: r.bytes };
+    }
+    case 'plan': {
+      // Чертёж в масштабе 1:100: две комнаты, 5,0 и 3,4 метра в ширину, 5,6 в глубину, и окно под углом
+      const d = await PDFDocument.load((await doc('<h1>План первого этажа</h1><p>М 1:100</p>', '')).bytes);
+      const page = d.getPage(0);
+      const m = 1000 / 100 * (72 / 25.4);
+      const top = page.getHeight() - 300;
+      const wall = (x: number, y: number, x2: number, y2: number) => page.drawLine({ start: { x: 100 + x * m, y: top - y * m }, end: { x: 100 + x2 * m, y: top - y2 * m }, thickness: 1.4, color: rgb(0.12, 0.12, 0.13) });
+      page.drawRectangle({ x: 100, y: top - 5.6 * m, width: 8.4 * m, height: 5.6 * m, borderWidth: 1.4, borderColor: rgb(0.12, 0.12, 0.13) });
+      wall(5, 0, 5, 5.6);
+      wall(8.4, 0, 10.4, 1.5);
+      return { name: 'План этажа.pdf', bytes: await savePdf(d) };
     }
     case 'book': {
       // Книга, которую уже читали: главы, ссылки, фотография и чужие пометки

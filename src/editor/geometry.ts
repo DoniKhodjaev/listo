@@ -1,5 +1,8 @@
-import type { Obj, ShapeObj } from '@/core/ops/bake';
+import type { Obj } from '@/core/ops/bake';
 import type { Box } from '@/core/pdfium';
+import { isMeasure } from '@/core/shapes';
+
+export { absolute } from '@/core/shapes';
 
 /** Все расчёты в пунктах страницы: ноль слева сверху, y вниз, углы по часовой стрелке */
 
@@ -64,9 +67,6 @@ export function angleTo(o: Placed, [x, y]: Point, step = 0): number {
   return (r + 360) % 360;
 }
 
-/** Точки линии в пунктах страницы */
-export const absolute = (o: ShapeObj): Point[] => (o.points ?? [[0, 0], [1, 1]]).map(([x, y]) => [o.x + x * o.w, o.y + y * o.h]);
-
 /** Рамка и доли по точкам в пунктах */
 export function fromPoints(pts: Point[]): Box & { points: Point[] } {
   const x = Math.min(...pts.map((p) => p[0]));
@@ -99,7 +99,10 @@ export function turnWith<T extends Obj>(o: T, tall: number): T {
     case 'mark': return { ...o, ...swap(o), boxes: o.boxes.map(swap) };
     case 'redact': case 'link': case 'field': return { ...o, ...swap(o) };
     case 'note': return { ...o, x: tall - o.y - o.h, y: o.x };
-    default: return { ...o, x: tall - (o.y + o.h / 2) - o.w / 2, y: o.x + o.w / 2 - o.h / 2, angle: ((o.angle ?? 0) + 90) % 360 };
+    default:
+      // У измерения поворачиваются точки: подпись каждый раз встаёт прямо
+      if (isMeasure(o)) return { ...o, ...swap(o), points: o.points?.map(([x, y]) => [1 - y, x]) };
+      return { ...o, x: tall - (o.y + o.h / 2) - o.w / 2, y: o.x + o.w / 2 - o.h / 2, angle: ((o.angle ?? 0) + 90) % 360 };
   }
 }
 

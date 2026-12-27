@@ -114,4 +114,24 @@ describe('пометки', () => {
     expect(next.objects).toEqual([]);
     expect(next.erase[0]).toEqual({ text: [{ x: 1, y: 1, w: 1, h: 1 }], notes: [7, 2] });
   });
+
+  const wall: FileNote = note({ at: 3, kind: 'length', box: { x: 90, y: 180, w: 220, h: 30 }, boxes: [{ x: 90, y: 180, w: 220, h: 30 }], color: '#bf3420', text: 'Стена', width: 1.2, size: 10, points: [100, 200, 300, 200], measure: { what: 'length', by: 100, unit: 'm' } });
+  const own = { id: 'm', page: 0, kind: 'shape', shape: 'poly', stroke: '#1a6e47', width: 1, size: 9, x: 100, y: 300, w: 200, h: 100, points: [[0, 0], [1, 0], [1, 1], [0, 1]], measure: { what: 'area', by: 100, unit: 'm' }, text: 'Кухня' } as Obj;
+
+  it('измерения стоят среди пометок, а обычные фигуры нет', () => {
+    const plain = { ...own, id: 'p', measure: undefined } as Obj;
+    const list = marks.marksOf(snap([own, plain]), [wall]);
+    expect(list.map((m) => [m.key, m.kind, m.text, m.color, m.ruler?.pts.length])).toEqual([['f0:3', 'length', 'Стена', '#bf3420', 2], ['m', 'area', 'Кухня', '#1a6e47', 4]]);
+    // Место измерения — его точки, а не рамка с подписью
+    expect(list[0].box).toEqual({ x: 100, y: 200, w: 200, h: 0 });
+    expect(list.every(marks.canChange)).toBe(true);
+  });
+
+  it('размер внутри комнаты ловится раньше самой комнаты', () => {
+    const inner = { ...wall, at: 4, points: [120, 350, 180, 350] };
+    const list = marks.marksOf(snap([own]), [inner]);
+    expect(marks.markAt(list, [150, 351])?.key).toBe('f0:4');
+    expect(marks.markAt(list, [270, 380])?.key).toBe('m');
+    expect(marks.markAt(list, [400, 380])).toBeUndefined();
+  });
 });

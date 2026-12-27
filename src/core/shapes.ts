@@ -1,9 +1,15 @@
 import { getStroke } from 'perfect-freehand';
-import type { ShapeObj } from './ops/bake';
+import type { MeasureObj, Obj, ShapeObj } from './ops/bake';
 
 /** Контуры фигур и штрихов. Одни и те же попадают в PDF и рисуются редактором на экране. */
 
 export const DASHES = { solid: undefined, dash: [4, 3], dot: [0.01, 2.2] } as const;
+
+/** Измерение — тоже фигура, только с масштабом */
+export const isMeasure = (o: Obj): o is MeasureObj => o.kind === 'shape' && !!o.measure;
+
+/** Точки линии в пунктах страницы */
+export const absolute = (o: Pick<ShapeObj, 'x' | 'y' | 'w' | 'h' | 'points'>): [number, number][] => (o.points ?? [[0, 0], [1, 1]]).map(([x, y]) => [o.x + x * o.w, o.y + y * o.h]);
 
 export interface ShapePath {
   d: string;

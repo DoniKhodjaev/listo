@@ -22,6 +22,8 @@ import { useExtras } from './extras';
 import { Leaf } from './Leaf';
 import { closeCard, dropMarks, marksOf, type Mark } from './marks';
 import { pick, pickedText } from './pick';
+import { RulerBar, RulerWindows } from './Ruler';
+import { dropLaying, finishLaying, stepBack, useRuler } from './measuring';
 import { Side } from './Side';
 import { rowsOf, toShown, type Spread } from './spread';
 import { closeFull, fit, openFull, setLook, setReadTool, turnOf, turnView, useReader, type Look, type ReadTool } from './state';
@@ -30,7 +32,7 @@ import './viewer.css';
 
 const TOOLS: [ReadTool, string, IconName, string][] = texts([
   ['text', 'Курсор', 'cursorText', 'V'], ['hand', 'Рука', 'hand', 'G'], ['highlight', 'Маркер', 'highlighter', 'H'], ['underline', 'Подчеркнуть', 'textU', 'U'], ['strike', 'Зачеркнуть', 'textS', 'S'],
-  ['note', 'Заметка', 'note', 'N'], ['pen', 'Перо', 'pen', 'P'], ['wipe', 'Ластик', 'eraser', 'D'],
+  ['note', 'Заметка', 'note', 'N'], ['pen', 'Перо', 'pen', 'P'], ['measure', 'Измерить', 'ruler', 'M'], ['wipe', 'Ластик', 'eraser', 'D'],
 ]);
 
 const canvas = () => document.querySelector<HTMLElement>('.rd .canvas');
@@ -105,6 +107,8 @@ export default function Viewer({ fileId, page }: { fileId?: string; page?: strin
         if (r.card) return closeCard();
         if (r.picked) return useReader.setState({ picked: null });
         if (r.full) return closeFull();
+        if (useRuler.getState().laying) return dropLaying();
+        if (useRuler.getState().known) return useRuler.setState({ known: false });
         if (r.tool !== 'text') return setReadTool('text');
         return useEditor.setState({ find: false, found: null });
       }
@@ -121,6 +125,8 @@ export default function Viewer({ fileId, page }: { fileId?: string; page?: strin
         if (e.code === 'ArrowLeft' && r.back) return stop(goBack);
         return;
       }
+      // Пока ставят точки, Enter заканчивает измерение, а Backspace убирает последнюю
+      if (useRuler.getState().laying && ['Enter', 'NumpadEnter', 'Backspace'].includes(e.code)) return stop(() => (e.code === 'Backspace' ? stepBack() : finishLaying()));
       if ((e.code === 'Delete' || e.code === 'Backspace') && r.card) return stop(() => {
         const list = marksOf(doc, extras.notes).filter((m) => m.key === r.card!.key);
         dropMarks(doc.id, list);
@@ -256,13 +262,16 @@ function Reading({ id, view, source, marks, links }: { id: string; view: View; s
           if ((e.target as Element).closest('input, textarea, select, .nc')) return;
           e.preventDefault();
           if ((e.nativeEvent as PointerEvent).pointerType === 'touch') return;
+          // Как в чертёжных программах: правая кнопка заканчивает линию
+          if (useRuler.getState().laying) return finishLaying();
           const words = pickedText();
           setSpot({ x: e.clientX, y: e.clientY, items: [...(words ? [{ label: t('Скопировать текст'), icon: 'copy' as const, keys: 'Ctrl C', run: () => void navigator.clipboard.writeText(words).catch(toastError) }, null] : []), ...looks(id, look, turn > 0)] });
         }}
       >
         {(i, z, near) => <Leaf key={i} doc={id} index={i} view={view} z={z} near={near} turn={turn} fields={fields} {...found(i)} links={jumps.get(i) ?? NO_LINKS} marks={onPage.get(i) ?? NO_MARKS} />}
       </Stage>
-      {!full && <Palette />}
+      {!full && <Palette doc={id} view={view} />}
+      <RulerWindows />
       <Back id={id} />
       {full ? <FullBar id={id} count={view.pages.length} /> : <span className="rd-at num" aria-hidden="true"><Now id={id} /> / {view.pages.length}</span>}
       {spot && <Menu at={spot} items={spot.items} onClose={() => setSpot(null)} />}
@@ -298,10 +307,11 @@ function PageField({ id, count }: { id: string; count: number }) {
 const WIDTHS: [number, string][] = texts([[1, 'Тонкое перо'], [1.6, 'Среднее перо'], [3.2, 'Толстое перо'], [6, 'Очень толстое перо']]);
 
 /** Настройки инструмента, который в руке */
-function Palette() {
+function Palette({ doc, view }: { doc: string; view: View }) {
   const tool = useReader((s) => s.tool);
   const look = useReader((s) => s.look);
   if (tool === 'text' || tool === 'hand') return null;
+  if (tool === 'measure') return <div className="bar-pop palette measuring" role="toolbar" aria-label={t('Измерить')}><RulerBar doc={doc} view={view} /></div>;
   return (
     <div className="bar-pop palette" role="toolbar" aria-label={TOOLS.find((x) => x[0] === tool)![1]}>
       {tool === 'highlight' && <ColorInput label={t('Цвет маркера')} colors={MARKERS} value={look.marker} onValue={(marker) => setLook({ marker })} />}

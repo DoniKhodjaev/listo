@@ -1,10 +1,12 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString, type PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
 import { visible } from './doc';
+import type { Measure } from './measure';
+import { dotOf, readMeasure, wordsOnly } from './measure-pdf';
 import type { Box } from './pdfium';
 
 /** Пометки, которые уже есть в файле: их оставили в другой программе или в нашей, но раньше */
 
-export type NoteKind = 'highlight' | 'underline' | 'strike' | 'squiggly' | 'note' | 'ink' | 'text' | 'stamp' | 'shape' | 'file';
+export type NoteKind = 'highlight' | 'underline' | 'strike' | 'squiggly' | 'note' | 'ink' | 'text' | 'stamp' | 'shape' | 'file' | Measure['what'];
 
 export interface Reply {
   author?: string;
@@ -27,6 +29,10 @@ export interface FileNote extends Reply {
   /** Рисунок от руки: точки подряд x, y в координатах листа */
   strokes?: number[][];
   width?: number;
+  /** Измерение: точки подряд x, y, его масштаб и кегль подписи */
+  points?: number[];
+  measure?: Measure;
+  size?: number;
   replies: Reply[];
 }
 
@@ -66,6 +72,20 @@ const boxAround = (pts: [number, number][]): Box => {
 
 const pairs = (list: number[], at: (x: number, y: number) => [number, number]) => Array.from({ length: Math.floor(list.length / 2) }, (_, i) => at(list[i * 2], list[i * 2 + 1]));
 
+const RULERS: Record<string, Measure['what']> = { Line: 'length', PolyLine: 'path', Polygon: 'area' };
+
+/** Отрезок или контур, у которого записан масштаб. Без масштаба это просто фигура. */
+function ruler(a: PDFDict, what: Measure['what'] | undefined, dot: number, at: (x: number, y: number) => [number, number]): Pick<FileNote, 'points' | 'measure' | 'size'> | null {
+  const scale = what && readMeasure(a.lookup(N('Measure')), dot);
+  if (!scale) return null;
+  const spots = pairs(numbers(a.lookup(N(what === 'length' ? 'L' : 'Vertices'))), at);
+  // Контур бывает замкнут повтором первой точки
+  if (what === 'area' && spots.length > 3 && Math.hypot(spots[0][0] - spots.at(-1)![0], spots[0][1] - spots.at(-1)![1]) < 0.01) spots.pop();
+  if (spots.length < (what === 'area' ? 3 : 2) || spots.flat().some(Number.isNaN)) return null;
+  const size = /([\d.]+)\s+Tf/.exec(words(a.lookup(N('DA'))));
+  return { points: spots.flat(), measure: { what, ...scale, ...(dot !== 1 && { dot }) }, ...(size && +size[1] > 0 && { size: +size[1] }) };
+}
+
 export function readNotes(doc: PDFDocument): FileNote[] {
   return doc.getPages().flatMap((page, index) => {
     const annots = page.node.Annots();
@@ -77,7 +97,9 @@ export function readNotes(doc: PDFDocument): FileNote[] {
     for (let i = 0; i < annots.size(); i++) {
       const a = annots.lookup(i);
       if (!(a instanceof PDFDict)) continue;
-      const kind = KINDS[String(a.lookup(N('Subtype'))).slice(1)];
+      const sort = String(a.lookup(N('Subtype'))).slice(1);
+      const measured = ruler(a, RULERS[sort], dotOf(page), at);
+      const kind = measured?.measure!.what ?? KINDS[sort];
       if (!kind) continue;
       const said: Reply = { author: words(a.lookup(N('T'))) || undefined, date: dateOf(a.lookup(N('M'))) ?? dateOf(a.lookup(N('CreationDate'))), text: words(a.lookup(N('Contents'))) };
       const parent = a.get(N('IRT'));
@@ -99,10 +121,11 @@ export function readNotes(doc: PDFDocument): FileNote[] {
       const border = a.lookup(N('BS'));
       const width = border instanceof PDFDict ? border.lookup(N('W')) : undefined;
       const opacity = a.lookup(N('CA'));
+      const thick = width instanceof PDFNumber ? width.asNumber() : 1;
       const note: FileNote = {
-        ...said, page: index, at: i, kind, box, boxes, replies: [], color: colorOf(numbers(a.lookup(N('C')))),
+        ...said, ...(measured && { ...measured, text: wordsOnly(said.text), width: thick }), page: index, at: i, kind, box, boxes, replies: [], color: colorOf(numbers(a.lookup(N('C')))),
         ...(opacity instanceof PDFNumber && opacity.asNumber() < 1 && { opacity: opacity.asNumber() }),
-        ...(strokes && { strokes, width: width instanceof PDFNumber ? width.asNumber() : 1 }),
+        ...(strokes && { strokes, width: thick }),
       };
       list.push(note);
       const ref = annots.get(i);

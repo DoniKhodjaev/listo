@@ -739,6 +739,64 @@ export class PdfiumDoc {
     });
   }
 
+  /**
+   * Начерченные линии как есть: подряд x0, y0, x1, y1 каждого отрезка в видимых координатах листа. От кривых только концы.
+   * На большом чертеже их сотни тысяч, поэтому список плоский и с пределом.
+   */
+  strokes(index: number, limit = 200_000): Float32Array {
+    const { m, mem } = this;
+    return this.withPage(index, (page, g) => {
+      const p = mem.malloc(24);
+      let out = new Float32Array(4096);
+      let n = 0;
+      const put = (a: [number, number], b: [number, number]) => {
+        if (n === out.length) {
+          const more = new Float32Array(n * 2);
+          more.set(out);
+          out = more;
+        }
+        out.set([a[0], a[1], b[0], b[1]], n);
+        n += 4;
+      };
+      const visit = (obj: number, outer: Mat, depth: number): void => {
+        const type = m.FPDFPageObj_GetType(obj);
+        if (n >= limit * 4 || (type !== 2 && type !== 5)) return;
+        const mat = m.FPDFPageObj_GetMatrix(obj, p) ? mul([...this.heap.HEAPF32.subarray(p >> 2, (p >> 2) + 6)] as Mat, outer) : outer;
+        if (type === 5) {
+          if (depth < 8) for (let i = 0, k = m.FPDFFormObj_CountObjects(obj); i < k; i++) visit(m.FPDFFormObj_GetObject(obj, i), mat, depth + 1);
+          return;
+        }
+        // Без обводки и заливки контур только обрезает: на листе его нет
+        if (!m.FPDFPath_GetDrawMode(obj, p, p + 4) || (!this.heap.HEAP32[p >> 2] && !this.heap.HEAP32[(p + 4) >> 2])) return;
+        let start: [number, number] = [0, 0];
+        let last = start;
+        let bend = 0;
+        for (let i = 0, k = m.FPDFPath_CountSegments(obj); i < k && n < limit * 4; i++) {
+          const seg = m.FPDFPath_GetPathSegment(obj, i);
+          if (!m.FPDFPathSegment_GetPoint(seg, p, p + 4)) continue;
+          const [x, y] = [this.heap.HEAPF32[p >> 2], this.heap.HEAPF32[(p + 4) >> 2]];
+          const at = this.toVisual(g, ...apply(mat, x, y));
+          const how = m.FPDFPathSegment_GetType(seg);
+          if (how === 2) start = at;
+          else if (how === 0) put(last, at);
+          else if (++bend % 3) continue;
+          else {
+            put(last, last);
+            put(at, at);
+          }
+          last = at;
+          if (m.FPDFPathSegment_GetClose(seg)) {
+            if (Math.hypot(at[0] - start[0], at[1] - start[1]) > 1e-3) put(at, start);
+            last = start;
+          }
+        }
+      };
+      for (let i = 0, k = m.FPDFPage_CountObjects(page); i < k; i++) visit(m.FPDFPage_GetObject(page, i), IDENTITY, 0);
+      mem.free(p);
+      return out.slice(0, n);
+    });
+  }
+
   /** Текст на странице есть, но его не видно: так лежит слой распознавания поверх скана */
   hiddenText(index: number): boolean {
     const { m } = this;

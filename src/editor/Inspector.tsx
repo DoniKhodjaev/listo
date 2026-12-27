@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { hasSeal } from '@/core/marks';
-import type { ImageObj, Obj, PdfObj, ShapeKind, ShapeObj, TextObj } from '@/core/ops/bake';
+import type { ImageObj, MeasureObj, Obj, PdfObj, ShapeKind, ShapeObj, TextObj } from '@/core/ops/bake';
 import { dateStyle } from '@/core/lexicon';
+import { said, scaleName } from '@/core/measure';
 import { parsePages } from '@/core/pages';
+import { absolute, isMeasure } from '@/core/shapes';
 import { BLENDS } from '@/tools/blends';
 import { toolById } from '@/tools/registry';
 import { useCustomFonts } from '@/app/custom-fonts';
@@ -52,7 +54,8 @@ export function Inspector({ doc: d }: { doc: Doc }) {
 
 /* ---------- Свойства выбранного ---------- */
 
-const looksLikeInk = (o: Obj) => ['text', 'image', 'pdf', 'shape', 'ink'].includes(o.kind);
+/** Измерение не прячут, не наклоняют и не заливают: тогда число на нём разошлось бы с чертежом */
+const looksLikeInk = (o: Obj) => ['text', 'image', 'pdf', 'shape', 'ink'].includes(o.kind) && !isMeasure(o);
 
 function Head({ d, list, title }: { d: Doc; list: Obj[]; title: string }) {
   const ids = list.map((o) => o.id);
@@ -108,7 +111,7 @@ function One({ d, o }: { d: Doc; o: Obj }) {
       <Head d={d} list={[o]} title={titleOf(o)} />
       {o.kind === 'text' && <TextStyle v={{ ...o, fill: o.fill ?? '' } as Style['text']} set={(p) => void restyle(d.id, [o.id], 'fill' in p ? { ...p, fill: p.fill || undefined } : p)} />}
       {o.kind === 'image' && <Photo d={d} o={o} />}
-      {o.kind === 'shape' && <ShapeStyle v={o} set={(p, m) => set(p, m)} />}
+      {isMeasure(o) ? <Ruled o={o} set={set} /> : o.kind === 'shape' && <ShapeStyle v={o} set={(p, m) => set(p, m)} />}
       {o.kind === 'ink' && (
         <>
           <Field label={t('Цвет')}><ColorInput value={o.color} onValue={(color) => set({ color })} colors={o.marker ? MARKERS : INKS} label={t('Цвет')} /></Field>
@@ -192,6 +195,20 @@ function ShapeStyle({ v, set }: { v: Style['shape']; set: (p: Partial<Style['sha
         <Field label={t('Вид||линии')}><Select value={v.dash ?? 'solid'} onValue={(dash) => set({ dash })} options={DASH} label={t('Вид линии')} /></Field>
       </div>
       {v.shape === 'rect' && <Field label={t('Скругление')} value={t`${v.radius ?? 0} пт`}><Slider value={v.radius ?? 0} onValue={(radius) => set({ radius }, 'radius')} min={0} max={40} label={t('Скругление')} /></Field>}
+    </>
+  );
+}
+
+/** Измерение: число меняют, двигая точки, а здесь только то, как оно выглядит */
+function Ruled({ o, set }: { o: MeasureObj; set: (p: object, merge?: string) => void }) {
+  return (
+    <>
+      <div className="facts"><output className="num">{said(o.measure, absolute(o))}</output><span>{t`Масштаб ${scaleName(o.measure.by)}`}</span></div>
+      <Field label={t('Цвет')}><ColorInput value={o.stroke} onValue={(stroke) => set({ stroke })} label={t('Цвет')} /></Field>
+      <div className="two">
+        <Field label={t('Толщина')}><NumberInput value={o.width} onValue={(width) => set({ width }, 'width')} min={0.3} max={20} step={0.1} unit={t('пт')} label={t('Толщина')} /></Field>
+        <Field label={t('Размер букв')}><NumberInput value={o.size ?? 10} onValue={(size) => set({ size }, 'size')} min={3} max={96} unit={t('пт')} label={t('Размер букв')} /></Field>
+      </div>
     </>
   );
 }

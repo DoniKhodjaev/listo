@@ -33,7 +33,11 @@ export async function taken(page: Page, press: () => Promise<unknown>) {
 
 /** Запомнить, что программа кладёт в буфер обмена. Сам буфер Firefox и Safari проверке не показывают. */
 export async function copied(page: Page): Promise<() => Promise<string>> {
-  await page.evaluate(() => addEventListener('copy', (e) => { (window as { copied?: string }).copied = (e as ClipboardEvent).clipboardData!.getData('text/plain'); }));
+  await page.evaluate(() => {
+    const keep = (text: string) => { (window as { copied?: string }).copied = text; };
+    addEventListener('copy', (e) => keep((e as ClipboardEvent).clipboardData!.getData('text/plain')));
+    navigator.clipboard.writeText = async (text) => keep(text);
+  });
   return () => page.evaluate(() => (window as { copied?: string }).copied ?? '');
 }
 

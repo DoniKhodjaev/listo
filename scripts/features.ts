@@ -68,6 +68,7 @@ async function features(lang: Lang): Promise<string> {
     ['Зачеркнуть', 'S', 'Strikes the text out.', 'Зачёркивает текст.'],
     ['Заметка', 'N', 'Puts a note on the page.', 'Ставит на лист заметку.'],
     ['Перо', 'P', 'Draws freehand and follows the pressure.', 'Рисует от руки и учитывает нажим.'],
+    ['Измерить', 'M', 'Measures length and area on a drawing at its scale.', 'Измеряет длину и площадь на чертеже в его масштабе.'],
     ['Ластик', 'D', 'Removes comments you drag over, including those made in other programs.', 'Стирает пометки, по которым провели, в том числе сделанные в других программах.'],
   ];
 
@@ -114,6 +115,10 @@ ${say(
       'Пометки записываются в сам файл, и их видят Adobe Acrobat и другие программы. Чужие пометки стоят в одном списке с вашими: их можно перекрасить, удалить и ответить на них. Поля готовой анкеты заполняются прямо здесь.')}
 
 ${say(
+      'Measure works with length, a polyline and area together with its perimeter. Points snap to the corners and lines of the drawing. Listo takes the scale from the page if it is written there or stored in the file. You can also choose it from a list, type your own or draw a line along a dimension you know. Measurements are saved as ordinary comments that other programs show too, and the list on the left adds up the total length and area.',
+      'Инструмент «Измерить» считает длину, ломаную и площадь вместе с периметром. Точки прилипают к углам и линиям чертежа. Масштаб Listo берёт с листа, если он там написан или записан в файле. Его можно и выбрать из списка, и ввести свой, и узнать, проведя линию по известному вам размеру. Измерения сохраняются как обычные пометки, их видят и другие программы, а список слева считает общую длину и площадь.')}
+
+${say(
       'The panel on the left shows the pages, the table of contents and all comments. The view can be changed without touching the file: whole page or full width, two pages side by side, rotation, warm or dark paper, full screen. On a phone, two taps zoom in on that place, and two more take you back. In full screen, tap the right or left side to turn the page and the middle to show the buttons.',
       'Слева открывается панель: листы, оглавление и все пометки. Показ меняется, а файл остаётся прежним: лист целиком или по ширине, разворотами, с поворотом, на тёплой или тёмной бумаге, на весь экран. На телефоне двойное касание приближает это место, ещё одно возвращает прежний вид. На весь экран листают касанием справа или слева, а касание посередине показывает кнопки.')}
 
@@ -124,6 +129,7 @@ ${table([say('Keys', 'Клавиши'), say('Action', 'Действие')], [
   ['F', say('full screen', 'на весь экран')],
   ['Ctrl+F, Ctrl+C, Ctrl+A', say('find, copy the selected text, select everything', 'найти, скопировать выделенное, выделить весь текст')],
   ['Alt+←', say('back after a jump by a link', 'обратно после перехода по ссылке')],
+  ['Enter, Backspace, Shift, Ctrl', say('while measuring: finish, remove the last point, keep the line straight, do not snap to the drawing', 'во время измерения: закончить, убрать последнюю точку, вести линию ровно, не прилипать к чертежу')],
   ['Esc', say('put the tool down', 'убрать инструмент')],
 ])}`],
 

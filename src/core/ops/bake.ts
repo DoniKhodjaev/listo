@@ -2,15 +2,17 @@ import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFString, type PD
 import { lang, t } from '@/i18n';
 import { dateStyle, type DateStyle } from '../lexicon';
 import { env, UserError, type OpCtx, type PdfFile, type Raster } from '../env';
-import { embedImage, FontBook, geometry, loadPdf, newPdf, pagesToForms, placeForm, savePdf, seen, textWidth, visualRect, visualToUser, widgetLook, type Blend, type PageForm } from '../doc';
+import { embedImage, FontBook, geometry, loadPdf, newPdf, num, pagesToForms, placeForm, savePdf, seen, textWidth, visualRect, visualToUser, widgetLook, type Blend, type PageForm } from '../doc';
 import { baseline, fontBytes, layLines, startsPara, stretchGap } from '../fonts';
 import { Painter } from '../painter';
 import { sniffImage } from '../light';
+import { art, PAPER, said, TINT, type Measure } from '../measure';
+import { measureDict } from '../measure-pdf';
 import { dropNotes, type Reply } from '../notes';
 import { withPdfium, type Box, type Erase } from '../pdfium';
 import { cropRaster, removeBackground, trimAlpha } from '../pixels';
 import { rework } from '../rework';
-import { DASHES, inkPath, shapePaths } from '../shapes';
+import { absolute, DASHES, inkPath, isMeasure, shapePaths } from '../shapes';
 import { linkTo, redact } from './decorate';
 import { flattened, openFlat, plain } from './organize';
 
@@ -93,7 +95,13 @@ export interface ShapeObj extends Base {
   radius?: number;
   /** Для линий и ломаных: точки в долях рамки */
   points?: [number, number][];
+  /** Измерение на чертеже: в файле это пометка с масштабом, а не часть страницы */
+  measure?: Measure;
+  /** Кегль подписи у измерения */
+  size?: number;
+  text?: string;
 }
+export type MeasureObj = ShapeObj & { measure: Measure };
 
 export interface InkObj extends Base {
   kind: 'ink';
@@ -231,7 +239,7 @@ class Baker {
       case 'text': return put(await this.text(o));
       case 'image': return put(await this.image(o));
       case 'pdf': return put(await this.pdf(o));
-      case 'shape': return this.shape(o, put);
+      case 'shape': return isMeasure(o) ? this.measure(page, o) : this.shape(o, put);
       case 'ink': return this.ink(page, o, put);
       case 'mark': return this.mark(page, o);
       case 'note': return this.note(page, o);
@@ -295,6 +303,34 @@ class Baker {
     const p = new Painter(this.doc, o.w + grow * 2, o.h + grow * 2);
     drawShape(p, o, grow);
     put(p.toForm(), grow);
+  }
+
+  /** Измерение: линия или контур, засечки и подпись на плашке. Масштаб записан рядом, и другие программы могут мерить дальше. */
+  private async measure(page: PDFPage, o: MeasureObj): Promise<void> {
+    const a = art(o);
+    const stroke = o.stroke ?? '#bf3420';
+    const { opacity } = o;
+    const { label } = a;
+    const face = await this.book.cover(await this.book.face('arial'), label.text);
+    const p = new Painter(this.doc, a.box.w, a.box.h);
+    p.save().raw(`1 0 0 1 ${num(-a.box.x)} ${num(-a.box.y)} cm`);
+    if (a.closed) p.path(a.line, { fill: stroke, opacity: TINT * (opacity ?? 1) });
+    p.path(a.line, { stroke, lineWidth: o.width, opacity });
+    if (a.ticks) p.path(a.ticks, { stroke, lineWidth: o.width, opacity });
+    p.rotated(label.angle, label.x, label.y, () => {
+      p.rect(label.x - label.w / 2, label.y - label.h / 2, label.w, label.h, { fill: '#ffffff', opacity: PAPER * (opacity ?? 1), radius: label.size * 0.28 });
+      p.text(face, label.text, label.x - textWidth(face, label.text, label.size) / 2, label.y + label.size * 0.35, label.size, { color: stroke });
+    });
+    p.restore();
+    const g = geometry(page);
+    const spots = absolute(o).flatMap(([x, y]) => visualRect(g, x, y, 0, 0).slice(0, 2));
+    const { what } = o.measure;
+    const words = [said(o.measure, absolute(o)), o.text].filter(Boolean).join('\n');
+    this.annotation(page, { x: o.x + a.box.x, y: o.y + a.box.y, w: a.box.w, h: a.box.h }, p.toForm(0, true), o, {
+      Subtype: { length: 'Line', path: 'PolyLine', area: 'Polygon' }[what], IT: { length: 'LineDimension', path: 'PolyLineDimension', area: 'PolygonDimension' }[what],
+      ...(what === 'length' ? { L: spots, Cap: true, CP: 'Top' } : { Vertices: spots }), ...(what !== 'area' && { LE: ['Butt', 'Butt'] }),
+      C: rgb(stroke), BS: { W: o.width }, CA: opacity ?? 1, DA: PDFString.of(`/Helv ${num(label.size)} Tf`), Measure: measureDict(o.measure), Contents: PDFHexString.fromText(words),
+    });
   }
 
   private ink(page: PDFPage, o: InkObj, put: (f: PageForm, grow?: number) => void): void {

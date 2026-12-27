@@ -13,6 +13,7 @@ import { around } from '@/editor/geometry';
 import { add } from '@/editor/state';
 import { canChange, closeCard, editMark, MARK_ICONS, MARK_NAMES, type Mark } from './marks';
 import { pickedText } from './pick';
+import { Facts } from './Ruler';
 import { setLook, useReader } from './state';
 
 /** Всё, что всплывает у листа, стоит рядом с ним, а не на нём: лист могут повернуть и сделать тёмным */
@@ -75,7 +76,7 @@ export function Card({ doc, mark, write, box, z, size, onDrop }: { doc: string; 
   };
   const paint = (color: string) => {
     set({ color });
-    setLook(mark.kind === 'highlight' ? { marker: color } : mark.kind === 'note' ? { note: color } : mark.kind === 'ink' ? { pen: { ...useReader.getState().look.pen, color } } : { line: color });
+    setLook(mark.kind === 'highlight' ? { marker: color } : mark.kind === 'note' ? { note: color } : mark.kind === 'ink' ? { pen: { ...useReader.getState().look.pen, color } } : mark.ruler ? { measure: { ...useReader.getState().look.measure, color } } : { line: color });
   };
   const reply = () => {
     const text = answer.trim();
@@ -96,6 +97,7 @@ export function Card({ doc, mark, write, box, z, size, onDrop }: { doc: string; 
         <IconButton small icon="trash" label={t('Удалить пометку')} keys="Del" onClick={onDrop} />
         <IconButton small icon="x" label={t('Закрыть')} onClick={closeCard} />
       </header>
+      {mark.ruler && <Facts doc={doc} mark={mark} />}
       {can && <ColorInput label={t('Цвет')} value={mark.color} colors={mark.kind === 'highlight' || mark.kind === 'note' ? MARKERS : INKS} onValue={paint} />}
       {can ? (
         <textarea

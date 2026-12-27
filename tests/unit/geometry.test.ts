@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { MarkObj, ShapeObj } from '@/core/ops/bake';
+import type { MarkObj, MeasureObj, ShapeObj } from '@/core/ops/bake';
 import { layLines, stretchGap } from '@/core/fonts';
-import { angleTo, around, fromPoints, fromStrokes, outer, sizeFrom, snap, spin, stretch, turnWith } from '@/editor/geometry';
+import { absolute, angleTo, around, fromPoints, fromStrokes, outer, sizeFrom, snap, spin, stretch, turnWith } from '@/editor/geometry';
 
 const near = (a: number, b: number) => expect(a).toBeCloseTo(b, 6);
 /** Где на странице оказался угол повёрнутой рамки */
@@ -62,6 +62,17 @@ describe('геометрия редактора', () => {
     }
     const once = turnWith(mark, H);
     expect(once.boxes[0]).toEqual({ x: H - 20 - 12, y: 10, w: 12, h: 100 });
+  });
+
+  it('измерение поворачивается вместе с листом по точкам: подпись не ложится набок', () => {
+    const [W, H] = [600, 800];
+    const wall = { id: 'm', page: 0, kind: 'shape', shape: 'line', stroke: '#bf3420', width: 1, measure: { what: 'length', by: 100, unit: 'm' }, ...fromPoints([[100, 200], [300, 260]]) } as MeasureObj;
+    const once = turnWith(wall, H);
+    expect(once.angle).toBeUndefined();
+    absolute(once).flat().forEach((v, i) => near(v, [H - 200, 100, H - 260, 300][i]));
+    let r = wall;
+    for (let i = 0; i < 4; i++) r = turnWith(r, i % 2 ? W : H);
+    absolute(r).flat().forEach((v, i) => near(v, [100, 200, 300, 260][i]));
   });
 
   it('рамки, точки и штрихи', () => {

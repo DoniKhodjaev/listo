@@ -53,7 +53,7 @@
 /* ---------- Лист ---------- */
 .page:is(.r-text, .r-hand, .r-note) { touch-action: pan-x pan-y var(--pinch,); }
 .page:is(.r-highlight, .r-underline, .r-strike, .on-text) { cursor: text; }
-.page:is(.r-note, .r-pen) { cursor: crosshair; }
+.page:is(.r-note, .r-pen, .r-measure) { cursor: crosshair; }
 .page.r-wipe { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='10' cy='10' r='7.500' fill='%23fff' fill-opacity='.7' stroke='%231d1d1f' stroke-width='1.500'/%3E%3C/svg%3E") 10 10, crosshair; }
 .canvas.hand .page { cursor: grab; }
 .canvas.hand .page:active { cursor: grabbing; }
@@ -81,6 +81,33 @@
 .knob.end::before { inset: -8px -16px -24px; }
 .knob::after { content: ''; position: absolute; left: 50%; top: -11px; width: 13px; height: 13px; translate: -50%; border-radius: 50%; background: inherit; }
 .knob.end::after { top: auto; bottom: -11px; }
+
+/* ---------- Измерения ---------- */
+.facts .as-link { display: inline-flex; align-items: center; gap: 4px; }
+.laying.known svg g { display: none; }
+.dot.first { width: 14px; height: 14px; background: #fff; box-shadow: 0 0 0 2px var(--sel); }
+.rd .grip.free { cursor: move; }
+/* К чему прилипла точка: угол, пересечение, перпендикуляр или сама линия */
+.catch { position: absolute; z-index: 5; width: 13px; height: 13px; translate: -50% -50%; color: #0a74e6; border: 2px solid; pointer-events: none; }
+.catch.line { width: 11px; height: 11px; border-radius: 50%; }
+.catch.cross { rotate: 45deg; border: 0; background: linear-gradient(currentColor 0 0) 50% / 100% 2px no-repeat, linear-gradient(currentColor 0 0) 50% / 2px 100% no-repeat; width: 17px; height: 17px; }
+.catch.foot { border-width: 0 0 2px 2px; }
+.catch.foot::after { content: ''; position: absolute; left: 0; bottom: 0; width: 6px; height: 6px; border: solid; border-width: 2px 2px 0 0; }
+.loupe { position: absolute; z-index: 7; width: 108px; height: 108px; translate: -50% -50%; overflow: hidden; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.18), 0 6px 22px rgb(0 0 0 / 0.28); background: #fff; pointer-events: none; }
+.loupe canvas { display: block; width: 104px; height: 104px; }
+.loupe::before, .loupe::after { content: ''; position: absolute; left: 50%; top: 50%; translate: -50% -50%; background: #1d1d1f; }
+.loupe::before { width: 22px; height: 1.5px; }
+.loupe::after { width: 1.5px; height: 22px; }
+.loupe.caught::before, .loupe.caught::after { background: #0a74e6; }
+.loupe.caught { border-color: #0a74e6; }
+.sums { display: grid; gap: 2px; font-size: 0.875rem; font-weight: 550; }
+.scale-btn { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 10px; border-radius: var(--r); background: var(--fill); color: var(--ink); font-weight: 550; }
+.scale-btn:hover { background: var(--fill-2); }
+.measuring { padding-left: 7px; }
+.measuring > .icon { margin-left: 8px; }
+.measuring .seg { flex-wrap: nowrap; }
+.ratio { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.ratio .with-unit { flex: 1; min-width: 0; }
 
 /* ---------- Что всплывает у листа ---------- */
 .pick-bar { align-items: center; }
@@ -157,6 +184,10 @@
   .pick-bar { justify-content: center; width: fit-content; margin-inline: auto; }
   .palette { top: auto; bottom: 72px; }
   .findbar ~ .palette { top: auto; }
+  .measuring { flex-wrap: wrap; justify-content: center; gap: 2px 8px; width: max-content; max-width: calc(100vw - 16px); padding: 5px 7px; border-radius: 24px; white-space: normal; }
+  .measuring .how { order: 1; flex: 1 0 100%; padding: 0 8px 4px; text-align: center; }
+  .measuring .seg span { min-height: 36px; padding-inline: 14px; }
+  .measuring .scale-btn { min-height: 36px; }
   .rd-back.btn { bottom: 72px; }
   .rd-at { display: block; position: absolute; z-index: 4; right: 10px; bottom: 74px; padding: 3px 10px; border-radius: 99px; background: rgb(44 44 46 / 0.72); color: #fff; font-size: 0.75rem; pointer-events: none; }
 }
@@ -181,4 +212,10 @@
   .rd .findbar { left: 10px; right: 10px; top: 10px; }
   .rd .findbar input { flex: 1; width: auto; min-width: 0; }
 }
-@media (max-width: 389px) { .rd-kit .ed-tool { min-width: 36px; padding-inline: 8px; } }
+@media (max-width: 440px) {
+  /* Десять кнопок делят ширину поровну: прокручивать полосу инструментов на телефоне неудобно */
+  .rd-kit { width: calc(100vw - 16px); }
+  .rd-kit .ed-set { flex: 8 1 0; gap: 1px; }
+  .rd-kit .ed-tool { flex: 1 1 0; min-width: 0; padding-inline: 0; }
+  .rd-kit .ibtn { flex: 1 1 0; width: auto; min-width: 0; }
+}
