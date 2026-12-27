@@ -14,28 +14,24 @@ $listo = "$env:LOCALAPPDATA\Programs\Listo\Listo.exe"
 $kits = "${env:ProgramFiles(x86)}\Windows Kits\10"
 $copy = Join-Path $env:TEMP 'Listo-Store.msix'
 
-# Так открывает документ сам Проводник, когда программа выбрана в «Открыть с помощью»
+# Так открывает документ сам Проводник, когда для .pdf выбрана эта программа
 Add-Type -TypeDefinition @'
 using System;
+using System.ComponentModel;
 using System.Runtime.InteropServices;
-public static class StoreApp {
-  [ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-  interface IManager {
-    void ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string id, [MarshalAs(UnmanagedType.LPWStr)] string args, uint options, out uint pid);
-    void ActivateForFile([MarshalAs(UnmanagedType.LPWStr)] string id, [MarshalAs(UnmanagedType.IUnknown)] object items, [MarshalAs(UnmanagedType.LPWStr)] string verb, out uint pid);
+public static class Explorer {
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+  struct Call {
+    public int Size; public uint Mask; public IntPtr Window; public string Verb, File, Args, Folder; public int Show; public IntPtr App, List;
+    public string Kind; public IntPtr Key; public uint HotKey; public IntPtr Icon, Process;
   }
-  [ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")] class Manager { }
-  [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
-  static extern void SHCreateItemFromParsingName(string path, IntPtr context, [In] ref Guid kind, [MarshalAs(UnmanagedType.IUnknown)] out object item);
-  [DllImport("shell32.dll", PreserveSig = false)]
-  static extern void SHCreateShellItemArrayFromShellItem([MarshalAs(UnmanagedType.IUnknown)] object item, [In] ref Guid kind, [MarshalAs(UnmanagedType.IUnknown)] out object items);
-  public static uint Open(string id, string file) {
-    Guid one = new Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe"), many = new Guid("b63ea76d-1f85-456f-a19c-48159efa858b");
-    object item, items; uint pid;
-    SHCreateItemFromParsingName(file, IntPtr.Zero, ref one, out item);
-    SHCreateShellItemArrayFromShellItem(item, ref many, out items);
-    ((IManager) new Manager()).ActivateForFile(id, items, "open", out pid);
-    return pid;
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+  static extern bool ShellExecuteEx(ref Call call);
+  // 0x1: программа названа в Kind, 0x100: дождаться запуска, 0x400: без окон с ошибками
+  public static void Open(string kind, string file) {
+    var call = new Call { Mask = 0x501, File = file, Kind = kind, Show = 1 };
+    call.Size = Marshal.SizeOf(call);
+    if (!ShellExecuteEx(ref call)) throw new Win32Exception(Marshal.GetLastWin32Error());
   }
 }
 '@
@@ -55,7 +51,7 @@ try {
   Write-Step 'Подпись и установка'
   Copy-Item $Package $copy
   $cert = New-SelfSignedCertificate -Type Custom -Subject $identity.Publisher -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'
-  $null = Export-Certificate $cert "$env:TEMP\listo.cer"
+  $null = Export-Certificate -Cert $cert -FilePath "$env:TEMP\listo.cer"
   $null = Import-Certificate "$env:TEMP\listo.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople
   $signtool = Get-ChildItem "$kits\bin\*\x64\signtool.exe" | Sort-Object { [version] $_.Directory.Parent.Name } | Select-Object -Last 1
   & $signtool.FullName sign /q /fd SHA256 /s My /sha1 $cert.Thumbprint $copy | Out-Host
@@ -80,7 +76,7 @@ try {
   Write-Step 'Документ из Проводника'
   $paper = Join-Path $env:TEMP 'Счёт № 5 100%.pdf'
   Copy-Item "$PSScriptRoot/../fixtures/request-ottisk-1.0.pdf" $paper
-  $null = [StoreApp]::Open($id, $paper)
+  [Explorer]::Open($named, $paper)
   $null = Wait-Until { (Get-Content "$own\access.json" -Raw -Encoding UTF8 -ErrorAction SilentlyContinue) -match '5 100%' } 60 'Listo открыл документ'
   $null = Wait-Until { Find-Window Listo } 30 'окно Listo'
   Start-Sleep 3; Save-Screen 'store'
@@ -88,9 +84,10 @@ try {
   Close-Listo
 
   Write-Step 'Удаление'
+  # Где лежал пакет, после удаления уже не спросить
+  $left = $app.InstallLocation, "$env:LOCALAPPDATA\Packages\$($app.PackageFamilyName)", "$env:LOCALAPPDATA\Microsoft\WindowsApps\listo.exe"
   Remove-AppxPackage $app.PackageFullName
   # Папку пакета Windows убирает уже после того, как команда ответила
-  $left = $app.InstallLocation, "$env:LOCALAPPDATA\Packages\$($app.PackageFamilyName)", "$env:LOCALAPPDATA\Microsoft\WindowsApps\listo.exe"
   for ($i = 0; $i -lt 60 -and ($left | Where-Object { Test-Path $_ }); $i++) { Start-Sleep -Milliseconds 500 }
   Assert-Gone 'от программы из магазина ничего не осталось' $left
   Invoke-App check $listo en
