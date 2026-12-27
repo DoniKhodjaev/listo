@@ -196,16 +196,23 @@ it('рядом с открытым окном и одновременно дру
   expect(app.windows()).toHaveLength(1);
 });
 
+/** Нажать Ctrl+C в терминале. В Windows это делает отдельная программа: сигналов там нет */
+const interrupt = (p: ChildProcess, command: string, ms: number) => setTimeout(() => (windows ? execFile(path.join(command, 'Break.exe'), [String(p.pid)]) : p.kill('SIGINT')), ms);
+
 it('прерванная команда заканчивается сразу и половины файла не оставляет', async ({ box, command }) => {
   await paper(path.join(box.dir, 'a.pdf'), 'A', 400);
-  const r = await box.listo(['to-images', 'a.pdf', '-o', 'листы', '--dpi', '300'], {
-    on(p) {
-      setTimeout(() => (windows ? execFile(path.join(command, 'Break.exe'), [String(p.pid)]) : p.kill('SIGINT')), 1500);
-    },
-  });
+  const r = await box.listo(['to-images', 'a.pdf', '-o', 'листы', '--dpi', '300'], { on: (p) => interrupt(p, command, 1500) });
   expect(r.code).toBe(130);
   expect(r.ms).toBeLessThan(6000);
   expect(r.err).toBe('');
+});
+
+it('прервать можно в любой миг, и лишнего команда не скажет', async ({ box, command }) => {
+  await paper(path.join(box.dir, 'a.pdf'), 'A', 400);
+  const moments = [300, 400, 500, 600, 800, 1000, 1300, 1700];
+  const all = await Promise.all(moments.map((ms) => box.listo(['to-images', 'a.pdf', '-o', 'листы', '--dpi', '300'], { on: (p) => interrupt(p, command, ms) })));
+  // Команду, которая ещё не взялась за дело, останавливает сама система, и кода у неё нет
+  expect(all.map((r) => [r.code ?? 130, r.err])).toEqual(moments.map(() => [130, '']));
 });
 
 it('слова доходят такими, как их написали', async ({ box }) => {

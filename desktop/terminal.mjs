@@ -60,6 +60,8 @@ export function terminal(words, data) {
   }
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, cut);
   const fail = async (text) => {
+    // Команду прервали, и страница закрылась на полуслове: это не ошибка
+    if (over) return;
     await wipe();
     await write(errors, `${text}\n`);
     await leave(1);
@@ -94,7 +96,7 @@ export function terminal(words, data) {
     urlToPdf,
     stampTime,
   };
-  const mine = (e) => e.sender === win?.webContents && e.senderFrame?.url.startsWith(`app://${HOST}/`);
+  const mine = (e) => !over && e.sender === win?.webContents && e.senderFrame?.url.startsWith(`app://${HOST}/`);
   ipcMain.on('terminal', (e) => {
     e.returnValue = mine(e) ? { words, env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith('LISTO_'))), screen: { out, err, width }, version, ...look() } : null;
   });
@@ -106,7 +108,7 @@ export function terminal(words, data) {
       return { failed: why(x) };
     }
   });
-  ipcMain.on('terminal-progress', (e, share, label) => { if (mine(e) && err && !over) progress(share, label); });
+  ipcMain.on('terminal-progress', (e, share, label) => { if (mine(e) && err) progress(share, label); });
   ipcMain.on('terminal-exit', (e, code) => { if (mine(e)) void leave(code); });
 
   /* ---------- Невидимая страница ---------- */
