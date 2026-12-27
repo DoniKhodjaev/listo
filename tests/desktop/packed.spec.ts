@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
-import { chromium, expect, test, type Browser } from '@playwright/test';
+import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer, type AddressInfo } from 'node:net';
@@ -18,6 +18,11 @@ const freePort = () => new Promise<number>((ok) => {
     s.close(() => ok(port));
   });
 });
+
+/** Что написано в окне, без длинных списков в полях */
+const screen = (page: Page) => page.evaluate(() => [...document.querySelectorAll('select')].reduce((s, x) => s.replace(x.innerText, '…'), document.body.innerText)).catch(String);
+/** Дождаться готового файла. Если его нет, ошибка покажет, что на экране вместо него: на чужом Mac в окно не заглянуть */
+const ready = (page: Page, name: string, timeout: number) => expect.poll(() => screen(page), { timeout, message: name }).toContain(name);
 
 test.skip(!EXE, 'LISTO_EXE не указан: проверять нечего');
 
@@ -39,10 +44,15 @@ test('собранная программа открывает файл, раб�
   const env = { ...process.env, LISTO_DATA: data, LISTO_HIDDEN: '1', LISTO_TEST: '1', LISTO_LATEST: JSON.stringify(latest) };
   await mkdir(data);
   await writeFile(path.join(data, 'window.json'), '{"lang":"ru"}');
+  let stop = async () => {};
   const run = async (...files: string[]) => {
     const port = await freePort();
     const p = spawn(EXE!, [`--remote-debugging-port=${port}`, ...files], { env, stdio: 'ignore' });
     const over = new Promise((ok) => p.on('exit', ok));
+    stop = async () => {
+      if (p.exitCode === null && p.signalCode === null) p.kill('SIGKILL');
+      await over;
+    };
     const at = `http://127.0.0.1:${port}`;
     await expect.poll(() => fetch(`${at}/json/list`).then((r) => r.text(), () => ''), { timeout: 30_000 }).toContain('app://ottisk/app.html');
     // Подключение посреди загрузки окна иногда повисает: пробуем ещё раз
@@ -72,13 +82,13 @@ test('собранная программа открывает файл, раб�
     if (FILE) expect((await a.page.evaluate(() => window.listo!.latest())).file).toBe(`${releases}/download/v99.0.0/${FILE}`);
     await a.page.evaluate(() => { location.hash = '#/t/office-to-pdf'; });
     await a.page.locator('.btn.main').last().click();
-    await expect(a.page.locator('.results')).toContainText('Письмо.pdf', { timeout: 90_000 });
+    await ready(a.page, 'Письмо.pdf', 90_000);
     // Переводчик и страница для телефона тоже лежат внутри сборки
     await packs(a.page);
     await a.page.evaluate(() => { location.hash = '#/t/translate'; });
     await a.page.getByLabel('На какой язык').selectOption('ru');
     await a.page.locator('.btn.main').last().click();
-    await expect(a.page.locator('.results')).toContainText('Акт ru.pdf', { timeout: 60_000 });
+    await ready(a.page, 'Акт ru.pdf', 60_000);
     await a.page.evaluate(() => { location.hash = '#/t/scan'; });
     await a.page.getByRole('button', { name: 'Снять телефоном' }).click();
     const link = await a.page.getByRole('dialog').locator('.qr[data-url]').getAttribute('data-url');
@@ -90,6 +100,8 @@ test('собранная программа открывает файл, раб�
     await expect(b.page.locator('.fsheet')).toHaveCount(2);
     await b.close();
   } finally {
+    // После ошибки программа ещё открыта и держит свою папку
+    await stop();
     await rm(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 });
   }
 });
