@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LABELS } from '@/core/labels';
+import { lead } from '@/core/lead';
 import { Phrases } from '@/core/phrases';
 
 const ru = new Phrases('en', 'ru', ['The garden belongs to everyone.', 'Riverside Garden Rules']);
@@ -48,6 +49,12 @@ describe('правка после перевода', () => {
     expect(ru.after('Saturday, 16 January 2027', 'Суббота, 16 Января 2027')).toBe('Суббота, 16 января 2027');
     expect(ru.after('5 May 2027', '5 Мая 2027 года')).toBe('5 мая 2027 года');
     expect(ru.after('1 May Street', 'Улица 1 Мая')).toBe('Улица 1 Мая');
+  });
+  it('в английской дате нет точек, которые ставят после числа и года сербы, чехи и венгры', () => {
+    const sr = new Phrases('sr', 'en', []);
+    expect(sr.after('24. децембар 2026.', '24. December 2026.')).toBe('24 December 2026');
+    expect(sr.after('Уговор од 5. маја 2026. године.', 'Contract of 5. May 2026.')).toBe('Contract of 5 May 2026.');
+    expect(new Phrases('cs', 'en', []).after('Smlouva ze dne 24. prosince 2026', 'Contract of 24. December 2026')).toBe('Contract of 24 December 2026');
   });
   it('английская подпись не превращается в заголовок газеты', () => {
     expect(en.after('Как делают водяные знаки', 'How Watermarks Are Made')).toBe('How watermarks are made');
@@ -255,5 +262,94 @@ describe('надпись большими буквами', () => {
     expect(de.before('IBAN GB29 NWBK 6016 1331 9268 19')).toBe('IBAN GB29 NWBK 6016 1331 9268 19');
     expect(de.before('VAT INVOICE')).toBe('VAT invoice');
     expect(de.after('Terms &amp; conditions', 'Bedingungen &amp; mehr', 'TERMS &amp; CONDITIONS')).toBe('BEDINGUNGEN &amp; MEHR');
+  });
+});
+
+describe('знаки валют и значки', () => {
+  const sk = new Phrases('en', 'sk', []);
+  it('пропажа знака валюты замечена', () => {
+    expect(sk.lost('Price per item, ₽', 'Cena za kus, , náhradka')).toEqual(['₽']);
+    expect(sk.lost('Total: 50,760.00 ₽, including VAT of 8,460.00 ₽.', 'Celkom: 50,760.00, vrátane DPH vo výške 8,460.00.')).toEqual(['50,760.00 ₽', '8,460.00 ₽']);
+    expect(sk.lost('It costs $1,250.00 a year', 'Stojí 1,250.00 ročne')).toEqual(['$1,250.00']);
+    expect(sk.lost('It costs £ 5 a day', 'Stojí 5 za deň')).toEqual(['£ 5']);
+  });
+  it('во второй раз вместо редкого знака переводчик видит «€», а в третий сумма идёт под защитой', () => {
+    const src = 'Total: 50,760.00 ₽, including VAT of 8,460.00 ₽.';
+    const lost = ['50,760.00 ₽', '8,460.00 ₽'];
+    expect(sk.guard(src, lost)).toBe('Total: 50,760.00 €, including VAT of 8,460.00 €.');
+    expect(sk.after(src, 'Spolu: 50,760,00 € vrátane DPH 8,460,00 €.')).toBe('Spolu: 50,760,00 ₽ vrátane DPH 8,460,00 ₽.');
+    expect(sk.guard(src, lost, true)).toBe('Total: <code>50,760.00 ₽</code>, including VAT of <code>8,460.00 ₽</code>.');
+    // Известный знак подменять нечем, а где «€» уже есть, вышла бы путаница
+    expect(sk.guard('It costs $1,250.00 a year', ['$1,250.00'])).toBe('It costs <code>$1,250.00</code> a year');
+    expect(sk.guard('The rate is 100 ₽ for 1 €', ['100 ₽'])).toBe('The rate is <code>100 ₽</code> for 1 €');
+    expect(sk.after('The rate is 100 ₽ for 1 €', 'Kurz je 100 za 1 €')).toBe('Kurz je 100 za 1 €');
+  });
+  it('знак, переведённый верным словом, на месте, а чужая валюта — ошибка', () => {
+    expect(ru.lost('The price is $500 per item.', 'Цена составляет 500 долларов за товар.')).toEqual([]);
+    for (const [sign, words] of [
+      ['$', ['500 доларів', '500 даляраў', '500 dolárov', '500 dolares', '500 δολάρια', '500 đô la', '500 dolerių']], ['€', ['500 еўра', '500 eiro', '500 evrov', '500 avro', '500 ευρώ', '500 euró']],
+      ['£', ['500 фунтов', '500 libras', '500 liber', '500 sterlin', '500 Pfund', '500 bảng Anh', '500 svarų']], ['¥', ['500 иен', '500 юаней', '500 yen', '500 jenów', '500 єн', '500 iens']],
+    ] as const) for (const w of words) expect(sk.lost(`It is ${sign}500 now.`, `${w}.`), w).toEqual([]);
+    expect(new Phrases('en', 'be', []).lost('The price is £500 per item.', 'Кошт - 500 рублёў за адзінку.')).toEqual(['£500']);
+  });
+  it('квадратики, стрелки и знаки сравнения тоже возвращаются', () => {
+    expect(ru.lost('☐ Yes ☐ No', 'Да ☐ Нет')).toEqual(['☐']);
+    expect(ru.guard('☐ Yes ☐ No', ['☐'])).toBe('<code>☐</code> Yes <code>☐</code> No');
+    expect(ru.lost('The weight is ≤ 5 kg', 'Вес 5 кг')).toEqual(['≤']);
+    expect(ru.lost('See § 5 of the law', 'См. 5 закона')).toEqual(['§']);
+    // А эти переводчик пишет по-своему, и смысл цел
+    expect(ru.lost('2 + 2 = 4', '2 плюс 2 равно 4')).toEqual([]);
+    expect(ru.lost('Keep at 20 °C', 'Хранить при 20 градусах')).toEqual([]);
+    expect(ru.lost('Contract № 18', 'Договор 18')).toEqual([]);
+  });
+  it('после защищённого знака остаётся большая буква, если она была, а лишних пробелов и точек нет', () => {
+    expect(ru.after('☐ I agree with the terms.', ' <code>☐</code>Я согласен с условиями.')).toBe('<code>☐</code> Я согласен с условиями.');
+    expect(ru.after('The price is 500 ₽ per item.', 'Цена - это  <code>500 ₽</code>По каждому пункту.')).toBe('Цена - это <code>500 ₽</code> по каждому пункту.');
+    expect(new Phrases('en', 'lt', []).after('It is 500 ₽.', 'Tai yra <code>500 ₽</code>. . .')).toBe('Tai yra <code>500 ₽</code>.');
+    expect(ru.after('Wait… Then go.', 'Подождите... Затем идите.')).toBe('Подождите... Затем идите.');
+  });
+  it('«™», дроби и индексы пишутся как были', () => {
+    expect(ru.after('The Listo™ app is free.', 'Приложение ListoTM бесплатное.')).toBe('Приложение Listo™ бесплатное.');
+    expect(ru.after('Add ½ cup of water.', 'Добавить 1⁄2 стакана воды.')).toBe('Добавить ½ стакана воды.');
+    expect(ru.after('The formula is H₂O.', 'Формула — H2O.')).toBe('Формула — H₂O.');
+  });
+  it('заголовок таблицы с валютой или процентами берётся из словарика', () => {
+    const sv = new Phrases('en', 'sv', []);
+    const price = sv.known('Price')!;
+    expect(price).toBeTruthy();
+    expect(sv.known('Price, ₽')).toBe(`${price}, ₽`);
+    expect(sv.known('PRICE (€)')).toBe(`${price.toUpperCase()} (€)`);
+    expect(sv.known('Price, $:')).toBe(`${price}, $:`);
+    expect(en.known('Сумма, ₽')).toBe(`${en.known('Сумма')}, ₽`);
+    expect(sv.known('Price, not included')).toBeNull();
+    // Знак часто набран другим шрифтом, и тогда он приходит с разметкой
+    expect(sv.known('Price, <span i="1">₽</span>')).toBe(`${price}, <span i="1">₽</span>`);
+    expect(sv.known('Price, <span i="1">net</span>')).toBeNull();
+  });
+});
+
+describe('номер в начале строки', () => {
+  it('отделяется от текста', () => {
+    for (const [text, want] of [
+      ['1. Garden rules', '1. '], ['2.1. Delivery', '2.1. '], ['2.1 Delivery', '2.1 '], ['3) paint', '3) '], ['(4) paint', '(4) '], ['a) paint', 'a) '], ['• paint', '• '], ['1. <span i="1">Garden</span> rules', '1. '],
+    ]) expect(lead(text), text).toBe(want);
+  });
+  it('дата, порядковое число и дробь — не номер пункта', () => {
+    for (const s of ['24. prosince 2026', '24. decembar 2026. godine', '24. 12. 2026', '18. számú szállítási szerződés', '1.5 litres of paint', 'Garden rules', '12', '2026. december 24.']) expect(lead(s), s).toBe('');
+  });
+});
+
+describe('номера домов и телефоны', () => {
+  it('вместо латинского «No» в кириллице стоит «№»', () => {
+    expect(ru.after('street Prominent, house number 5.', 'улица Видная, дом No5.')).toBe('улица Видная, дом № 5.');
+    expect(new Phrases('en', 'uk', []).after('house number 5', 'будинок No 5')).toBe('будинок № 5');
+    expect(ru.after('Vitamin No complex', 'Комплекс Vitamin No')).toBe('Комплекс Vitamin No');
+  });
+  it('телефон должен дойти знак в знак', () => {
+    const src = 'Phone: +7 900 000-00-00, mail';
+    expect(ru.lost(src, 'Телефон: +7 900 000-00- - -00, почта')).toEqual(['+7 900 000-00-00']);
+    expect(ru.lost(src, 'Телефон: +7 900 000-00-00, почта')).toEqual([]);
+    expect(ru.lost('Call +44 20 7946 0000 now', 'Позвоните +44\u00a020 7946 0000 сейчас')).toEqual([]);
+    expect(ru.guard(src, ['+7 900 000-00-00'])).toBe('Phone: <code>+7 900 000-00-00</code>, mail');
   });
 });

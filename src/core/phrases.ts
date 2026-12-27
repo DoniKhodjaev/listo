@@ -138,22 +138,51 @@ const isLoud = (text: string) => {
 const shout = (html: string, lang: string) => inText(html, (s) => s.split(/(&\w+;)/).map((x) => (/^&\w+;$/.test(x) ? x : x.toLocaleUpperCase(lang))).join(''));
 
 const inText = (html: string, fn: (s: string) => string) => html.split(/(<[^>]*>)/).map((p) => (p[0] === '<' ? p : fn(p))).join('');
+/** Замена только первого места во всей надписи, даже если она разбита разметкой */
+const once = (what: RegExp, to: string) => {
+  let done = false;
+  return (s: string) => (done ? s : s.replace(what, () => ((done = true), to)));
+};
 const bare = (html: string) => html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const CJK = '\\u3040-\\u30ff\\u3400-\\u9fff\\uf900-\\ufaff\\uff00-\\uffef\\u3000-\\u303f';
 const CJK_GAP = new RegExp(`(?<=[${CJK}]) +(?=[${CJK}])`, 'g');
 
 const EXACT = [
+  /\+\d[\d\s()-]{6,}\d/g,
   /[\w.+-]+@[\w-]+\.[\w.-]*\w/g,
   /(?:https?:\/\/|www\.)[^\s<>"«»()]*[^\s<>"«»().,;:!?]/gi,
   /\b[A-Z]{2}\d{2}(?: ?[A-Z\d]{4}){2,7}(?: ?[A-Z\d]{1,3})?\b/g,
   /\b(?=[A-Z\d-]*\d)(?=[A-Z\d-]*[A-Z])[A-Z\d][A-Z\d-]{3,}\b/g,
 ];
-/** Адреса, коды и номера счетов: их переводить нельзя */
+/** Адреса, телефоны, коды и номера счетов: их переводить нельзя */
 const exact = (s: string) => {
   const all = [...new Set(EXACT.flatMap((r) => s.match(r) ?? []))];
   return all.filter((x) => !all.some((y) => y !== x && y.includes(x)));
 };
 const digits = (s: string) => s.match(/\d+/g) ?? [];
+
+const count = (s: string, x: string) => s.split(x).length - 1;
+/** Сумма вместе со знаком валюты или знак отдельно, как в заголовке «Цена, ₽» */
+const AMOUNT = /\p{Sc}\s?\d(?:[\d.,\s]*\d)?|\d(?:[\d.,\s]*\d)?\s?\p{Sc}|\p{Sc}/gu;
+/** Эти знаки переводчик часто пишет словом: «500 долларов». Корни из всех языков, на которые он переводит */
+const COIN: Record<string, RegExp> = {
+  $: /(?<!\p{L})(?:d[oóòô]l{1,2}y?[aáàāăâe]r|дол+ар|даляр|δολ[αά]ρ|đô)/iu,
+  '€': /(?<!\p{L})(?:e[uv]r|eiro|avro|yuro|е[вуў]р|євр|ευρ)(?!op|оп|ωπ)/iu,
+  '£': /(?<!\p{L})(?:p(?:ound|fund|und|ond|aund|aun|unta)|f[uo]nt|фунт|паунд|лир|li[bv]r[ae]|libi?er|lir[ae]|lliur|sterl|стерл|svar|mārci|nael|λ[ιί]ρ|bảng)/iu,
+  '¥': /(?<!\p{L})(?:[yj]e+n|yên|i[ey]n|[yj][uúü]+a[nņ]|[иі]ен|йен|ен(?!\p{L})|єн|ю[ая]н|јен|јуан|γι[εέ]ν|γιου[αά]ν|nhân dân tệ)/iu,
+};
+/** Квадратики, стрелки, «≤» и «§». Без «+», «=», «°» и других, которые в каждом языке пишут по-своему */
+const MARK = /(?![+<=>|~¬°№™℠℃℉⁄])[§\p{So}\p{Sm}]\uFE0F?/gu;
+/** Знаки, которых в переводе не стало */
+function faded(src: string, text: string): string[] {
+  const money = (src.match(AMOUNT) ?? []).filter((x) => {
+    const sign = /\p{Sc}/u.exec(x)![0];
+    return !text.includes(sign) && !COIN[sign]?.test(text);
+  });
+  return [...new Set([...money, ...(src.match(MARK) ?? []).filter((x) => count(text, x) < count(src, x))])];
+}
+/** А эти переводчик меняет на обычные: «Listo™» → «ListoTM», «½» → «1⁄2», «H₂O» → «H2O» */
+const FANCY = /[\p{L}\p{N}™℠]*[™℠²³¹⁰⁴-⁹₀-₉¼-¾⅐-⅞][\p{L}\p{N}™℠]*/gu;
 
 /** Сколько знаков надо поменять, чтобы из одного получить другое */
 function distance(a: string, b: string): number {
@@ -171,6 +200,7 @@ const CAPITAL = /^(?:I|No|Ltd|Inc|Mr|Mrs|Ms|Dr|(?:Mon|Tues|Wednes|Thurs|Fri|Satu
 /** Где точка после числа обязательна: «5. svibnja 2026.», «2026. május 5.», «gegužės 5 d.» */
 const DOTTED: Record<string, RegExp> = { hr: /\d{4}\.$/, bs: /\d{4}\.$/, sr: /\d{4}\.$/, hu: /\d\.$/, lt: /\d\s?(?:d|m|pav|p)\.$/, is: /\d\.\sgr\.$/ };
 const EN_DATE = new RegExp(`\\d (?:${EN_MONTHS.join('|')}) \\d{4}`);
+const EN_DAY = new RegExp(`\\b(\\d{1,2})\\.\\s(?=(?:${EN_MONTHS.join('|')})\\s\\d{4})`, 'g');
 /** Языки, где месяц пишут с маленькой буквы */
 const LOW_MONTHS = new Set('ru uk be bg sr hr bs sl cs sk pl lt lv et fi sv da nb is fr es it pt gl ca ro sq nl hu az eu'.split(' '));
 
@@ -184,6 +214,12 @@ export class Phrases {
 
   /** Короткая надпись, для которой перевод известен заранее */
   known(html: string): string | null {
+    // «Цена, ₽» и «Total (%)»: знак остаётся как есть, даже если набран другим шрифтом
+    const [, words, unit] = /^([^<]*\p{L}\.?)((?:,\s*|\s*\(|\s+)(?:<[^>]*>)*[\p{Sc}%](?:<[^>]*>|[\s):])*)$/u.exec(html) ?? [];
+    if (unit) {
+      const said = this.known(words);
+      return said && said + unit;
+    }
     if (html.length > 48 || html.includes('<')) return null;
     const lone = LONE.exec(bare(html).trim());
     const sign = SIGN[this.to];
@@ -268,7 +304,12 @@ export class Phrases {
   after(html: string, out: string, source = html): string {
     const src = bare(html).trim();
     // Точка знака номера бывает и снаружи разметки: «<b>Nr</b>. 18»
-    let s = out.replace(/((?:<\/[^>]*>)+)\.(?=\s*\d)/g, '.$1').replace(/ +<code>/g, ' <code>').replace(/<\/code>(\p{L}|\d)/gu, (_, c: string) => `</code> ${/<\/code>\s*\p{Lu}/u.test(html) ? c : c.toLowerCase()}`);
+    // Слово после защищённого места переводчик прижимает вплотную и часто пишет с большой буквы
+    let s = out.replace(/((?:<\/[^>]*>)+)\.(?=\s*\d)/g, '.$1').replace(/ +<code>/g, ' <code>').replace(/<code>([^<]*)<\/code>(\p{L}|\d)/gu, (_, kept: string, c: string) => {
+      const rest = src.slice(src.indexOf(bare(kept)) + bare(kept).length);
+      return `<code>${kept}</code> ${this.to === 'de' || /^\s*\p{Lu}/u.test(rest) ? c : c.toLowerCase()}`;
+    });
+    if (!/^\s/.test(bare(html))) s = s.replace(/^((?:<(?!code)[^>]*>)*)\s+(?=<code>)/, '$1');
     s = this.signs(src, s);
     // К короткой фразе переводчик иногда приписывает тире или перевёрнутый вопрос, как в субтитрах
     if (!/^[-–—•]/.test(src)) s = s.replace(/^((?:<[^>]*>|\s)*)[-–—]\s+/, '$1');
@@ -276,6 +317,13 @@ export class Phrases {
     for (const [, unit, sup] of src.matchAll(/(\p{L}{1,2})([²³])/gu)) {
       const n = sup === '²' ? '2' : '3';
       s = inText(s, (x) => x.replace(new RegExp(`(^|[^\\p{L}])(${unit}|м|см|мм|км|m|cm|mm|km)${n}(?!\\d)`, 'gu'), `$1$2${sup}`));
+    }
+    // Вместо «₽» иногда выходит «€»
+    const [ours, theirs] = [src, bare(s)].map((x) => [...new Set(x.match(/\p{Sc}/gu))]);
+    const [gone, came] = [ours.filter((x) => !theirs.includes(x)), theirs.filter((x) => !ours.includes(x))];
+    if (gone.length === 1 && came.length === 1) s = inText(s, (x) => x.replaceAll(came[0], () => gone[0]));
+    for (const [word] of src.matchAll(FANCY)) {
+      if (count(bare(s), word) < count(src, word)) s = inText(s, once(new RegExp(`(?<![\\p{L}\\d])${word.normalize('NFKC')}(?![\\p{L}\\d])`, 'u'), word));
     }
     s = this.numbers(src, s);
     // «Как делают водяные знаки» переводчик пишет, как заголовок газеты: Каждое Слово С Большой. Если в исходной фразе большая буква одна, имён в ней нет
@@ -289,6 +337,10 @@ export class Phrases {
     }
     // По-английски месяц пишут с большой буквы, и переводчик иногда так её и оставляет
     if (LOW_MONTHS.has(this.to) && EN_DATE.test(src)) s = inText(s, (x) => x.replace(/(\d\.?\s)(\p{Lu}\p{Ll}+)(?=\s\d{4}(?!\d))/gu, (_, d: string, m: string) => d + m.toLocaleLowerCase(this.to)).replace(/(?<=\d{4}\.\s)Godine/g, 'godine'));
+    if (this.to === 'en') {
+      s = inText(s, (x) => x.replace(EN_DAY, '$1 '));
+      if (/^\d{1,2}\.\s\p{L}+\s\d{4}\.$/u.test(src)) s = s.replace(/\.((?:<\/[^>]*>|\s)*)$/, '$1');
+    }
     // Регистр первой буквы и знак в конце — как в исходном тексте
     const first = /\p{L}/u.exec(src)?.[0];
     if (first && /^\p{Lu}/u.test(src) && first !== first.toLowerCase()) s = s.replace(/^((?:<[^>]*>|[\s"“«„'(])*)(\p{Ll})/u, (_, a: string, c: string) => a + c.toLocaleUpperCase(this.to));
@@ -296,7 +348,8 @@ export class Phrases {
     const end = bare(s).trimEnd();
     if (/[.。]$/.test(end) && !/[.。…]$/.test(src) && !/(?:\.\p{L}{0,2}|\d{4}\s?[rг]|\bNo)\.$/u.test(end) && !DOTTED[this.to]?.test(end)) s = s.replace(/[.。]((?:<\/[^>]*>|\s)*)$/, '$1');
     if (/:$/.test(src) && !/:$/.test(end)) s = `${s.trimEnd()}:`;
-    if (!src.includes('..')) s = s.replace(/(?<!\.)\.\.(?!\.)/g, '.');
+    // После защищённого места переводчик любит ставить ещё одну точку: «500 ₽. . .»
+    if (!/\.\s?\.|…/.test(src)) s = s.replace(/\.(?:\s?\.)+/g, '.');
     const was = bare(source);
     const loud = this.from === 'en' ? isLoud(was) : was !== src && was === was.toUpperCase() && src !== src.toUpperCase() && /\p{L}{3}/u.test(was);
     return loud ? shout(s, this.to) : s;
@@ -318,6 +371,8 @@ export class Phrases {
         return putSign(caps ? sign.toUpperCase() : start ? upFirst(sign) : sign)(m, ...rest);
       });
     }
+    // «house number 5» по-русски выходит «дом No5»
+    if (sign === '№') s = s.replace(/(?<![\p{L}\d])No\.?\s?(?=\d)/gu, '№ ');
     // «Счёт №»: точку в конце переводчик теряет
     return this.to === 'en' ? s.replace(/\bNo(s?) (?=\d)/g, 'No$1. ').replace(/\bNo(?=\s*:?$)/, /(?:№|N[r.º°]+)\s*:?$/.test(src) ? 'No.' : 'No') : s;
   }
@@ -343,11 +398,11 @@ export class Phrases {
     return s;
   }
 
-  /** Числа, адреса и коды, которых в переводе не оказалось. html — то, что вернула before(). */
+  /** Числа, адреса, коды и знаки, которых в переводе не оказалось. html — то, что вернула before(). */
   lost(html: string, out: string): string[] {
-    const src = bare(html);
-    const text = bare(out);
-    const codes = exact(src).filter((x) => !text.includes(x));
+    // Неразрывный пробел в номере телефона — тот же номер
+    const [src, text] = [html, out].map((x) => bare(x).replace(/\s/g, ' '));
+    const codes = [...exact(src).filter((x) => !text.includes(x)), ...faded(src, text)];
     const want = digits(src);
     const got = digits(text);
     if (want.join('') === got.join('')) return codes;
@@ -361,11 +416,14 @@ export class Phrases {
     return [...codes, ...missing.filter((d) => (d.length > 1 || left.length > 0) && !left.join('').includes(d) && !codes.some((c) => c.includes(d)))];
   }
 
-  /** Второй подход: то, что потерялось, переводчику велено не трогать */
-  guard(html: string, tokens: string[]): string {
-    return inText(html, (s) => {
-      const list = [...tokens].sort((a, b) => b.length - a.length).map((x) => x.replace(/&/g, '&amp;').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-      return s.replace(new RegExp(`(?<![\\d])(?:${list.join('|')})(?!\\d)`, 'g'), '<code>$&</code>');
-    });
+  /** Второй подход: то, что потерялось, переводчику велено не трогать. firm — третий: без подмены редких знаков валют */
+  guard(html: string, tokens: string[], firm = false): string {
+    // «₽» знают не все словари, а «€» — все. after() вернёт «₽» на место, и фраза выйдет гладкой
+    const swap = !firm && !html.includes('€');
+    const list = [...tokens].sort((a, b) => b.length - a.length).map((x) => x.replace(/&/g, '&amp;').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s'));
+    return inText(html, (s) => s.replace(new RegExp(`(?<![\\d])(?:${list.join('|')})(?!\\d)`, 'g'), (x) => {
+      const sign = /\p{Sc}/u.exec(x)?.[0];
+      return swap && sign && !COIN[sign] ? x.replace(sign, '€') : `<code>${x}</code>`;
+    }));
   }
 }

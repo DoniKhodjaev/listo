@@ -102,6 +102,33 @@ describe('перевод страницы', () => {
     expect(r.tight).toEqual([]);
   });
 
+  it('номер заголовка по центру едет вместе с ним, а у пункта списка остаётся на своём месте', async () => {
+    const file = await makePdf({
+      pages: 1,
+      text: () => [],
+      draw: async (doc, book) => {
+        const page = doc.getPage(0);
+        const [bold, plain] = [await book.file('LiberationSans-Bold.ttf'), await book.file('LiberationSans-Regular.ttf')];
+        const put = (text: string, x: number, y: number, size = 11, font = plain) => page.drawText(text, { x, y, size, font });
+        const title = '1. Garden rules';
+        put(title, 297.64 - bold.widthOfTextAtSize(title, 16) / 2, 760, 16, bold);
+        const date = '24. December 2026';
+        put(date, 535 - plain.widthOfTextAtSize(date, 11), 730);
+        ['1.1. The garden belongs to everyone who takes care of it, and each member', 'looks after one plot and helps with the shared beds in spring and in', 'autumn, when there is a lot of work.'].forEach((s, i) => put(s, 60, 700 - i * 15));
+      },
+    });
+    const plan = await translatePlan(file, {}, ctx);
+    expect(plan.units.map((u) => bare(u.html).slice(0, 18))).toEqual(['1. Garden rules', '24. December 2026', 'The garden belongs']);
+    const long = 'Правила большого общего сада для всех';
+    const r = await applyTranslation(file, { units: plan.units, texts: [`1. ${long}`, '24 декабря 2026 года', null], titles: [], lang: 'ru' }, ctx);
+    const words = await places({ name: file.name, bytes: r.bytes });
+    const line = words.filter((w) => Math.abs(w.by - words.find((x) => x.text === 'Правила')!.by) < 1).sort((x, y) => x.x - y.x);
+    expect(line.map((w) => w.text).join(' ')).toBe(`1. ${long}`);
+    line.slice(1).forEach((w, i) => expect(w.x, w.text).toBeGreaterThan(line[i].x + line[i].w));
+    expect(Math.abs((line[0].x + line.at(-1)!.x + line.at(-1)!.w) / 2 - 297.64)).toBeLessThan(2);
+    expect(words.filter((w) => w.text === '1.1.').map((w) => w.x)).toEqual((await places(file)).filter((w) => w.text === '1.1.').map((w) => w.x));
+  });
+
   it('на скане закрашивает старые буквы бумагой и сохраняет линейки', async () => {
     const [shot] = await rasterize(await handbook(), { dpi: 150, look: 'color', quality: 0.9, keepText: true }, ctx);
     const file = { name: 'скан.pdf', bytes: shot.bytes };

@@ -4,6 +4,7 @@ import type { OpCtx, OutFile, PdfFile, Raster } from '../env';
 import { FontBook, geometry, loadPdf, newPdf, pagesToForms, placeForm, savePdf, textWidth, type Face } from '../doc';
 import { matchFamily } from '../fonts';
 import { columnOf, pageBlocks, pageWords, paragraphSpans, toLine, type Align, type Line, type Paragraph, type Span, type TableBlock, type Word } from '../layout';
+import { lead } from '../lead';
 import { readLinks, readOutline, writeOutline, type OutlineNode } from '../outline';
 import { pageSet } from '../pages';
 import { Painter } from '../painter';
@@ -300,9 +301,6 @@ function gaps(words: Word[]): boolean[] {
   return out;
 }
 
-/** Маркер списка или номер пункта остаётся на своём месте */
-const MARK = /^(?:[•●▪■◦○‣∙·*–—-]|\(?\d{1,3}(?:\.\d{1,3})*[.)]|\d{1,3}(?:\.\d{1,3})+|\(?\p{L}\))$/u;
-
 interface Piece {
   lines: Word[][];
   align: Align;
@@ -329,7 +327,8 @@ function strips(words: Word[], apart: boolean): Old[] {
   }
   return out.map((l) => ({ ...boxOf(l), by: l[0].by, size: l[0].size, ...(isRun(l[0]) ? { run: true } : {}) }));
 }
-const marked = (words: Word[]) => words.length > 1 && MARK.test(words[0].text);
+/** Маркер списка или номер пункта остаётся на своём месте */
+const marked = (words: Word[]) => words.length > 1 && !!lead(`${words.slice(0, 3).map((w) => w.text).join(' ')} `);
 
 /** Строка с прочерками: переводим то, что между ними. Прочерк начинается сразу за подписью и кончается там же, где раньше. */
 function brokenLine(l: Line, right: number): Piece[] {
@@ -373,14 +372,15 @@ function fromParagraph(p: Paragraph): Piece[] {
     const flat = p.align === 'left' || p.align === 'justify';
     let first = lines[0][0].x;
     let sign: Mark | undefined;
-    if (part[0] === p.lines[0] && marked(lines[0])) {
+    // По центру и по правому краю номер едет вместе с текстом: перевод другой длины иначе встал бы поверх него
+    if (flat && part[0] === p.lines[0] && marked(lines[0])) {
       const [mark, next, third] = lines[0];
       const gap = next.x - mark.x - mark.w;
       // В растянутой строке пробел после номера широкий случайно, а вот табуляцию и висячий отступ сохраняем
       const stretched = third && Math.abs(third.x - next.x - next.w - gap) < p.size * 0.12 && !(lines[1] && lines[1][0].x > mark.x + p.size * 0.5);
       lines[0] = lines[0].slice(1);
       first = stretched && gap > p.size * 0.3 ? mark.x + mark.w + p.size * 0.28 : next.x;
-      if (flat && /\d/.test(mark.text)) sign = { x: mark.x, ...(lines[1] ? { hangs: lines[1][0].x > mark.x + p.size * 0.5 } : {}) };
+      if (/\d/.test(mark.text)) sign = { x: mark.x, ...(lines[1] ? { hangs: lines[1][0].x > mark.x + p.size * 0.5 } : {}) };
     }
     const rest = lines.slice(1).map((l) => l[0].x);
     const left = Math.min(...(rest.length ? rest : [first]));
