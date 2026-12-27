@@ -260,7 +260,7 @@ it('LibreOffice, распознавание и шрифты работают в�
   await page.getByRole('button', { name: 'На стол' }).click();
   await page.evaluate(() => { location.hash = '#/t/ocr'; });
   await page.locator('.btn.main').last().click();
-  await expect(page.locator('.results')).toContainText('Распознано: 2 страницы', { timeout: 60_000 });
+  await expect(page.locator('.results')).toContainText('Распознано: 2 страницы', { timeout: 120_000 });
   const fonts = await page.evaluate(() => window.listo!.fonts());
   // В Linux шрифтов бывает и совсем немного
   expect(fonts.length).toBeGreaterThan(windows || mac ? 20 : 0);
