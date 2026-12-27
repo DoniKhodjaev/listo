@@ -248,6 +248,20 @@ test('файл с сайта оказывается на столе програ
   await expect(page.locator('.fsheet')).toHaveCount(2);
 });
 
+test('файл не читается или пуст: сайт говорит об этом и никуда не уходит', async ({ page }) => {
+  await page.addInitScript(() => { const read = Blob.prototype.arrayBuffer; File.prototype.arrayBuffer = function () { return this.name === 'Занят.txt' ? Promise.reject(new DOMException('', 'NotReadableError')) : read.call(this); }; });
+  await open(page);
+  const choose = async (...names: string[]) => {
+    const [box] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Выбрать файлы' }).click()]);
+    await box.setFiles(names.map((name) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(name === 'Пустой.txt' ? '' : 'Привет') })));
+  };
+  await choose('Заметка.txt', 'Занят.txt');
+  await expect(page.locator('#drop-state')).toContainText('Не удалось прочитать «Занят.txt»');
+  await choose('Пустой.txt');
+  await expect(page.locator('#drop-state')).toContainText('Файл «Пустой.txt» пустой');
+  await expect(page).toHaveURL(/\/ru\/$/);
+});
+
 test('образец открывается по ссылке', async ({ page }) => {
   await open(page);
   await page.getByRole('link', { name: 'Открыть образец договора' }).click();

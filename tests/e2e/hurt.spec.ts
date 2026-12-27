@@ -1,3 +1,4 @@
+import { rmSync, writeFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
 import { allow, plainPicker, read, within } from './bench';
@@ -116,6 +117,40 @@ test('раздел, который не загрузился, не гасит о
   await expect(page.getByRole('button', { name: 'Обновить страницу' })).toBeVisible();
   await page.getByRole('button', { name: 'Обновить страницу' }).click();
   await expect(page.getByRole('heading', { name: 'Настройки' })).toBeVisible();
+});
+
+test('один файл из пачки не читается: остальные ложатся на стол, а о нём сказано', async ({ page }, info) => {
+  await open(page);
+  const [whole, gone, empty] = ['Целый.txt', 'Пропал.txt', 'Пустой.txt'].map((n) => info.outputPath(n));
+  writeFileSync(whole, 'Привет');
+  writeFileSync(gone, 'Был');
+  writeFileSync(empty, '');
+  await page.evaluate(() => document.body.append(Object.assign(document.createElement('input'), { type: 'file', multiple: true, id: 'brought' })));
+  await page.locator('#brought').setInputFiles([gone, whole, empty]);
+  // Браузер о файле уже знает, а на диске его больше нет. С тем, который держит другая программа, выходит так же.
+  rmSync(gone);
+  await page.evaluate(async (h) => { await (await (await import(h)).desk()).addFiles((document.getElementById('brought') as HTMLInputElement).files); }, H);
+  await expect(page.locator('.fsheet .fname')).toHaveText(['Целый.txt']);
+  await expect(page.locator('.toast').filter({ hasText: 'Не удалось прочитать: «Пропал.txt»' })).toBeVisible();
+  await expect(page.locator('.toast').filter({ hasText: 'размер 0 байт: «Пустой.txt»' })).toBeVisible();
+});
+
+test('файл не читается: об этом сказано везде, где его выбирают', async ({ page }) => {
+  await page.addInitScript(() => { File.prototype.arrayBuffer = () => Promise.reject(new DOMException('', 'NotReadableError')); });
+  await open(page);
+  const choose = async (hash: string, name: string) => {
+    await page.evaluate((h) => { location.hash = h; }, hash);
+    const [box] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name, exact: true }).first().click()]);
+    await box.setFiles({ name: 'Занят.png', mimeType: 'image/png', buffer: Buffer.from('x') });
+    const told = page.locator('.toast').filter({ hasText: 'Не удалось прочитать: «Занят.png»' });
+    await expect(told).toBeVisible();
+    await told.getByRole('button', { name: 'Закрыть' }).click();
+    await expect(told).toHaveCount(0);
+  };
+  await choose('/', 'Выбрать файлы');
+  await choose('/t/scan', 'Выбрать фото');
+  await choose('/library', 'Из файла');
+  await choose('/scenarios', 'Взять из файла');
 });
 
 test('архив с файлами раскрывается на столе', async ({ page }) => {

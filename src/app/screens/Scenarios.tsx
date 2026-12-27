@@ -14,6 +14,7 @@ import { canPickFolder, choosePlace, placeName, type Place } from '../folders';
 import { findEntries } from '../Home';
 import { stopJob, useJobs } from '../jobs';
 import { Preview } from '../Preview';
+import { readFiles } from '../read';
 import { go } from '../router';
 import { dropRun, startWork, useRuns } from '../runs';
 import { saveFile } from '../save';
@@ -43,9 +44,9 @@ function Index() {
     go(`/scenarios/${s.id}`);
   };
   const take = async () => {
-    const [f] = await chooseFiles('.json', false);
+    const [f] = await readFiles(await chooseFiles('.json', false));
     if (!f) return;
-    const s = scenarioFromFile(new Uint8Array(await f.arrayBuffer()));
+    const s = scenarioFromFile(f.bytes);
     if (!s) return toast(t`«${f.name}» — не сценарий Listo. Нужен файл, сохранённый через меню сценария.`, { kind: 'bad' });
     putScenario(s);
     go(`/scenarios/${s.id}`);

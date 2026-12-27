@@ -7,6 +7,7 @@ import type { Asset } from './db';
 import { chooseFiles, extOf } from './desk';
 import { assetUrl, saveAsset, useLibrary } from './library';
 import { Maker, type MakerKind } from './makers/Maker';
+import { readFiles } from './read';
 import { toastError } from './toast';
 
 export function AssetImage({ asset }: { asset: { id: string; bytes: Uint8Array; mime: string; name?: string } }) {
@@ -26,7 +27,7 @@ export async function importAsset(f: { name: string; bytes: Uint8Array }, type: 
   const name = f.name.replace(/\.[^.]+$/, '');
   if (extOf(f.name) === 'pdf') {
     const { View } = await import('@/worker/views');
-    const v = await View.open(f);
+    const v = await View.open({ name: f.name, bytes: f.bytes });
     const { width, height } = v.pages[0];
     v.close();
     return saveAsset({ type, name, bytes: f.bytes, mime: 'application/pdf', width, height });
@@ -60,8 +61,8 @@ export function AssetField({ value, onValue, types }: { value?: FileValue; onVal
           </button>
         ))}
         <button type="button" className="asset add" onClick={async () => {
-          const [f] = await chooseFiles('image/*,.pdf,.heic', false);
-          if (f) await importAsset({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }, types.includes('image') ? 'image' : types[0]).then(pick, toastError);
+          const [f] = await readFiles(await chooseFiles('image/*,.pdf,.heic', false));
+          if (f) await importAsset(f, types.includes('image') ? 'image' : types[0]).then(pick, toastError);
         }}>
           <Icon name="upload" />{t('Из файла')}</button>
       </div>

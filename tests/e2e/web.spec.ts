@@ -198,7 +198,7 @@ test('программа работает, даже если хранилище 
   await lay(page, [['Вчерашний.txt', 'раз']]);
   await make('Вчера');
   await page.waitForTimeout(600);
-  await page.evaluate(async () => (await (await import('/tests/e2e/harness.ts' as string)).incoming()).leave([{ file: new File(['раз'], 'С сайта.txt') }]));
+  await page.evaluate(async () => (await (await import('/tests/e2e/harness.ts' as string)).incoming()).leave([{ name: 'С сайта.txt', bytes: new TextEncoder().encode('раз') }]));
   const wake = await asleep(context);
 
   // Ссылка «Открыть пример» и сам просмотр хранилища не ждут

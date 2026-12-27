@@ -13,6 +13,7 @@ import { awake, quietly, stay, uid } from './db';
 import { desktop, type DiskFile } from './desktop';
 import { hasPlace, markOf, pickFiles, type Spot } from './disk';
 import { brought, type Brought } from './drop';
+import { readFiles } from './read';
 import { go } from './router';
 import { useSettings } from './settings';
 import { hear, tell } from './tabs';
@@ -295,16 +296,14 @@ export async function openOnce(list: Given[]): Promise<DeskFile[]> {
 
 /** Прочитать и положить на стол. once — открыть для просмотра: см. openOnce */
 export async function addFiles(files: Iterable<File | Brought>, { pick = true, once = false } = {}): Promise<DeskFile[]> {
-  const list = [...files].map((f) => (f instanceof File ? { file: f, handle: undefined } : f)).filter((f) => f.file.size > 0);
+  const list = [...files].map((f): Brought => (f instanceof File ? { file: f } : f));
   if (!list.length) return [];
   useDesk.setState((s) => ({ loading: s.loading + list.length }));
   try {
-    const read = await Promise.all(
-      list.map(async ({ file, handle }) => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), path: desktop?.pathOf(file) || undefined, handle })),
-    );
+    const read = (await readFiles(list.map((x) => x.file))).map(({ file, name, bytes }) => ({ name, bytes, path: desktop?.pathOf(file) || undefined, handle: list.find((x) => x.file === file)?.handle }));
     return once ? await openOnce(read) : addBytes(read, pick);
   } catch (e) {
-    toast(t`Не удалось прочитать файл. ${(e as Error).message}`, { kind: 'bad' });
+    toastError(e);
     return [];
   } finally {
     useDesk.setState((s) => ({ loading: s.loading - list.length }));

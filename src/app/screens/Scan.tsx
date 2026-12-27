@@ -13,6 +13,7 @@ import { desktop } from '../desktop';
 import { DropZone } from '../DeskView';
 import { brought } from '../drop';
 import { useJobs } from '../jobs';
+import { readFiles } from '../read';
 import { dropRun, startRun, useRuns } from '../runs';
 import { ocrLangs, setSettings, useSettings } from '../settings';
 import { openPhone, phoneScans } from '../Sources';
@@ -84,7 +85,7 @@ export default function Scan({ tool }: { tool: Tool }) {
   };
   // Телефон присылает и снимки, и готовые файлы: им место на столе
   const fromPhone = () => openPhone({ take: (l) => (l.every((f) => kindOf(f.name, f.bytes) === 'image') ? void add(l) : void addBytes(l)) });
-  const addFiles = async (files: Iterable<File>) => add(await Promise.all([...files].map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))));
+  const addFiles = async (files: Iterable<File>) => add(await readFiles(files));
   const drop = (id: string) => {
     const i = shots.findIndex((s) => s.id === id);
     URL.revokeObjectURL(shots[i].url);

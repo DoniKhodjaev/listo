@@ -13,6 +13,7 @@ import { Icon } from '@/ui/icons';
 import { AssetField } from './AssetField';
 import { chooseFiles, toPdfFile, type DeskFile } from './desk';
 import { PagePicker } from './PagePicker';
+import { readFiles } from './read';
 
 export const FONT_GROUPS = texts([
   { title: 'Для текста', options: FONT_FAMILIES.filter((f) => f.kind !== 'hand').map((f): Choice => [f.id, f.title.replace(/ \(.*/, '')]) },
@@ -121,8 +122,8 @@ function TemplateInput({ value, onValue, tokens, rows, label }: { value: string;
 
 function FileInput({ value, onValue, accept }: { value?: FileValue; onValue: (v: FileValue | undefined) => void; accept: string }) {
   const take = async (files: Iterable<File>) => {
-    const [f] = files;
-    if (f) onValue({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
+    const [f] = await readFiles([...files].slice(0, 1));
+    if (f) onValue({ name: f.name, bytes: f.bytes });
   };
   return (
     <div style={{ display: 'flex', gap: 4 }} onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); void take(e.dataTransfer.files); }}>
@@ -146,9 +147,8 @@ function FilesInput({ value, onValue }: { value: FileValue[]; onValue: (v: FileV
         </span>
       ))}
       <Button icon="plus" onClick={async () => {
-        const list = await chooseFiles();
-        const read = await Promise.all(list.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
-        onValue([...value, ...read]);
+        const read = await readFiles(await chooseFiles());
+        onValue([...value, ...read.map(({ name, bytes }) => ({ name, bytes }))]);
       }}>{t('Выбрать файлы')}</Button>
     </div>
   );

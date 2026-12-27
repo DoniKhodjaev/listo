@@ -13,6 +13,7 @@ import { toPdfFile, viewOf } from '@/app/desk';
 import { importAsset } from '@/app/AssetField';
 import { useLibrary, saveAsset } from '@/app/library';
 import { runJob } from '@/app/jobs';
+import { readFiles } from '@/app/read';
 import { toast } from '@/app/toast';
 import { t, texts } from '@/i18n';
 import { asSource, build, load, viewNow } from './files';
@@ -171,8 +172,8 @@ export function putDown(doc: string, page: number, size: { width: number; height
 /** Файлы, брошенные на страницу или вставленные из буфера */
 export async function dropPictures(doc: string, page: number, files: File[], at: Point): Promise<void> {
   const view = await viewOf(docOf(doc)!.source);
-  for (const [i, f] of files.entries()) {
-    const a = await importAsset({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }, 'image');
+  for (const [i, f] of (await readFiles(files)).entries()) {
+    const a = await importAsset(f, 'image');
     useEditor.setState({ placing: { ...placingOf(a), ...scaleTo(a.width, a.height, 260) } });
     putDown(doc, page, view.pages[page], [at[0] + i * 14, at[1] + i * 14]);
   }

@@ -516,8 +516,16 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.service
   const open = async (files: Brought[]) => {
     if (!files.length) return;
     state.textContent = files.length === 1 ? say(`Opening “${files[0].file.name}”`, `Открываю «${files[0].file.name}»`) : say(`Opening ${files.length} files`, `Открываю файлов: ${files.length}`);
-    const { leave } = await import('@/app/incoming');
-    if (await leave(files)) location.href = `${root}app.html`;
+    const list = await Promise.all(files.map(async ({ file, handle }) => ({ name: file.name, handle, bytes: await file.arrayBuffer().then((b) => new Uint8Array(b), () => null) })));
+    const bad = list.find((x) => !x.bytes?.length);
+    if (bad) {
+      state.textContent = bad.bytes
+        ? say(`“${bad.name}” is empty, there is nothing to open.`, `Файл «${bad.name}» пустой, открывать в нём нечего.`)
+        : say(`Could not read “${bad.name}”. Check that the file is still there, downloaded from the cloud and not in use by another program.`, `Не удалось прочитать «${bad.name}». Проверьте, что файл на месте, скачан из облака и не занят другой программой.`);
+      return;
+    }
+    const taken = await import('@/app/incoming').then(({ leave }) => leave(list.flatMap(({ bytes, ...x }) => (bytes ? [{ ...x, bytes }] : [])))).catch(() => false);
+    if (taken) location.href = `${root}app.html`;
     else state.textContent = say('The browser did not let this page hand the file over. That happens in private windows. Open Listo and drop the file there.', 'Браузер не дал передать файл в программу. Так бывает в личном режиме. Откройте Listo и положите файл там.');
   };
   $('pick').addEventListener('click', () => {
@@ -546,6 +554,6 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.service
     void brought(e.dataTransfer!).then(({ list, folders }) => {
       if (folders && !list.length) state.textContent = say('There are no files in this folder that Listo can open.', 'В папке нет файлов, которые открывает Listo.');
       return open(list);
-    });
+    }, () => { state.textContent = say('This folder could not be read.', 'Не удалось прочитать папку.'); });
   });
 }

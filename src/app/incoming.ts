@@ -1,15 +1,13 @@
 import { t } from '@/i18n';
 import { awake, quietly, uid } from './db';
 import type { DeskFile } from './desk';
-import type { Brought } from './drop';
 
 /** Файл, который положили на сайте или прислали из другой программы: приложение заберёт его, когда откроется */
 interface Parcel { id: string; name: string; bytes: Uint8Array; handle?: FileSystemFileHandle; drop(): Promise<unknown> }
 
 const LEFT = 'incoming:';
 
-export async function leave(files: Brought[]): Promise<boolean> {
-  const list = await Promise.all(files.map(async ({ file, handle }) => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), handle })));
+export async function leave(list: Pick<Parcel, 'name' | 'bytes' | 'handle'>[]): Promise<boolean> {
   return (await awake()) && !!(await quietly(async (d) => {
     const tx = d.transaction('kv', 'readwrite');
     // Ключи идут по порядку, и файлы лягут на стол так же, как их выбрали

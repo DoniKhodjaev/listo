@@ -8,6 +8,7 @@ import { touch } from '@/ui/system';
 import type { Asset } from '../db';
 import { chooseFiles } from '../desk';
 import { saveAsset } from '../library';
+import { readFiles } from '../read';
 import { explain } from '../toast';
 
 export interface Cleaned {
@@ -31,10 +32,11 @@ export function CleanPane({ onChange, ink }: { onChange: (r: Cleaned | null) => 
   const from = useRef<{ x: number; y: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
-  const take = async (f?: File) => {
+  const take = async (file?: File) => {
+    const [f] = await readFiles(file ? [file] : []);
     if (!f) return;
     setCrop(null);
-    setSrc({ bytes: new Uint8Array(await f.arrayBuffer()), url: URL.createObjectURL(f) });
+    setSrc({ bytes: f.bytes, url: URL.createObjectURL(f.file) });
   };
   useEffect(() => {
     const paste = (e: ClipboardEvent) => {

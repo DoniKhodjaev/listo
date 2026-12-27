@@ -13,6 +13,7 @@ import { customCss, fontName, useCustomFonts } from '../custom-fonts';
 import { hasSystemFonts, systemFonts, type SystemFont } from '../fonts';
 import { removeAsset, renameAsset, saveAsset, useLibrary } from '../library';
 import { Maker, type MakerKind } from '../makers/Maker';
+import { readFiles } from '../read';
 import { saveFile } from '../save';
 import { toast, toastError } from '../toast';
 import './screens.css';
@@ -43,12 +44,11 @@ export default function Library() {
 
   const add = async (type: Kind) => {
     const accept = type === 'font' ? '.ttf,.otf' : type === 'certificate' ? '.pfx,.p12' : 'image/*,.pdf,.heic';
-    const files = await chooseFiles(accept);
+    const files = await readFiles(await chooseFiles(accept));
     for (const f of files) {
-      const bytes = new Uint8Array(await f.arrayBuffer());
-      if (type === 'font') await importFont(f.name, bytes);
-      else if (type === 'certificate') saveAsset({ type, name: f.name.replace(/\.[^.]+$/, ''), bytes, mime: 'application/x-pkcs12', width: 0, height: 0 });
-      else await importAsset({ name: f.name, bytes }, type);
+      if (type === 'font') await importFont(f.name, f.bytes);
+      else if (type === 'certificate') saveAsset({ type, name: f.name.replace(/\.[^.]+$/, ''), bytes: f.bytes, mime: 'application/x-pkcs12', width: 0, height: 0 });
+      else await importAsset(f, type);
     }
     if (files.length) toast(t`Добавлено: ${filesWord(files.length)}`, { kind: 'good' });
   };

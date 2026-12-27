@@ -11,6 +11,7 @@ import { chooseFiles } from '@/app/desk';
 import { FONT_GROUPS, PagesInput } from '@/app/Fields';
 import { useLibrary } from '@/app/library';
 import { Maker, type MakerKind } from '@/app/makers/Maker';
+import { readFiles } from '@/app/read';
 import { toast, toastError } from '@/app/toast';
 import { Icon, type IconName } from '@/ui/icons';
 import { Button, Check, ColorInput, Field, IconButton, INKS, Input, MARKERS, Modal, NumberInput, Segmented, Select, Slider, TextArea, type Choice } from '@/ui/kit';
@@ -542,8 +543,8 @@ function Shelf({ title, types, make, label, quiet }: { title: string; types: Ass
           {make && <Button main={!list.length} icon={make === 'stamp' ? 'stamp' : 'signature'} onClick={() => setMaker(make)}>{label}</Button>}
           {make && <Button icon="camera" onClick={() => setMaker('clean')}>{t('Снять с фото или скана')}</Button>}
           <Button icon="upload" onClick={async () => {
-            const [f] = await chooseFiles('image/*,.pdf,.heic', false);
-            if (f) await importAsset({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }, types[0]).then(pick, toastError);
+            const [f] = await readFiles(await chooseFiles('image/*,.pdf,.heic', false));
+            if (f) await importAsset(f, types[0]).then(pick, toastError);
           }}>{t('Взять из файла')}</Button>
         </div>
       )}
