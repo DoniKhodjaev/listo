@@ -10,10 +10,6 @@ Missing a tool, or would you change the order? [Open an issue](../../../issues).
 
 Installation without the Windows warning about an unknown publisher. The package is ready and passes Microsoft’s own check, it only has to be published.
 
-## 1.5: more languages
-
-- **Interface** — it is in English and Russian now. Spanish, German, French and Portuguese come next.
-
 ## 1.6: working with documents
 
 - **Pages straight from a scanner** — without a separate app and files in between.
