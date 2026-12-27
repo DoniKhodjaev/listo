@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { lang, onLang } from '@/i18n';
 import { watchKeyboard } from '@/ui/keyboard';
 import { watchTaps } from '@/ui/taps';
+import { watchTyping } from '@/ui/typing';
 import './app.css';
 import { App } from './App';
 import { closeDb } from './db';
@@ -24,6 +25,7 @@ import { applyLang, startSettings } from './settings';
 startSettings();
 watchKeyboard();
 watchTaps();
+watchTyping();
 void moveCaches().catch(console.warn);
 const restored = insist(restoreDesk());
 // Хранилище молчит — присланное открываем и без вчерашних файлов

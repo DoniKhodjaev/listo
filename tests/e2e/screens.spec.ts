@@ -211,3 +211,39 @@ test('язык распознавания скачивается один раз
   expect(asked).toBe(1);
   await page.unroute('https://cdn.jsdelivr.net/**');
 });
+
+test('набранное не пропадает, если экран перерисовался посреди ввода', async ({ page }) => {
+  await page.goto('/app.html#/settings');
+  const name = page.getByLabel('Ваше имя');
+  await expect(name).toBeVisible();
+  // В Safari это выходит само: ответ хранилища приходит, когда буквы уже стоят в поле, а программа о них ещё не узнала
+  await page.evaluate(async () => {
+    const { useSettings } = await import('/src/app/settings.ts' as string);
+    const { useLibrary } = await import('/src/app/library.ts' as string);
+    for (const type of ['input', 'change']) document.addEventListener(type, () => {
+      useSettings.setState((s: { recentTools: string[] }) => ({ recentTools: [...s.recentTools] }));
+      useLibrary.setState((s: { list: unknown[] }) => ({ list: [...s.list] }));
+    }, true);
+  });
+  await name.focus();
+  await page.keyboard.insertText('Анна');
+  await page.keyboard.insertText(' Белова');
+  await page.keyboard.press('Home');
+  // Курсор тоже остаётся на месте: вторая вставка встаёт сразу за первой
+  await page.keyboard.insertText('Г-жа ');
+  await page.keyboard.insertText('проф. ');
+  await expect(name).toHaveValue('Г-жа проф. Анна Белова');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('listo.settings')!).author)).toBe('Г-жа проф. Анна Белова');
+
+  await goto(page, '/library');
+  await page.getByRole('button', { name: 'Создать печать' }).first().click();
+  const middle = page.getByLabel('В середине');
+  await middle.fill('Принято');
+  await page.keyboard.insertText('!');
+  await expect(middle).toHaveValue('Принято!');
+  const font = page.getByLabel('Шрифт');
+  const was = await font.inputValue();
+  await font.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(font).not.toHaveValue(was);
+});
