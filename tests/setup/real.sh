@@ -35,6 +35,7 @@ opens() {
 # Команда listo для терминала. Экрана у сервера нет, и обходиться надо без него: command_works <команда>
 command_works() {
   [ "$("$@" version)" = "Listo $(node -p 'require("./package.json").version')" ] || fail 'listo version отвечает не то'
+  [ -z "$("$@" version 2>&1 >/dev/null)" ] || fail 'вместе с ответом в терминал попали чужие заметки'
   "$@" merge "$paper" "$paper" -o "$box/Вместе.pdf"
   [ "$(stat -c %s "$box/Вместе.pdf" 2>/dev/null || stat -f %z "$box/Вместе.pdf")" -gt 1000 ] || fail 'listo merge не объединил файлы'
   rm "$box/Вместе.pdf"
@@ -93,6 +94,9 @@ else
 
   step 'Команда listo работает в терминале'
   command_works listo
+  # Если Chromium когда-нибудь согласится работать от имени root, уберите запрет из desktop/unix/listo и docs/COMMAND-LINE
+  if sudo /opt/Listo/listo --ozone-platform=headless -- version; then fail 'от имени root программа работает'; fi
+  sudo listo version 2>&1 | grep root || fail 'команда не объяснила, что от имени root не работает'
   opens terminal listo "$paper"
 
   step 'Файловый менеджер открывает ею документ'

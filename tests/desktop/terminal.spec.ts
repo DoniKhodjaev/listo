@@ -2,6 +2,7 @@
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { chmod, copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -38,7 +39,9 @@ const it = test.extend<{ box: Box }, { command: string }>({
     } else {
       const program = path.join(dir, 'app', process.platform === 'darwin' ? 'MacOS/Listo' : 'listo'), script = path.join(dir, 'app', 'resources', 'bin', 'listo');
       for (const f of [program, script]) await mkdir(path.dirname(f), { recursive: true });
-      await writeFile(program, `#!/bin/sh\nexec ${[electronPath, ...sandbox, ROOT].map((x) => `'${x}'`).join(' ')} "$@"\n`);
+      // В macOS в stderr пишет и сама система, и не всякий раз: пусть здесь она пишет всегда
+      const noise = process.platform === 'darwin' ? "echo 'заметка системы' >&2\n" : '';
+      await writeFile(program, `#!/bin/sh\n${noise}exec ${[electronPath, ...sandbox, ROOT].map((x) => `'${x}'`).join(' ')} "$@"\n`);
       await copyFile('desktop/unix/listo', script);
       for (const f of [program, script]) await chmod(f, 0o755);
       await symlink(path.join('app', 'resources', 'bin', 'listo'), path.join(dir, 'listo'));
@@ -97,12 +100,13 @@ async function paper(file: string, text: string, pages = 1): Promise<string> {
   return file;
 }
 /** Программы, которые открыли с файлом из этой папки: окно живёт само по себе и ничьим потомком не числится */
-function running(dir: string): number[] {
+const running = (dir: string) => opened(dir).map((x) => parseInt(x, 10));
+function opened(dir: string): string[] {
   const mark = path.basename(dir).split(' ').at(-1)!;
   const list = windows
     ? execFileSync('powershell.exe', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='electron.exe'\" | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"], { encoding: 'utf8', windowsHide: true })
     : execFileSync('ps', ['-Ao', 'pid=,args='], { encoding: 'utf8', maxBuffer: 2 ** 26 });
-  return list.split('\n').filter((x) => x.includes(mark) && !x.includes('--type=')).map((x) => parseInt(x, 10));
+  return list.split('\n').filter((x) => x.includes(mark) && !x.includes('--type='));
 }
 const pages = async (file: string) => (await PDFDocument.load(await readFile(file))).getPageCount();
 
@@ -136,6 +140,15 @@ it('неверную команду объясняет в stderr, код 2', asy
   const gone = await box.listo(['compress', 'нет.pdf']);
   expect([gone.code, gone.out, gone.err]).toEqual([1, '', 'нет.pdf: такого файла нет\n']);
   expect((await readdir(box.dir)).sort()).toEqual(['a.pdf', 'данные']);
+});
+
+it('если stderr занят системой, говорит по третьему каналу', async ({ box }) => {
+  const p = spawn(electronPath, [...sandbox, ROOT, '--', 'rotate', 'нет.pdf'], { cwd: box.dir, env: { ...box.env, LISTO_ERRORS: '3' }, stdio: ['ignore', 'pipe', 'pipe', 'pipe'], windowsHide: true });
+  const said = ['', '', '', ''];
+  for (const n of [1, 2, 3]) p.stdio[n]!.on('data', (b) => { said[n] += b; });
+  const code = await new Promise((ok) => p.on('close', ok));
+  expect([code, said[1]!.trim(), said[3]]).toEqual([1, '', 'нет.pdf: такого файла нет\n']);
+  expect(said[2]).not.toContain('нет.pdf');
 });
 
 it('с чертой берёт документ у предыдущей программы и отдаёт следующей', async ({ box }) => {
@@ -239,13 +252,15 @@ it('папка с командой встаёт в PATH и уходит отту
   };
   const value = () => /Path\s+(REG_\w+)\s+(.*?)\r?$/m.exec(reg('query', `HKCU\\${key}`, '/v', 'Path'))?.slice(1);
   const others = '%USERPROFILE%\\bin;;C:\\Старая папка\\bin;D:\\Tools;';
+  // Временная папка может прийти с коротким именем: RUNNER~1
+  const own = realpathSync.native(command);
   reg('add', `HKCU\\${key}`, '/v', 'Path', '/t', 'REG_EXPAND_SZ', '/d', others, '/f');
   try {
     expect([listo('state'), listo('add'), listo('add'), listo('state')]).toEqual([1, 0, 0, 0]);
-    expect(value()).toEqual(['REG_EXPAND_SZ', `${others}${command}`]);
+    expect(value()).toEqual(['REG_EXPAND_SZ', `${others}${own}`]);
     // Программа переехала: прежняя папка уходит
     expect(listo('add', 'c:\\старая папка\\BIN\\')).toBe(0);
-    expect(value()).toEqual(['REG_EXPAND_SZ', `%USERPROFILE%\\bin;;D:\\Tools;${command}`]);
+    expect(value()).toEqual(['REG_EXPAND_SZ', `%USERPROFILE%\\bin;;D:\\Tools;${own}`]);
     expect([listo('remove'), listo('state'), listo('remove')]).toEqual([0, 1, 0]);
     expect(value()).toEqual(['REG_EXPAND_SZ', '%USERPROFILE%\\bin;;D:\\Tools']);
   } finally { reg('delete', `HKCU\\${key}`, '/f'); }
@@ -309,7 +324,8 @@ it('без слов или с именем файла открывает окн�
   await expect(page.locator('.ed-tab')).toContainText(path.basename(file));
   expect((await box.listo([])).code).toBe(0);
   expect(app.windows()).toHaveLength(1);
-  const none = await box.listo(['Счёт № 6.pdf']);
+  // Язык в окне никто не выбирал, и после него команда говорит на языке системы
+  const none = await box.listo(['Счёт № 6.pdf'], { env: { LISTO_LANG: 'ru' } });
   expect([none.code, none.err]).toEqual([2, 'Счёт № 6.pdf: такого файла нет\n']);
 });
 
@@ -320,5 +336,8 @@ it('окно живёт дольше команды, которая его от�
   // Программа записывает, какие файлы ей доверили: видно, что окно открылось и взяло документ
   await expect.poll(() => readFile(path.join(box.env.LISTO_DATA, 'access.json'), 'utf8').catch(() => ''), { timeout: 20_000 }).toContain('a.pdf');
   await new Promise((ok) => setTimeout(ok, 1000));
-  expect(running(box.dir)).toHaveLength(1);
+  const seen = opened(box.dir);
+  expect(seen).toHaveLength(1);
+  // Команде в Linux экран не нужен, а окну нужен
+  expect(seen[0]).not.toContain('headless');
 });

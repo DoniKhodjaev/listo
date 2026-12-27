@@ -11,7 +11,7 @@ const data = process.env.LISTO_DATA || home(app.getPath('appData'), path.dirname
 mkdirSync(data, { recursive: true });
 app.setPath('userData', data);
 
-// После двух дефисов стоят слова команды: их добавляет команда listo, desktop/win/Command.cs и desktop/bin
+// После двух дефисов стоят слова команды: их добавляет команда listo, desktop/win/Command.cs и desktop/unix/listo
 const dash = process.argv.indexOf('--');
 const words = dash > 0 ? process.argv.slice(dash + 1) : null;
 if (words && forWindow(words)) {
@@ -27,9 +27,9 @@ function forWindow(list) {
   return !!seen && list.every((w) => /[./\\]/.test(w) && statSync(w, { throwIfNoEntry: false })?.isFile());
 }
 
-/** Окно живёт дольше команды, поэтому открывает его отдельный процесс */
+/** Окно живёт дольше команды, поэтому открывает его отдельный процесс. Экран, без которого обходится команда, ему нужен */
 function openWindow(files) {
   const bundle = app.isPackaged && /^(.+\.app)\/Contents\/MacOS\//.exec(process.execPath)?.[1];
-  const [exe, before] = bundle ? ['open', ['-a', bundle]] : [process.env.APPIMAGE ?? process.execPath, process.argv.slice(1, dash)];
+  const [exe, before] = bundle ? ['open', ['-a', bundle]] : [process.env.APPIMAGE ?? process.execPath, process.argv.slice(1, dash).filter((x) => !x.startsWith('--ozone-platform='))];
   spawn(exe, [...before, ...files], { detached: true, stdio: 'ignore' }).unref();
 }

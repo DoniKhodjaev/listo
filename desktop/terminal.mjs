@@ -1,8 +1,9 @@
 // Listo без окна. Команду из терминала выполняет невидимая страница теми же инструментами, что и в окне: src/terminal
 import { app, BrowserWindow, ipcMain, protocol, session } from 'electron';
-import { createReadStream, mkdirSync, readFileSync } from 'node:fs';
+import { createReadStream, createWriteStream, mkdirSync, readFileSync } from 'node:fs';
 import { readdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
+import { isatty, WriteStream } from 'node:tty';
 import { why } from './disk.mjs';
 import { here, HOST, SCHEME, serve, version } from './files.mjs';
 import { Named } from './named.mjs';
@@ -17,13 +18,14 @@ import { knows, say, speak, tongue } from './words.mjs';
 export function terminal(words, data) {
   const cwd = process.cwd();
   const named = new Named(words, cwd);
-  const { out, err, width } = screen();
+  const errors = voice();
+  const { out, err, width } = screen(errors);
   let win = null;
 
   /* ---------- Экран ---------- */
 
   // Программа, которая читала вывод, могла закрыться раньше: listo tools | head. Работу это не отменяет
-  for (const s of [process.stdout, process.stderr]) s.on('error', () => {});
+  for (const s of [process.stdout, errors]) s.on('error', () => {});
   const write = (stream, what) => new Promise((ok) => { stream.write(what, () => ok()); });
   // До этого знака помощник для Windows вывод пропускает: там пустая строка, которую Electron печатает сам
   if (process.platform === 'win32' && process.env.LISTO_SCREEN) void write(process.stdout, '\0');
@@ -32,12 +34,12 @@ export function terminal(words, data) {
   /** Сколько знаков занимает строка с ходом работы */
   let drawn = 0;
   const wipe = async () => {
-    if (drawn) await write(process.stderr, `\r${' '.repeat(drawn)}\r`);
+    if (drawn) await write(errors, `\r${' '.repeat(drawn)}\r`);
     drawn = 0;
   };
   function progress(share, label) {
     const line = [...`${String(Math.floor(share * 100)).padStart(3)}%  ${plain(label ?? '')}`].slice(0, width).join('');
-    void write(process.stderr, `\r${line}${' '.repeat(Math.max(0, drawn - line.length))}`);
+    void write(errors, `\r${line}${' '.repeat(Math.max(0, drawn - line.length))}`);
     drawn = line.length;
   }
 
@@ -49,7 +51,7 @@ export function terminal(words, data) {
     over = true;
     await wipe();
     // Пустая запись ждёт, пока уйдёт всё, что написано раньше
-    await Promise.all([write(process.stdout, ''), write(process.stderr, '')]);
+    await Promise.all([write(process.stdout, ''), write(errors, '')]);
     app.exit(code);
   }
   function cut() {
@@ -59,7 +61,7 @@ export function terminal(words, data) {
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, cut);
   const fail = async (text) => {
     await wipe();
-    await write(process.stderr, `${text}\n`);
+    await write(errors, `${text}\n`);
     await leave(1);
   };
 
@@ -86,7 +88,7 @@ export function terminal(words, data) {
     },
     async complain(text) {
       await wipe();
-      await write(process.stderr, `${err ? plain(text) : text}\n`);
+      await write(errors, `${err ? plain(text) : text}\n`);
     },
     workflows: () => readFile(path.join(data, 'workflows.json')).then((b) => new Uint8Array(b), () => null),
     urlToPdf,
@@ -151,13 +153,20 @@ async function sweep(temp) {
   for (const name of await readdir(temp).catch(() => [])) if (/^\d+$/.test(name) && !alive(+name)) await rm(path.join(temp, name), { recursive: true, force: true }).catch(() => {});
 }
 
+/** Куда говорить об ошибках и о ходе работы. В macOS в stderr пишет и сама система, поэтому desktop/unix/listo даёт вместо него третий канал */
+function voice() {
+  const fd = Number(process.env.LISTO_ERRORS);
+  if (!fd) return process.stderr;
+  return isatty(fd) ? new WriteStream(fd) : createWriteStream('', { fd, autoClose: false });
+}
+
 /** Кто смотрит на вывод: человек с экрана или другая программа. В Windows об этом сообщает bin\listo.exe, потому что сама программа консоли не видит */
-function screen() {
+function screen(errors) {
   const told = process.env.LISTO_SCREEN?.split(',');
-  const width = Number(told ? told.at(-1) : process.stdout.columns ?? process.stderr.columns);
+  const width = Number(told ? told.at(-1) : process.stdout.columns ?? errors.columns);
   return {
     out: told ? told.includes('out') : !!process.stdout.isTTY,
-    err: told ? told.includes('err') : !!process.stderr.isTTY,
+    err: told ? told.includes('err') : !!errors.isTTY,
     // Строка во всю ширину сама переносит курсор, и после неё в консоли Windows остаётся пустая
     width: width > 40 ? Math.min(width - 1, 120) : 80,
   };

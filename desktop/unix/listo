@@ -1,6 +1,6 @@
 #!/bin/sh
-# Команда listo в терминале macOS и Linux. Всё, что стоит после двух черт, программа читает сама:
-# без них Chromium принял бы часть слов на свой счёт.
+# Команда listo в терминале macOS и Linux. Всё, что стоит после двух черт, программа читает сама: без них Chromium
+# принял бы часть слов на свой счёт. А --log-level=3 убирает из терминала его заметки для разработчиков.
 file=$0
 while [ -L "$file" ]; do
   to=$(readlink "$file")
@@ -11,8 +11,26 @@ while [ -L "$file" ]; do
 done
 here=$(cd "$(dirname "$file")/../.." && pwd)
 
-if [ -x "$here/MacOS/Listo" ]; then exec "$here/MacOS/Listo" -- "$@"; fi
+# В macOS такие же заметки пишет сама система, и выключить их нечем. Поэтому канал для ошибок закрыт,
+# а всё, что хочет сказать программа, идёт по третьему: desktop/terminal.mjs
+if [ -x "$here/MacOS/Listo" ]; then
+  export LISTO_ERRORS=3
+  exec "$here/MacOS/Listo" --log-level=3 -- "$@" 3>&2 2>/dev/null
+fi
 
-# На сервере экрана нет, и рисовать Chromium негде. Его заметки для разработчиков в терминале тоже ни к чему
-if [ -n "$DISPLAY$WAYLAND_DISPLAY" ]; then exec "$here/listo" --log-level=3 -- "$@"; fi
+if [ "$(id -u)" = 0 ]; then
+  case ${LISTO_LANG:-${LC_ALL:-${LC_MESSAGES:-$LANG}}} in
+    ru*) why='От имени root Listo не запускается: этого не разрешает Chromium, на котором он работает. Выполните команду от имени обычного пользователя' ;;
+    es*) why='Listo no puede ejecutarse como root: Chromium, en el que se basa, no lo permite. Ejecuta el comando con un usuario normal' ;;
+    de*) why='Als root läuft Listo nicht: Chromium, auf dem es aufbaut, lässt das nicht zu. Führen Sie den Befehl als normaler Benutzer aus' ;;
+    fr*) why='Listo ne peut pas s’exécuter en tant que root : Chromium, sur lequel il repose, ne le permet pas. Lancez la commande avec un utilisateur ordinaire' ;;
+    pt*) why='O Listo não roda como root: o Chromium, em que ele se baseia, não permite. Execute o comando com um usuário comum' ;;
+    *) why='Listo can’t run as root: Chromium inside it does not allow that. Run the command as an ordinary user' ;;
+  esac
+  printf '%s\n' "$why" >&2
+  exit 1
+fi
+
+# Экран команде не нужен, даже если он есть. А GTK рассказывает в терминале о своих модулях, пока их список не убрать
+unset GTK_MODULES
 exec "$here/listo" --log-level=3 --ozone-platform=headless -- "$@"
