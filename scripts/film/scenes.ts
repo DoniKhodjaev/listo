@@ -99,10 +99,10 @@ const canvasOf = (bmp: ImageBitmap) => { const c = new OffscreenCanvas(bmp.width
 
 /** Договор длинного ролика */
 const deedPdf = async () => ({ name: `${DEED[lang()].title}.pdf`, bytes: await htmlToPdf(DEED[lang()].html, { paper: 'A4', landscape: false, margin: 22, font: 'times', size: 14, numbers: false }, { progress() {} } as never) });
-/** Он же, переведённый самой программой: русский на английский, английский на русский */
-export async function tongue(): Promise<string> {
+/** Он же, переведённый самой программой: русский на английский, английский на русский или на какой попросят */
+export async function tongue(to = lang() === 'ru' ? 'en' : 'ru'): Promise<string> {
   const { translatePdf } = await import('@/services/translate');
-  const [out] = await translatePdf(await deedPdf(), { from: lang(), to: lang() === 'ru' ? 'en' : 'ru', output: 'pdf', scans: false }, { progress() {} } as never);
+  const [out] = await translatePdf(await deedPdf(), { from: lang(), to, output: 'pdf', scans: false } as never, { progress() {} } as never);
   return base64(canvasOf(await (await View.open(out)).render(0, 6.4)), 'image/png');
 }
 

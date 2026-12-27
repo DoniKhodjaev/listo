@@ -14,13 +14,13 @@ export interface Desk { ctx: Ctx; span: [from: number, to: number]; hall: GainNo
 export const mine = ({ span: [from, to] }: Desk, at: number) => at >= from && at < to;
 
 /** Последняя обработка: одна на весь ролик */
-export function master(ctx: Ctx, long: number): AudioNode {
+export function master(ctx: Ctx, long: number, to: AudioNode = ctx.destination): AudioNode {
   // Телефон не играет низы: лишний гул убираем, а голоса и щелчки приподнимаем
   const eq = (type: BiquadFilterType, freq: number, db: number, to: AudioNode) => { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.gain.value = db; f.Q.value = 0.7; f.connect(to); return f; };
   const press = ctx.createDynamicsCompressor();
   Object.entries({ threshold: -16, knee: 14, ratio: 3, attack: 0.004, release: 0.16 }).forEach(([k, v]) => { (press[k as 'ratio']).value = v; });
   const last = ctx.createGain();
-  last.connect(ctx.destination);
+  last.connect(to);
   // Конец ролика затихает сам
   last.gain.setValueAtTime(1, long - 1.6);
   last.gain.linearRampToValueAtTime(0, long - 0.05);

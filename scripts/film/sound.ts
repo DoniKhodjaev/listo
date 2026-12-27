@@ -1,5 +1,6 @@
 // Музыка роликов и сборка всего звука. Она написана здесь же, поэтому и прав ни у кого спрашивать не надо.
-import { clamp, type Film } from './kit';
+// Ролик promo приходит со своими записями, музыкой и голосом: откуда они, сказано в promo/index.ts и promo/voice.ts.
+import { clamp, type Film, type Tracks } from './kit';
 import { click, SOUNDS } from './noises';
 import { BEAT, desk, hiss, hz, master, mine, RATE, tone, type Desk } from './synth';
 
@@ -134,8 +135,51 @@ function wav(buf: AudioBuffer): string {
   return btoa(text);
 }
 
-/** Весь звук ролика в WAV, в base64 */
-export async function render(film: Film): Promise<string> {
+const loud = (db: number) => 10 ** (db / 20);
+
+/** Готовые записи: музыка и голос. Пока говорят, музыка и шорохи тише, в паузах они возвращаются */
+async function mix(ctx: OfflineAudioContext, { music, voice, talks, tone }: Tracks, spoken: boolean): Promise<AudioNode> {
+  const load = async (url: string) => { const s = ctx.createBufferSource(); s.buffer = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer()); s.start(); return s; };
+  // Запас, чтобы самые громкие удары не упёрлись в потолок: общую громкость ролик получает при сборке
+  const bus = ctx.createGain();
+  bus.gain.value = loud(-5);
+  bus.connect(ctx.destination);
+  /** Громкость, которая уступает голосу: сколько без него и сколько под ним, в децибелах */
+  const yields = (open: number, under: number) => {
+    const g = ctx.createGain();
+    g.connect(bus);
+    g.gain.value = loud(open);
+    if (spoken) for (const [from, to] of talks) {
+      g.gain.setValueAtTime(loud(open), Math.max(0, from - 0.22));
+      g.gain.exponentialRampToValueAtTime(loud(under), Math.max(0.01, from - 0.02));
+      g.gain.setValueAtTime(loud(under), to + 0.04);
+      g.gain.exponentialRampToValueAtTime(loud(open), to + 0.5);
+    }
+    return g;
+  };
+  const dim = ctx.createBiquadFilter();
+  dim.type = 'lowpass';
+  dim.Q.value = 0.5;
+  dim.frequency.value = 20000;
+  for (const [at, hz] of tone ?? []) dim.frequency.exponentialRampToValueAtTime(hz, at);
+  // Согласные живут около 2,5 кГц: пока говорят, музыка освобождает им это место
+  const room = ctx.createBiquadFilter();
+  room.type = 'peaking';
+  room.frequency.value = 2500;
+  room.Q.value = 0.6;
+  room.gain.value = 0;
+  if (spoken) for (const [from, to] of talks) {
+    room.gain.setTargetAtTime(-5, Math.max(0, from - 0.15), 0.05);
+    room.gain.setTargetAtTime(0, to + 0.05, 0.15);
+  }
+  dim.connect(room).connect(spoken ? yields(-3.5, -12) : yields(0, 0));
+  (await load(music)).connect(dim);
+  if (spoken) (await load(voice)).connect(bus);
+  return spoken ? yields(-3.5, -9) : yields(0, 0);
+}
+
+/** Весь звук ролика в WAV, в base64. spoken — вместе с голосом */
+export async function render(film: Film, spoken = false): Promise<string> {
   // Чем больше нот ждёт своей очереди, тем медленнее считает браузер. Поэтому кусков много, они идут разом, и у каждого свой пульт
   const [piece, tail] = [4, 6];
   const pieces = await Promise.all(Array.from({ length: Math.ceil(film.long / piece) }, async (_, k) => {
@@ -146,7 +190,7 @@ export async function render(film: Film): Promise<string> {
     return d.ctx.startRendering();
   }));
   const ctx = new OfflineAudioContext(2, Math.ceil(film.long * RATE), RATE);
-  const out = master(ctx, film.long);
+  const out = master(ctx, film.long, film.tracks && await mix(ctx, film.tracks, spoken));
   for (const buffer of pieces) { const s = ctx.createBufferSource(); s.buffer = buffer; s.connect(out); s.start(); }
   return wav(await ctx.startRendering());
 }

@@ -14,7 +14,10 @@ export const both: Curve = (k) => (k < 0.5 ? 8 * k ** 4 : 1 - (-2 * k + 2) ** 4 
 /** Появление с отскоком: t — секунды с начала */
 export const pop = (t: number, hz = 2.4, damp = 9) => (t <= 0 ? 0 : 1 - Math.exp(-damp * t) * Math.cos(2 * Math.PI * hz * t));
 
-type Key<T> = [time: number, value: T, curve?: Curve];
+/** Время для цифр: число держится hold кадров и не двоится, когда кадр складывается из нескольких мгновений */
+export const tick = (t: number, hold = 2) => (Math.floor((t * 60 + 0.5) / hold) * hold) / 60;
+
+export type Key<T> = [time: number, value: T, curve?: Curve];
 /** Значение на дорожке из опорных точек. Кривая относится к отрезку, который в эту точку приходит */
 export function track<T extends number | number[]>(t: number, keys: Key<T>[]): T {
   if (t <= keys[0][0]) return keys[0][1];
@@ -192,5 +195,8 @@ export interface Scene {
   /** Собрать сцену и вернуть, что она показывает в свою секунду t */
   make(root: HTMLElement): Promise<(t: number) => unknown> | ((t: number) => unknown);
 }
+/** Готовые записи: talks — когда говорят, tone — где у музыки срезан верх, парами «секунда, герцы». Ролик с ними выходит дважды: с одной музыкой и с голосом */
+export interface Tracks { music: string; voice: string; talks: [from: number, to: number][]; tone?: [at: number, hz: number][] }
 /** cover — секунда, кадр которой станет обложкой. У коротких роликов обложку рисует stills.ts */
-export interface Film { size: [number, number]; long: number; cover?: number; scenes: Scene[]; cues: Cue[]; music: (d: Desk) => void }
+/** swift — где движение быстрое и кадр смазывается, lines — субтитры */
+export interface Film { size: [number, number]; long: number; cover?: number; scenes: Scene[]; cues: Cue[]; music: (d: Desk) => void; tracks?: Tracks; swift?: [from: number, to: number][]; lines?: [from: number, to: number, text: string][] }

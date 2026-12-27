@@ -28,7 +28,7 @@ if (q.get('film') === 'stills') {
 
 async function movie(): Promise<void> {
   const name = q.get('film') ?? 'pc';
-  const film: Film = await (name.startsWith('story') ? (await import('./story')).story(lang, name.endsWith('phone')) : name === 'phone' ? (await import('./phone')).phone(lang) : (await import('./pc')).pc(lang));
+  const film: Film = await (name.startsWith('promo') ? (await import('./promo')).promo(lang, name.endsWith('phone')) : name.startsWith('story') ? (await import('./story')).story(lang, name.endsWith('phone')) : name === 'phone' ? (await import('./phone')).phone(lang) : (await import('./pc')).pc(lang));
   Object.assign(stage.style, { width: `${film.size[0]}px`, height: `${film.size[1]}px` });
 
   const scenes = await Promise.all(film.scenes.map(async (s) => {
@@ -50,8 +50,8 @@ async function movie(): Promise<void> {
   await seek(0);
 
   /** Собранный звук ролика в WAV */
-  const sound = async () => (await import('./sound')).render(film);
-  Object.assign(window, { film: { size: film.size, long: film.long, cover: film.cover, cuts: film.scenes.map((x) => x.from) }, seek, sound });
+  const sound = async (spoken = false) => (await import('./sound')).render(film, spoken);
+  Object.assign(window, { film: { size: film.size, long: film.long, cover: film.cover, cuts: film.scenes.map((x) => x.from), voiced: !!film.tracks, swift: film.swift ?? [], lines: film.lines ?? [] }, seek, sound });
 
   // Посмотреть глазами: пробел запускает и останавливает, стрелки листают по кадру
   let [at, run] = [Number(q.get('t') ?? 0), 0];

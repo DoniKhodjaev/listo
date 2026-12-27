@@ -1,5 +1,5 @@
 // Что происходит в кадре. Каждая сцена играется настоящей мышью в настоящей программе.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { ease, openStage, Take } from './stage.mjs';
 
 const ready = (page, n = 1) => page.waitForFunction((k) => document.querySelectorAll('.page canvas[data-ready]').length >= k, n);
@@ -203,6 +203,35 @@ export const TAKES = {
     await page.context().close();
   },
 
+  /** То же сжатие, но у окна отнята сеть: программа о ней и не вспоминает */
+  async offline(stage, lang, dir) {
+    const page = await stage.app({ lang, theme: 'dark' });
+    await page.evaluate(() => S.scans());
+    const go = async () => { await page.evaluate(() => { location.hash = '/t/compress'; }); await page.waitForTimeout(1500); };
+    const run = async () => middle(await at(page, '.btn.main', (await page.locator('.btn.main').count()) - 1));
+    // Программа на компьютере лежит целиком, а здесь её части приезжают по мере надобности: один прогон, и все на месте
+    await go();
+    await page.mouse.click(...(await run()));
+    await page.waitForFunction(() => document.querySelector('.results h2') && !document.querySelector('.results .spin'));
+    await page.mouse.click(...(await page.evaluate(() => S.button('Изменить настройки'))));
+    await page.waitForFunction(() => !document.querySelector('.results h2'));
+    await page.waitForTimeout(600);
+    await page.context().setOffline(true);
+    if (await page.evaluate(() => fetch(location.href).then(() => true, () => false))) throw new Error('Сеть не отключилась');
+    const take = await Take.start(page, dir, [700, 560]);
+    await take.hold(0.2);
+    await take.move(...(await run()), 0.6, ease.hand, 22);
+    await take.hold(0.08);
+    await take.click();
+    take.mark('run');
+    await take.settle(() => document.querySelector('.results h2') && !document.querySelector('.results .spin'));
+    await page.waitForTimeout(500);
+    take.mark('done');
+    await take.hold(1.4);
+    take.save({ online: await page.evaluate(() => navigator.onLine) });
+    await page.context().close();
+  },
+
   /** Картинки для ролика: скан, то, что Listo из него прочитал, и печать */
   async art(stage, lang, dir) {
     const page = await stage.app({ lang });
@@ -228,6 +257,26 @@ export const TAKES = {
     writeFileSync(`${dir}/leaves.webp`, Buffer.from(leaves, 'base64'));
     writeFileSync(`${dir}/words.json`, JSON.stringify(rest));
     console.log(`${dir}: слов ${rest.words.length}`);
+    await page.context().close();
+  },
+
+  /** Английский договор на разных языках: словари программа скачивает сама, как у любого человека */
+  async tongues(stage, lang, dir) {
+    mkdirSync(dir, { recursive: true });
+    const page = await stage.app({ lang });
+    for (const to of (process.env.TO ?? 'es,fr,de,it,pl,uk,tr,pt').split(',')) {
+      if (existsSync(`${dir}/${to}.png`)) continue;
+      for (let tries = 3; ; ) {
+        try {
+          writeFileSync(`${dir}/${to}.png`, Buffer.from(await page.evaluate((x) => S.tongue(x), to), 'base64'));
+          break;
+        } catch (e) {
+          // Большой словарь на занятом канале может не дойти с первого раза
+          if (!--tries) throw e;
+        }
+      }
+      console.log(`${dir}/${to}.png`);
+    }
     await page.context().close();
   },
 
