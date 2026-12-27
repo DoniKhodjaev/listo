@@ -10,13 +10,6 @@ Missing a tool, or would you change the order? [Open an issue](../../../issues).
 
 Installation without the Windows warning about an unknown publisher. The package is ready and passes Microsoft’s own check, it only has to be published.
 
-## 1.6: working with documents
-
-- **Pages straight from a scanner** — without a separate app and files in between.
-- **A timestamp in digital signatures** — to show when the document was signed.
-- **Measuring on drawings** — length and area at the scale of the sheet.
-- **Running from the command line** — tools and workflows without the app window.
-
 ## 2.0: phone apps
 
 - **Google Play and App Store** — with a camera scanner and offline work. Android first, then iPhone.
