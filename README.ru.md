@@ -1,5 +1,5 @@
 <div align="center">
-  <a href="https://donikhodjaev.github.io/listo/ru/">
+  <a href="https://openlisto.com/ru/">
     <img src="public/favicon.svg" alt="Значок Listo" width="120" />
   </a>
   <h1>Listo</h1>
@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/DoniKhodjaev/listo/releases/latest"><img alt="Последний выпуск" src="https://img.shields.io/github/v/release/DoniKhodjaev/listo?style=flat-square" /></a>
   <a href="https://github.com/DoniKhodjaev/listo/actions/workflows/ci.yml"><img alt="Проверки" src="https://img.shields.io/github/actions/workflow/status/DoniKhodjaev/listo/ci.yml?branch=main&style=flat-square&label=tests" /></a>
-  <a href="https://donikhodjaev.github.io/listo/ru/"><img alt="Сайт" src="https://img.shields.io/website?url=https%3A%2F%2Fdonikhodjaev.github.io%2Flisto%2F&style=flat-square&label=site" /></a>
+  <a href="https://openlisto.com/ru/"><img alt="Сайт" src="https://img.shields.io/website?url=https%3A%2F%2Fopenlisto.com%2F&style=flat-square&label=site" /></a>
   <a href="LICENSE"><img alt="Лицензия MIT" src="https://img.shields.io/github/license/DoniKhodjaev/listo?style=flat-square" /></a>
 </p>
 <p align="center">
@@ -38,7 +38,7 @@ Listo — бесплатная программа для PDF с открытым
 
 Документы остаются на вашем компьютере. Сайт только отдаёт саму программу, а всю работу делает ваш процессор. Регистрироваться не нужно, платить не за что.
 
-[Откройте Listo в браузере](https://donikhodjaev.github.io/listo/ru/) или [скачайте программу](#выберите-как-запускать) для Windows, macOS или Linux.
+[Откройте Listo в браузере](https://openlisto.com/ru/) или [скачайте программу](#выберите-как-запускать) для Windows, macOS или Linux.
 
 <p><picture>
   <source media="(prefers-color-scheme: dark) and (max-width: 640px)" srcset="docs/img/highlights-ru-dark-phone.webp">
@@ -135,7 +135,7 @@ Listo — бесплатная программа для PDF с открытым
 
 | Где | Что скачать | Что сделать |
 | --- | --- | --- |
-| **Браузер** | ничего | [открыть программу](https://donikhodjaev.github.io/listo/app.html) |
+| **Браузер** | ничего | [открыть программу](https://openlisto.com/app.html) |
 | **Windows** | [Listo-Setup.exe](../../releases/latest/download/Listo-Setup.exe) | [установить](#установить-на-windows) |
 | **Windows без установки** | [Listo-Portable.zip](../../releases/latest/download/Listo-Portable.zip) | распаковать, хоть на флешку, и запустить `Listo.exe` |
 | **Mac с чипом Apple** | [Listo-Mac-arm64.dmg](../../releases/latest/download/Listo-Mac-arm64.dmg) | [перетащить в «Программы»](#установить-на-mac) |

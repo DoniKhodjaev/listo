@@ -1,5 +1,5 @@
 <div align="center">
-  <a href="https://donikhodjaev.github.io/listo/">
+  <a href="https://openlisto.com/">
     <img src="public/favicon.svg" alt="Listo logo" width="120" />
   </a>
   <h1>Listo</h1>
@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/DoniKhodjaev/listo/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/DoniKhodjaev/listo?style=flat-square" /></a>
   <a href="https://github.com/DoniKhodjaev/listo/actions/workflows/ci.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/DoniKhodjaev/listo/ci.yml?branch=main&style=flat-square&label=tests" /></a>
-  <a href="https://donikhodjaev.github.io/listo/"><img alt="Site" src="https://img.shields.io/website?url=https%3A%2F%2Fdonikhodjaev.github.io%2Flisto%2F&style=flat-square&label=site" /></a>
+  <a href="https://openlisto.com/"><img alt="Site" src="https://img.shields.io/website?url=https%3A%2F%2Fopenlisto.com%2F&style=flat-square&label=site" /></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/DoniKhodjaev/listo?style=flat-square" /></a>
 </p>
 <p align="center">
@@ -38,7 +38,7 @@ Listo is a free, open source app for PDF: a viewer with a highlighter and notes,
 
 Your documents stay on your computer. The site only delivers the app, and your own processor does the work. There is no account to create and nothing to pay for.
 
-[Open Listo in the browser](https://donikhodjaev.github.io/listo/) or [download the app](#choose-how-to-run-it) for Windows, macOS or Linux.
+[Open Listo in the browser](https://openlisto.com/) or [download the app](#choose-how-to-run-it) for Windows, macOS or Linux.
 
 <p><picture>
   <source media="(prefers-color-scheme: dark) and (max-width: 640px)" srcset="docs/img/highlights-en-dark-phone.webp">
@@ -135,7 +135,7 @@ How this is built inside: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 | Where | What to download | What to do |
 | --- | --- | --- |
-| **Browser** | nothing | [open the app](https://donikhodjaev.github.io/listo/app.html) |
+| **Browser** | nothing | [open the app](https://openlisto.com/app.html) |
 | **Windows** | [Listo-Setup.exe](../../releases/latest/download/Listo-Setup.exe) | [install](#install-on-windows) |
 | **Windows without installation** | [Listo-Portable.zip](../../releases/latest/download/Listo-Portable.zip) | unpack it, a USB drive will do, and run `Listo.exe` |
 | **Mac with an Apple chip** | [Listo-Mac-arm64.dmg](../../releases/latest/download/Listo-Mac-arm64.dmg) | [drag it to Applications](#install-on-a-mac) |

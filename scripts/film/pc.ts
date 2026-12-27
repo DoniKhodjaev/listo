@@ -8,7 +8,7 @@ type Lang = 'ru' | 'en';
 const W = 1920;
 const H = 1080;
 const SIZE: [number, number] = [W, H];
-export const ADDRESS = 'donikhodjaev.github.io/listo';
+export const ADDRESS = 'openlisto.com';
 
 /** Что пишут на чужих сайтах. Ни одного настоящего названия */
 export const NAGS = {
