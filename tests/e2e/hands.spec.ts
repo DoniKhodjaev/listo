@@ -255,14 +255,17 @@ test('если приблизили саму страницу, щипок по �
   await context.close();
 });
 
-/** Касания подряд в одном месте, как палец: быстро и не сдвигаясь */
-async function taps(page: Page, x: number, y: number, times = 2) {
+/** Касания подряд, как пальцем. Время проставлено в них самих: на занятом компьютере команды доходят дольше, чем длится пауза у человека. */
+async function touches(page: Page, ...at: [x: number, y: number][]) {
   const cdp = await page.context().newCDPSession(page);
-  for (let i = 0; i < times; i++) {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  const start = Date.now() / 1000 - 0.2 * at.length;
+  for (const [i, [x, y]] of at.entries()) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }], timestamp: start + i * 0.18 });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: start + i * 0.18 + 0.05 });
   }
 }
+/** Касания в одном месте: быстро и не сдвигаясь */
+const taps = (page: Page, x: number, y: number, times = 2) => touches(page, ...Array.from({ length: times }, (): [number, number] => [x, y]));
 
 test('двойное касание приближает документ под пальцем, второе возвращает прежний вид', { tag: '@chrome' }, async ({ browser }) => {
   const { page, errors } = await phone(browser, 'openViewer');
@@ -715,9 +718,7 @@ test('курсор встаёт в поле во время самого кас�
     await page.waitForTimeout(500);
     const own = (await page.locator('.page .txt').first().boundingBox())!;
     await took();
-    // Между касаниями ничего не спрашиваем: на занятом компьютере пауза вышла бы длиннее, чем у двойного касания
-    await page.touchscreen.tap(own.x + 4, own.y + own.height / 2);
-    await page.touchscreen.tap(own.x + 12, own.y + own.height / 2 + 3);
+    await touches(page, [own.x + 4, own.y + own.height / 2], [own.x + 12, own.y + own.height / 2 + 3]);
     expect(await took(), 'открывает второе касание, а не первое').toEqual([false, true]);
     await expect(field).toBeFocused();
     await tool('Выбрать').tap();

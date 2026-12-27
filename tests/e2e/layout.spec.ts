@@ -160,7 +160,8 @@ test('окна прокручиваются, а страницы в просмо
     for (const size of [LOW, PHONE, { width: 740, height: 360 }]) {
       await page.setViewportSize(size);
       await page.waitForTimeout(120);
-      expect.soft(await squashed(page), `${name}, ${size.width}×${size.height}`).toEqual([]);
+      // Safari, меняя размер окна, на долю секунды оставляет между строками лишний промежуток и сам его убирает
+      await expect.soft.poll(() => squashed(page), `${name}, ${size.width}×${size.height}`).toEqual([]);
     }
     await page.setViewportSize(LOW);
     await page.keyboard.press('Escape');
