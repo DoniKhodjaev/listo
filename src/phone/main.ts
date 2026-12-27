@@ -6,7 +6,7 @@ import file from '@phosphor-icons/core/regular/file.svg?raw';
 import folder from '@phosphor-icons/core/regular/folder-open.svg?raw';
 import './phone.css';
 import { apple } from '@/ui/system';
-import { words } from './words';
+import { known, words } from './words';
 
 /** Страница на телефоне: снимает документ и отправляет на компьютер, а оттуда забирает файлы. Сервер: desktop/phone.mjs */
 const LIMIT = 300 * 2 ** 20;
@@ -19,7 +19,7 @@ const night = matchMedia('(prefers-color-scheme: dark)');
 const wear = () => { document.documentElement.dataset.theme = night.matches ? 'dark' : 'light'; };
 wear();
 night.addEventListener('change', wear);
-document.documentElement.lang = lang === 'ru' ? 'ru' : 'en';
+document.documentElement.lang = known(lang);
 document.title = w.brand;
 
 /* ---------- Запечатать и распечатать ---------- */

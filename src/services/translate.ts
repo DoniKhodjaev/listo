@@ -94,7 +94,7 @@ async function download(url: string, tell: (n: number) => void, signal?: AbortSi
     }
   } catch (e) {
     if (signal?.aborted) throw e;
-    throw new UserError(t('Словарь переводчика нужно скачать один раз, а связи с интернетом нет. Подключитесь и попробуйте ещё раз.'));
+    throw new UserError(navigator.onLine ? t('Сервер со словарями не отвечает. Проверьте интернет или попробуйте позже.') : t('Словарь переводчика нужно скачать один раз, а связи с интернетом нет. Подключитесь и попробуйте ещё раз.'));
   }
   if (!r.ok) throw new UserError(t`Словарь переводчика не загрузился: сервер ответил ${r.status}. Попробуйте позже.`);
   return new Uint8Array(await new Blob(chunks as BlobPart[]).arrayBuffer());

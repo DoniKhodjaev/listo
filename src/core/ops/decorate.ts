@@ -1,5 +1,5 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNull, PDFString, type PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
-import { locale, quoted, t, texts } from '@/i18n';
+import { lang, locale, quoted, t, texts, type Lang } from '@/i18n';
 import { env, UserError, type OpCtx, type OutFile, type PdfFile } from '../env';
 import { embedImage, FontBook, geometry, loadPdf, pagesToForms, placeForm, savePdf, textWidth, visualRect, wipe, type Blend, type Face, type PageForm } from '../doc';
 import { Painter } from '../painter';
@@ -991,10 +991,22 @@ export async function applyTextEdits(file: PdfFile, edits: TextEdit[]): Promise<
 /** Чуть ужимаем рамку, чтобы не задеть соседние строки и буквы */
 const shrink = (b: Box): Box => ({ x: b.x + Math.min(0.4, b.w * 0.05), y: b.y + b.h * 0.25, w: b.w - Math.min(0.8, b.w * 0.1), h: b.h * 0.5 });
 
+/** Число с разрядами. Их отделяют пробелом, точкой, запятой и апострофом, и закрыть нужно всё число, а не хвост после последней точки. */
+const AMOUNT = String.raw`\d{1,3}(?:[\s\u00a0\u202f.,'’]?\d{3})*(?:[.,]\d{1,2})?`;
+/** Испанские, немецкие, французские и португальские месяцы, целиком и сокращённо */
+const MONTHS = 'ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|mayo?|jun(?:io)?|jul(?:io)?|ago(?:sto)?|sep(?:t(?:iembre)?|tembre)?|setiembre|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?'
+  + '|Jan(?:uar)?|Jänner|Feb(?:ruar)?|März|Mär|April?|Mai|Juni?|Juli?|August|September|Okt(?:ober)?|November|Dez(?:ember)?'
+  + '|janv(?:ier)?|févr(?:ier)?|février|mars|avr(?:il)?|juin|juil(?:let)?|août|octobre|novembre|déc(?:embre)?'
+  + '|janeiro|fev(?:ereiro)?|março|maio|junho|julho|set(?:embro)?|out(?:ubro)?|novembro|dezembro';
 const EN_MONTHS = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
 /** Готовые шаблоны персональных данных. Подписи к ним лежат в app/labels.ts */
 export const REDACT_PATTERNS: Record<string, RegExp> = {
-  phone: /(?:\+7|\b8|\b7)[\s(-]*\d{3}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}\b|\+\d{1,3}[\s(-]*\d{2,4}[\s)-]*\d{2,4}[\s-]*\d{2,4}(?:[\s-]*\d{2,4})?|(?:\(\d{3}\)\s?|\b\d{3}[-.])\d{3}[-.]\d{4}\b/g,
+  phone: new RegExp([
+    String.raw`(?:\+7|\b8|\b7)[\s(-]*\d{3}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}\b`, String.raw`\+\d{1,3}[\s(-]*\d{2,4}[\s)-]*\d{2,4}[\s-]*\d{2,4}(?:[\s-]*\d{2,4})?`,
+    // «+33 1 23 45 67 89» и «+49 (0)30 123456»
+    String.raw`\+\d{2}[\s.-]*(?:\(0\)[\s.-]*)?\d(?:[\s.-]?\d{2}){4}\b`, String.raw`\+\d{2}[\s-]*\(0\)[\s-]*\d{2,4}[\s/-]*\d{3,8}\b`,
+    String.raw`(?:\(\d{3}\)\s?|\b\d{3}[-.])\d{3}[-.]\d{4}\b`,
+  ].join('|'), 'g'),
   email: /[\w.+-]+@[\w-]+\.[\w.-]*\w/g,
   card: /\b(?:\d{4}[\s-]?){3}\d{4}\b/g,
   iban: /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,3})?\b/g,
@@ -1003,13 +1015,29 @@ export const REDACT_PATTERNS: Record<string, RegExp> = {
   snils: /\b\d{3}-\d{3}-\d{3}[\s-]\d{2}\b/g,
   inn: /(?<=ИНН[:\s№]*)\d{10}(?:\d{2})?\b/g,
   account: /\b(?:40|42|30|45)\d{18}\b/g,
+  dni: /\b(?:\d{8}[\s-]?[A-HJ-NP-TV-Z]|[XYZ][\s-]?\d{7}[\s-]?[A-HJ-NP-TV-Z]|[A-HJNP-SUVW][\s-]?\d{7}[0-9A-J])\b/g,
+  // Одиннадцать цифр подряд бывают и номером заказа, поэтому налоговый номер узнаём по слову перед ним
+  steuer: /(?<=(?:Steuer-?I[Dd]|IdNr|Steuer-?[Ii]dentifikationsnummer)[.:\s]*)\d{2}\s?\d{3}\s?\d{3}\s?\d{3}\b|\b\d{2}\s?\d{6}\s?[A-Z]\s?\d{3}\b|\b\d{2,3}\/\d{3}\/\d{4,5}\b/g,
+  nir: /\b[12]\s?\d{2}\s?(?:0[1-9]|1[0-2]|[2-9]\d)\s?(?:\d{2}|2[AB])\s?\d{3}\s?\d{3}(?:\s?\d{2})?\b/g,
+  cpf: /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/g,
   date: new RegExp([
     String.raw`\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b`, String.raw`\b\d{4}-\d{2}-\d{2}\b`,
     String.raw/* ru */`\b\d{1,2}\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)\s+\d{4}`,
     String.raw`\b\d{1,2}(?:st|nd|rd|th)?\s+(?:${EN_MONTHS})\.?,?\s+\d{4}\b`, String.raw`\b(?:${EN_MONTHS})\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}\b`,
-  ].join('|'), 'g'),
-  sum: /\b\d{1,3}(?:[\s\u00a0]?\d{3})*(?:[.,]\d{1,2})?\s?(?:₽|руб(?:\.|лей|ля|ль)?|\$|€|£|USD|EUR|GBP|RUB)|(?:[$€£]|\b(?:USD|EUR|GBP)\s?)\s?\d{1,3}(?:[,\s\u00a0]?\d{3})*(?:\.\d{1,2})?\b/g,
+    String.raw`\b\d{1,2}(?:\.|er|º|°)?\s+(?:de\s+)?(?:${MONTHS})\.?\s+(?:del?\s+)?\d{4}\b`,
+  ].join('|'), 'gi'),
+  sum: new RegExp(String.raw/* ru */`\b${AMOUNT}\s?(?:₽|руб(?:\.|лей|ля|ль)?|\$|€|£|USD|EUR|GBP|RUB|CHF|BRL|MXN)|(?:R?[$€£]|\b(?:USD|EUR|GBP|CHF|BRL|MXN)\s?)\s?${AMOUNT}\b`, 'g'),
 };
+/** Номера без кода страны. «612 345 678» в Испании телефон, а в другой стране просто число, поэтому смотрим на язык программы. */
+const PHONE_HERE: Partial<Record<Lang, RegExp>> = {
+  en: /\b0\d{2,4}[\s-]\d{3,4}[\s-]?\d{3,4}\b/g,
+  es: /(?<!\d)(?:[6-9]\d{2}[\s.-]?\d{3}[\s.-]?\d{3}|[89]\d[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}|[6-9]\d{2}(?:[\s.-]?\d{2}){3})(?!\s?[€$]|\d)/g,
+  de: /(?<![\d.,])(?=(?:[()\s/-]{0,3}\d){7,13}(?!\d))(?:\(0\d{1,4}\)|0\d{1,4})[\s/-]{1,3}\d{3,8}(?:[\s-]\d{2,5}){0,2}(?!\d)/g,
+  fr: /\b0[1-9](?:[\s.-]?\d{2}){4}\b/g,
+  pt: /(?<!\d)(?:(?:\(\d{2}\)|\d{2})\s?9?\d{4}|9\d{4})-\d{4}(?!\d)/g,
+};
+/** Что искать по отмеченным пунктам */
+export const personal = (keys: readonly string[]): RegExp[] => keys.flatMap((k) => [REDACT_PATTERNS[k] ?? [], (k === 'phone' && PHONE_HERE[lang()]) || []].flat());
 
 export interface RedactOptions {
   words?: string;
@@ -1026,7 +1054,7 @@ export interface RedactOptions {
 
 export async function redact(file: PdfFile, o: RedactOptions, ctx: OpCtx): Promise<OutFile[]> {
   const words = (o.words ?? '').split(/[\n;]+/).map((w) => w.trim()).filter(Boolean);
-  const patterns = (o.patterns ?? []).flatMap((k) => REDACT_PATTERNS[k] ?? []);
+  const patterns = personal(o.patterns ?? []);
   const search = words.length > 0 || patterns.length > 0;
   if (!search && !o.areas?.length) throw new UserError(t('Укажите, что удалить: слова, готовые шаблоны или области'));
   const src = { name: file.name, bytes: await plain(file) };

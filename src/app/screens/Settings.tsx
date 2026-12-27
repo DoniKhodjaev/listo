@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AUTHOR, notesOf } from '@/author';
 import { humanSize } from '@/core/pages';
-import { lang, t, texts } from '@/i18n';
+import { colon, lang, LANGS, t, texts } from '@/i18n';
 import { OCR_LANGS } from '@/services/langs';
-import { Button, Check, Field, Input, Modal, Segmented, Slider } from '@/ui/kit';
+import { Button, Check, Field, Input, Modal, Segmented, Select, Slider } from '@/ui/kit';
 import { Icon } from '@/ui/icons';
 import { system, systemName } from '@/ui/system';
 import { AsApp } from '../AsApp';
@@ -76,7 +76,7 @@ export default function Settings() {
       <section>
         <h2>{t('Вид')}</h2>
         <div>
-          <div className="set"><span className="lab">{t('Язык')}</span><Segmented label={t('Язык')} value={lang()} onValue={(v) => setSettings({ lang: v })} options={[['ru', /* ru */ 'Русский'], ['en', 'English']]} /></div>
+          <div className="set"><span className="lab">{t('Язык')}</span><Select label={t('Язык')} value={lang()} onValue={(v) => setSettings({ lang: v })} options={LANGS} /></div>
           <div className="set"><span className="lab">{t('Тема')}</span><Segmented label={t('Тема')} value={s.theme} onValue={(theme) => setSettings({ theme })} options={[['system', t('Как в системе')], ['light', t('Светлая')], ['dark', t('Тёмная')]]} /></div>
         </div>
       </section>
@@ -134,7 +134,7 @@ export default function Settings() {
             {ENGINES.map((e) => <div key={e.name}><dt><a href={e.url} target="_blank" rel="noreferrer">{e.name}</a></dt><dd>{e.what}</dd><dd>{e.license}</dd></div>)}
           </dl>
           <p><a href="./licenses.txt" target="_blank" rel="noreferrer">{t('Полный список и тексты лицензий')}</a></p>
-          <p>{t('Автор Listo')}: <a href={AUTHOR.linkedin || AUTHOR.github} target="_blank" rel="noreferrer">{AUTHOR.name}</a></p>
+          <p>{colon(t('Автор Listo'), '')}<a href={AUTHOR.linkedin || AUTHOR.github} target="_blank" rel="noreferrer">{AUTHOR.name}</a></p>
         </div>
       </section>
       {ask && (

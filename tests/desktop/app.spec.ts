@@ -458,7 +458,7 @@ it('меню Проводника включается в настройках �
   await expect.poll(written).toContain('--do=merge');
   expect(await written()).toContain('"MUIVerb"="Объединить"');
   // Сменили язык: пункты меню переписаны
-  await page.getByRole('radio', { name: 'English' }).click();
+  await page.getByRole('combobox', { name: 'Язык', exact: true }).selectOption('English');
   await expect.poll(written).toContain('"MUIVerb"="Merge"');
   await expect(page.getByRole('heading', { name: 'File Explorer' })).toBeVisible();
 
@@ -807,7 +807,7 @@ it('macOS: строка меню работает с открытым докум
   await expect(page.locator('.toast').filter({ hasText: 'Сохранено' })).toContainText(file);
   expect((await readFile(file)).equals(before)).toBe(false);
   await pick('settings');
-  await page.getByRole('radio', { name: 'English' }).click();
+  await page.getByRole('combobox', { name: 'Язык', exact: true }).selectOption('English');
   await expect.poll(bar).toEqual(['Listo', 'File', 'Edit', 'View', 'Window', 'Help']);
   expect(await on('save')).toBe(false);
   expect(errors).toEqual([]);

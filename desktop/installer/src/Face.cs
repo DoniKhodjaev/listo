@@ -32,6 +32,9 @@ namespace Listo.Setup
         readonly TranslateTransform markMove = new TranslateTransform();
         readonly Grid host = new Grid();
         readonly Grid bar = new Grid { Height = 40, VerticalAlignment = VerticalAlignment.Top };
+        /// <summary>Список языков, когда он открыт</summary>
+        readonly Grid over = new Grid();
+        Link tongue;
         Caption close;
 
         // Что выбрал человек и что уже известно
@@ -78,6 +81,7 @@ namespace Listo.Setup
             card.Children.Add(mark);
             card.Children.Add(host);
             card.Children.Add(bar);
+            card.Children.Add(over);
             KeyboardNavigation.SetTabNavigation(card, KeyboardNavigationMode.Cycle);
 
             if (given.Remove) { mark.Progress = 1; mark.Fold = 1; }
@@ -106,18 +110,53 @@ namespace Listo.Setup
             bar.Children.Clear();
             bar.Children.Add(new TextBlock { Text = Title, FontFamily = Look.Font, FontSize = 13, Foreground = look.Ink3, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 0, 0, 0), IsHitTestVisible = false });
             var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            var other = new Link(look, words.OtherLanguage, 13, true) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
-            AutomationProperties.SetName(other, words.OtherLanguage);
-            other.Click += delegate { Speak(words.Ru ? "en" : "ru"); };
-            KeyboardNavigation.SetTabIndex(other, 100);
+            tongue = new Link(look, words.Own, 13, true) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+            AutomationProperties.SetName(tongue, words.Language + ", " + words.Own);
+            tongue.Click += delegate { Languages(); };
+            KeyboardNavigation.SetTabIndex(tongue, 100);
             var min = new Caption(look, false, words.Minimize);
             min.Click += delegate { if (MinimizeAsked != null) MinimizeAsked(); };
             close = new Caption(look, true, words.Close) { IsEnabled = Now != Page.Work };
             close.Click += delegate { if (CloseAsked != null) CloseAsked(); };
-            right.Children.Add(other);
+            right.Children.Add(tongue);
             right.Children.Add(min);
             right.Children.Add(close);
             bar.Children.Add(right);
+        }
+
+        /// <summary>Список языков поверх окна. Закрывают его щелчок мимо и Esc</summary>
+        public void Languages()
+        {
+            var list = new StackPanel { Margin = new Thickness(6) };
+            Choice own = null;
+            for (int i = 0; i < Words.Names.GetLength(0); i++)
+            {
+                string code = Words.Names[i, 0];
+                var row = new Choice(look, Words.Names[i, 1], code == words.Lang);
+                row.Click += delegate { Fold(); if (code != words.Lang) Speak(code); };
+                if (code == words.Lang) own = row;
+                list.Children.Add(row);
+            }
+            KeyboardNavigation.SetTabNavigation(list, KeyboardNavigationMode.Cycle);
+            KeyboardNavigation.SetDirectionalNavigation(list, KeyboardNavigationMode.Cycle);
+            var box = new Border
+            {
+                Child = list, Background = look.Dark ? look.Box : look.Page, BorderBrush = look.Edge, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14),
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 38, 86, 0),
+                Effect = new DropShadowEffect { BlurRadius = 28, ShadowDepth = 6, Direction = 270, Opacity = look.Dark ? 0.6 : 0.18, Color = Colors.Black },
+            };
+            var miss = new Border { Background = Brushes.Transparent };
+            miss.MouseLeftButtonDown += (s, e) => { e.Handled = true; Fold(); };
+            box.MouseLeftButtonDown += (s, e) => e.Handled = true;
+            over.Children.Add(miss);
+            over.Children.Add(box);
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => own.Focus()));
+        }
+
+        void Fold()
+        {
+            over.Children.Clear();
+            tongue.Focus();
         }
 
         public event Action<string> Spoken;
@@ -567,10 +606,11 @@ namespace Listo.Setup
             return c;
         }
 
-        /// <summary>Esc возвращает из параметров, а на остальных страницах закрывает окно, если нет работы.</summary>
+        /// <summary>Esc закрывает список языков, возвращает из параметров, а на остальных страницах закрывает окно, если нет работы.</summary>
         public void Escape()
         {
-            if (Now == Page.Options) Show(Page.Ask);
+            if (over.Children.Count > 0) Fold();
+            else if (Now == Page.Options) Show(Page.Ask);
             else if (Now != Page.Work) Leave();
         }
 

@@ -9,7 +9,7 @@ import { setSettings, useSettings } from './settings';
 import { toastError } from './toast';
 
 const put = () => void install().catch(toastError);
-const downloads = () => void window.open(lang() === 'ru' ? './ru/#download' : './#download');
+const downloads = () => void window.open(`./${lang() === 'en' ? '' : `${lang()}/`}#download`);
 
 /** Файлы открывает только браузер, который отдаёт их установленным сайтам: Chrome, Edge и их родня */
 const opens = !touch && 'launchQueue' in window;

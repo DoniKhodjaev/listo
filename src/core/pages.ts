@@ -3,25 +3,34 @@ import { UserError } from './env';
 
 export { plural };
 
+/** Слова о страницах на всех языках программы, без значков над буквами: «última» и «ultima», «нечётные» и «нечетные» */
+const SAYS = {
+  all: /^(?:все|all|tod[ao]s?|alle|tout(?:es)?|tous)$/,
+  odd: /^(?:нечет[а-я]*|odd|impar(?:es)?|ungerade|impaires?|impairs?)$/,
+  even: /^(?:чет[а-я]*|even|par(?:es)?|gerade|paires?|pairs?)$/,
+  first: /^(?:перв(?:ая|ый|ую|ой)?|first|primer[ao]?|primeir[ao]|erste|premiere?)$/,
+  last: /^(?:посл(?:едн[а-я]*)?|last|ultim[ao]|letzte|derniere?)$/,
+};
+
 /**
  * Разбор диапазона страниц. Понимает: «1-3, 5, 8-», «-2» (до второй), «чет», «нечет»,
  * «последняя», «все», обратный порядок «9-1». Возвращает номера с нуля.
  */
 export function parsePages(spec: string | undefined, count: number): number[] {
-  const s = (spec ?? '').trim().toLowerCase().replace(/ё/g, /* ru */ 'е').replace(/[–—]/g, '-');
+  const s = (spec ?? '').trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[–—]/g, '-');
   const all = Array.from({ length: count }, (_, i) => i);
-  if (!s || s === /* ru */ 'все' || s === 'all') return all;
+  if (!s || SAYS.all.test(s)) return all;
   const out: number[] = [];
   for (const raw of s.split(/[,;\s]+(?![-])/).filter(Boolean)) {
     const part = raw.trim();
-    if (/^нечет/.test(part) || part === 'odd') out.push(...all.filter((i) => i % 2 === 0));
-    else if (/^чет/.test(part) || part === 'even') out.push(...all.filter((i) => i % 2 === 1));
-    else if (/^посл/.test(part) || part === 'last') out.push(count - 1);
-    else if (/^перв/.test(part) || part === 'first') out.push(0);
+    if (SAYS.odd.test(part)) out.push(...all.filter((i) => i % 2 === 0));
+    else if (SAYS.even.test(part)) out.push(...all.filter((i) => i % 2 === 1));
+    else if (SAYS.last.test(part)) out.push(count - 1);
+    else if (SAYS.first.test(part)) out.push(0);
     else if (/^\d+$/.test(part)) push(out, +part, count);
     else {
-      const m = /^(\d*)-(\d*|посл[а-я]*|last)$/.exec(part);
-      if (!m) throw new UserError(t`Не понял «${raw}» в номерах страниц. Пример: 1-3, 5, 8-`, 'pages');
+      const m = /^(\d*)-(\d*|\p{L}+)$/u.exec(part);
+      if (!m || !(/^\d*$/.test(m[2]) || SAYS.last.test(m[2]))) throw new UserError(t`Не понял «${raw}» в номерах страниц. Пример: 1-3, 5, 8-`, 'pages');
       const a = m[1] ? +m[1] : 1;
       const b = /^\d+$/.test(m[2]) ? +m[2] : count;
       if (a > count && b > count) throw new UserError(t`Страницы ${part} нет: в файле ${count} стр.`, 'pages');

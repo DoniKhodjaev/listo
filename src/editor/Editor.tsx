@@ -3,6 +3,7 @@ import { addDropped, kindOf } from '@/app/desk';
 import { DropZone, Invite } from '@/app/DeskView';
 import { toast, toastError } from '@/app/toast';
 import { t, texts } from '@/i18n';
+import { useFit } from '@/ui/fit';
 import { Icon, type IconName } from '@/ui/icons';
 import { Button, IconButton, Menu, Modal, type MenuItem } from '@/ui/kit';
 import { dropPictures, newText, type CutText } from './actions';
@@ -11,7 +12,7 @@ import { shift, type Point } from './geometry';
 import { Inspector } from './Inspector';
 import { copyObjects, duplicate, isOurs, objectMenu, pageMenu, pasteObjects } from './menus';
 import { Pane } from './Pane';
-import { current, Saving, Scale, sharedKey, show, Tabs, typingIn, useShell } from './shell';
+import { current, Saving, Scale, sharedKey, show, Tabs, toolRoom, typingIn, useShell } from './shell';
 import { change, docOf, edit, isEdited, redo, remove, reorder, select, setTool, undo, useEditor, type Order, type Tool } from './state';
 import { Thumbs } from './Thumbs';
 import { pickAll } from './words';
@@ -42,6 +43,7 @@ function sight(doc: string, page: number): Point {
 const busyElsewhere = (e: Event) => !!document.querySelector('dialog[open]') || !!(e.target as Element | null)?.closest?.('input, textarea, select');
 
 export default function Editor({ fileId, page }: { fileId?: string; page?: string }) {
+  const tools = useFit(3, toolRoom);
   const { panes, tool, thumbs, find } = useEditor();
   const shell = useShell('editor', t('Редактор'), fileId, page);
   const { id, files, tabs, open } = shell;
@@ -156,7 +158,7 @@ export default function Editor({ fileId, page }: { fileId?: string; page?: strin
         <IconButton icon="magnifier" label={t('Найти в документе')} keys="Ctrl F" pressed={find} onClick={() => useEditor.setState({ find: !find, found: null })} />
         <IconButton icon="splitH" label={split ? t('Оставить один документ') : t('Два документа рядом')} pressed={split} onClick={() => useEditor.setState({ pane: 0, panes: split ? [id] : [id, tabs.find((t) => t !== id) ?? null] })} />
       </Tabs>
-      <div className="ed-tools" role="toolbar" aria-label={t('Инструменты редактора')}>
+      <div ref={tools} className="ed-tools" role="toolbar" aria-label={t('Инструменты редактора')}>
         <div className="ed-set">
           {TOOLS.map(([t, title, icon, k]) => <button key={t} type="button" className="ed-tool" aria-pressed={tool === t} data-tip={`${title} (${k})`} aria-label={title} onClick={() => choose(t)}><Icon name={icon} size={20} /><span>{title}</span></button>)}
         </div>

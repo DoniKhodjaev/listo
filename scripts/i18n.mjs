@@ -1,9 +1,10 @@
 /**
- * Сверяет тексты программы со словарём src/i18n/en.ts.
+ * Сверяет тексты программы со словарями src/i18n/en.ts, es.ts и так далее.
  *
- *   node scripts/i18n.mjs            сколько строк переведено и что осталось
+ *   node scripts/i18n.mjs            сколько строк переведено на каждый язык и что осталось
  *   node scripts/i18n.mjs --check    то же и ошибка, если что-то не сходится (для CI)
  *   node scripts/i18n.mjs --todo     непереведённые строки в JSON, по файлам (--keys: все строки)
+ *   node scripts/i18n.mjs de fr      только эти языки
  *
  * Ключ словаря это русский текст из t('…'), t`…`, texts(…) и plural(…). Русская строка в коде вне этих вызовов считается
  * забытой. Если она нужна именно такой (её сравнивают с данными, или это слово из документа), перед ней пишут пометку: ru в комментарии.
@@ -40,8 +41,10 @@ function walk(node, visit, up = []) {
 
 const joined = (n) => n.quasis.map((q) => q.value.cooked).reduce((a, x, i) => `${a}{${i - 1}}${x}`);
 
+let found;
 /** Все ключи словаря и русские строки, которые в него не попали */
-export function collect() {
+export const collect = () => (found ??= read());
+function read() {
   const keys = new Map();
   const loose = [];
   for (const file of sources()) {
@@ -85,44 +88,65 @@ export function collect() {
   return { keys, loose };
 }
 
-const holes = (s) => (s.match(/\{\d\}/g) ?? []).sort().join('');
+const all = (s, re) => (s.match(re) ?? []).sort().join('');
+const holes = (s) => all(s, /\{\d\}/g);
+/** Метки, которые программа заменяет сама: {page}, {number:3}. Они на всех языках одни и те же. */
+const marks = (s) => all(s, /\{(?:page|total|roman|file|title|date|time|number|line|pages|n|text)(?=[:}])/g);
+/** Кавычки, которых в этом языке не бывает */
+const FOREIGN = { en: /[«»„]/, es: /[«»„]/, pt: /[«»„]/, de: /[«»”]/, fr: /[“”„]/ };
+const count = (s, c) => s.split(c).length;
 
-export function verify(dict) {
+export function verify(dict, lang = 'en') {
   const { keys, loose } = collect();
+  const en = dictionary('en');
   const todo = [...keys].filter(([k]) => dict[k] === undefined);
   const wrong = [];
   for (const [k, where] of keys) {
     const v = dict[k];
     if (v === undefined) continue;
     if (holes(k) !== holes(v)) wrong.push(`${where}  подстановки: «${k}» → “${v}”`);
+    if (marks(en[k] ?? '') !== marks(v)) wrong.push(`${where}  метки: “${en[k]}” → “${v}”`);
     if (CYR.test(v)) wrong.push(`${where}  русские буквы в переводе: “${v}”`);
     if (k.split('|').length === 3 && !/[|]{2}/.test(k) && v.split('|').length !== 2) wrong.push(`${where}  нужны две формы: “${v}”`);
+    if (FOREIGN[lang].test(v) || (['es', 'pt', 'en'].includes(lang) && count(v, '“') !== count(v, '”')) || (lang === 'de' && count(v, '„') !== count(v, '“')) || count(v, '«') !== count(v, '»')) wrong.push(`${where}  кавычки: ${v}`);
   }
   return { keys, loose, todo, wrong, extra: Object.keys(dict).filter((k) => !keys.has(k)) };
 }
 
+const FOLDER = path.join(ROOT, 'src/i18n');
+export const languages = () => readdirSync(FOLDER).filter((n) => /^[a-z]{2}\.ts$/.test(n)).map((n) => n.slice(0, 2));
+
+const books = new Map();
 /** Словарь это простой список пар, поэтому читаем его без сборки */
-export function dictionary() {
-  const code = readFileSync(path.join(ROOT, 'src/i18n/en.ts'), 'utf8');
-  const { program } = parseSync('en.ts', code, { lang: 'ts' });
+export function dictionary(lang = 'en') {
+  if (books.has(lang)) return books.get(lang);
+  const { program } = parseSync(`${lang}.ts`, readFileSync(path.join(FOLDER, `${lang}.ts`), 'utf8'), { lang: 'ts' });
   const out = {};
   walk(program, (n) => { if (n.type === 'Property') out[n.key.value ?? n.key.name] = n.value.type === 'TemplateLiteral' ? joined(n.value) : n.value.value; });
+  books.set(lang, out);
   return out;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const r = verify(dictionary());
-  if (process.argv.includes('--todo')) {
-    console.log(JSON.stringify(r.todo));
-  } else if (process.argv.includes('--keys')) {
-    console.log(JSON.stringify([...r.keys]));
-  } else {
-    const show = (title, list, map = (x) => x) => { if (list.length) console.log(`\n${title}: ${list.length}\n${list.slice(0, 60).map((x) => `  ${map(x)}`).join('\n')}`); };
-    console.log(`Строк: ${r.keys.size}, переведено: ${r.keys.size - r.todo.length}`);
-    show('Нет перевода', r.todo, ([k, w]) => `${w}  ${k.slice(0, 100).replace(/\n/g, ' ')}`);
-    show('Русский текст мимо словаря', r.loose);
-    show('Лишнее в словаре', r.extra);
-    show('Ошибки в переводе', r.wrong);
-    if (process.argv.includes('--check') && r.todo.length + r.loose.length + r.extra.length + r.wrong.length) process.exit(1);
+  const args = process.argv.slice(2);
+  const own = args.filter((x) => /^[a-z]{2}$/.test(x));
+  let bad = 0;
+  for (const lang of own.length ? own : languages()) {
+    const r = verify(dictionary(lang), lang);
+    if (args.includes('--todo')) {
+      console.log(JSON.stringify(r.todo));
+    } else if (args.includes('--keys')) {
+      console.log(JSON.stringify([...r.keys]));
+      break;
+    } else {
+      const show = (title, list, map = (x) => x) => { if (list.length) console.log(`\n${title}: ${list.length}\n${list.slice(0, 60).map((x) => `  ${map(x)}`).join('\n')}`); };
+      console.log(`${lang}  строк: ${r.keys.size}, переведено: ${r.keys.size - r.todo.length}`);
+      show('Нет перевода', r.todo, ([k, w]) => `${w}  ${k.slice(0, 100).replace(/\n/g, ' ')}`);
+      show('Русский текст мимо словаря', r.loose);
+      show('Лишнее в словаре', r.extra);
+      show('Ошибки в переводе', r.wrong);
+      bad += r.todo.length + r.loose.length + r.extra.length + r.wrong.length;
+    }
   }
+  if (args.includes('--check') && bad) process.exit(1);
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Lang } from '@/i18n';
 import { keyName } from '@/ui/keys';
 import { guessSystem } from '@/ui/system';
 
@@ -13,6 +14,16 @@ describe('клавиши', () => {
 
   it('в других системах остаются как есть', () => {
     expect(['Ctrl+V', 'Ctrl Y'].map((s) => keyName(s, false))).toEqual(['Ctrl+V', 'Ctrl Y']);
+  });
+  it('на других языках клавиши названы так, как подписаны на клавиатуре', () => {
+    const keys = ['Ctrl+V', 'Ctrl Shift S', 'Shift Enter', 'Del', 'Delete', 'Esc', 'Ctrl +', 'F', '←'];
+    const on = (code: Lang) => keys.map((s) => keyName(s, false, code));
+    expect(on('de')).toEqual(['Strg+V', 'Strg Umschalt S', 'Umschalt Eingabe', 'Entf', 'Entf', 'Esc', 'Strg +', 'F', '←']);
+    expect(on('es')).toEqual(['Ctrl+V', 'Ctrl Mayús S', 'Mayús Intro', 'Supr', 'Supr', 'Esc', 'Ctrl +', 'F', '←']);
+    expect(on('fr')).toEqual(['Ctrl+V', 'Ctrl Maj S', 'Maj Entrée', 'Suppr', 'Suppr', 'Échap', 'Ctrl +', 'F', '←']);
+    for (const code of ['pt', 'en', 'ru'] as const) expect(on(code)).toEqual(keys);
+    // На Mac вместо слов стоят знаки, и они на всех языках одни
+    expect(keyName('Ctrl+V', true, 'de')).toBe('⌘V');
   });
 
   it('систему узнаём по браузеру, телефон с компьютером не путаем', () => {

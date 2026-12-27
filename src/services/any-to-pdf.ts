@@ -1,7 +1,7 @@
 import { UserError, type PdfFile } from '@/core/env';
 import { extOf, kindOf } from '@/core/kinds';
 import { baseName } from '@/core/pages';
-import { t } from '@/i18n';
+import { colon, t } from '@/i18n';
 import type { ToolCtx } from '@/tools/types';
 import { call } from '@/worker/client';
 import type { Siblings } from './documents';
@@ -45,7 +45,7 @@ export async function allToPdf(files: PdfFile[], ctx: ToolCtx): Promise<PdfFile[
   return Promise.all(files.map(async (f, i) => {
     const step = (v: number, label?: string) => {
       part[i] = Math.max(part[i], v);
-      ctx.progress(part.reduce((a, b) => a + b, 0) / files.length, label && `${f.name}: ${label}`);
+      ctx.progress(part.reduce((a, b) => a + b, 0) / files.length, label && colon(f.name, label));
     };
     const r = await anyToPdf(f, { signal: ctx.signal, progress: step });
     step(1);

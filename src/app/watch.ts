@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { UserError } from '@/core/env';
 import { kindOf } from '@/core/kinds';
-import { t } from '@/i18n';
+import { colon, t } from '@/i18n';
 import { quietly } from './db';
 import { desktop } from './desktop';
 import { allowed, listPlace, placeName, readFrom, samePlace, writeTo, type Entry, type Place } from './folders';
@@ -62,18 +62,18 @@ export async function startWatch(id: string, from: Place, to: Place, old: boolea
     const s = scenarioById(id);
     if (!s) return stopWatch(id);
     try {
-      const name = await runJob(`${s.name}: ${e.name}`, `/scenarios/${id}`, async (c) => {
+      const name = await runJob(colon(s.name, e.name), `/scenarios/${id}`, async (c) => {
         stop.signal.throwIfAborted();
         const r = await runChain(s.steps, [{ name: e.name, bytes: await readFrom(from, e.name) }], c);
         if (!r.files.length) throw new UserError(r.errors[0]?.text ?? t('Ничего не получилось'));
-        for (const f of r.files) if (f.warn) toast(`${e.name}: ${f.warn}`, { kind: 'bad' });
+        for (const f of r.files) if (f.warn) toast(colon(e.name, f.warn), { kind: 'bad' });
         return (await writeTo(to, r.files))[0];
       });
       patch(id, { done: useWatch.getState().map[id].done + 1, last: name.split(/[\\/]/).pop() });
     } catch (err) {
       if (isAbort(err)) return;
       patch(id, { failed: useWatch.getState().map[id].failed + 1 });
-      toast(`${e.name}: ${explain(err)}`, { kind: 'bad' });
+      toast(colon(e.name, explain(err)), { kind: 'bad' });
     }
   };
 

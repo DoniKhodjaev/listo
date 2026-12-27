@@ -13,6 +13,39 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="preload" href="./fonts/ui/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
     <script>
+      // Эти слова нужны, пока программы ещё нет, поэтому лежат здесь, а не в словарях
+      var WORDS = {
+        en: {
+          title: 'Listo: every tool for PDF',
+          lost: ['Listo did not load', 'The internet connection seems to be lost. Check it and try again.', 'Try again'],
+          old: ['Listo needs a newer browser', 'It works in Chrome and Edge 111, Firefox 121, Safari 16.4 and later versions. Update your browser and open this page again.', 'On a computer you can install the Listo app, which does not need a browser.', 'Download the app']
+        },
+        de: {
+          title: 'Listo: alle Werkzeuge für PDF',
+          lost: ['Listo wurde nicht geladen', 'Offenbar ist die Internetverbindung unterbrochen. Prüfen Sie sie und versuchen Sie es erneut.', 'Erneut versuchen'],
+          old: ['Listo braucht einen neueren Browser', 'Es läuft in Chrome und Edge 111, Firefox 121, Safari 16.4 und neueren Versionen. Aktualisieren Sie den Browser und öffnen Sie diese Seite noch einmal.', 'Auf einem Computer können Sie das Programm Listo installieren: Es braucht keinen Browser.', 'Programm herunterladen']
+        },
+        es: {
+          title: 'Listo: todas las herramientas para PDF',
+          lost: ['Listo no se ha cargado', 'Parece que se ha perdido la conexión a internet. Compruébala y prueba de nuevo.', 'Probar de nuevo'],
+          old: ['Listo necesita un navegador más nuevo', 'Funciona en Chrome y Edge 111, Firefox 121, Safari 16.4 y versiones posteriores. Actualiza el navegador y abre esta página de nuevo.', 'En un ordenador puedes instalar la aplicación Listo, que no necesita navegador.', 'Descargar la aplicación']
+        },
+        fr: {
+          title: 'Listo\u00a0: tous les outils pour PDF',
+          lost: ['Listo ne s’est pas chargé', 'La connexion Internet semble coupée. Vérifiez-la et réessayez.', 'Réessayer'],
+          old: ['Listo a besoin d’un navigateur plus récent', 'Listo fonctionne dans Chrome et Edge 111, Firefox 121, Safari 16.4 et les versions suivantes. Mettez votre navigateur à jour et rouvrez cette page.', 'Sur un ordinateur, vous pouvez installer l’application Listo, qui n’a pas besoin de navigateur.', 'Télécharger l’application']
+        },
+        pt: {
+          title: 'Listo: todas as ferramentas para PDF',
+          lost: ['O Listo não carregou', 'Parece que a conexão com a internet caiu. Verifique e tente de novo.', 'Tentar de novo'],
+          old: ['O Listo precisa de um navegador mais novo', 'Ele funciona no Chrome e no Edge 111, no Firefox 121, no Safari 16.4 e em versões mais novas. Atualize o navegador e abra esta página de novo.', 'No computador você pode instalar o aplicativo Listo, que não precisa de navegador.', 'Baixar o aplicativo']
+        },
+        ru: {
+          title: 'Listo — все инструменты для PDF',
+          lost: ['Listo не загрузился', 'Похоже, пропала связь с интернетом. Проверьте её и попробуйте ещё раз.', 'Попробовать ещё раз'],
+          old: ['Для Listo нужен браузер поновее', 'Подойдут Chrome и Edge с версии 111, Firefox с версии 121, Safari с версии 16.4. Обновите браузер и откройте эту страницу снова.', 'На компьютер можно поставить программу Listo: ей браузер не нужен.', 'Скачать программу']
+        }
+      };
       // Тему и язык ставим до первой отрисовки, чтобы экран не мигал
       (function (d) {
         var s = {};
@@ -27,19 +60,31 @@
         d.documentElement.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
         // iPhone приближает страницу, когда нажимают на поле с мелким текстом, и назад не возвращает. Двумя пальцами приблизить по-прежнему можно: предел там действует только на это
         if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) d.querySelector('meta[name=viewport]').content += ', maximum-scale=1';
-        var ru = s.lang || window.listo ? (s.lang || window.listo.lang) === 'ru' : (navigator.languages || [navigator.language]).some(function (l) { return /^(ru|be|kk|ky)\b/i.test(l); });
-        if (!ru) return;
-        d.documentElement.lang = 'ru';
-        d.title = 'Listo — все инструменты для PDF';
-        d.querySelector('link[rel=manifest]').href = './manifest.ru.webmanifest';
+        var lang = s.lang || (window.listo && window.listo.lang);
+        var known = function (l) { return Object.prototype.hasOwnProperty.call(WORDS, l); };
+        if (!known(lang)) {
+          // То же правило, что в src/i18n: первый язык браузера, на котором говорит Listo, а русский из списка важнее английского
+          var near = { be: 'ru', kk: 'ru', ky: 'ru', ca: 'es', gl: 'es', eu: 'es' };
+          var list = (navigator.languages || [navigator.language]).map(function (l) { l = l.toLowerCase().split('-')[0]; return near[l] || l; }).filter(known);
+          lang = list[0] || 'en';
+          if (lang === 'en' && list.indexOf('ru') >= 0) lang = 'ru';
+        }
+        if (lang === 'en') return;
+        d.documentElement.lang = lang;
+        d.title = WORDS[lang].title;
+        d.querySelector('link[rel=manifest]').href = './manifest.' + lang + '.webmanifest';
       })(document);
       // Слова вместо программы, когда рисовать её некому
-      function instead(ru, en) {
+      function instead(what) {
         var root = document.getElementById('root');
         if (!root) return;
+        var lang = document.documentElement.lang;
+        var w = WORDS[lang][what];
         root.id = 'old';
         root.style.cssText = 'max-width:34em;margin:0 auto;padding:18vh 24px 24px;font-size:17px;line-height:1.5';
-        root.innerHTML = '<style>#old p { margin: 14px 0 0 }</style>' + (document.documentElement.lang === 'ru' ? ru : en);
+        root.innerHTML = '<style>#old p { margin: 14px 0 0 }</style><h1>' + w[0] + '</h1><p>' + w[1] + '</p>' + (what === 'old'
+          ? '<p>' + w[2] + ' <a href="./' + (lang === 'en' ? '' : lang + '/') + '#download">' + w[3] + '</a></p>'
+          : '<p><button class="btn main" onclick="location.reload()">' + w[2] + '</button></p>');
       }
       // Связь моргнула, и главный файл не приехал. Один раз страница пробует сама, а потом говорит, что делать
       if (!window.listo) addEventListener('error', function (e) {
@@ -52,11 +97,7 @@
           sessionStorage.setItem('listo.again', Date.now());
         } catch (e) {}
         if (Date.now() - last > 30000) return setTimeout(function () { location.reload(); }, 1000);
-        var say = function () {
-          instead(
-            '<h1>Listo не загрузился</h1><p>Похоже, пропала связь с интернетом. Проверьте её и попробуйте ещё раз.</p><p><button class="btn main" onclick="location.reload()">Попробовать ещё раз</button></p>',
-            '<h1>Listo did not load</h1><p>The internet connection seems to be lost. Check it and try again.</p><p><button class="btn main" onclick="location.reload()">Try again</button></p>');
-        };
+        var say = function () { instead('lost'); };
         if (root) say();
         else document.addEventListener('DOMContentLoaded', say);
       }, true);
@@ -67,12 +108,14 @@
     <div id="root"></div>
     <script>
       // Браузеру постарше не хватает того, на чём всё держится. Вместо пустого окна говорим, что делать. Написано по-старому: новое он не прочтёт
-      if (!(window.OffscreenCanvas && [].toSpliced && window.CSS && CSS.supports && CSS.supports('selector(:has(a))'))) instead(
-        '<h1>Для Listo нужен браузер поновее</h1><p>Подойдут Chrome и Edge с версии 111, Firefox с версии 121, Safari с версии 16.4. Обновите браузер и откройте эту страницу снова.</p><p>На компьютер можно поставить программу Listo: ей браузер не нужен. <a href="./ru/#download">Скачать программу</a></p>',
-        '<h1>Listo needs a newer browser</h1><p>It works in Chrome and Edge 111, Firefox 121, Safari 16.4 and later versions. Update your browser and open this page again.</p><p>On a computer you can install the Listo app, which does not need a browser. <a href="./#download">Download the app</a></p>');
+      if (!(window.OffscreenCanvas && [].toSpliced && window.CSS && CSS.supports && CSS.supports('selector(:has(a))'))) instead('old');
     </script>
     <noscript>
       <p>Listo needs JavaScript: documents are processed right in the browser, not on a server.</p>
+      <p lang="de">Listo braucht JavaScript: Die Dokumente werden direkt im Browser verarbeitet, nicht auf einem Server.</p>
+      <p lang="es">Listo necesita JavaScript: los documentos se procesan en el propio navegador, no en un servidor.</p>
+      <p lang="fr">Listo a besoin de JavaScript&nbsp;: les documents sont traités dans le navigateur, pas sur un serveur.</p>
+      <p lang="pt">O Listo precisa de JavaScript: os documentos são processados no próprio navegador, não em um servidor.</p>
       <p lang="ru">Для работы нужен JavaScript: документы обрабатываются прямо в браузере, а не на сервере.</p>
     </noscript>
     <script type="module" src="/src/app/main.tsx"></script>

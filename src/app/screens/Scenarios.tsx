@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { track } from '@/editor/gesture';
-import { t } from '@/i18n';
+import { colon, t } from '@/i18n';
 import { filesWord, toolById } from '@/tools/registry';
 import { GROUPS, type Opts, type Tool } from '@/tools/types';
 import { Icon } from '@/ui/icons';
@@ -154,7 +154,7 @@ function Route({ s }: { s: Scenario }) {
   };
   const start = () => {
     const { steps } = s;
-    void startWork(key, `${s.name}: ${usable.length === 1 ? usable[0].name : filesWord(usable.length)}`, `/scenarios/${s.id}`, usable, (list, c) => runChain(steps, list, c)).then(() => top.current?.scrollIntoView({ block: 'start' }));
+    void startWork(key, colon(s.name, usable.length === 1 ? usable[0].name : filesWord(usable.length)), `/scenarios/${s.id}`, usable, (list, c) => runChain(steps, list, c)).then(() => top.current?.scrollIntoView({ block: 'start' }));
   };
   const open = !!s.steps.length && !bad.size;
   const asTool = { id: key, title: s.name, pipe: s.steps.length > 0 && gives(s.steps.at(-1)!) === 'pdf' } as Tool;
@@ -192,7 +192,7 @@ function Route({ s }: { s: Scenario }) {
           <LeftOut files={spoiled} />
           {watch?.on && <p className="note watching"><Icon name="eye" />{t`Слежу за папкой «${placeName(watch.from)}».`} {!watch.done ? t('Жду новые файлы.') : watch.last ? t`Готово: ${watch.done}, последний файл «${watch.last}».` : t`Готово: ${watch.done}.`}</p>}
           {busy ? <Button size="big" wide icon="stop" onClick={() => stopJob(job.id)}>{t('Остановить')}</Button>
-            : <Button main size="big" wide disabled={!open || !usable.length || !!run?.result} onClick={start}>{t`Запустить${usable.length > 1 ? `: ${filesWord(usable.length)}` : ''}`}</Button>}
+            : <Button main size="big" wide disabled={!open || !usable.length || !!run?.result} onClick={start}>{t`Запустить${usable.length > 1 ? colon('', filesWord(usable.length)) : ''}`}</Button>}
           {watch?.on ? <Button wide icon="stop" onClick={() => stopWatch(s.id)}>{t('Больше не следить')}</Button> : <Button wide icon="folder" className="to-folder" disabled={!open} onClick={() => setFolders(true)}>{t('Следить за папкой')}</Button>}
         </div>
       </aside>

@@ -1,7 +1,7 @@
 // Загружается прямо в страницу приложения: те же операции, что и у кнопок, но без кликов.
 import { runTool } from '@/app/run';
 import { PDFDocument, PDFHexString, PDFName, PDFString, type PDFRef } from '@cantoo/pdf-lib';
-import { SAMPLES } from '@/app/sample';
+import { SAMPLES } from '@/app/samples';
 import { newPdf, savePdf } from '@/core/doc';
 import type { PdfFile } from '@/core/env';
 import { htmlToPdf } from '@/services/dom2pdf';

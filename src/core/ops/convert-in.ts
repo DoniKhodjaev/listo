@@ -1,5 +1,5 @@
 import { PDFDocument, type PDFImage } from '@cantoo/pdf-lib';
-import { lang, t, texts } from '@/i18n';
+import { lang, locale, proper, t, texts } from '@/i18n';
 import { env, UserError, type OpCtx, type OutFile, type PdfFile, type Raster } from '../env';
 import { embedImage, FontBook, newPdf, placeForm, savePdf, sniffImage, textWidth, type PageForm } from '../doc';
 import { spacesIn } from '../fonts';
@@ -287,7 +287,7 @@ export async function paper(o: PaperOptions): Promise<OutFile[]> {
     const [y, m] = (o.month || String(new Date().getFullYear() + 1)).split('-').map(Number);
     if (!y || y < 1900 || y > 2200) throw new UserError(t('Укажите год и месяц, например 2027-03'));
     for (const k of m ? [m - 1] : Array.from({ length: 12 }, (_, i) => i)) put(await calendar(doc, book, W, H, y, k, o));
-    return [pdfOut(t`Календарь ${m ? `${lang() === 'ru' ? MONTHS[m - 1].toLowerCase() : MONTHS[m - 1]} ` : ''}${y}.pdf`, await savePdf(doc))];
+    return [pdfOut(t`Календарь ${m ? `${proper(MONTHS[m - 1])} ` : ''}${y}.pdf`, await savePdf(doc))];
   }
   const face = await book.face('arial');
   if (o.title) await book.cover(face, o.title);
@@ -379,9 +379,14 @@ async function calendar(doc: PDFDocument, book: FontBook, W: number, H: number, 
   p.text(bold, MONTHS[month], b, b + mm(11), 30, { color: '#1d2321' });
   p.text(face, String(year), W - b - textWidth(face, String(year), 30), b + mm(11), 30, { color: o.color });
   const week = [t('понедельник'), t('вторник'), t('среда'), t('четверг'), t('пятница'), t('суббота'), t('воскресенье')];
+  // На узком листе день сокращаем так, как принято в языке: «пн», «Mo», «seg». 4 января 2027 года понедельник.
+  if (cw <= 80) {
+    const short = new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'UTC' });
+    week.forEach((_, i) => { week[i] = short.format(Date.UTC(2027, 0, 4 + i)).replace(/\.$/, ''); });
+  }
   if (sunday) week.unshift(week.pop()!);
   const off = sunday ? [0, 6] : [5, 6];
-  week.forEach((d, i) => p.text(face, cw > 80 ? d : d.slice(0, 2), b + i * cw + 4, top - 6, 9, { color: off.includes(i) ? '#d6402b' : '#5b635f' }));
+  week.forEach((d, i) => p.text(face, d, b + i * cw + 4, top - 6, 9, { color: off.includes(i) ? '#d6402b' : '#5b635f' }));
   for (let r = 0; r <= rows; r++) p.line(b, top + r * ch, W - b, top + r * ch, { stroke: o.color, lineWidth: 0.6, cap: 'butt' });
   for (let c = 0; c <= 7; c++) p.line(b + c * cw, top, b + c * cw, top + rows * ch, { stroke: o.color, lineWidth: 0.6, cap: 'butt' });
   for (let d = 1; d <= days; d++) {

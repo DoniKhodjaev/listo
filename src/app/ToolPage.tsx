@@ -2,9 +2,10 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalSt
 import type { OutFile } from '@/core/env';
 import type { FileKind } from '@/core/kinds';
 import { humanSize } from '@/core/pages';
-import { onLang, t } from '@/i18n';
+import { colon, onLang, t } from '@/i18n';
 import { filesWord, TOOLS } from '@/tools/registry';
 import type { Opts, Tool } from '@/tools/types';
+import { inCompany, inLine, useFit } from '@/ui/fit';
 import { Icon } from '@/ui/icons';
 import { Button, IconButton, Progress, useMenu } from '@/ui/kit';
 import { calm, onStacked, stacked, touch } from '@/ui/system';
@@ -182,7 +183,7 @@ function Bench({ tool }: { tool: Tool }) {
           <div className="bench-go">
             {tool.fields.length > 0 && !result && <Between bench={top} fields={fields} sample={!!tool.preview} />}
             <Button main size="big" wide busy={busy} disabled={!enough || busy || onlyApp} onClick={run}>
-              {tool.action}{!none && usable.length > 1 ? `: ${filesWord(usable.length)}` : ''}
+              {tool.action}{!none && usable.length > 1 ? colon('', filesWord(usable.length)) : ''}
             </Button>
           </div>
         </div>
@@ -191,15 +192,18 @@ function Bench({ tool }: { tool: Tool }) {
   );
 }
 
+const barRoom = (bar: HTMLElement, step: number) => (step < 2 ? inLine(bar) : inCompany(bar));
+
 /** Файлы, с которыми работает инструмент или сценарий. С превью файлы ужимаются в полоску сверху. */
 export function BenchFiles({ files, chosen, current, accept, pdf, onActive, children }: { files: DeskFile[]; chosen: DeskFile[]; current?: DeskFile; accept: string; pdf?: boolean; onActive: (id: string) => void; children?: React.ReactNode }) {
   const picked = useDesk((s) => s.picked);
   const [all, setAll] = useState(false);
+  const bar = useFit(2, barRoom);
   if (!files.length) return <Invite title={pdf ? t('Положите PDF на стол') : accept === ACCEPT.image ? t('Положите картинки на стол') : t('Положите файлы на стол')} hint={touch ? t('Выберите их на этом устройстве. Никуда не отправляются: работа идёт прямо у вас.') : t('Перетащите их сюда, вставьте из буфера или выберите на компьютере. Никуда не отправляются: работа идёт прямо у вас.')} accept={accept} />;
   const strip = !!children;
   return (
     <>
-      <div className="bench-bar">
+      <div ref={bar} className="bench-bar">
         <span>{chosen.length === files.length ? t`В работе: ${filesWord(chosen.length)}` : t`В работе ${chosen.length} из ${files.length}`}</span>
         {picked.some((id) => files.some((f) => f.id === id)) && <Button size="small" onClick={() => pickOnly([])}>{t('Взять все')}</Button>}
         {files.length > 12 && strip && <Button size="small" onClick={() => setAll(!all)}>{all ? t('Свернуть') : t('Показать все')}</Button>}
@@ -293,7 +297,7 @@ export function Results({ tool, run, result, onBack }: { tool: Tool; run: Run; r
         {desktop && <Button size="big" icon="phone" onClick={() => openPhone({ files })}>{t('На телефон')}</Button>}
         {next.node}
       </div>
-      {result.errors.map((e, i) => <p key={i} className="note bad">{e.text.includes(e.name) ? e.text : `${e.name}: ${e.text}`}</p>)}
+      {result.errors.map((e, i) => <p key={i} className="note bad">{e.text.includes(e.name) ? e.text : colon(e.name, e.text)}</p>)}
       <div className="sheets">
         {files.map((f, i) => <ResultSheet key={i} file={f} />)}
       </div>

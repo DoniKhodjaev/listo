@@ -7,6 +7,10 @@ import { allow, read, start } from './bench';
  */
 const LOW = { width: 1366, height: 650 };
 const PHONE = { width: 390, height: 844 };
+/** Самые длинные слова у немецкого. Остальные языки проверяет LOCALES=es-ES,fr-FR,pt-BR */
+const LOCALES = process.env.LOCALES?.split(',') ?? ['ru-RU', 'en-US', 'de-DE'];
+/** Строки кнопок подстраиваются под слова, поэтому их смотрим на всех языках */
+const ALL = process.env.LOCALES?.split(',') ?? ['ru-RU', 'en-US', 'de-DE', 'es-ES', 'fr-FR', 'pt-BR'];
 
 /** Строки панелей и окон, из которых содержимое вылезло наружу */
 const squashed = (page: Page) => page.evaluate(() => {
@@ -30,7 +34,7 @@ const beyond = (page: Page) => page.evaluate(() => [...document.querySelectorAll
   return r.width && x.checkVisibility() && !x.closest('svg') && (r.right > own.right + 1 || r.left < own.left - 1);
 }).map((x) => `${x.className || x.tagName} «${x.textContent!.trim().slice(0, 40)}»`));
 
-for (const locale of ['ru-RU', 'en-US']) {
+for (const locale of LOCALES) {
   test.describe(locale, () => {
     test.use({ locale, viewport: { width: 820, height: 1180 } });
     test('на планшете настройки стоят рядом с образцом, а на узком телефоне под ним, и ничего не вылезает за край', async ({ page }) => {
@@ -53,7 +57,7 @@ for (const locale of ['ru-RU', 'en-US']) {
   });
 }
 
-for (const locale of ['ru-RU', 'en-US']) {
+for (const locale of LOCALES) {
   test.describe(locale, () => {
     test.use({ locale, viewport: LOW });
     test('в невысоком окне настройки инструментов не налезают друг на друга', async ({ page }) => {
@@ -84,7 +88,7 @@ test('в низком окне файлы инструмента видны це
   expect(under).toBe('fsheet-hit');
 });
 
-for (const locale of ['ru-RU', 'en-US']) {
+for (const locale of ALL) {
   test.describe(locale, () => {
     test.use({ locale });
     test('ни на какой ширине одна кнопка не остаётся на строке без соседей', async ({ page }) => {
@@ -117,7 +121,7 @@ for (const locale of ['ru-RU', 'en-US']) {
       await expect(page.locator('.leaf canvas[data-ready]').first()).toBeVisible();
       await sweep('страницы', '.board-bar', 305);
       await page.locator('.leaf-hit').first().click();
-      await page.locator('.float-bar').getByRole('button', { name: /Повернуть вправо|Rotate right/ }).click();
+      await page.locator('.float-bar').getByRole('button', { name: /Повернуть вправо|Rotate right|Nach rechts drehen|Girar a la derecha|Pivoter à droite|Girar para a direita/ }).click();
       await page.keyboard.press('Escape');
       await expect(page.locator('.last-two button')).toHaveCount(2);
       await sweep('страницы после правки', '.board-bar', 360);
@@ -201,7 +205,7 @@ test('пустые экраны занимают всё окно, и пригл�
   }
 });
 
-for (const locale of ['ru-RU', 'en-US']) {
+for (const locale of ALL) {
   test(`пункты меню в шапке не налезают на кнопки, ${locale}`, async ({ browser }) => {
     const page = await browser.newPage({ locale, viewport: { width: 1400, height: 700 } });
     await page.goto('/app.html#/settings');
@@ -211,7 +215,9 @@ for (const locale of ['ru-RU', 'en-US']) {
       if (own) await page.addStyleTag({ content: `.top { padding-right: ${own + 12}px !important; }` });
       for (let width = 360; width <= 1400; width += 20) {
         await page.setViewportSize({ width, height: 700 });
-        const gaps = await page.evaluate(() => {
+        const gaps = await page.evaluate(async () => {
+          // Строка подстраивается под новую ширину со следующего кадра
+          for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
           const of = (s: string) => [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
           const below = getComputedStyle(document.querySelector('.nav')!).position === 'fixed';
           const row = [...of('.logo'), ...(below ? [] : of('.nav a')), ...of('.top-side > *')];
@@ -227,7 +233,7 @@ for (const locale of ['ru-RU', 'en-US']) {
   });
 }
 
-for (const locale of ['ru-RU', 'en-US']) {
+for (const locale of ALL) {
   test.describe(locale, () => {
     test.use({ locale });
     test('кнопки просмотра помещаются в окно любой ширины', async ({ page }) => {
@@ -243,6 +249,16 @@ for (const locale of ['ru-RU', 'en-US']) {
         await page.waitForTimeout(60);
         // В узком окне панель страниц прячется сама, но не в тот же миг
         await expect.poll(lost, { message: `${width}`, timeout: 3000 }).toEqual([]);
+      }
+    });
+    test('на телефоне в редакторе две строки: инструменты и всё остальное', async ({ page }) => {
+      await start(page, 'pdf');
+      for (const width of [900, 760, 639, 560, 480, 430, 412, 390, 375, 360, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.waitForTimeout(60);
+        const rows = await page.evaluate(() => new Set([...document.querySelectorAll('.ed-tools > *')].map((x) => x.getBoundingClientRect()).filter((r) => r.width).map((r) => Math.round((r.top + r.height / 2) / 8))).size);
+        expect.soft(rows, `${width}`).toBe(2);
+        expect.soft(await page.evaluate(() => document.querySelector('.ed-tools')!.scrollWidth - innerWidth), `${width}`).toBeLessThanOrEqual(0);
       }
     });
   });

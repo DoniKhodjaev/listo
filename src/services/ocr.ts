@@ -33,7 +33,7 @@ async function ensureLang(code: string): Promise<void> {
   try {
     r = await fetch(remote(code));
   } catch {
-    throw new UserError(t`Язык «${title(code)}» нужно скачать один раз, а интернета нет`);
+    throw new UserError(navigator.onLine ? t('Сервер со словарями не отвечает. Проверьте интернет или попробуйте позже.') : t`Язык «${title(code)}» нужно скачать один раз, а интернета нет`);
   }
   if (!r.ok) throw new UserError(t`Не удалось загрузить язык «${title(code)}»`);
   // Заголовки сервера не переносим: иначе браузер сам распакует архив, и Tesseract его не узнает

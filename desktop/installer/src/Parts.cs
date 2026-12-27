@@ -210,6 +210,40 @@ namespace Listo.Setup
         }
     }
 
+    /// <summary>Строка списка: у выбранной галочка</summary>
+    sealed class Choice : Drawn
+    {
+        const double Wide = 172, Tall = 36;
+        readonly bool on;
+
+        public Choice(Look look, string text, bool on) : base(look, 13)
+        {
+            this.on = on;
+            Content = text;
+            Width = Wide;
+            Height = Tall;
+        }
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            var box = new Rect(RenderSize);
+            dc.DrawRectangle(Brushes.Transparent, null, box);
+            if (Over > 0)
+            {
+                dc.PushOpacity(Over);
+                dc.DrawRoundedRectangle(Look.Fill, null, box, 8, 8);
+                dc.Pop();
+            }
+            var t = Typeset.Line(Content as string ?? "", 14, FontWeights.SemiBold, Look.Ink);
+            dc.DrawText(t, new Point(12, (box.Height - t.Height) / 2));
+            if (!on) return;
+            var pen = new Pen(Look.AccentInk, 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            double x = box.Width - 27, y = Math.Round(box.Height / 2);
+            dc.DrawLine(pen, new Point(x, y), new Point(x + 4, y + 4));
+            dc.DrawLine(pen, new Point(x + 4, y + 4), new Point(x + 12, y - 5));
+        }
+    }
+
     /// <summary>Свернуть и закрыть, как у окон Windows</summary>
     sealed class Caption : Drawn
     {

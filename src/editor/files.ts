@@ -11,7 +11,7 @@ import { runJob } from '@/app/jobs';
 import { saveFile, saveOver, shareFiles } from '@/app/save';
 import { useSettings } from '@/app/settings';
 import { toast, toastError } from '@/app/toast';
-import { quoted, t } from '@/i18n';
+import { colon, quoted, t } from '@/i18n';
 import { call } from '@/worker/client';
 import type { View } from '@/worker/views';
 import { keep, pictureOf, type Picture } from './pictures';
@@ -240,7 +240,7 @@ export async function openAny(f: DeskFile): Promise<string | null> {
   const tool = toolById(f.kind === 'image' ? 'images-to-pdf' : f.kind === 'office' ? 'office-to-pdf' : 'web-to-pdf')!;
   const r = await runJob(t`Преобразование в PDF: ${f.name}`, '/editor', (c) => runTool(tool, [toPdfFile(f)], tool.defaults, c));
   if (r.errors.length) throw new Error(r.errors[0].text);
-  for (const x of r.files) if (x.warn) toast(`${quoted(f.name)}: ${x.warn}`, { ms: 12_000 });
+  for (const x of r.files) if (x.warn) toast(colon(quoted(f.name), x.warn), { ms: 12_000 });
   return addBytes(r.files.map((x) => ({ name: x.name, bytes: x.bytes })))[0]?.id ?? null;
 }
 

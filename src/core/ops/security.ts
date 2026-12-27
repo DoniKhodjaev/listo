@@ -1,5 +1,5 @@
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFInvalidObject, PDFName, PDFNumber, PDFRef, PDFStream, PDFString, type PDFObject } from '@cantoo/pdf-lib';
-import { locale, t } from '@/i18n';
+import { colon, locale, t } from '@/i18n';
 import { UserError, type OutFile, type PdfFile } from '../env';
 import { dropAllFiles, dropAnnots } from '../carry';
 import { FontBook, geometry, loadPdf, savePdf, sound, textWidth, visualRect, widgetLook } from '../doc';
@@ -69,7 +69,7 @@ export interface SanitizeOptions {
 export async function sanitize(file: PdfFile, o: SanitizeOptions): Promise<OutFile[]> {
   const found: string[] = [];
   const add = (n: number, what: string) => {
-    if (n) found.push(`${what}: ${n}`);
+    if (n) found.push(colon(what, n));
   };
   const doc = await loadPdf({ name: file.name, bytes: await plain(file) });
   if (o.hiddenText) {

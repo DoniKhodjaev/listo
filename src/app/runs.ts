@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { PdfFile } from '@/core/env';
-import { t } from '@/i18n';
+import { colon, t } from '@/i18n';
 import { filesWord } from '@/tools/registry';
 import type { Opts, Tool } from '@/tools/types';
 import { fileById, toPdfFile, whenSettled, type DeskFile } from './desk';
@@ -52,6 +52,6 @@ export async function startWork(key: string, title: string, href: string, files:
 }
 
 export function startRun(tool: Tool, files: DeskFile[], opts: Opts): Promise<void> {
-  const title = tool.mode === 'none' ? tool.title : `${tool.title}: ${files.length === 1 ? files[0].name : filesWord(files.length)}`;
+  const title = tool.mode === 'none' ? tool.title : colon(tool.title, files.length === 1 ? files[0].name : filesWord(files.length));
   return startWork(tool.id, title, `/t/${tool.id}`, files, (list, c) => runTool(tool, list, opts, c));
 }

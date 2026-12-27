@@ -170,16 +170,20 @@ main:not(:has(> .ed)) { padding-inline: var(--left) var(--right); }
 .bench-bar .grow { flex: 1; }
 /* Две последние кнопки переходят на новую строку только вместе: одна она там выглядела бы забытой */
 .last-two { display: inline-flex; align-items: center; justify-content: inherit; gap: inherit; }
-.desk .bench-bar { container: bar / inline-size; margin-bottom: 18px; }
-/* Рядом с заголовком кнопкам уже не поместиться: он занимает свою строку, а они все вместе встают под ним */
-@container bar (max-width: 900px) {
-  .desk h1 { flex: 1 0 100%; line-height: 30px; }
-  .desk .grow { display: none; }
-  /* «Снять выбор» остаётся у заголовка и не сдвигает остальные */
-  .desk h1:has(~ .unpick) { flex: 1 0 calc(100% - 134px); }
-}
-@container bar (min-width: 440px) and (max-width: 660px) { .desk .btn.small { padding-inline: 10px; } }
-@container bar (max-width: 284px) { .desk :is(.btn.small:not(.main), .split > .btn:first-child) .icon { display: none; } }
+.desk .bench-bar { margin-bottom: 18px; }
+/* Ступени тесноты считает useFit из src/ui/fit.ts. Рядом с заголовком кнопкам уже не поместиться: он занимает свою строку, а они все вместе встают под ним. */
+.desk [data-fit~='1'] h1 { flex: 1 0 100%; line-height: 30px; }
+.desk [data-fit~='1'] .grow { display: none; }
+/* «Снять выбор» остаётся у заголовка и не сдвигает остальные */
+.desk [data-fit~='1'] h1:has(~ .unpick) { flex: 1 0 calc(100% - 160px); }
+.desk [data-fit~='2'] .btn.small { padding-inline: 10px; }
+.desk [data-fit~='3'] :is(.btn.small:not(.main), .split > .btn:first-child) .icon { display: none; }
+.desk [data-fit~='4'] .split > .btn:first-child .icon { display: block; }
+.desk [data-fit~='4'] .split > .btn:first-child :is(.long, .short) { display: none; }
+/* У инструмента сначала прячется слово «Добавить», потом число файлов уходит на свою строку */
+.bench-mat > [data-fit~='1'] .split .long { display: none; }
+.bench-mat > [data-fit~='2'] > span:first-child { flex: 1 0 100%; }
+.bench-mat > [data-fit~='2'] > .grow { display: none; }
 .desk .sheets { max-height: 58vh; overflow: auto; padding: 14px 14px 16px; margin: -14px; }
 
 .tip-line { display: flex; align-items: center; justify-content: center; gap: 6px 10px; margin: 16px 0 -8px; color: var(--ink-2); font-size: 0.875rem; line-height: 1.4; }
@@ -256,14 +260,15 @@ main:not(:has(> .ed)) { padding-inline: var(--left) var(--right); }
 .bench-mat > .sheets:not(.strip) { padding: 12px 4px; }
 .bench-panel { --panel: var(--bg); display: flex; flex-direction: column; min-height: 0; background: var(--panel); box-shadow: -0.5px 0 0 var(--line), var(--right) 0 0 var(--panel); }
 :root[data-theme='dark'] :is(.bench-panel, .insp) { --panel: #1c1c1e; --surface: #2c2c2e; --raised: #48484a; }
-.tool-head { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; padding: 22px 14px 16px 22px; align-items: start; }
+.tool-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; padding: 22px 14px 16px 22px; align-items: start; }
 .tool-head .tile { --size: 46px; }
-.tool-head :is(h1, h2) { font-size: 1.375rem; letter-spacing: -0.022em; }
+/* Немецкое слово бывает длиннее строки: браузер переносит его по слогам, а если не умеет, то где придётся */
+.tool-head :is(h1, h2) { font-size: 1.375rem; letter-spacing: -0.022em; hyphens: auto; overflow-wrap: anywhere; }
 .tool-head p { margin-top: 5px; color: var(--ink-2); font-size: 0.875rem; line-height: 1.42; }
 .bench-fields { --check-gap: 18px; flex: 1; overflow: auto; padding: 4px 22px 24px; display: grid; grid-auto-rows: max-content; gap: 18px; align-content: start; }
 .bench-do { display: grid; gap: 10px; padding: 14px 22px 20px; box-shadow: 0 -0.5px 0 var(--line); }
 /* Рядом с главной кнопкой на телефоне стоит переход к настройкам. Если места мало, слово уходит на вторую строку, которой не видно, и остаётся значок. */
-.bench-go { display: flex; align-items: center; gap: 8px; }
+.bench-go { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .bench-go .btn.main { flex: 1 0 auto; width: auto; max-width: calc(100% - 56px); }
 .bench-go .btn.main:only-child { max-width: 100%; }
 .bench-go .btn.main:not(:only-child) { padding-inline: 14px; }
@@ -355,19 +360,14 @@ button.sheet.closer { cursor: zoom-in; }
 .page-screen h1 { font-size: 2.125rem; font-weight: 700; letter-spacing: -0.028em; }
 .page-screen > header p { color: var(--ink-2); max-width: 70ch; font-size: 1.0625rem; }
 
-/* Шапка считает своё место, а не окно: в программе справа ещё стоят кнопки окна, а русские названия длиннее английских */
-@media (min-width: 761px), (min-width: 640px) and (max-height: 480px) { .top { container: top / inline-size; } }
-@container top (max-width: 1090px) {
-  .top-find { width: 34px; height: 34px; padding: 0; margin: 0; justify-content: center; background: none; color: var(--ink-2); }
-  .top-find:hover { background: var(--fill); }
-  .top-find span, .top-find kbd { display: none; }
-}
-@container top (max-width: 835px) { .nav:lang(ru) a.wide { display: none; } }
-@container top (max-width: 740px) {
-  .logo:lang(ru) { gap: 0; font-size: 0; }
-  .nav:lang(ru) a { padding: 0 7px; font-size: 0.8125rem; }
-}
-@container top (max-width: 665px) { .nav a.wide { display: none; } }
+/* Шапка считает своё место, а не окно: в программе справа ещё стоят кнопки окна, а длина названий зависит от языка. Ступени считает useFit. */
+.top[data-fit~='1'] .top-find { width: 34px; height: 34px; padding: 0; margin: 0; justify-content: center; background: none; color: var(--ink-2); }
+.top[data-fit~='1'] .top-find:hover { background: var(--fill); }
+.top[data-fit~='1'] .top-find :is(span, kbd) { display: none; }
+.top[data-fit~='2'] .nav a.wide { display: none; }
+.top[data-fit~='2'] .nav a.near { color: var(--ink); background: var(--fill); }
+.top[data-fit~='3'] .logo { gap: 0; font-size: 0; }
+.top[data-fit~='3'] .nav a { padding: 0 7px; font-size: 0.8125rem; }
 
 @media (max-width: 1120px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* На планшете, который стоит, настройки помещаются рядом с образцом */

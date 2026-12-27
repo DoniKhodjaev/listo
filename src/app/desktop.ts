@@ -1,3 +1,5 @@
+import type { Lang } from '@/i18n';
+
 /** Мост к программе для компьютера. В браузере его нет, и всё работает без него. */
 export interface DiskFile {
   name: string;
@@ -26,7 +28,7 @@ export interface Release {
 export interface DesktopApi {
   version: string;
   /** Язык системы, если человек не выбрал свой */
-  lang: 'ru' | 'en';
+  lang: Lang;
   /** Программа поставлена из Microsoft Store: новые версии ставит сам магазин */
   store: boolean;
   pathOf(file: File): string;
@@ -69,7 +71,7 @@ export interface DesktopApi {
   /** Ход работы на кнопке в панели задач: от 0 до 1, null убирает */
   progress(value: number | null): void;
   /** Тема и язык: их повторяют рамка окна, меню правой кнопки и окна выбора файлов */
-  look(o: { theme: 'system' | 'light' | 'dark'; lang: 'ru' | 'en'; chosen: boolean }): void;
+  look(o: { theme: 'system' | 'light' | 'dark'; lang: Lang; chosen: boolean }): void;
   /** Пункт из строки меню macOS */
   onMenu(cb: (what: string) => void): void;
   /** Окно закрывают: последний шанс дописать черновики */

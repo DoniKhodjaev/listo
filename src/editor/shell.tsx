@@ -17,6 +17,13 @@ import { docOf, endTyping, isDirty, redo, setZoom, showPage, undo, useEditor, ty
  * перешли из одного в другой — всё осталось на своих местах.
  */
 
+/** Все инструменты на виду, листать их не нужно. На телефоне у них своя строка, её листают пальцем, а в одну строку встают остальные кнопки. */
+export const toolRoom = (bar: HTMLElement) => {
+  const set = bar.querySelector('.ed-set')!;
+  if (getComputedStyle(bar).flexWrap !== 'wrap') return set.scrollWidth <= set.clientWidth && bar.scrollWidth <= bar.clientWidth;
+  return set.nextElementSibling!.getBoundingClientRect().bottom > bar.lastElementChild!.getBoundingClientRect().top;
+};
+
 export const current = () => {
   const s = useEditor.getState();
   return docOf(s.panes[s.pane]);

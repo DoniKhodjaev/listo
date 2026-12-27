@@ -1,7 +1,8 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { pagesWord, plural } from '@/core/pages';
-import { t } from '@/i18n';
+import { colon, t } from '@/i18n';
 import type { View } from '@/worker/views';
+import { inCompany, inLine, useFit } from '@/ui/fit';
 import { Icon } from '@/ui/icons';
 import { keyName } from '@/ui/keys';
 import { Button, IconButton, Modal, Slider, useMenu, type MenuItem } from '@/ui/kit';
@@ -25,6 +26,9 @@ interface Drop {
 let clipboard: Leaf[] = [];
 let size = 132;
 
+/** Пока есть чем поступиться, кнопки стоят в один ряд */
+const barRoom = (bar: HTMLElement, step: number) => (step < 4 ? inLine(bar) : inCompany(bar));
+
 export default function Pages({ fileId }: { fileId?: string }) {
   const files = useDesk((s) => s.files);
   const { stacks, sources, away, past, future } = useBoard();
@@ -38,6 +42,7 @@ export default function Pages({ fileId }: { fileId?: string }) {
   const ghost = useRef<HTMLDivElement>(null);
   const held = useRef<{ el: HTMLElement | null; x: number; y: number }>({ el: null, x: 0, y: 0 });
   const root = useRef<HTMLDivElement>(null);
+  const bar = useFit(9, barRoom);
   const menu = useMenu();
 
   useEffect(() => void (document.title = t('Страницы — Listo')), []);
@@ -253,7 +258,7 @@ export default function Pages({ fileId }: { fileId?: string }) {
 
   const leafMenu = (l: Leaf, s: Stack, i: number): (MenuItem | null)[] => {
     const ids = chosen.has(l.id) ? chosen : new Set([l.id]);
-    const n = ids.size > 1 ? `: ${ids.size}` : '';
+    const n = ids.size > 1 ? colon('', ids.size) : '';
     return [
       { label: t('Посмотреть крупно'), icon: 'eye', off: !l.source, run: () => setZoom(l.id) }, null,
       { label: t`Повернуть вправо${n}`, icon: 'arrowClockwise', keys: ']', run: () => turnLeaves(ids, 90) },
@@ -268,7 +273,7 @@ export default function Pages({ fileId }: { fileId?: string }) {
   return (
     <DropZone className="board mat">
       <div ref={root} onContextMenu={(e) => e.target === e.currentTarget && e.preventDefault()} onPointerDown={(e) => { if (!(e.target as Element).closest('button, .leaf, a, input')) setPicked(new Set()); }}>
-        <div className="board-bar">
+        <div ref={bar} className="board-bar">
           <span className="board-sum">{stacks.length} {plural(stacks.length, 'документ', 'документа', 'документов')}, {pagesWord(total)}</span>
           <span className={past.length || future.length ? 'board-back' : 'board-back idle'}>
             <IconButton icon="undo" label={t('Отменить')} keys="Ctrl+Z" disabled={!past.length} onClick={undoBoard} />
@@ -276,7 +281,7 @@ export default function Pages({ fileId }: { fileId?: string }) {
           </span>
           <span className="board-size"><Slider label={t('Размер листов')} min={72} max={300} step={4} value={width} onValue={setWidth} /></span>
           <span className="grow" />
-          {stacks.length > 1 && <Button size="small" icon="stack" onClick={joinStacks}>{t('Сложить в один')}</Button>}
+          {stacks.length > 1 && <Button size="small" className="join" icon="stack" aria-label={t('Сложить в один')} onClick={joinStacks}><span>{t('Сложить в один')}</span></Button>}
           {hidden.length > 0 && <Button size="small" onClick={() => bringBack(hidden.map((f) => f.id))}>{t`Вернуть на доску: ${hidden.length}`}</Button>}
           <MoreSources><Button size="small" icon="plus" aria-label={t('Добавить файлы')} onClick={() => void openDialog('.pdf')}><span className="long">{t('Добавить файлы')}</span></Button></MoreSources>
           <span className="last-two">

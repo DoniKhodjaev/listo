@@ -19,7 +19,7 @@
 .ed-tab button[aria-selected='true'] { font-weight: 550; }
 .ed-tab .ibtn { flex: none; width: 24px; height: 24px; }
 .ed-tab i { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--accent-ink); }
-.ed-tools { display: flex; align-items: center; gap: 4px; padding: 5px calc(12px + var(--right)) 8px calc(12px + var(--left)); box-shadow: 0 0.5px 0 var(--line); z-index: 2; container-type: inline-size; }
+.ed-tools { display: flex; align-items: center; gap: 4px; padding: 5px calc(12px + var(--right)) 8px calc(12px + var(--left)); box-shadow: 0 0.5px 0 var(--line); z-index: 2; }
 .ed-set { display: flex; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .ed-tool { display: grid; justify-items: center; gap: 2px; flex: none; min-width: 44px; padding: 6px 8px 5px; border-radius: 11px; color: var(--ink-2); transition: background 0.15s, color 0.15s; }
 .ed-tool span { font-size: 0.6875rem; font-weight: 500; line-height: 1.2; letter-spacing: 0; }
@@ -28,7 +28,12 @@
 .ed-scale { display: flex; align-items: center; margin: 0 4px; }
 .ed-zoom { min-width: 54px; min-height: 32px; text-align: center; border-radius: 99px; font-size: 0.875rem; }
 .ed-zoom:hover { background: var(--fill); }
-@container (max-width: 1330px) { .ed-tool span { display: none; } .ed-tool { min-width: 38px; padding: 9px; border-radius: 99px; } }
+/* Подписи уходят, когда все инструменты с ними уже не помещаются. Ступени считает useFit. */
+:where(.ed-tools[data-fit~='1']) .ed-tool span { display: none; }
+:where(.ed-tools[data-fit~='1']) .ed-tool { min-width: 38px; padding: 9px; border-radius: 99px; }
+/* Потом кнопка сохранения остаётся без значка, а в самом узком окне без слов */
+.ed-tools:not(.rd-tools)[data-fit='1 2'] > .btn .icon { display: none; }
+.ed-tools:not(.rd-tools)[data-fit~='3'] > .btn { width: 36px; min-height: 36px; padding: 0; gap: 0; justify-content: center; font-size: 0; }
 
 .ed-body, .rd-body { padding-inline: var(--left) var(--right); background: var(--canvas); }
 .ed-body { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 0; }
@@ -213,9 +218,10 @@
   .ed-body > .thumbs { width: auto; grid-auto-flow: column; justify-content: start; padding: 8px 12px; overflow: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   .th .mini { zoom: 0.62; }
   .pane + .pane { border-left: 0; border-top: 1px solid var(--line-2); }
-  .ed-tools { flex-wrap: wrap; container-type: normal; }
+  .ed-tools { flex-wrap: wrap; }
   .ed-set { flex: 1 0 100%; }
-  .ed-tool { min-width: 56px; }
+  .ed-tool { min-width: 56px; padding: 6px 8px 5px; border-radius: 11px; }
+  .ed-tool span { display: block; }
   .ed-tools > .btn { margin-left: auto; }
   .insp.idle { max-height: 92px; }
   .page-no { display: none; }

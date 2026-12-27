@@ -113,13 +113,42 @@ Var pid
 
   ; Listo появляется в меню «Открыть с помощью» и в настройках приложений по умолчанию.
   ; Сам он чужую программу для PDF не подменяет: её выбирает человек.
-  ${If} $LANGUAGE == 1049
-    StrCpy $R0 "Документ PDF"
-    StrCpy $R1 "Просмотр и правка PDF, печати и подписи, распознавание, преобразование форматов"
-  ${Else}
-    StrCpy $R0 "PDF document"
-    StrCpy $R1 "View and edit PDF, add stamps and signatures, recognise text, convert formats"
+  ; Говорит он там на том языке, что выбрали в окне, а без выбора на языке Windows: мастер называет его числом
+  StrCpy $R2 $picked
+  ${If} $R2 == ""
+    ${Select} $LANGUAGE
+      ${Case} 1049
+        StrCpy $R2 "ru"
+      ${Case} 1031
+        StrCpy $R2 "de"
+      ${Case2} 1034 3082
+        StrCpy $R2 "es"
+      ${Case} 1036
+        StrCpy $R2 "fr"
+      ${Case} 1046
+        StrCpy $R2 "pt"
+    ${EndSelect}
   ${EndIf}
+  ${Select} $R2
+    ${Case} "ru"
+      StrCpy $R0 "Документ PDF"
+      StrCpy $R1 "Просмотр и правка PDF, печати и подписи, распознавание, преобразование форматов"
+    ${Case} "de"
+      StrCpy $R0 "PDF-Dokument"
+      StrCpy $R1 "PDF ansehen und bearbeiten, Stempel und Unterschriften, Texterkennung, Umwandlung in andere Formate"
+    ${Case} "es"
+      StrCpy $R0 "Documento PDF"
+      StrCpy $R1 "Ver y editar PDF, sellos y firmas, reconocimiento de texto, conversión de formatos"
+    ${Case} "fr"
+      StrCpy $R0 "Document PDF"
+      StrCpy $R1 "Affichage et modification de PDF, tampons et signatures, reconnaissance de texte, conversion de formats"
+    ${Case} "pt"
+      StrCpy $R0 "Documento PDF"
+      StrCpy $R1 "Ver e editar PDF, carimbos e assinaturas, reconhecimento de texto, conversão de formatos"
+    ${CaseElse}
+      StrCpy $R0 "PDF document"
+      StrCpy $R1 "View and edit PDF, add stamps and signatures, recognise text, convert formats"
+  ${EndSelect}
   WriteRegStr SHELL_CONTEXT "Software\Classes\Listo.Document" "" "$R0"
   WriteRegStr SHELL_CONTEXT "Software\Classes\Listo.Document\Application" "ApplicationName" "Listo"
   WriteRegStr SHELL_CONTEXT "Software\Classes\Listo.Document\DefaultIcon" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME},0"
@@ -131,8 +160,13 @@ Var pid
   WriteRegStr SHELL_CONTEXT "Software\RegisteredApplications" "Listo" "Software\Listo\Capabilities"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 
-  ${If} $picked == "ru"
-  ${OrIf} $picked == "en"
+  ; Те же языки знают desktop/words.mjs и окно
+  ${If} $picked == "en"
+  ${OrIf} $picked == "de"
+  ${OrIf} $picked == "es"
+  ${OrIf} $picked == "fr"
+  ${OrIf} $picked == "pt"
+  ${OrIf} $picked == "ru"
     FileOpen $R8 "$INSTDIR\resources\lang" w
     FileWrite $R8 "$picked"
     FileClose $R8

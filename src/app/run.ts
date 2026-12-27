@@ -1,5 +1,5 @@
 import type { OutFile, PdfFile } from '@/core/env';
-import { t } from '@/i18n';
+import { colon, t } from '@/i18n';
 import type { Opts, Tool, ToolCtx } from '@/tools/types';
 import { uniqueNames } from './names';
 import { explain, isAbort } from './toast';
@@ -21,7 +21,7 @@ export async function runTool(tool: Tool, files: PdfFile[], opts: Opts, ctx: Too
   const part = files.map(() => 0);
   const note = (i: number, v: number, label?: string) => {
     part[i] = Math.max(part[i], v);
-    ctx.progress(part.reduce((a, b) => a + b, 0) / files.length, label && files.length > 1 ? `${files[i].name}: ${label}` : label);
+    ctx.progress(part.reduce((a, b) => a + b, 0) / files.length, label && files.length > 1 ? colon(files[i].name, label) : label);
   };
   const results = await Promise.all(
     files.map(async (f, i) => {

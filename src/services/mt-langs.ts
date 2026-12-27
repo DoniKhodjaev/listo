@@ -1,5 +1,5 @@
 /** Языки переводчика. Словари лежат в mt-models.json, и каждый связывает язык с английским. */
-import { lang, onLang, texts } from '@/i18n';
+import { lang, onLang, proper, texts } from '@/i18n';
 
 const NAMES: [code: string, title: string][] = texts([
   ['en', 'Английский'], ['ru', 'Русский'], ['de', 'Немецкий'], ['fr', 'Французский'], ['es', 'Испанский'], ['it', 'Итальянский'], ['pt', 'Португальский'],
@@ -26,5 +26,5 @@ sort();
 onLang(sort);
 
 export const title = (code: string) => NAMES.find(([c]) => c === code)?.[1] ?? code;
-/** Название языка посреди фразы: по-русски оно пишется с маленькой буквы */
-export const within = (code: string) => (lang() === 'ru' ? title(code).toLowerCase() : title(code));
+/** Название языка посреди фразы */
+export const within = (code: string) => proper(title(code));

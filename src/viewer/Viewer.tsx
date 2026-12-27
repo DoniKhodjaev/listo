@@ -7,6 +7,7 @@ import { go } from '@/app/router';
 import { toastError } from '@/app/toast';
 import type { View } from '@/worker/views';
 import { t, texts } from '@/i18n';
+import { useFit } from '@/ui/fit';
 import { Icon, type IconName } from '@/ui/icons';
 import { Button, ColorInput, IconButton, INKS, MARKERS, Menu, useMenu, type MenuItem } from '@/ui/kit';
 import { calm, touch } from '@/ui/system';
@@ -14,7 +15,7 @@ import { viewNow } from '@/editor/files';
 import { FindBar } from '@/editor/FindBar';
 import { Opened, useFields, useHits } from '@/editor/opened';
 import { reading } from '@/editor/reading';
-import { current, print, Saving, Scale, sharedKey, Tabs, typingIn, useShell } from '@/editor/shell';
+import { current, print, Saving, Scale, sharedKey, Tabs, toolRoom, typingIn, useShell } from '@/editor/shell';
 import { Stage } from '@/editor/Stage';
 import { isEdited, redo, showPage, undo, useEditor } from '@/editor/state';
 import { useExtras } from './extras';
@@ -70,6 +71,7 @@ function looks(id: string, look: Look, turned: boolean): (MenuItem | null)[] {
 }
 
 export default function Viewer({ fileId, page }: { fileId?: string; page?: string }) {
+  const tools = useFit(5, toolRoom);
   const shell = useShell('view', t('Просмотр'), fileId, page);
   const { id, file, files, tabs, open } = shell;
   const d = useEditor((s) => (id ? s.docs[id] : undefined));
@@ -176,7 +178,7 @@ export default function Viewer({ fileId, page }: { fileId?: string; page?: strin
         <IconButton icon="printer" className="wide-only" label={t('Напечатать')} keys="Ctrl P" disabled={!d} onClick={() => id && void print(id).catch(toastError)} />
         <IconButton icon="cornersOut" className="to-full" label={t('На весь экран')} keys="F" disabled={!d} onClick={openFull} />
       </Tabs>
-      <div className="ed-tools rd-tools" role="toolbar" aria-label={t('Инструменты просмотра')} onPointerUp={(e) => { if (e.pointerType === 'mouse' && (e.target as Element).closest('.ed-tool')) requestAnimationFrame(() => canvas()?.focus({ preventScroll: true })); }}>
+      <div ref={tools} className="ed-tools rd-tools" role="toolbar" aria-label={t('Инструменты просмотра')} onPointerUp={(e) => { if (e.pointerType === 'mouse' && (e.target as Element).closest('.ed-tool')) requestAnimationFrame(() => canvas()?.focus({ preventScroll: true })); }}>
         {id && v && <PageField key={id} id={id} count={v.pages.length} />}
         <div className="rd-kit">
           <div className="ed-set">

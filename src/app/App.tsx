@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { toolById } from '@/tools/registry';
+import { useFit } from '@/ui/fit';
 import { Icon } from '@/ui/icons';
 import { keyName } from '@/ui/keys';
 import { Button, IconButton, Modal, Progress, Tips, Toasts, useMenu } from '@/ui/kit';
 import { Picto } from '@/ui/pictograms';
 import { system } from '@/ui/system';
-import { dayStamp, type Lang, lang, t, texts, timeStamp } from '@/i18n';
+import { dayStamp, lang, LANGS, t, texts, timeStamp } from '@/i18n';
 import { addDropped, addFiles, whenBack } from './desk';
 import { Guard } from './Guard';
 import { findEntries, Home } from './Home';
@@ -31,11 +32,21 @@ const NAV = texts([
   ['', 'Инструменты', 'stats'], ['view', 'Просмотр', 'view'], ['editor', 'Редактор', 'editor'], ['pages', 'Страницы', 'pages'], ['scenarios', 'Сценарии', 'scenario'], ['library', 'Библиотека', 'library'],
 ] as const);
 
+/** Логотип и кнопки не теснят меню. Пока места вдоволь, оно стоит ровно посередине. На телефоне меню внизу, и шапке хватает места всегда. */
+const headRoom = (top: HTMLElement, step: number) => {
+  const nav = top.querySelector('.nav')!, side = top.querySelector('.top-side')!.getBoundingClientRect(), own = getComputedStyle(top);
+  if (getComputedStyle(nav).position === 'fixed') return true;
+  const box = top.getBoundingClientRect(), at = nav.getBoundingClientRect();
+  const from = box.left + parseFloat(own.paddingLeft), to = box.right - parseFloat(own.paddingRight);
+  return side.right < to + 0.5 && (step > 0 || Math.abs(at.left - from - (to - at.right)) < 1);
+};
+
 export function App() {
   const [place = '', arg, more] = useRoute();
   const [find, setFind] = useState(false);
   const tool = place === 't' ? toolById(arg) : undefined;
   const news = useNews();
+  const head = useFit(3, headRoom);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -105,7 +116,7 @@ export function App() {
 
   return (
     <div className="shell">
-      <header className="top">
+      <header ref={head} className="top">
         <a className="logo" href="#/"><Logo />Listo</a>
         <nav className="nav" aria-label={t('Разделы')}>
           {NAV.map(([id, title, pic]) => (
@@ -175,12 +186,11 @@ function Look() {
   const theme = useSettings((s) => s.theme);
   const menu = useMenu();
   const look = (v: typeof theme, label: string) => ({ label, on: theme === v, run: () => setSettings({ theme: v }) });
-  const speak = (v: Lang, label: string) => ({ label, on: lang() === v, run: () => setSettings({ lang: v }) });
   return (
     <>
       <IconButton
         icon={theme === 'light' ? 'sun' : theme === 'dark' ? 'moon' : 'contrast'} label={t('Вид и язык')}
-        onClick={menu.open([look('system', t('Как в системе')), look('light', t('Светлая тема')), look('dark', t('Тёмная тема')), null, speak('ru', /* ru */ 'Русский'), speak('en', 'English')])}
+        onClick={menu.open([look('system', t('Как в системе')), look('light', t('Светлая тема')), look('dark', t('Тёмная тема')), null, ...LANGS.map(([v, label]) => ({ label, on: lang() === v, run: () => setSettings({ lang: v }) }))])}
       />
       {menu.node}
     </>

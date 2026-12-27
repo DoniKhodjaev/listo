@@ -1,0 +1,134 @@
+{
+  "name": "Listo : tous les outils pour PDF",
+  "short_name": "Listo",
+  "description": "Éditeur, reconnaissance de texte, signatures, tampons et des dizaines d’autres outils pour PDF. Tout fonctionne sur votre ordinateur.",
+  "lang": "fr",
+  "categories": [
+    "productivity",
+    "utilities",
+    "business"
+  ],
+  "start_url": "./app.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone"
+  ],
+  "background_color": "#f5f5f7",
+  "theme_color": "#f5f5f7",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Ouvrir un PDF",
+      "short_name": "Ouvrir",
+      "url": "./app.html#/view"
+    },
+    {
+      "name": "Modifier un PDF",
+      "short_name": "Modifier",
+      "url": "./app.html#/editor"
+    },
+    {
+      "name": "Fusionner des fichiers",
+      "short_name": "Fusionner",
+      "url": "./app.html#/t/merge"
+    },
+    {
+      "name": "Scanner avec l’appareil photo",
+      "short_name": "Scanner",
+      "url": "./app.html#/t/scan"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "./img/home-light.fr.webp",
+      "sizes": "2560x1600",
+      "type": "image/webp",
+      "form_factor": "wide",
+      "label": "Vos fichiers et tous les outils au même endroit"
+    },
+    {
+      "src": "./img/home-phone-light.fr.webp",
+      "sizes": "780x1560",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Vos fichiers et tous les outils au même endroit"
+    },
+    {
+      "src": "./img/editor-light.fr.webp",
+      "sizes": "2560x1600",
+      "type": "image/webp",
+      "form_factor": "wide",
+      "label": "Texte, signatures et tampons directement sur la page"
+    },
+    {
+      "src": "./img/editor-phone-light.fr.webp",
+      "sizes": "780x1560",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Texte, signatures et tampons directement sur la page"
+    }
+  ],
+  "share_target": {
+    "action": "./share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "files",
+          "accept": [
+            "application/pdf",
+            "image/*",
+            "text/*",
+            ".docx",
+            ".xlsx",
+            ".pptx",
+            ".doc",
+            ".xls",
+            ".ppt",
+            ".odt",
+            ".rtf",
+            ".epub",
+            ".fb2",
+            ".eml",
+            ".heic"
+          ]
+        }
+      ]
+    }
+  },
+  "file_handlers": [
+    {
+      "action": "./app.html",
+      "accept": {
+        "application/pdf": [
+          ".pdf"
+        ]
+      }
+    }
+  ]
+}

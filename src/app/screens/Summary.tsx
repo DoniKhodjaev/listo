@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Digest, Fact, FactKind, Pick, Spot } from '@/core/ops/digest';
 import { baseName, plural } from '@/core/pages';
 import { whereSaid } from '@/core/passage';
-import { t, texts } from '@/i18n';
+import { colon, t, texts } from '@/i18n';
 import { toolById } from '@/tools/registry';
 import type { Tool } from '@/tools/types';
 import { call } from '@/worker/client';
@@ -100,7 +100,7 @@ export default function Summary({ tool }: { tool: Tool }) {
     const main = by === 'sections' && d.sections.length ? d.sections.map((s) => `${h(s.title, 3)}\n${md ? '\n' : ''}${d.extra[s.pick].text}${p(s)}`).join('\n\n') : picks.map((x) => `- ${x.text}${p(x)}`).join('\n');
     const facts = KINDS.flatMap(([k, title]) => {
       const own = d.facts.filter((f) => f.kind === k);
-      return own.length ? [`${h(title, 2)}\n${md ? '\n' : ''}${own.map((f) => `- ${md ? `**${f.text}**` : f.text}${f.before || f.after ? `: ${`${f.before} ${f.text} ${f.after}`.trim()}` : ''}${p(f)}`).join('\n')}`] : [];
+      return own.length ? [`${h(title, 2)}\n${md ? '\n' : ''}${own.map((f) => `- ${md ? `**${f.text}**` : f.text}${f.before || f.after ? colon('', `${f.before} ${f.text} ${f.after}`.trim()) : ''}${p(f)}`).join('\n')}`] : [];
     });
     return [h(t`Кратко: ${baseName(file.name)}`, 1), h(t('Главное'), 2), main, ...facts, ...(d.terms.length ? [h(t('Ключевые слова'), 2), d.terms.map((x) => x.text).join(', ')] : [])].join('\n\n') + '\n';
   };

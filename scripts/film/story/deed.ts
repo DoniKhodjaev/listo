@@ -19,7 +19,7 @@ const plain = 'style="border:0;padding:0"';
 const right = 'style="border:0;padding:0;text-align:right"';
 const wide = 'style="text-align:justify"';
 
-export const DEED: Record<Lang, Deed> = {
+const SHEETS: Record<'ru' | 'en', Deed> = {
   ru: {
     html: `<h1 class="center" style="margin-bottom:.9em">Договор поставки № 18</h1>
 <table style="margin-bottom:1.3em"><tr><td ${plain}>г. Тверь</td><td ${right}>24 декабря 2026 г.</td></tr></table>
@@ -49,3 +49,6 @@ export const DEED: Record<Lang, Deed> = {
     title: 'Agreement', mark: 'within ten working days', word: ['ten', 'five'], names: ['Grace Linden', 'Thomas Reed'], seal: 'Seal',
   },
 };
+
+/** Ролики сняты на двух языках, для остальных берём английский лист */
+export const DEED: Record<Lang, Deed> = { ...SHEETS, de: SHEETS.en, es: SHEETS.en, fr: SHEETS.en, pt: SHEETS.en };

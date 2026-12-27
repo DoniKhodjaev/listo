@@ -41,7 +41,7 @@
 @supports (corner-shape: squircle) { .tile { corner-shape: squircle; border-radius: calc(var(--size) * 0.42); } }
 
 /* ---------- Поля ---------- */
-.field { display: grid; gap: 7px; min-width: 0; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; min-width: 0; }
 .field > .lab, .lab { font-weight: 500; font-size: 0.875rem; color: var(--ink); display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .lab output { color: var(--ink-3); font-weight: 400; font-variant-numeric: tabular-nums; }
 .hint { font-size: 0.8125rem; color: var(--ink-3); line-height: 1.4; }

@@ -1,5 +1,5 @@
 /** Языки Tesseract. Русский и английский лежат в приложении, остальные скачиваются один раз. */
-import { lang, onLang, texts } from '@/i18n';
+import { lang, onLang, texts, type Lang } from '@/i18n';
 
 export const OCR_LANGS: [code: string, title: string][] = texts([
   ['rus', 'Русский'], ['eng', 'Английский'], ['ukr', 'Украинский'], ['bel', 'Белорусский'], ['kaz', 'Казахский'], ['uzb', 'Узбекский (латиница)'],
@@ -12,11 +12,13 @@ export const OCR_LANGS: [code: string, title: string][] = texts([
   ['cat', 'Каталанский'], ['glg', 'Галисийский'], ['eus', 'Баскский'], ['bos', 'Боснийский'], ['sqi', 'Албанский'], ['isl', 'Исландский'], ['afr', 'Африкаанс'], ['msa', 'Малайский'], ['fil', 'Филиппинский'],
 ]);
 
+const HOME: Record<Lang, string> = { ru: 'rus', en: 'eng', es: 'spa', de: 'deu', fr: 'fra', pt: 'por' };
 /** С чего начинает распознавание. Один и тот же список, поэтому он меняется вместе с языком программы. */
 export const FIRST_LANGS: string[] = [];
 const fill = () => {
   const reads = typeof navigator !== 'undefined' && (navigator.languages ?? []).some((l) => /^ru\b/i.test(l));
-  FIRST_LANGS.splice(0, FIRST_LANGS.length, ...(lang() === 'ru' ? ['rus', 'eng'] : reads ? ['eng', 'rus'] : ['eng']));
+  // К языку программы добавляем английский: на нём бывают названия и адреса в документе на любом языке
+  FIRST_LANGS.splice(0, FIRST_LANGS.length, ...new Set([HOME[lang()], 'eng', ...(reads ? ['rus'] : [])]));
 };
 fill();
 onLang(fill);

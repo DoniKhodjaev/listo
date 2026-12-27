@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { PdfFile } from '@/core/env';
 import { extOf, type FileKind } from '@/core/kinds';
 import { baseName } from '@/core/pages';
-import { inline, lang, num, perLang, quoted, t, texts } from '@/i18n';
+import { colon, inline, num, perLang, proper, quoted, t, texts } from '@/i18n';
 import { OCR_LANGS } from '@/services/langs';
 import { TOOLS, toolById } from '@/tools/registry';
 import type { FieldDef, Opts, Tool, ToolCtx } from '@/tools/types';
@@ -78,11 +78,7 @@ const quote = (s: unknown) => {
   return v && quoted(v.length > 34 ? `${v.slice(0, 32)}…` : v);
 };
 
-/** По-английски названия языков всегда пишут с большой буквы */
-const langName = (code: string) => {
-  const name = OCR_LANGS.find(([k]) => k === code)?.[1] ?? code;
-  return lang() === 'ru' ? inline(name) : name;
-};
+const langName = (code: string) => proper(OCR_LANGS.find(([k]) => k === code)?.[1] ?? code);
 
 function say(f: FieldDef, v: unknown): string {
   switch (f.t) {
@@ -132,7 +128,7 @@ export async function runChain(steps: Step[], files: PdfFile[], ctx: ToolCtx): P
     const origin = new Map(input.map((f, k) => [f.name, now[k].from]));
     const r = await runTool(tool, input, { ...tool.defaults, ...s.opts }, {
       signal: ctx.signal,
-      progress: (v, label) => ctx.progress((i + Math.min(v, 0.999)) / steps.length, `${tool.title}${label ? `: ${label}` : ''}`),
+      progress: (v, label) => ctx.progress((i + Math.min(v, 0.999)) / steps.length, label ? colon(tool.title, label) : tool.title),
     });
     ctx.signal?.throwIfAborted();
     errors.push(...r.errors.map((e) => ({ name: origin.get(e.name) ?? e.name, text: e.text })));
@@ -144,7 +140,7 @@ export async function runChain(steps: Step[], files: PdfFile[], ctx: ToolCtx): P
       const src = r.from[k] || (tool.mode === 'all' && r.files.length === input.length ? input[k].name : '');
       const same = keepName(tool.id) && !!src && count.get(r.from[k]) === 1;
       // О потерянном говорим и в конце цепочки, даже если потеря случилась на первом шаге
-      const before = src ? [now[input.findIndex((x) => x.name === src)].warn] : now.map((x) => x.warn && `${quoted(x.from)}: ${x.warn}`);
+      const before = src ? [now[input.findIndex((x) => x.name === src)].warn] : now.map((x) => x.warn && colon(quoted(x.from), x.warn));
       return { file: { name: same ? `${baseName(src)}.${extOf(f.name)}` : f.name, bytes: f.bytes }, from: origin.get(src) ?? '', warn: [...new Set([...before, f.warn])].filter(Boolean).join('; ') };
     });
     if (!now.length) break;

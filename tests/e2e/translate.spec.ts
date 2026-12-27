@@ -140,6 +140,17 @@ test('без интернета программа говорит, что дел
   await run(page);
   await expect(page.getByText('уже на этом языке: русский')).toBeVisible();
   await page.getByLabel('На какой язык').selectOption('de');
+  await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { value: false, configurable: true }));
   await run(page);
-  await expect(page.getByText('Словарь переводчика нужно скачать один раз')).toBeVisible();
+  await expect(page.getByText('Словарь переводчика нужно скачать один раз, а связи с интернетом нет')).toBeVisible();
+});
+
+test('сервер со словарями не отвечает: программа не говорит, что пропал интернет', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/**', (r) => r.abort());
+  await open(page, 'pdf');
+  await page.getByLabel('На какой язык').selectOption('de');
+  await run(page);
+  await expect(page.locator('.toast')).toContainText('Сервер со словарями не отвечает');
+  const said = await page.evaluate(async (h) => (await import(h)).textOf('ocr', { langs: ['deu'], output: 'txt', pages: '1' }).catch((e: Error) => e.message), H);
+  expect(said).toContain('Сервер со словарями не отвечает');
 });

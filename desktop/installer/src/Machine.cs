@@ -67,7 +67,7 @@ namespace Listo.Setup
             try
             {
                 string lang = File.ReadAllText(Path.Combine(folder, @"resources\lang")).Trim();
-                return lang == "ru" || lang == "en" ? lang : null;
+                return Words.Knows(lang) ? lang : null;
             }
             catch (Exception) { return null; }
         }
@@ -83,15 +83,15 @@ namespace Listo.Setup
             {
                 try
                 {
-                    var lang = Regex.Match(File.ReadAllText(Path.Combine(data, name, "window.json")), "\"lang\":\"(ru|en)\"");
-                    if (lang.Success) return lang.Groups[1].Value;
+                    var lang = Regex.Match(File.ReadAllText(Path.Combine(data, name, "window.json")), "\"lang\":\"(\\w+)\"");
+                    if (lang.Success && Words.Knows(lang.Groups[1].Value)) return lang.Groups[1].Value;
                 }
                 catch (Exception) { }
             }
             return string.IsNullOrEmpty(folder) ? null : Picked(folder);
         }
 
-        /// <summary>То же правило, что в desktop/words.mjs: русский, если он или близкий к нему язык есть в списке языков Windows.</summary>
+        /// <summary>Язык по списку языков Windows</summary>
         public static string Lang()
         {
             var list = new List<string>();
@@ -102,7 +102,7 @@ namespace Listo.Setup
             }
             catch (Exception) { }
             if (list.Count == 0) list.Add(System.Globalization.CultureInfo.CurrentUICulture.Name);
-            return list.Any(l => Regex.IsMatch(l, @"^(ru|be|kk|ky)\b", RegexOptions.IgnoreCase)) ? "ru" : "en";
+            return Words.Guess(list);
         }
 
         public static bool Dark()

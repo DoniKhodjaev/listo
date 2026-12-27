@@ -1,6 +1,6 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFString, type PDFDocument, type PDFFont, type PDFForm, type PDFImage, type PDFPage, type PDFRef, type PDFStream } from '@cantoo/pdf-lib';
 import { lang, t } from '@/i18n';
-import type { DateStyle } from '../lexicon';
+import { dateStyle, type DateStyle } from '../lexicon';
 import { env, UserError, type OpCtx, type PdfFile, type Raster } from '../env';
 import { embedImage, FontBook, geometry, loadPdf, newPdf, pagesToForms, placeForm, savePdf, seen, textWidth, visualRect, visualToUser, widgetLook, type Blend, type PageForm } from '../doc';
 import { baseline, fontBytes, layLines, startsPara, stretchGap } from '../fonts';
@@ -449,7 +449,7 @@ class Baker {
         f.addToPage(page, look);
         if (o.size || o.type === 'multiline') f.setFontSize(o.size ?? 11);
         if (o.value) f.setText(seen(o.value));
-        const day = o.format ?? (lang() === 'ru' ? 'dd.mm.yyyy' : 'mm/dd/yyyy');
+        const day = o.format ?? dateStyle('', lang());
         const js = o.type === 'date' ? [`AFDate_FormatEx("${day}");`, `AFDate_KeystrokeEx("${day}");`] : o.type === 'number' ? ['AFNumber_Format(2, 3, 0, 0, "", true);', 'AFNumber_Keystroke(2, 3, 0, 0, "", true);'] : null;
         if (js && isNew) f.acroField.dict.set(N('AA'), this.doc.context.obj({ F: { S: 'JavaScript', JS: PDFString.of(js[0]) }, K: { S: 'JavaScript', JS: PDFString.of(js[1]) } } as never));
         return f;

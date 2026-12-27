@@ -116,6 +116,8 @@ try {
   [IO.File]::WriteAllText($window, ($kept -replace '^\{', '{"lang":"ru",'))
   $setup = Start-Setup
   $null = Wait-Text ListoSetup "Listo $version уже установлен.*"
+  Push-Button ListoSetup 'Язык, Русский'
+  Start-Sleep 1; Save-Screen 'languages'
   Push-Button ListoSetup 'English'
   $null = Wait-Text ListoSetup "Listo $version is already installed.*"
   Push-Button ListoSetup 'Install again'
@@ -140,6 +142,7 @@ try {
   if (-not (Test-Path $look)) { $null = New-Item $look -Force }
   Set-ItemProperty $look AppsUseLightTheme 0 -Type DWord
   $setup = Start-Setup
+  Push-Button ListoSetup 'Language, English'
   Push-Button ListoSetup 'Русский'
   Push-Button ListoSetup 'Параметры'
   Assert-That ((Push-Button ListoSetup 'Для всех пользователей компьютера') -eq 'On') 'переключатель включился'

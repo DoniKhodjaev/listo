@@ -12,7 +12,7 @@ files:
   # Сайт программе не нужен, а его картинки весят больше неё самой
   - '!dist/index.html'
   - '!dist/privacy.html'
-  - '!dist/ru/**'
+  - '!dist/{de,es,fr,pt,ru}/**'
   - '!dist/assets/*.webp'
   - '!dist/_headers'
   - '!dist/og.*.jpg'
@@ -22,7 +22,7 @@ files:
   - package.json
 asar: true
 compression: normal
-electronLanguages: [ru, en-US]
+electronLanguages: [en-US, de, es, fr, pt-BR, ru]
 electronFuses:
   runAsNode: false
   enableNodeOptionsEnvironmentVariable: false
@@ -47,7 +47,7 @@ nsis:
   shortcutName: Listo
   uninstallDisplayName: Listo
   # Установщик говорит на языке Windows
-  installerLanguages: [en_US, ru_RU]
+  installerLanguages: [en_US, de_DE, es_ES, fr_FR, pt_BR, ru_RU]
   include: desktop/installer.nsh
   artifactName: Listo-Setup.${ext}
 mac:

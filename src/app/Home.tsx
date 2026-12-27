@@ -3,6 +3,7 @@ import { mimeOf } from '@/core/kinds';
 import { perLang, t } from '@/i18n';
 import { GROUPS, type Tool } from '@/tools/types';
 import { filesWord, PLACES, TOOLS, toolById } from '@/tools/registry';
+import { inCompany, inLine, useFit } from '@/ui/fit';
 import { Icon } from '@/ui/icons';
 import { keyName } from '@/ui/keys';
 import { Button, IconButton } from '@/ui/kit';
@@ -39,6 +40,8 @@ export const findEntries = (q: string): Entry[] => rank(entries(), q);
 /** С чего начинает большинство: крупные карточки над общим списком */
 const POPULAR = ['view', 'editor', 'merge', 'compress', 'to-word', 'office-to-pdf', 'ocr', 'stamp'];
 
+const barRoom = (bar: HTMLElement, step: number) => (step ? inCompany(bar) : inLine(bar));
+
 export function Home() {
   const files = useDesk((s) => s.files);
   const picked = useDesk((s) => s.picked);
@@ -47,6 +50,7 @@ export function Home() {
   const recent = useSettings((s) => s.recentTools);
   const favorites = useSettings((s) => s.favorites);
   const box = useRef<HTMLInputElement>(null);
+  const bar = useFit(4, barRoom);
   const chosen = files.filter((f) => picked.includes(f.id));
   const work = chosen.length ? chosen : files;
   const first = work.find((f) => f.kind === 'pdf');
@@ -65,7 +69,7 @@ export function Home() {
       <DropZone className={files.length ? 'desk' : 'desk bare'}>
         {files.length ? (
           <>
-            <div className="bench-bar">
+            <div ref={bar} className="bench-bar">
               <h1>{chosen.length ? t`Выбрано ${chosen.length} из ${files.length}` : t`На столе ${filesWord(files.length)}`}</h1>
               {loading > 0 && <Icon name="spinner" className="spin" />}
               <span className="grow" />
@@ -75,7 +79,7 @@ export function Home() {
               {files.length > 1 && <SortFiles />}
               <Button size="small" icon="download" onClick={() => void saveAll(work.map((f) => ({ name: f.name, bytes: f.bytes, mime: mimeOf(f.name) })), t('Со стола.zip')).catch(toastError)}>{t('Скачать')}</Button>
               <span className="last-two">
-                <MoreSources main sample><Button size="small" main icon="plus" onClick={() => void openDialog()}><span className="long">{t('Добавить файлы')}</span><span className="short">{t('Добавить')}</span></Button></MoreSources>
+                <MoreSources main sample><Button size="small" main icon="plus" aria-label={t('Добавить файлы')} onClick={() => void openDialog()}><span className="long">{t('Добавить файлы')}</span><span className="short">{t('Добавить')}</span></Button></MoreSources>
                 <IconButton icon="trash" label={chosen.length ? t('Убрать выбранные') : t('Убрать всё со стола')} onClick={() => removeFiles(work.map((f) => f.id))} />
               </span>
             </div>

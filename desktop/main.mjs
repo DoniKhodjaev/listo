@@ -17,7 +17,7 @@ import { EDITOR, template } from './menu.mjs';
 import { Phone } from './phone.mjs';
 import { Update } from './update.mjs';
 import { fetchFile, stopFetch, urlToPdf } from './web.mjs';
-import { guess, lang, say, speak } from './words.mjs';
+import { guess, knows, lang, say, speak } from './words.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
@@ -73,7 +73,7 @@ const controls = () => ({ color: '#00000000', symbolColor: dark() ? '#f5f5f7' : 
 let picked;
 try { picked = readFileSync(path.join(process.resourcesPath, 'lang'), 'utf8').trim(); } catch { /* установщик оставил язык системы */ }
 /** Пока человек не выбрал язык в настройках, программа говорит на языке установщика, а без него на языке системы */
-const tongue = () => look.lang ?? (['ru', 'en'].includes(picked) ? picked : guess(app.getPreferredSystemLanguages()));
+const tongue = () => look.lang ?? (knows(picked) ? picked : guess(app.getPreferredSystemLanguages()));
 
 function wear({ theme, lang }) {
   if (['system', 'light', 'dark'].includes(theme)) nativeTheme.themeSource = theme;

@@ -163,6 +163,10 @@ export const EN: Record<string, string> = {
   'ИНН': 'Russian tax IDs (INN)',
   'Счета в банке РФ': 'Russian bank accounts',
   'Номер соцстрахования США': 'US Social Security numbers',
+  'DNI, NIE и CIF Испании': 'Spanish DNI, NIE and CIF numbers',
+  'Налоговый номер и номер соцстрахования Германии': 'German tax and social insurance numbers',
+  'Номер соцстрахования Франции': 'French social security numbers',
+  'CPF и CNPJ Бразилии': 'Brazilian CPF and CNPJ numbers',
   // app/library.ts
   'вырезка.pdf': 'cutout.pdf',
   // app/makers/CleanMaker.tsx
@@ -2337,6 +2341,7 @@ export const EN: Record<string, string> = {
   'Словарь переводчика скачался с ошибкой. Попробуйте ещё раз.': 'The language pack didn\'t download correctly. Try again.',
   'Для словаря переводчика не хватило места. Освободите на диске {0} МБ и попробуйте ещё раз.': 'There isn\'t enough space for the language pack. Free up {0} MB on your disk and try again.',
   'Словарь переводчика нужно скачать один раз, а связи с интернетом нет. Подключитесь и попробуйте ещё раз.': 'The language pack has to be downloaded once, and you\'re offline. Connect to the internet and try again.',
+  'Сервер со словарями не отвечает. Проверьте интернет или попробуйте позже.': 'The server with the language packs isn\'t responding. Check your internet connection or try again later.',
   'Словарь переводчика не загрузился: сервер ответил {0}. Попробуйте позже.': 'The language pack didn\'t load: the server answered {0}. Try again later.',
   'Не хватило памяти для перевода. Закройте лишние вкладки и попробуйте ещё раз.': 'There wasn\'t enough memory to translate. Close some tabs and try again.',
   'Перевожу': 'Translating',

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { hasSeal } from '@/core/marks';
 import type { ImageObj, Obj, PdfObj, ShapeKind, ShapeObj, TextObj } from '@/core/ops/bake';
+import { dateStyle } from '@/core/lexicon';
 import { parsePages } from '@/core/pages';
 import { BLENDS } from '@/tools/blends';
 import { toolById } from '@/tools/registry';
@@ -239,7 +240,7 @@ function FieldStyle({ o, set }: { o: Extract<Obj, { kind: 'field' }>; set: (p: o
         </>
       ) : o.type !== 'signature' && !small && <Field label={t('Заполнено заранее')}><Input value={o.value ?? ''} onValue={(value) => set({ value: value || undefined }, 'value')} aria-label={t('Значение')} /></Field>}
       {small && <Check value={!!o.value} onValue={(on) => set({ value: on ? 'on' : undefined })}>{t('Отмечено заранее')}</Check>}
-      {o.type === 'date' && <Field label={t('Запись даты')}><Select value={o.format ?? (lang() === 'ru' ? 'dd.mm.yyyy' : 'mm/dd/yyyy')} onValue={(format) => set({ format })} label={t('Запись даты')} options={[['dd.mm.yyyy', '31.12.2026'], ['mm/dd/yyyy', '12/31/2026'], ['dd/mm/yyyy', '31/12/2026'], ['yyyy-mm-dd', '2026-12-31']]} /></Field>}
+      {o.type === 'date' && <Field label={t('Запись даты')}><Select value={o.format ?? dateStyle('', lang())} onValue={(format) => set({ format })} label={t('Запись даты')} options={[['dd.mm.yyyy', '31.12.2026'], ['mm/dd/yyyy', '12/31/2026'], ['dd/mm/yyyy', '31/12/2026'], ['yyyy-mm-dd', '2026-12-31']]} /></Field>}
       {o.type === 'text' && <Field label={t('Клеток для букв')} hint={t('По букве в клетку. 0 — обычная строка.')}><NumberInput value={o.comb ?? 0} onValue={(comb) => set({ comb: comb || undefined }, 'comb')} min={0} max={60} label={t('Клеток для букв')} /></Field>}
       {!small && o.type !== 'signature' && <Field label={t('Размер букв')}><NumberInput value={o.size ?? 11} onValue={(size) => set({ size }, 'size')} min={5} max={48} unit={t('пт')} label={t('Размер букв')} /></Field>}
       <Check value={!!o.required} onValue={(required) => set({ required: required || undefined })}>{t('Обязательно заполнить')}</Check>

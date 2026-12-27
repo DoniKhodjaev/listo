@@ -8,7 +8,7 @@ import { MT_FROM, MT_TO } from '@/services/mt-langs';
 import { call } from '@/worker/client';
 import type { OpArgs, OpName } from '@/worker/ops';
 import { desktop } from '@/app/desktop';
-import { lang, num, quoted, t, texts } from '@/i18n';
+import { colon, lang, num, onLang, quoted, t, texts, weekStart } from '@/i18n';
 import type { FieldDef, FileValue, Opts, Tool, ToolCtx } from './types';
 
 /* ---------- Кирпичики настроек ---------- */
@@ -62,7 +62,7 @@ export const TOOLS: Tool[] = texts([
       const { allToPdf } = await import('@/services/any-to-pdf');
       const ready = await allToPdf(files, { ...ctx, progress: (v, l) => ctx.progress(v * 0.8, l) });
       const [r] = await call('merge', [ready, { ...o, name: pdfName(o.name) } as never], { signal: ctx.signal, onProgress: (v) => ctx.progress(0.8 + v * 0.2) });
-      return [{ ...r, warn: ready.flatMap((x, i) => (x.warn ? `${quoted(files[i].name)}: ${x.warn}` : [])).join('; ') || undefined }];
+      return [{ ...r, warn: ready.flatMap((x, i) => (x.warn ? colon(quoted(files[i].name), x.warn) : [])).join('; ') || undefined }];
     },
   },
   {
@@ -630,7 +630,7 @@ export const TOOLS: Tool[] = texts([
     marks: async (file, o, ctx) => {
       const { fields, scans } = await call('findFields', [file, o as never], { signal: ctx.signal });
       if (scans.length) throw new UserError(t('Это скан. Поля появятся в готовом файле: сначала программа прочитает страницу.'));
-      return fields.map((f) => ({ x: f.x, y: f.y, w: f.w, h: f.h, title: f.type === 'radio' ? `${f.name}: ${f.options?.[0]}` : f.name }));
+      return fields.map((f) => ({ x: f.x, y: f.y, w: f.w, h: f.h, title: f.type === 'radio' ? colon(f.name, f.options?.[0] ?? '') : f.name }));
     },
     run: async (files, o, ctx) => (await import('@/services/fillable')).fillable(files[0], o as never, ctx),
   },
@@ -806,6 +806,10 @@ export async function asPdf(f: PdfFile, ctx: ToolCtx): Promise<PdfFile> {
 
 const byId = new Map(TOOLS.map((t) => [t.id, t]));
 export const toolById = (id: string | undefined) => (id ? byId.get(id) : undefined);
+
+const fill = () => { toolById('paper')!.defaults.week = weekStart(); };
+fill();
+onLang(fill);
 
 /** Инструменты, которых нет в списке операций: у них свои большие экраны */
 export const PLACES = texts([

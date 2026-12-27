@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { humanSize, pagesWord, plural } from '@/core/pages';
 import type { DocStats } from '@/core/ops/text';
 import { writeXlsx } from '@/core/table';
-import { locale, t } from '@/i18n';
+import { colon, locale, t } from '@/i18n';
 import type { Tool } from '@/tools/types';
 import { call } from '@/worker/client';
 import { Icon } from '@/ui/icons';
@@ -33,7 +33,7 @@ export default function Stats({ tool }: { tool: Tool }) {
 
   const table = async () => {
     const all = await Promise.all(open.map((f) => call('stats', [toPdfFile(f)])));
-    const rows = all.map((x) => [x.name, x.size, x.pages, x.formats.map((f) => `${f.label}: ${f.count}`).join('; '), x.words, x.chars, x.images, x.scannedPages, x.fonts.map((f) => f.name).join('; '), x.signatures, x.version]);
+    const rows = all.map((x) => [x.name, x.size, x.pages, x.formats.map((f) => colon(f.label, f.count)).join('; '), x.words, x.chars, x.images, x.scannedPages, x.fonts.map((f) => f.name).join('; '), x.signatures, x.version]);
     const bytes = writeXlsx([{ name: t('Файлы'), rows: [[t('Файл'), t('Размер, байт'), t('Страниц'), t('Форматы'), t('Слов'), t('Знаков'), t('Картинок'), t('Сканов'), t('Шрифты'), t('Подписей'), t('Версия PDF')], ...rows] }]);
     await saveFile({ name: t('Сведения о файлах.xlsx'), bytes, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   };

@@ -10,7 +10,7 @@ using System.Windows.Threading;
 namespace Listo.Setup
 {
     /// <summary>
-    /// ListoSetup.exe shots папка [масштаб] [версия]: рисует все страницы окна в картинки, на экран ничего не выводит.
+    /// ListoSetup.exe shots папка [масштаб] [версия] [языки через запятую]: рисует все страницы окна в картинки, на экран ничего не выводит.
     /// С пустой версией её нет в заголовке: такие картинки не стареют.
     /// Возвращает 1, если какой-то текст не поместился.
     /// </summary>
@@ -19,7 +19,7 @@ namespace Listo.Setup
         sealed class Shot
         {
             public string Name;
-            public bool Remove, Update;
+            public bool Remove, Update, Languages;
             public Page Page;
             public Installed Before;
             public double Part;
@@ -40,6 +40,7 @@ namespace Listo.Setup
             var all = new List<Shot>
             {
                 new Shot { Name = "ask", Page = Page.Ask },
+                new Shot { Name = "languages", Page = Page.Ask, Languages = true },
                 new Shot { Name = "ask-renamed", Page = Page.Ask, Before = was("1.0.0", true) },
                 new Shot { Name = "ask-update", Page = Page.Ask, Before = was("1.0.9", false) },
                 new Shot { Name = "ask-same", Page = Page.Ask, Before = was("1.1.0", false) },
@@ -69,13 +70,14 @@ namespace Listo.Setup
                 new Shot { Name = "remove-failed", Remove = true, Page = Page.Failed, Title = w => w.NotRemoved, Why = w => w.Left(@"C:\Users\Anna\AppData\Local\Programs\Listo") },
             };
             int tight = 0;
-            foreach (string lang in new[] { "ru", "en" })
+            foreach (string lang in args.Length > 4 ? args[4].Split(',') : new[] { "ru", "en", "es", "de", "fr", "pt" })
                 foreach (bool dark in new[] { false, true })
                     foreach (var s in all)
                     {
                         var given = new Given(new[] { s.Remove ? "remove" : "install", "--name", "Listo", "--version", version, "--size", "441516", "--site", "https://example.com", "--folder", s.Remove ? was("", false).Folder : "", s.Update ? "--update" : "" });
                         var face = new Face(given, new Look(dark), lang, s.Before);
                         face.Pose(s.Page, s.Part, s.Title == null ? "" : s.Title(face.Words), s.Why == null ? "" : s.Why(face.Words), s.On);
+                        if (s.Languages) face.Languages();
                         string name = lang + "-" + (dark ? "dark" : "light") + "-" + s.Name;
                         tight += Save(face, Path.Combine(dir, name + ".png"), scale, name);
                     }

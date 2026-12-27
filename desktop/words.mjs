@@ -91,9 +91,203 @@ const EN = {
   },
 };
 
-let now = EN;
+/** @type {typeof RU} */
+const ES = {
+  documents: 'Documentos, imágenes y libros', all: 'Todos los archivos', file: 'Archivo',
+  kinds: { pdf: 'PDF', docx: 'Documento de Word', xlsx: 'Libro de Excel', pptx: 'Presentación de PowerPoint', txt: 'Texto', html: 'Página HTML', md: 'Markdown', epub: 'Libro EPUB', csv: 'Tabla CSV', json: 'JSON', zip: 'Archivo ZIP', png: 'Imagen PNG', jpg: 'Imagen JPEG', webp: 'Imagen WebP', p12: 'Certificado', xfdf: 'Datos de formulario' },
+  notOpened: 'El archivo no se abrió',
+  busy: 'otro programa está usando el archivo o es de solo lectura. Ciérralo allí o guárdalo con otro nombre.',
+  gone: 'el archivo o la carpeta ya no está donde estaba.',
+  full: 'no queda espacio suficiente en el disco.',
+  noAccess: 'sin acceso', badPath: 'ruta incorrecta',
+  noFile: (name) => `sin acceso a ${name}. Ábrelo de nuevo.`,
+  noFolder: 'sin acceso a la carpeta. Elígela de nuevo.',
+  printing: (name) => `Imprimir: ${name}`,
+  licenses: 'Licencias',
+  leave: '¿Cerrar Listo? Los últimos cambios no están guardados.',
+  leaveWhy: 'En los ajustes está desactivado conservar los archivos entre sesiones, así que los cambios se perderán.',
+  leaveButtons: ['Cerrar sin guardar', 'Volver'],
+  crashed: 'Listo se quedó sin memoria y la ventana se cerró.',
+  crashedWhy: 'Los archivos de la mesa y los borradores están a salvo. Si vuelve a pasar, reduce en los ajustes el número de archivos que se procesan a la vez.',
+  crashedButtons: ['Abrir de nuevo', 'Salir'],
+  undo: 'Deshacer', cut: 'Cortar', copy: 'Copiar', paste: 'Pegar', selectAll: 'Seleccionar todo',
+  needHttp: 'la dirección debe empezar por http o https',
+  noSite: (host) => `no existe el sitio ${host} o no hay internet`,
+  offline: 'sin conexión a internet',
+  siteFailed: (code) => `la página no se abrió (${code})`,
+  brand: 'Listo',
+  siteLate: 'el sitio no respondió en un minuto',
+  fileFailed: (code) => `El archivo no se descargó (${code}). Prueba de nuevo o descárgalo con el navegador.`,
+  fileClosed: 'No tienes acceso a este archivo. Compártelo con cualquiera que tenga el enlace y prueba de nuevo.',
+  fileGone: 'No hay ningún archivo en este enlace. Comprueba que no lo hayan eliminado y que copiaste la dirección completa.',
+  fileBig: 'El archivo pesa más de 1 GB. Descárgalo con el navegador y ponlo en la mesa.',
+  noNetwork: 'El ordenador no está conectado a ninguna red. Activa la Wi-Fi o conecta un cable y prueba de nuevo.',
+  tooMuch: 'Al teléfono se pueden enviar hasta 300 MB de una vez. Elige menos archivos.',
+  otherPhone: 'Este código ya está abierto en otro dispositivo. Cierra la ventana del código en el ordenador y ábrela de nuevo.',
+  noNews: (code) => `GitHub dio una respuesta inesperada (${code}). Prueba más tarde.`,
+  badUpdate: 'El archivo de actualización está dañado. Descárgalo de nuevo.',
+  notUpdated: 'Listo no se actualizó',
+  menu: {
+    about: 'Acerca de Listo', settings: 'Ajustes…', services: 'Servicios', hide: 'Ocultar Listo', hideOthers: 'Ocultar otros', unhide: 'Mostrar todo', quit: 'Salir de Listo',
+    file: 'Archivo', open: 'Abrir…', recentDocuments: 'Abrir recientes', clearRecentDocuments: 'Vaciar menú', close: 'Cerrar', save: 'Guardar', saveAs: 'Guardar como…', print: 'Imprimir…',
+    edit: 'Edición', undo: 'Deshacer', redo: 'Rehacer', selectAll: 'Seleccionar todo',
+    view: 'Visualización', find: 'Buscar una herramienta', zoomIn: 'Aumentar', zoomOut: 'Reducir', zoomFit: 'Ajustar a la ventana', togglefullscreen: 'Pantalla completa',
+    window: 'Ventana', minimize: 'Minimizar', zoom: 'Zoom', front: 'Traer todo al frente',
+    help: 'Ayuda', site: 'Sitio web de Listo', news: 'Novedades', problem: 'Informar de un problema',
+  },
+};
+
+/** @type {typeof RU} */
+const DE = {
+  documents: 'Dokumente, Bilder und Bücher', all: 'Alle Dateien', file: 'Datei',
+  kinds: { pdf: 'PDF', docx: 'Word-Dokument', xlsx: 'Excel-Arbeitsmappe', pptx: 'PowerPoint-Präsentation', txt: 'Text', html: 'HTML-Seite', md: 'Markdown', epub: 'EPUB-Buch', csv: 'CSV-Tabelle', json: 'JSON', zip: 'ZIP-Archiv', png: 'PNG-Bild', jpg: 'JPEG-Bild', webp: 'WebP-Bild', p12: 'Zertifikat', xfdf: 'Formulardaten' },
+  notOpened: 'Die Datei wurde nicht geöffnet',
+  busy: 'Ein anderes Programm verwendet die Datei, oder sie ist schreibgeschützt. Schließen Sie sie dort oder speichern Sie unter einem anderen Namen.',
+  gone: 'Die Datei oder der Ordner ist nicht mehr am alten Ort.',
+  full: 'Auf dem Datenträger ist nicht genug Platz.',
+  noAccess: 'kein Zugriff', badPath: 'falscher Pfad',
+  noFile: (name) => `kein Zugriff auf ${name}. Öffnen Sie die Datei noch einmal.`,
+  noFolder: 'kein Zugriff auf den Ordner. Wählen Sie ihn noch einmal aus.',
+  printing: (name) => `Drucken: ${name}`,
+  licenses: 'Lizenzen',
+  leave: 'Listo schließen? Die letzten Änderungen sind nicht gespeichert.',
+  leaveWhy: 'In den Einstellungen ist ausgeschaltet, dass Dateien zwischen den Sitzungen aufbewahrt werden. Die Änderungen gehen deshalb verloren.',
+  leaveButtons: ['Ohne Speichern schließen', 'Zurück'],
+  crashed: 'Listo hatte nicht genug Arbeitsspeicher, und das Fenster wurde geschlossen.',
+  crashedWhy: 'Die Dateien auf dem Tisch und die Entwürfe sind gespeichert. Wenn das noch einmal passiert, verringern Sie in den Einstellungen die Zahl der gleichzeitig verarbeiteten Dateien.',
+  crashedButtons: ['Wieder öffnen', 'Beenden'],
+  undo: 'Rückgängig', cut: 'Ausschneiden', copy: 'Kopieren', paste: 'Einfügen', selectAll: 'Alles auswählen',
+  needHttp: 'Die Adresse muss mit http oder https beginnen',
+  noSite: (host) => `Die Website ${host} gibt es nicht, oder das Internet ist ausgefallen`,
+  offline: 'keine Internetverbindung',
+  siteFailed: (code) => `Die Seite wurde nicht geöffnet (${code})`,
+  brand: 'Listo',
+  siteLate: 'Die Website hat eine Minute lang nicht geantwortet',
+  fileFailed: (code) => `Die Datei wurde nicht heruntergeladen (${code}). Versuchen Sie es erneut oder laden Sie sie mit dem Browser herunter.`,
+  fileClosed: 'Sie haben keinen Zugriff auf diese Datei. Geben Sie sie für alle frei, die den Link haben, und versuchen Sie es erneut.',
+  fileGone: 'Unter diesem Link gibt es keine Datei. Prüfen Sie, ob sie gelöscht wurde und ob Sie die ganze Adresse kopiert haben.',
+  fileBig: 'Die Datei ist größer als 1 GB. Laden Sie sie mit dem Browser herunter und legen Sie sie auf den Tisch.',
+  noNetwork: 'Der Computer ist mit keinem Netzwerk verbunden. Schalten Sie das WLAN ein oder schließen Sie ein Kabel an und versuchen Sie es erneut.',
+  tooMuch: 'Auf einmal lassen sich bis zu 300 MB an das Telefon senden. Wählen Sie weniger Dateien aus.',
+  otherPhone: 'Dieser Code ist schon auf einem anderen Gerät geöffnet. Schließen Sie das Fenster mit dem Code am Computer und öffnen Sie es wieder.',
+  noNews: (code) => `GitHub hat unerwartet geantwortet (${code}). Versuchen Sie es später noch einmal.`,
+  badUpdate: 'Die Update-Datei ist beschädigt. Laden Sie sie noch einmal herunter.',
+  notUpdated: 'Listo wurde nicht aktualisiert',
+  menu: {
+    about: 'Über Listo', settings: 'Einstellungen …', services: 'Dienste', hide: 'Listo ausblenden', hideOthers: 'Andere ausblenden', unhide: 'Alle einblenden', quit: 'Listo beenden',
+    file: 'Ablage', open: 'Öffnen …', recentDocuments: 'Benutzte Dokumente', clearRecentDocuments: 'Einträge löschen', close: 'Schließen', save: 'Sichern', saveAs: 'Sichern unter …', print: 'Drucken …',
+    edit: 'Bearbeiten', undo: 'Widerrufen', redo: 'Wiederholen', selectAll: 'Alles auswählen',
+    view: 'Darstellung', find: 'Werkzeug suchen', zoomIn: 'Vergrößern', zoomOut: 'Verkleinern', zoomFit: 'An Fenstergröße anpassen', togglefullscreen: 'Vollbild',
+    window: 'Fenster', minimize: 'Im Dock ablegen', zoom: 'Zoomen', front: 'Alle nach vorne bringen',
+    help: 'Hilfe', site: 'Listo-Website', news: 'Neuerungen', problem: 'Problem melden',
+  },
+};
+
+/** @type {typeof RU} */
+const FR = {
+  documents: 'Documents, images et livres', all: 'Tous les fichiers', file: 'Fichier',
+  kinds: { pdf: 'PDF', docx: 'Document Word', xlsx: 'Classeur Excel', pptx: 'Présentation PowerPoint', txt: 'Texte', html: 'Page HTML', md: 'Markdown', epub: 'Livre EPUB', csv: 'Tableau CSV', json: 'JSON', zip: 'Archive ZIP', png: 'Image PNG', jpg: 'Image JPEG', webp: 'Image WebP', p12: 'Certificat', xfdf: 'Données de formulaire' },
+  notOpened: 'Le fichier ne s’est pas ouvert',
+  busy: 'un autre programme utilise le fichier, ou il est en lecture seule. Fermez-le là-bas ou enregistrez-le sous un autre nom.',
+  gone: 'le fichier ou le dossier n’est plus au même endroit.',
+  full: 'il n’y a plus assez de place sur le disque.',
+  noAccess: 'accès refusé', badPath: 'chemin incorrect',
+  noFile: (name) => `accès refusé à ${name}. Ouvrez-le de nouveau.`,
+  noFolder: 'accès refusé au dossier. Choisissez-le de nouveau.',
+  printing: (name) => `Imprimer\u00a0: ${name}`,
+  licenses: 'Licences',
+  leave: 'Fermer Listo\u00a0? Les dernières modifications ne sont pas enregistrées.',
+  leaveWhy: 'Les paramètres indiquent de ne pas garder les fichiers d’une session à l’autre. Les modifications seront donc perdues.',
+  leaveButtons: ['Fermer sans enregistrer', 'Revenir'],
+  crashed: 'Listo a manqué de mémoire et la fenêtre s’est fermée.',
+  crashedWhy: 'Les fichiers sur la table et les brouillons sont enregistrés. Si cela se reproduit, réduisez dans les paramètres le nombre de fichiers traités en même temps.',
+  crashedButtons: ['Rouvrir', 'Quitter'],
+  undo: 'Annuler', cut: 'Couper', copy: 'Copier', paste: 'Coller', selectAll: 'Tout sélectionner',
+  needHttp: 'l’adresse doit commencer par http ou https',
+  noSite: (host) => `le site ${host} n’existe pas, ou la connexion est coupée`,
+  offline: 'pas de connexion Internet',
+  siteFailed: (code) => `la page ne s’est pas ouverte (${code})`,
+  brand: 'Listo',
+  siteLate: 'le site n’a pas répondu en une minute',
+  fileFailed: (code) => `Le fichier ne s’est pas téléchargé (${code}). Réessayez ou téléchargez-le avec votre navigateur.`,
+  fileClosed: 'Vous n’avez pas accès à ce fichier. Partagez-le avec toutes les personnes qui ont le lien, puis réessayez.',
+  fileGone: 'Il n’y a pas de fichier à cette adresse. Vérifiez qu’il n’a pas été supprimé et que vous avez copié l’adresse entière.',
+  fileBig: 'Le fichier dépasse 1 Go. Téléchargez-le avec votre navigateur et posez-le sur la table.',
+  noNetwork: 'L’ordinateur n’est connecté à aucun réseau. Activez le Wi-Fi ou branchez un câble, puis réessayez.',
+  tooMuch: 'Vous pouvez envoyer jusqu’à 300 Mo à la fois vers le téléphone. Choisissez moins de fichiers.',
+  otherPhone: 'Ce code est déjà ouvert sur un autre appareil. Fermez la fenêtre du code sur l’ordinateur et rouvrez-la.',
+  noNews: (code) => `GitHub a donné une réponse inattendue (${code}). Réessayez plus tard.`,
+  badUpdate: 'Le fichier de mise à jour est endommagé. Téléchargez-le de nouveau.',
+  notUpdated: 'Listo n’a pas été mis à jour',
+  menu: {
+    about: 'À propos de Listo', settings: 'Réglages…', services: 'Services', hide: 'Masquer Listo', hideOthers: 'Masquer les autres', unhide: 'Tout afficher', quit: 'Quitter Listo',
+    file: 'Fichier', open: 'Ouvrir…', recentDocuments: 'Ouvrir l’élément récent', clearRecentDocuments: 'Effacer le menu', close: 'Fermer', save: 'Enregistrer', saveAs: 'Enregistrer sous…', print: 'Imprimer…',
+    edit: 'Édition', undo: 'Annuler', redo: 'Rétablir', selectAll: 'Tout sélectionner',
+    view: 'Présentation', find: 'Rechercher un outil', zoomIn: 'Agrandir', zoomOut: 'Réduire', zoomFit: 'Ajuster à la fenêtre', togglefullscreen: 'Plein écran',
+    window: 'Fenêtre', minimize: 'Placer dans le Dock', zoom: 'Réduire/agrandir', front: 'Tout ramener au premier plan',
+    help: 'Aide', site: 'Site web de Listo', news: 'Nouveautés', problem: 'Signaler un problème',
+  },
+};
+
+/** @type {typeof RU} */
+const PT = {
+  documents: 'Documentos, imagens e livros', all: 'Todos os arquivos', file: 'Arquivo',
+  kinds: { pdf: 'PDF', docx: 'Documento do Word', xlsx: 'Pasta de trabalho do Excel', pptx: 'Apresentação do PowerPoint', txt: 'Texto', html: 'Página HTML', md: 'Markdown', epub: 'Livro EPUB', csv: 'Tabela CSV', json: 'JSON', zip: 'Arquivo ZIP', png: 'Imagem PNG', jpg: 'Imagem JPEG', webp: 'Imagem WebP', p12: 'Certificado', xfdf: 'Dados de formulário' },
+  notOpened: 'O arquivo não abriu',
+  busy: 'outro programa está usando o arquivo ou ele é somente leitura. Feche-o lá ou salve com outro nome.',
+  gone: 'o arquivo ou a pasta não está mais no mesmo lugar.',
+  full: 'não há espaço suficiente no disco.',
+  noAccess: 'sem acesso', badPath: 'caminho incorreto',
+  noFile: (name) => `sem acesso a ${name}. Abra o arquivo de novo.`,
+  noFolder: 'sem acesso à pasta. Escolha a pasta de novo.',
+  printing: (name) => `Imprimir: ${name}`,
+  licenses: 'Licenças',
+  leave: 'Fechar o Listo? As últimas alterações não foram salvas.',
+  leaveWhy: 'Nas configurações está desativado manter os arquivos entre as sessões, então as alterações serão perdidas.',
+  leaveButtons: ['Fechar sem salvar', 'Voltar'],
+  crashed: 'O Listo ficou sem memória e a janela fechou.',
+  crashedWhy: 'Os arquivos na mesa e os rascunhos estão salvos. Se isso acontecer de novo, reduza nas configurações o número de arquivos processados ao mesmo tempo.',
+  crashedButtons: ['Abrir de novo', 'Sair'],
+  undo: 'Desfazer', cut: 'Recortar', copy: 'Copiar', paste: 'Colar', selectAll: 'Selecionar tudo',
+  needHttp: 'o endereço precisa começar com http ou https',
+  noSite: (host) => `o site ${host} não existe ou a internet caiu`,
+  offline: 'sem conexão com a internet',
+  siteFailed: (code) => `a página não abriu (${code})`,
+  brand: 'Listo',
+  siteLate: 'o site não respondeu em um minuto',
+  fileFailed: (code) => `O arquivo não foi baixado (${code}). Tente de novo ou baixe pelo navegador.`,
+  fileClosed: 'Você não tem acesso a este arquivo. Compartilhe com qualquer pessoa que tenha o link e tente de novo.',
+  fileGone: 'Não há nenhum arquivo neste link. Verifique se ele não foi excluído e se você copiou o endereço inteiro.',
+  fileBig: 'O arquivo tem mais de 1 GB. Baixe pelo navegador e coloque na mesa.',
+  noNetwork: 'O computador não está conectado a nenhuma rede. Ative o Wi-Fi ou conecte um cabo e tente de novo.',
+  tooMuch: 'Você pode enviar até 300 MB de uma vez para o celular. Escolha menos arquivos.',
+  otherPhone: 'Este código já está aberto em outro dispositivo. Feche a janela do código no computador e abra de novo.',
+  noNews: (code) => `O GitHub deu uma resposta inesperada (${code}). Tente mais tarde.`,
+  badUpdate: 'O arquivo de atualização está danificado. Baixe de novo.',
+  notUpdated: 'O Listo não foi atualizado',
+  menu: {
+    about: 'Sobre o Listo', settings: 'Ajustes…', services: 'Serviços', hide: 'Ocultar Listo', hideOthers: 'Ocultar Outros', unhide: 'Mostrar Tudo', quit: 'Encerrar Listo',
+    file: 'Arquivo', open: 'Abrir…', recentDocuments: 'Abrir Recente', clearRecentDocuments: 'Limpar Menu', close: 'Fechar', save: 'Salvar', saveAs: 'Salvar Como…', print: 'Imprimir…',
+    edit: 'Editar', undo: 'Desfazer', redo: 'Refazer', selectAll: 'Selecionar Tudo',
+    view: 'Visualizar', find: 'Buscar Ferramenta', zoomIn: 'Ampliar', zoomOut: 'Reduzir', zoomFit: 'Ajustar à Janela', togglefullscreen: 'Tela Cheia',
+    window: 'Janela', minimize: 'Minimizar', zoom: 'Zoom', front: 'Trazer Todas Para a Frente',
+    help: 'Ajuda', site: 'Site do Listo', news: 'Novidades', problem: 'Relatar um Problema',
+  },
+};
+
+const ALL = { ru: RU, en: EN, es: ES, de: DE, fr: FR, pt: PT };
+let own = 'en';
 /** Слова на текущем языке. Язык сообщает страница, до неё берём прошлый или системный. */
-export const say = () => now;
-export const speak = (lang) => { now = lang === 'ru' ? RU : EN; };
-export const lang = () => (now === RU ? 'ru' : 'en');
-export const guess = (list) => (list.some((l) => /^(ru|be|kk|ky)\b/i.test(l)) ? 'ru' : 'en');
+export const say = () => ALL[own];
+export const speak = (lang) => { own = knows(lang) ? lang : 'en'; };
+export const lang = () => own;
+export const knows = (lang) => Object.hasOwn(ALL, lang ?? '');
+
+/** Рядом с этими языками Listo понятнее не на английском */
+const NEAR = { be: 'ru', kk: 'ru', ky: 'ru', ca: 'es', gl: 'es', eu: 'es' };
+/** То же правило, что в src/i18n: первый язык системы, на котором говорит Listo, а русский из списка важнее английского */
+export function guess(list) {
+  const known = list.map((l) => l.toLowerCase().split('-')[0]).map((c) => (knows(c) ? c : NEAR[c])).filter(Boolean);
+  const first = known[0] ?? 'en';
+  return first === 'en' && known.includes('ru') ? 'ru' : first;
+}

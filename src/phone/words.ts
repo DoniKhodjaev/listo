@@ -45,4 +45,99 @@ const EN: typeof RU = {
   locale: 'en-US',
 };
 
-export const words = (lang: string) => (lang === 'ru' ? RU : EN);
+const ES: typeof RU = {
+  brand: 'Listo',
+  title: 'Enviar al ordenador',
+  lead: 'Fotografía hoja tras hoja. Las fotos aparecen enseguida en el ordenador.',
+  shoot: 'Hacer una foto',
+  choose: 'Elegir archivos',
+  fromHere: 'Del ordenador',
+  save: 'Descargar',
+  saving: 'Descargando',
+  saved: 'Descargado',
+  sent: 'Enviado',
+  there: 'En el ordenador',
+  wait: 'En espera',
+  failed: 'No enviado',
+  retry: 'Reintentar',
+  page: (n) => `Hoja ${n}.jpg`,
+  lost: 'El ordenador no responde. Comprueba que el teléfono esté en la misma Wi-Fi y que la ventana del código siga abierta en el ordenador. Si se cerró, ábrela de nuevo y escanea el código nuevo.',
+  big: 'El archivo pesa más de 300 MB. Es demasiado para enviarlo así: usa un cable o una memoria USB.',
+  noKey: 'A la dirección le falta la clave. Escanea otra vez el código de la aplicación: escribir la dirección a mano no sirve.',
+  units: ['B', 'KB', 'MB'],
+  locale: 'es-ES',
+};
+
+const DE: typeof RU = {
+  brand: 'Listo',
+  title: 'An den Computer senden',
+  lead: 'Fotografieren Sie Blatt für Blatt. Die Fotos erscheinen sofort am Computer.',
+  shoot: 'Foto aufnehmen',
+  choose: 'Dateien auswählen',
+  fromHere: 'Vom Computer',
+  save: 'Herunterladen',
+  saving: 'Wird geladen',
+  saved: 'Heruntergeladen',
+  sent: 'Gesendet',
+  there: 'Am Computer',
+  wait: 'Wartet',
+  failed: 'Nicht gesendet',
+  retry: 'Noch einmal',
+  page: (n) => `Blatt ${n}.jpg`,
+  lost: 'Der Computer antwortet nicht. Prüfen Sie, ob das Telefon im selben WLAN ist und ob das Fenster mit dem Code am Computer geöffnet ist. Wurde es geschlossen, öffnen Sie es wieder und scannen Sie den neuen Code.',
+  big: 'Die Datei ist größer als 300 MB. Das ist für diese Übertragung zu viel. Nehmen Sie ein Kabel oder einen USB-Stick.',
+  noKey: 'In der Adresse fehlt der Schlüssel. Scannen Sie den Code im Programm noch einmal. Die Adresse von Hand einzutippen, funktioniert nicht.',
+  units: ['B', 'KB', 'MB'],
+  locale: 'de-DE',
+};
+
+const FR: typeof RU = {
+  brand: 'Listo',
+  title: 'Envoyer vers l’ordinateur',
+  lead: 'Photographiez feuille après feuille. Les photos apparaissent aussitôt sur l’ordinateur.',
+  shoot: 'Prendre une photo',
+  choose: 'Choisir des fichiers',
+  fromHere: 'Depuis l’ordinateur',
+  save: 'Télécharger',
+  saving: 'Téléchargement',
+  saved: 'Téléchargé',
+  sent: 'Envoyé',
+  there: 'Sur l’ordinateur',
+  wait: 'En attente',
+  failed: 'Non envoyé',
+  retry: 'Réessayer',
+  page: (n) => `Feuille ${n}.jpg`,
+  lost: 'L’ordinateur ne répond pas. Vérifiez que le téléphone est sur le même Wi-Fi et que la fenêtre du code est ouverte sur l’ordinateur. Si elle a été fermée, rouvrez-la et scannez le nouveau code.',
+  big: 'Le fichier dépasse 300 Mo. C’est trop pour cet envoi\u00a0: utilisez un câble ou une clé USB.',
+  noKey: 'Il manque la clé dans l’adresse. Scannez de nouveau le code affiché par l’application\u00a0: taper l’adresse à la main ne suffit pas.',
+  units: ['o', 'Ko', 'Mo'],
+  locale: 'fr-FR',
+};
+
+const PT: typeof RU = {
+  brand: 'Listo',
+  title: 'Enviar para o computador',
+  lead: 'Fotografe folha por folha. As fotos aparecem na hora no computador.',
+  shoot: 'Tirar uma foto',
+  choose: 'Escolher arquivos',
+  fromHere: 'Do computador',
+  save: 'Baixar',
+  saving: 'Baixando',
+  saved: 'Baixado',
+  sent: 'Enviado',
+  there: 'No computador',
+  wait: 'Na fila',
+  failed: 'Não enviado',
+  retry: 'Tentar de novo',
+  page: (n) => `Folha ${n}.jpg`,
+  lost: 'O computador não responde. Verifique se o celular está no mesmo Wi-Fi e se a janela do código está aberta no computador. Se ela foi fechada, abra de novo e escaneie o novo código.',
+  big: 'O arquivo tem mais de 300 MB. É demais para este envio: use um cabo ou um pen drive.',
+  noKey: 'Falta a chave no endereço. Escaneie de novo o código no aplicativo: digitar o endereço à mão não funciona.',
+  units: ['B', 'KB', 'MB'],
+  locale: 'pt-BR',
+};
+
+const ALL: Record<string, typeof RU> = { ru: RU, en: EN, es: ES, de: DE, fr: FR, pt: PT };
+/** Код языка приходит в адресе. Незнакомый заменяем английским. */
+export const known = (lang: string) => (Object.hasOwn(ALL, lang) ? lang : 'en');
+export const words = (lang: string) => ALL[known(lang)];
