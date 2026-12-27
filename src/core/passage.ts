@@ -1,5 +1,5 @@
 import type { Box } from './pdfium';
-import { joint, type Block, type Word } from './layout';
+import { joint, torn, type Block, type Word } from './layout';
 import { sentenceSpans, tokens } from './sentences';
 
 export interface Spot extends Box {
@@ -22,7 +22,7 @@ export class Passage {
   add(words: Word[], page: number): void {
     for (const w of words) {
       // Перенос «дого- вор» читаем одним словом
-      if (/\p{L}-$/u.test(this.text) && /^\p{Ll}/u.test(w.text) && this.bits.length) {
+      if (torn(this.text, w.text) && this.bits.length) {
         this.text = this.text.slice(0, -1);
         this.bits.at(-1)!.to--;
       } else if (this.text) this.text += joint(this.text, w.text);

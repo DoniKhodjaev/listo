@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Word } from '@/core/layout';
+import { torn, type Word } from '@/core/layout';
 import { tongue } from '@/core/tongue';
 import { lang, langTitle, num, t, texts } from '@/i18n';
 import type { Tool } from '@/tools/types';
@@ -41,8 +41,7 @@ async function phrases(view: View, page: number): Promise<Phrase[]> {
     const words = b.lines.flatMap((l) => l.words);
     words.forEach((w, i) => {
       // Перенос «дого- вор» читаем одним словом
-      const glue = /\p{L}-$/u.test(cur.text) && /^\p{Ll}/u.test(w.text);
-      cur.text = glue ? cur.text.slice(0, -1) + w.text : cur.text ? `${cur.text} ${w.text}` : w.text;
+      cur.text = torn(cur.text, w.text) ? cur.text.slice(0, -1) + w.text : cur.text ? `${cur.text} ${w.text}` : w.text;
       cur.words.push(w);
       const next = words[i + 1]?.text;
       const end = /[.!?…]["»”)]*$/.test(w.text) && w.text.length > 2 && (!next || /^[«"(\p{Lu}\d]/u.test(next));

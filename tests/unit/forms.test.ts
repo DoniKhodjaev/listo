@@ -34,6 +34,12 @@ describe('формы', () => {
     for (const w of ['Ёлкина Анна', '1 500 ₽', 'Склад']) expect(text).toContain(w);
   });
 
+  it('невидимые переносы, скопированные с сайта, слово в поле не рвут', async () => {
+    const fill = async (flatten: boolean) => (await fm.fillForm(await blank(), { values: { ФИО: 'Кон\u00adстан\u00adти\u00adно\u200bполь\u00adский' }, flatten }))[0].bytes;
+    expect(await values(await fill(false))).toMatchObject({ 'анкета.ФИО': 'Константинопольский' });
+    expect(await shown(await fill(true))).toContain('Константинопольский');
+  });
+
   it('таблица превращается в пачку документов: и поля, и метки {{…}}', async () => {
     const f = await blank();
     expect(await fm.placeholders(f)).toEqual(['ФИО', 'Город']);

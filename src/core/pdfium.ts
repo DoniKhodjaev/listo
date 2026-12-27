@@ -190,6 +190,8 @@ const RENDER_PRINTING = 0x800;
 
 /** Больше 60 мегапикселей на страницу не рисуем: не хватит памяти вкладки */
 const MAX_PIXELS = 60_000_000;
+/** Код мягкого переноса */
+const SOFT = 0xad;
 
 export async function openPdfium(file: PdfFile): Promise<PdfiumDoc> {
   const m = await pdfium();
@@ -438,7 +440,7 @@ export class PdfiumDoc {
         const code = m.FPDFText_GetUnicode(tp, i);
         if (!code) continue;
         const gen = m.FPDFText_IsGenerated(tp, i) === 1;
-        const c = code === 2 || code === 0xfffe ? '-' : String.fromCodePoint(code);
+        const c = code === 2 || code === 0xfffe || code === SOFT ? '-' : String.fromCodePoint(code);
         m.FPDFText_GetCharBox(tp, i, f64, f64 + 8, f64 + 16, f64 + 24);
         const d = this.heap.HEAPF64;
         const [l, r, b, t] = [d[f64 >> 3], d[(f64 >> 3) + 1], d[(f64 >> 3) + 2], d[(f64 >> 3) + 3]];
@@ -473,6 +475,8 @@ export class PdfiumDoc {
           };
           if (!gen) styles.set(obj, st);
         }
+        // Мягкий перенос в одних файлах — видимая чёрточка, в других — пустой знак посреди слова
+        if (code === SOFT && (Math.min(box.w, box.h) < st.size * 0.02 || Math.max(box.w, box.h) > st.size * 0.6)) continue;
         const side = Math.round(st.angle / 90) & 1;
         const loose = !gen && Math.abs(st.angle - Math.round(st.angle / 90) * 90) < 1 && m.FPDFText_GetLooseCharBox(tp, i, f32);
         const lb = loose ? this.heap.HEAPF32.slice(f32 >> 2, (f32 >> 2) + 4) : null;

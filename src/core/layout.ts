@@ -55,6 +55,9 @@ const DENSE_START = new RegExp('^' + DENSE, 'u');
 /** Чем соединить два куска текста: в китайском и японском пробелов между словами нет */
 export const joint = (a: string, b: string): string => (DENSE_END.test(a) && DENSE_START.test(b) ? '' : ' ');
 
+/** Слово разорвано переносом: «дого-» в конце строки и «вор» в начале следующей. У Chrome и Word чёрточки разные */
+export const torn = (a: string, b: string): boolean => /\p{L}[-\u2010]$/u.test(a) && /^\p{Ll}/u.test(b);
+
 export function pageWords(glyphs: Glyph[]): Word[] {
   const words: Word[] = [];
   let cur: Word | null = null;
@@ -64,7 +67,7 @@ export function pageWords(glyphs: Glyph[]): Word[] {
     cur = null;
   };
   for (const g of glyphs) {
-    if (!g.c.trim() || g.c === '\u00ad') {
+    if (!g.c.trim()) {
       flush();
       prev = null;
       continue;
@@ -583,7 +586,7 @@ export function paragraphSpans(p: Paragraph): Span[] {
       const copy = { ...s };
       if (i > 0 && k === 0) {
         const last = out.at(-1)!;
-        if (/[\p{L}]-$/u.test(last.text) && /^\p{Ll}/u.test(copy.text)) last.text = last.text.slice(0, -1);
+        if (torn(last.text, copy.text)) last.text = last.text.slice(0, -1);
         else if (copy.href && copy.href !== last.href) last.text += joint(last.text, copy.text);
         else copy.text = joint(last.text, copy.text) + copy.text;
       }

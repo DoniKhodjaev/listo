@@ -43,6 +43,21 @@ test('слова в готовом PDF не слипаются и стоят т�
   }
 });
 
+test('мягкие переносы из книг и сайтов слова не рвут, а на краю строки видна чёрточка', async ({ page }) => {
+  await page.goto('/app.html');
+  for (const round of [false, true]) {
+    const r: { set: string; read: string; lines: { text: string; from: number; to: number }[] } = await page.evaluate(async ([h, r]) => (await import(h as string)).hyphenated(r), [HARNESS, round]);
+    expect.soft(r.read).toBe(r.set);
+    expect.soft(r.lines.filter((l) => /[а-яё]-$/.test(l.text)).length, 'строк с переносом').toBeGreaterThan(5);
+    // Все строки начинаются от одного края, и ни одна не выходит за колонку: 230 точек экрана — 172,5 пункта
+    const left = Math.min(...r.lines.map((l) => l.from));
+    for (const l of r.lines) {
+      expect.soft(l.from - left, l.text).toBeLessThan(1);
+      expect.soft(l.to - left, l.text).toBeLessThan(173.5);
+    }
+  }
+});
+
 test('номера списков не сплющены и набраны так же, как сам пункт', async ({ page }) => {
   await page.goto('/app.html');
   const lines: { font: string; widths: number[] }[] = await page.evaluate(async (h) => (await import(h)).markers(), HARNESS);

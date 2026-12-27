@@ -2,7 +2,7 @@ import { PDFButton, PDFCheckBox, PDFDict, PDFDropdown, PDFHexString, PDFName, PD
 import fontkit from '@cantoo/fontkit';
 import { t } from '@/i18n';
 import { UserError, type OpCtx, type OutFile, type PdfFile } from '../env';
-import { geometry, loadPdf, savePdf, userToVisual } from '../doc';
+import { geometry, loadPdf, savePdf, seen, userToVisual } from '../doc';
 import { apply } from '../matrix';
 import { fontBytes } from '../fonts';
 import { dateStyle } from '../lexicon';
@@ -115,7 +115,7 @@ export function setValues(form: PDFForm, values: Record<string, FieldValue>): Se
     if (!byName.has(key)) continue;
     used.add(key);
     const v = byName.get(key)!;
-    const text = Array.isArray(v) ? v.join(', ') : typeof v === 'boolean' ? (v ? t('да') : '') : v;
+    const text = seen(Array.isArray(v) ? v.join(', ') : typeof v === 'boolean' ? (v ? t('да') : '') : v);
     if (f instanceof PDFTextField) {
       const max = f.getMaxLength();
       f.setText(max !== undefined && text.length > max ? text.slice(0, max) : text);

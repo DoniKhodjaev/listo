@@ -29,6 +29,8 @@ export interface PageOptions {
 const PX = 72 / 96;
 /** На сколько округлённая рамка слова может отстоять от настоящей: точка и чуть-чуть */
 const ROUND = 1.01;
+/** Мягкий перенос: разрешение разорвать слово. Чёрточка появляется, только если его разорвали здесь */
+const SOFT = '\u00ad';
 /** Письменности, которых нет в наших шрифтах: такие слова кладём картинкой, рисует их система */
 const ALIEN = /\p{Extended_Pictographic}|[\u0590-\u08ff\u0900-\u0dff\u0e00-\u0fff\u1100-\u11ff\u2e80-\u9fff\ua960-\ua97f\uac00-\ud7ff\uf900-\ufaff\ufb1d-\ufdff\ufe70-\ufeff]/u;
 
@@ -125,6 +127,8 @@ interface Piece {
   start: number;
   end: number;
   alien: boolean;
+  /** Кончается чёрточкой переноса: правый край уже точный */
+  torn?: boolean;
 }
 
 /**
@@ -136,7 +140,7 @@ function toEdges(pieces: Piece[], rows: DOMRect[], raw: string, size: number, ke
   const own = pieces.map((p) => {
     for (let k = n; k < rows.length; k++) {
       const r = rows[k];
-      if (Math.abs(r.top - p.top) < size * 0.3 && p.left > r.left - ROUND && p.right < r.right + ROUND) return rows[(n = k)];
+      if (Math.abs(r.top - p.top) < size * 0.3 && p.left > r.left - ROUND && (p.torn || p.right < r.right + ROUND)) return rows[(n = k)];
     }
   });
   pieces.forEach((p, i) => {
@@ -146,6 +150,7 @@ function toEdges(pieces: Piece[], rows: DOMRect[], raw: string, size: number, ke
     const spare = (at: number) => !keep && !p.alien && /\s/.test(raw[at] ?? '');
     if (p.left < row.left + ROUND) p.left = row.left;
     else if (own[i - 1] !== row && spare(p.start - 1)) [p.left, p.text] = [row.left, ` ${p.text}`];
+    if (p.torn) return;
     if (p.right > row.right - ROUND) p.right = row.right;
     else if (own[i + 1] !== row && spare(p.end)) [p.right, p.text] = [row.right, `${p.text} `];
   });
@@ -317,7 +322,8 @@ class Snapshot {
   private widths = new Map<string, number>();
 
   private text(node: Text): void {
-    const raw = node.data;
+    // Для JavaScript пробел нулевой ширины из старых страниц — настоящий пробел, хотя на странице его не видно
+    const raw = node.data.replace(/\ufeff/g, '\u2060');
     if (!raw.trim()) return;
     const el = node.parentElement;
     if (!el || /^(style|script|title|noscript|template)$/.test(el.localName)) return;
@@ -331,42 +337,62 @@ class Snapshot {
       under: deco.includes('underline'), strike: deco.includes('line-through'),
     };
     const change = cs.textTransform === 'uppercase' ? (s: string) => s.toUpperCase() : cs.textTransform === 'lowercase' ? (s: string) => s.toLowerCase() : (s: string) => s;
+    const near = (a: { top: number }, b: { top: number }) => Math.abs(a.top - b.top) < size * 0.3;
     const range = this.doc.createRange();
-    range.selectNodeContents(node);
-    const rows = [...range.getClientRects()].filter((r) => r.width > 0.01);
+    const rects = (start: number, end: number) => {
+      range.setStart(node, start);
+      range.setEnd(node, end);
+      return [...range.getClientRects()].filter((r) => r.width > 0.01);
+    };
+    const whole = (list: DOMRect[]) => (list.length < 2 ? list[0] : new DOMRect(list[0].left, list[0].top, list.at(-1)!.right - list[0].left, list[0].height));
+    const rows = rects(0, raw.length);
     const spread = cs.textAlign === 'justify';
     const keep = cs.whiteSpace.startsWith('pre') || cs.whiteSpace === 'break-spaces';
     const pieces: Piece[] = [];
     const put = (r: DOMRect, text: string, at: number, end: number) => {
       const cur = pieces.at(-1);
       const alien = ALIEN.test(text);
-      if (cur && Math.abs(cur.top - r.top) < size * 0.3 && r.left >= cur.right - 1 && alien === cur.alien && !(alien && spread)) {
+      if (cur && near(cur, r) && r.left >= cur.right - 1 && alien === cur.alien && !(alien && spread)) {
         const gap = raw.slice(cur.end, at);
         cur.text += (keep ? gap.replace(/\t/g, '    ') : gap ? ' ' : '') + text;
         cur.right = r.right;
         cur.end = end;
       } else pieces.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, text, start: at, end, alien });
     };
+    // На месте переноса браузер рисует чёрточку, которой в тексте нет, и прибавляет её к последнему знаку строки
+    const dash = (r: DOMRect, ch: string) => {
+      const cur = pieces.at(-1)!;
+      if (cur.alien || r.width - (ch === SOFT ? 0 : this.width(change(ch), cs)) <= Math.max(ROUND, size * 0.2)) return;
+      cur.text += '-';
+      cur.torn = true;
+    };
     for (const m of raw.matchAll(/\S+/g)) {
       const at = m.index;
-      range.setStart(node, at);
-      range.setEnd(node, at + m[0].length);
-      const rects = [...range.getClientRects()].filter((r) => r.width > 0.01);
-      if (!rects.length) continue;
-      if (rects.length === 1 || Math.abs(rects[0].top - rects[rects.length - 1].top) < size * 0.3) {
-        const r = rects[0];
-        put(rects.length === 1 ? r : new DOMRect(r.left, r.top, rects[rects.length - 1].right - r.left, r.height), m[0], at, at + m[0].length);
+      const boxes = rects(at, at + m[0].length);
+      if (!boxes.length) continue;
+      if (near(boxes[0], boxes.at(-1)!) && !m[0].endsWith(SOFT)) {
+        put(whole(boxes), m[0], at, at + m[0].length);
         continue;
       }
-      // Длинное слово перенесено на другую строку: идём по буквам
-      for (let i = at; i < at + m[0].length; ) {
-        const step = raw.codePointAt(i)! > 0xffff ? 2 : 1;
-        range.setStart(node, i);
-        range.setEnd(node, i + step);
-        const r = range.getClientRects()[0];
-        if (r) put(r, raw.slice(i, i + step), i, i + step);
-        i += step;
+      // Слово перенесено на другую строку: идём по буквам
+      let i = at;
+      let last: [DOMRect, string] | undefined;
+      for (const ch of m[0]) {
+        // Chrome отдаёт чёрточку отдельной рамкой и последнему знаку строки, и первому знаку следующей
+        const own = rects(i, i + ch.length);
+        const r = whole(own.filter((x) => near(x, own.at(-1)!)));
+        if (r) {
+          if (last && !near(last[0], r)) dash(...last);
+          put(r, ch, i, i + ch.length);
+          last = [r, ch];
+        } else if (last) {
+          // Ударение и другие знаки без своей ширины держатся за букву
+          pieces.at(-1)!.text += ch;
+          pieces.at(-1)!.end = i + ch.length;
+        }
+        i += ch.length;
       }
+      if (last?.[1] === SOFT) dash(...last);
     }
     toEdges(pieces, rows, raw, size, keep);
     for (const p of pieces) {

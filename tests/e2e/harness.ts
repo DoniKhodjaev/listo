@@ -651,6 +651,21 @@ export async function typeset(round: boolean): Promise<{ name: string; set: stri
   }
 }
 
+/** Узкая колонка с мягкими переносами, как в электронных книгах: текст подряд и строки по отдельности */
+export async function hyphenated(round: boolean): Promise<{ set: string; read: string; lines: { text: string; from: number; to: number }[] }> {
+  const soft = 'Со\u00adвер\u00adшен\u00adно\u00adлет\u00adние пе\u00adре\u00adплёт\u00adчи\u00adки шьют тол\u00adстые кни\u00adги о бу\u00adма\u00adге, а <b>стар\u00adшие пе\u00adре\u00adплёт\u00adчи\u00adки</b> про\u00adве\u00adря\u00adют каж\u00adдый лист. '.repeat(2);
+  const own = 'Internationalization characteristically straightforward representation. '.repeat(2);
+  const undo = round ? roundWords() : () => {};
+  const html = `<div style="width:230px"><p>${soft}</p><p style="text-align:justify">${soft}</p><p lang="en" style="-webkit-hyphens:auto;hyphens:auto">${own}</p></div>`;
+  const file = { name: 'a.pdf', bytes: await htmlToPdf(html, { paper: 'A4', landscape: false, margin: 20, font: 'times', size: 12, numbers: false }, quiet).finally(undo) };
+  const [flow] = await call('toText', [file, { layout: 'flow', dropRunning: false, pageMarks: false }]);
+  const view = await (await import('@/worker/views')).View.open(file);
+  const lines = (await view.lines(0)).map((l) => ({ text: l.text, from: l.words[0].x, to: l.x + l.w }));
+  view.close();
+  const one = (s: string) => s.replace(/<[^>]+>|\u00ad/g, '').replace(/\s+/g, ' ').trim();
+  return { set: one(`${soft} ${soft} ${own}`), read: one(new TextDecoder().decode(flow.bytes)), lines };
+}
+
 /** Ширина номера списка и такого же слова в самом пункте */
 export async function markers(): Promise<{ font: string; widths: number[] }[]> {
   const out = [];

@@ -203,12 +203,19 @@ export class FontBook {
 
   /** Добавить запасные шрифты, только если они правда понадобились для этого текста */
   async cover(face: Face, text: string): Promise<Face> {
-    const missing = [...text].some((ch) => ch.trim() && !has(face.main, ch));
+    const missing = [...seen(text)].some((ch) => ch.trim() && !has(face.main, ch));
     if (!missing || face.chain.length > 1) return face;
     face.chain = [face.main, await this.file('LiberationSans-Regular.ttf'), await this.file('DejaVuSans.ttf')];
     return face;
   }
 }
+
+/**
+ * Знаки, которых не видно: мягкий перенос, пробел нулевой ширины, указатели направления. fontkit пишет вместо
+ * них обычный пробел, и слово рвётся: «Кни га». Соединители букв нужны арабскому и индийским письмам, там они остаются.
+ */
+const HIDDEN = /[\u00ad\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]|(?<=[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}])[\u200c\u200d]/gu;
+export const seen = (text: string): string => text.replace(HIDDEN, '');
 
 function has(font: PDFFont, ch: string): boolean {
   const kit = kitOf(font);
@@ -217,9 +224,9 @@ function has(font: PDFFont, ch: string): boolean {
 
 /** Разбить строку на куски, каждый — своим шрифтом */
 export function runs(face: Face, text: string): { font: PDFFont; text: string }[] {
-  if (face.chain.length === 1) return [{ font: face.main, text }];
+  if (face.chain.length === 1) return [{ font: face.main, text: seen(text) }];
   const out: { font: PDFFont; text: string }[] = [];
-  for (const ch of text) {
+  for (const ch of seen(text)) {
     const font = face.chain.find((f) => has(f, ch)) ?? face.main;
     const last = out.at(-1);
     if (last && (last.font === font || !ch.trim())) last.text += ch;

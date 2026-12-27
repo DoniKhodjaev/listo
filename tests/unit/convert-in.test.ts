@@ -139,6 +139,18 @@ describe('готовая вёрстка', () => {
   });
 });
 
+describe('невидимые знаки', () => {
+  it('мягкий перенос и пробел нулевой ширины слово не рвут', async () => {
+    const letters = async (text: string) => {
+      const bytes = await inp.renderDisplay({ images: {}, pages: [{ width: 400, height: 100, items: [{ t: 'text', x: 20, y: 50, w: 0, size: 12, text, font: 'times', color: '#000000' }] }] }, ctx);
+      return (await withPdfium({ name: 'x', bytes }, (d) => d.glyphs(0))).filter((g) => !g.gen);
+    };
+    const [plain, soft] = [await letters('Книга о бумаге'), await letters('Кни\u00adга о бу\u200bма\u2060ге')];
+    expect(soft.map((g) => g.c).join('')).toBe('Книга о бумаге');
+    expect(soft.at(-1)!.bx).toBeCloseTo(plain.at(-1)!.bx, 2);
+  });
+});
+
 describe('бумага', () => {
   it.each(['grid', 'lines', 'slant', 'dots', 'mm', 'iso', 'music', 'cornell', 'checklist', 'blank'] as const)('%s', async (kind) => {
     const [r] = await inp.paper({ kind, paper: 'A4', landscape: false, count: 2, step: 5, margin: 10, color: '#7a90c8' });
