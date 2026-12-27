@@ -1,6 +1,6 @@
 /* Почему macOS спрашивает разрешение. По-английски то же самое сказано в electron-builder.yml */
 "NSCameraUsageDescription" = "Listo снимает камерой документы. Снимки остаются на этом компьютере.";
-"NSLocalNetworkUsageDescription" = "Listo обменивается файлами с телефоном по вашей сети.";
+"NSLocalNetworkUsageDescription" = "Listo находит сканеры в вашей сети и обменивается файлами с телефоном.";
 "NSDesktopFolderUsageDescription" = "Listo сохраняет здесь ваши правки и следит за папками, которые вы выбрали.";
 "NSDocumentsFolderUsageDescription" = "Listo сохраняет здесь ваши правки и следит за папками, которые вы выбрали.";
 "NSDownloadsFolderUsageDescription" = "Listo сохраняет здесь ваши правки и следит за папками, которые вы выбрали.";

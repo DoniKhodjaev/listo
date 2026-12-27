@@ -25,6 +25,31 @@ export interface Release {
   admin: boolean;
 }
 
+/** Сканер, который нашла программа. place: по сети или подключён к этому компьютеру. note: где стоит или его адрес */
+export interface Scanner {
+  id: string;
+  name: string;
+  place: 'net' | 'own';
+  note: string;
+}
+
+/** Откуда сканер берёт листы: со стекла, из лотка или из лотка с двух сторон. Размеры в миллиметрах */
+export interface ScanSource {
+  id: 'glass' | 'tray' | 'both';
+  width: number;
+  height: number;
+  dpi: number[];
+}
+
+/** Нулевой размер: снять всё, что видит сканер */
+export interface ScanOrder {
+  source: ScanSource['id'];
+  color: 'color' | 'gray';
+  dpi: number;
+  width: number;
+  height: number;
+}
+
 export interface DesktopApi {
   version: string;
   /** Язык системы, если человек не выбрал свой */
@@ -70,6 +95,14 @@ export interface DesktopApi {
   /** Метка времени от сервера: страницам в браузере такие серверы не отвечают */
   stampTime(server: string, query: Uint8Array): Promise<Uint8Array>;
   onPhone(cb: (e: PhoneEvent) => void): () => void;
+  /** Найти сканеры. on получает список, как только он вырос: первый виден сразу, а весь поиск длится несколько секунд */
+  scanners(on: (list: Scanner[]) => void): Promise<Scanner[]>;
+  scannerAt(address: string): Promise<Scanner>;
+  scannerLook(id: string): Promise<{ sources: ScanSource[] }>;
+  /** Начать снимать. Страницы забирает nextPage: null, когда листы кончились или работу остановили */
+  scan(id: string, o: ScanOrder): Promise<void>;
+  nextPage(): Promise<Uint8Array | null>;
+  stopScan(): Promise<void>;
   /** Ход работы на кнопке в панели задач: от 0 до 1, null убирает */
   progress(value: number | null): void;
   /** Тема и язык: их повторяют рамка окна, меню правой кнопки и окна выбора файлов */

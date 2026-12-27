@@ -41,7 +41,8 @@ interface Pic {
   torn: boolean;
 }
 
-export async function imagesToPdf(files: PdfFile[], o: ImagesToPdfOptions, ctx: OpCtx): Promise<OutFile[]> {
+/** look у самой картинки важнее общего: в одном документе бывают и цветные листы, и чёрно-белые */
+export async function imagesToPdf(files: (PdfFile & { look?: ImagesToPdfOptions['look'] })[], o: ImagesToPdfOptions, ctx: OpCtx): Promise<OutFile[]> {
   if (!files.length) throw new UserError(t('Добавьте картинки'));
   if (o.separate) {
     const out: OutFile[] = [];
@@ -56,7 +57,7 @@ export async function imagesToPdf(files: PdfFile[], o: ImagesToPdfOptions, ctx: 
   let lost = 0;
   for (const [i, f] of files.entries()) {
     ctx.progress((0.8 * i) / files.length, f.name);
-    const r = await expand(doc, f, o.look);
+    const r = await expand(doc, f, f.look ?? o.look);
     pics.push(...r.pics);
     lost += r.lost;
   }

@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { chromium, expect, test, type Browser } from '@playwright/test';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer, type AddressInfo } from 'node:net';
 import os from 'node:os';
@@ -20,6 +20,14 @@ const freePort = () => new Promise<number>((ok) => {
 });
 
 test.skip(!EXE, 'LISTO_EXE не указан: проверять нечего');
+
+test('внутри лежит помощник, который знает сканеры Windows', () => {
+  test.skip(process.platform !== 'win32', 'Только для Windows');
+  const r = spawnSync(path.join(path.dirname(EXE!), 'resources', 'ListoScan.exe'), ['list'], { encoding: 'utf8' });
+  expect([r.status, r.stderr]).toEqual([0, '']);
+  // Сканера у компьютера может и не быть, но если он есть, у него есть имя
+  for (const line of r.stdout.split(/\r?\n/).filter(Boolean)) expect(line).toMatch(/^device\t[^\t]+\t[^\t]+$/);
+});
 
 /** Собранная программа закрыта для отладчика Node, поэтому смотрим на неё снаружи, как на браузер */
 test('собранная программа открывает файл, работает с LibreOffice и запоминает стол', async () => {

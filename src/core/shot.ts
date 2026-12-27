@@ -158,6 +158,9 @@ function dressPng(b: Uint8Array, dpi: number): Uint8Array {
   return joined([b.subarray(0, 33), chunk('pHYs', new Uint8Array(d.buffer)), b.subarray(33)]);
 }
 
+/** Вписать разрешение в готовую картинку: по нему PDF и принтер узнают её настоящий размер */
+export const withDpi = (b: Uint8Array, dpi: number): Uint8Array => (b[0] === 0xff ? dressJpeg(b, dpi) : dressPng(b, dpi));
+
 /* ---------- Запись ---------- */
 
 export function seeThrough({ data }: Raster): boolean {

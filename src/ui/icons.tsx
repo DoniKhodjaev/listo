@@ -80,6 +80,7 @@ import play from '@phosphor-icons/core/regular/play.svg?raw';
 import plus from '@phosphor-icons/core/regular/plus.svg?raw';
 import printer from '@phosphor-icons/core/regular/printer.svg?raw';
 import prohibit from '@phosphor-icons/core/regular/prohibit.svg?raw';
+import scan from '@phosphor-icons/core/regular/scan.svg?raw';
 import scissors from '@phosphor-icons/core/regular/scissors.svg?raw';
 import selection from '@phosphor-icons/core/regular/selection-all.svg?raw';
 import shapes from '@phosphor-icons/core/regular/shapes.svg?raw';
@@ -116,7 +117,7 @@ const set = {
   envelope, phone, share, textAa, user, objLeft, objCenter, objRight, objTop, objMiddle, objBottom, crop, calendar, clipboard, drop, files,
   bookOpen, books, bookmark, camera, caretDown, caretLeft, caretRight, caretUp, check, checkBold, checkCircle, contrast, copy, cornersIn, cornersOut, cursor, cursorText, dots, dotsSix, download, eraser, eye, eyeSlash,
   eyedropper, file, filePlus, flipH, flipV, floppy, folder, gear, hand, highlighter, image, info, lasso, link, list, listDashes, lock, lockOpen, magnifier, minus,
-  moon, note, pause, pen, pencil, play, plus, printer, prohibit, scissors, selection, shapes, ruler, lineSegments, polygon, sidebar, signature, sliders, spinner, splitH, squares, stack, stackBack,
+  moon, note, pause, pen, pencil, play, plus, printer, prohibit, scan, scissors, selection, shapes, ruler, lineSegments, polygon, sidebar, signature, sliders, spinner, splitH, squares, stack, stackBack,
   stackFront, stamp, star, starFill, stop, sun, textB, textI, textS, textT, textU, textbox, trash, upload, warning, x,
 };
 

@@ -14,6 +14,9 @@ import { pathToFileURL } from 'node:url';
 import type {} from '../../src/app/desktop';
 import { makeClock } from '../clock';
 import { packs } from '../e2e/packs';
+import { makeCrowd, makeScanner } from '../scanner';
+// @ts-expect-error сборка помощника без типов
+import { canCompile, compile } from '../../desktop/win/build.mjs';
 
 const ROOT = process.cwd();
 const electronPath = createRequire(import.meta.url)('electron') as unknown as string;
@@ -414,6 +417,137 @@ it('телефон присылает снимок в сканер и забир
   } finally {
     await chrome.close();
   }
+  expect(errors).toEqual([]);
+});
+
+/** Лист из сканера: чёрных полос на нём столько, какой он по счёту */
+const leaf = async (page: Page, n: number, width = 1654, height = 2339) => Uint8Array.from(await page.evaluate(async ([n, w, h]) => {
+  const c = new OffscreenCanvas(w, h);
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = '#000';
+  for (let i = 0; i < n; i++) g.fillRect(w / 10, (i + 1) * h / 20, w / 2, h / 40);
+  return [...new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.8 })).arrayBuffer())];
+}, [n, width, height]));
+
+/** Сохранить лист со стола и узнать размеры его страниц */
+async function sizes(app: ElectronApplication, page: Page, file: string, click: () => Promise<void>) {
+  await answer(app, { save: file });
+  await click();
+  await expect.poll(() => readFile(file).then((b) => b.length, () => 0)).toBeGreaterThan(1000);
+  return (await PDFDocument.load(await readFile(file))).getPages().map((p) => [Math.round(p.getWidth()), Math.round(p.getHeight())]);
+}
+
+it('листы приходят прямо со сканера: из лотка на стол, а со стекла туда, где их собирают', async ({ box }) => {
+  const scanner = await makeScanner({ name: 'Проба МФУ 7', tray: [], duplex: true });
+  const crowd = await makeCrowd([{ label: 'Проба', port: scanner.port, txt: { ty: 'Проба МФУ 7', uuid: 'u1', note: 'Бухгалтерия' } }]);
+  box.env.LISTO_SCAN = String(crowd.port);
+  try {
+    const { app, page, errors } = await box.start();
+    scanner.habits.tray!.push(await leaf(page, 1), await leaf(page, 2), await leaf(page, 3));
+    const open = page.getByRole('button', { name: 'Со сканера' });
+    await open.click();
+    const dialog = page.getByRole('dialog', { name: 'Со сканера' });
+    const field = (name: string) => dialog.getByRole('combobox', { name });
+    await expect(field('Сканер').locator('option:checked')).toHaveText('Проба МФУ 7, Бухгалтерия');
+    await field('Откуда брать листы').selectOption({ label: 'Из лотка' });
+    await field('Качество').selectOption('200');
+    await dialog.getByRole('button', { name: 'Сканировать', exact: true }).click();
+    const sheets = dialog.getByRole('listitem');
+    await expect(sheets).toHaveCount(3);
+    for (const part of ['>Feeder<', 'Duplex>false<', 'RGB24', 'XResolution>200<', 'Width>2480<', 'Height>3508<']) expect(scanner.asked[0]).toContain(part);
+
+    // Лишний лист убрали, лоток опустел: программа говорит об этом, а снятое остаётся
+    await dialog.getByRole('button', { name: 'Убрать лист 2' }).click();
+    await expect(sheets).toHaveCount(2);
+    await dialog.getByRole('button', { name: 'Сканировать ещё' }).click();
+    await expect(dialog.getByRole('alert')).toHaveText('В лотке нет листов. Положите их и попробуйте ещё раз.');
+    await dialog.getByRole('button', { name: 'Готово' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('.fsheet')).toHaveCount(1);
+    await expect(page.locator('.fmeta')).toContainText('2 страницы');
+    expect(await sizes(app, page, path.join(box.dir, 'Со сканера.pdf'), async () => {
+      await page.locator('.fsheet').click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Скачать' }).click();
+    })).toEqual([[595, 842], [595, 842]]);
+
+    // На экране «Скан с камеры» лист уже ровный, края искать не нужно. Прошлый выбор запомнен
+    scanner.habits.glass = await leaf(page, 4, 1240, 1748);
+    await page.evaluate(() => { location.hash = '#/t/scan'; });
+    await open.click();
+    await expect(field('Откуда брать листы')).toHaveValue('tray');
+    await expect(field('Качество')).toHaveValue('200');
+    await field('Откуда брать листы').selectOption({ label: 'Со стекла' });
+    await field('Размер листа').selectOption('A5');
+    await dialog.getByRole('button', { name: 'Сканировать', exact: true }).click();
+    await expect(sheets).toHaveCount(1);
+    // Окно закрыли крестиком: снятый лист не пропал
+    await dialog.getByRole('button', { name: 'Закрыть' }).click();
+    await expect(page.locator('.shot')).toHaveCount(1);
+    await expect(page.locator('.note.warn')).toHaveCount(0);
+    await page.getByRole('combobox', { name: 'Размер страницы' }).selectOption('fit');
+    await page.getByRole('checkbox', { name: 'Распознать текст' }).uncheck();
+    await page.getByRole('button', { name: 'Собрать PDF' }).click();
+    expect(await sizes(app, page, path.join(box.dir, 'Лист.pdf'), () => page.getByRole('button', { name: 'Сохранить', exact: true }).click())).toEqual([[446, 629]]);
+    expect(errors).toEqual([]);
+  } finally {
+    await scanner.close();
+    crowd.close();
+  }
+});
+
+it('сканер не нашёлся: его можно назвать по адресу, а долгую работу остановить', async ({ box }) => {
+  const scanner = await makeScanner({ name: 'Проба МФУ 7', mute: true });
+  try {
+    const { page, errors } = await box.start();
+    scanner.habits.glass = await leaf(page, 1);
+    await page.getByRole('button', { name: 'Со сканера' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Со сканера' });
+    await expect(dialog.getByRole('status')).toContainText('Сканер не нашёлся');
+    await dialog.getByRole('button', { name: 'Ввести адрес' }).click();
+    const address = dialog.getByRole('textbox', { name: 'Адрес сканера' });
+    await address.fill('127.0.0.1:1');
+    await address.press('Enter');
+    await expect(dialog).toContainText('Сканер не отвечает');
+    await address.fill(scanner.at);
+    await address.press('Enter');
+    await expect(dialog.getByRole('combobox', { name: 'Сканер' }).locator('option:checked')).toHaveText(`Проба МФУ 7, ${scanner.at}`);
+    await dialog.getByRole('button', { name: 'Сканировать', exact: true }).click();
+    await expect(dialog.getByRole('status')).toContainText('Сканирую');
+    await dialog.getByRole('button', { name: 'Остановить' }).click();
+    await expect(dialog.getByRole('button', { name: 'Сканировать', exact: true })).toBeEnabled();
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Закрыть' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('.fsheet')).toHaveCount(0);
+    expect(scanner.log.at(-1)).toBe('DELETE /eSCL/ScanJobs/job');
+    expect(errors).toEqual([]);
+  } finally {
+    await scanner.close();
+  }
+});
+
+it('сканер с драйвером Windows виден рядом с сетевыми', async ({ box }) => {
+  test.skip(!canCompile, 'Только для Windows');
+  box.env.LISTO_WIA = path.join(box.dir, 'ListoScan.exe');
+  box.env.LISTO_FAKE = 'tray=2 duplex';
+  compile(box.env.LISTO_WIA, 'Проверка', ['desktop/win/Scan.cs', 'tests/setup/FakeDevices.cs'], ['Microsoft.CSharp', 'System.Core', 'System.Drawing']);
+  const { app, page, errors } = await box.start();
+  await page.getByRole('button', { name: 'Со сканера' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Со сканера' });
+  await expect(dialog.getByRole('combobox', { name: 'Сканер' }).locator('option:checked')).toHaveText('Проба ScanJet 3000 USB');
+  await dialog.getByRole('combobox', { name: 'Откуда брать листы' }).selectOption({ label: 'Из лотка, с двух сторон' });
+  await dialog.getByRole('radio', { name: 'Ч/б' }).check();
+  await dialog.getByRole('button', { name: 'Сканировать', exact: true }).click();
+  await expect(dialog.getByRole('listitem')).toHaveCount(4);
+  await dialog.getByRole('button', { name: 'Готово' }).click();
+  expect(await sizes(app, page, path.join(box.dir, 'С драйвером.pdf'), async () => {
+    await page.locator('.fsheet').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Скачать' }).click();
+  })).toEqual(new Array(4).fill([595, 842]));
+  // Чёрно-белые листы записаны одним битом на точку, а не картинкой в миллионы цветов
+  expect((await readFile(path.join(box.dir, 'С драйвером.pdf'))).toString('latin1').match(/CCITTFaxDecode/g)).toHaveLength(4);
   expect(errors).toEqual([]);
 });
 

@@ -11,21 +11,26 @@ import { addBytes, sortFiles, type DeskFile } from './desk';
 import { desktop } from './desktop';
 import { appLink } from './letter';
 import { addSample } from './sample';
-import { explain, isAbort } from './toast';
+import { explain, isAbort, toastError } from './toast';
 
-/** Откуда ещё берутся файлы, кроме этого компьютера: с телефона и по ссылке. */
+/** Откуда ещё берутся файлы, кроме этого компьютера: со сканера, с телефона и по ссылке. */
 
 type Given = { name: string; bytes: Uint8Array };
 interface Ask {
-  way: 'phone' | 'link';
+  way: 'scanner' | 'phone' | 'link';
   /** Что делать с полученным. По умолчанию кладём на стол. */
   take?: (list: Given[]) => void;
   /** Эти файлы телефон сможет забрать */
   files?: Given[];
   url?: string;
+  /** Со сканера нужны сами листы, а не готовый PDF */
+  raw?: boolean;
+  Scanner?: typeof import('./Scanner').default;
 }
 const useAsk = create<{ ask: Ask | null }>()(() => ({ ask: null }));
 const open = (ask: Ask) => useAsk.setState({ ask });
+/** Сканер бывает только у программы, поэтому его окно лежит отдельно: сайту оно ни к чему */
+export const openScanner = (o: Pick<Ask, 'take' | 'raw'> = {}) => void import('./Scanner').then((m) => open({ way: 'scanner', Scanner: m.default, ...o })).catch(toastError);
 export const openPhone = (o: Omit<Ask, 'way'> = {}) => open({ way: 'phone', ...o });
 export const openLink = (url = '', take?: Ask['take']) => open({ way: 'link', url, take });
 
@@ -44,13 +49,14 @@ export function SourceDialogs() {
   const ask = useAsk((s) => s.ask);
   const close = () => useAsk.setState({ ask: null });
   if (!ask) return null;
+  if (ask.Scanner) return <ask.Scanner raw={ask.raw} onDone={ask.take ?? addBytes} onClose={close} />;
   return ask.way === 'link' ? <LinkDialog ask={ask} onClose={close} /> : <PhoneDialog ask={ask} onClose={close} />;
 }
 
 export const otherWays = (onFiles?: (f: DeskFile[]) => void): MenuItem[] => {
   const take = onFiles && ((l: Given[]) => onFiles(addBytes(l)));
   return [
-    ...(desktop ? [{ label: t('С телефона'), icon: 'phone' as const, run: () => openPhone({ take }) }] : []),
+    ...(desktop ? [{ label: t('Со сканера'), icon: 'scan' as const, run: () => openScanner({ take }) }, { label: t('С телефона'), icon: 'phone' as const, run: () => openPhone({ take }) }] : []),
     { label: t('По ссылке'), icon: 'link', run: () => openLink('', take) },
   ];
 };
@@ -66,7 +72,7 @@ export function MoreSources({ sample, main, children }: { sample?: boolean; main
   return (
     <span className="split">
       {children}
-      <Button size="small" main={main} icon="caretDown" aria-label={t('Добавить другим способом')} data-tip={t('С телефона, по ссылке')} onClick={menu.open([...otherWays(), ...(sample ? [null, { label: t('Взять образец'), icon: 'file' as const, run: () => void addSample() }] : [])])} />
+      <Button size="small" main={main} icon="caretDown" aria-label={t('Добавить другим способом')} data-tip={desktop ? t('Со сканера, с телефона, по ссылке') : t('По ссылке')} onClick={menu.open([...otherWays(), ...(sample ? [null, { label: t('Взять образец'), icon: 'file' as const, run: () => void addSample() }] : [])])} />
       {menu.node}
     </span>
   );

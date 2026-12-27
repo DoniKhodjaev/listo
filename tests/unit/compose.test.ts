@@ -3,6 +3,7 @@ import { compose } from '@/core/ops/compose';
 import { findSheet, flat, polygon, scanFind, scanFlat, type Quad } from '@/core/ops/scan';
 import { getOutline } from '@/core/ops/organize';
 import type { Raster } from '@/core/env';
+import { jpegInfo, pngDpi } from '@/core/picture';
 import { encodePng, installNodeEnv } from './node-env';
 import { inspect, makePdf } from './fixtures';
 
@@ -95,5 +96,23 @@ describe('скан с камеры', () => {
     expect(turned.height).toBe(straight.width);
     expect(turned.mime).toBe('image/png');
     await expect(scanFlat(png, { quad: [[0.5, 0.5], [0.5, 0.5], [0.5, 0.5], [0.5, 0.5]], look: 'none' })).rejects.toThrow('Углы листа');
+  });
+
+  it('лист со сканера уже ровный: остаётся точка в точку и помнит свой размер', async () => {
+    // Letter: у снимка с телефона такие пропорции сошли бы за A4
+    const [w, h] = [1275, 1650];
+    const data = new Uint8ClampedArray(w * h * 4).fill(255);
+    for (let x = 100; x < 900; x++) for (let c = 0; c < 3; c++) data[(200 * w + x) * 4 + c] = 0;
+    const png = encodePng({ width: w, height: h, data });
+    const whole: Quad = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    const r = await scanFlat(png, { quad: whole, look: 'none', dpi: 150 });
+    expect([r.width, r.height, r.mime, jpegInfo(r.bytes).dpi]).toEqual([w, h, 'image/jpeg', 150]);
+    const turned = await scanFlat(png, { quad: whole, look: 'bw', turn: 90, dpi: 150 });
+    expect([turned.width, turned.height, pngDpi(turned.bytes)]).toEqual([h, w, 150]);
+    // Половина листа остаётся половиной, а уменьшенная картинка для экрана показывает те же пропорции
+    const half = await scanFlat(png, { quad: [[0, 0], [1, 0], [1, 0.5], [0, 0.5]], look: 'none', dpi: 150 });
+    expect([half.width, half.height]).toEqual([w, h / 2]);
+    const shown = await scanFlat(png, { quad: whole, look: 'none', dpi: 150, max: 825 });
+    expect([shown.width, shown.height]).toEqual([638, 825]);
   });
 });

@@ -59,7 +59,7 @@ jobs:
       - name: Проверить программу в macOS
         if: runner.os == 'macOS'
         run: |
-          npx vitest run disk home phone update
+          npx vitest run disk home phone update scan
           npm run test:desktop
 
       # Дальше каждый файл ставят так же, как это сделает человек, и запускают то, что получилось

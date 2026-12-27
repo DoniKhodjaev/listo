@@ -2,6 +2,7 @@ node_modules/
 dist/
 release/
 desktop/installer/bin/
+desktop/win/bin/
 public/vendor/
 public/licenses.txt
 .vercel/

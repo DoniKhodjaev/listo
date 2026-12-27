@@ -26,6 +26,7 @@ Drag files onto the window, choose them, paste them with Ctrl+V or drop a whole 
 | Way | Browser | App |
 | --- | --- | --- |
 | **From a link** | if the site allows it | direct links and files shared by link in Google Drive, Dropbox, Yandex Disk or SharePoint, up to 1 GB |
+| **From scanner** | no | from the glass or the document feeder, both sides too, as one PDF. Listo finds network scanners itself, a scanner with a cable works in Windows and Linux |
 | **From phone** | the scanner opens on the phone itself | scan the QR code, and photos and files go straight to the desk over your Wi-Fi, encrypted. Files can be sent back to the phone the same way |
 | **With a double click** | in Chrome and Edge if the site is installed as an app | on a PDF in File Explorer, Finder or your file manager. In Windows, a right-click can also offer to edit, merge, split, compress, recognize or protect a file: turn this on in Settings |
 | **From a folder** | in Chrome and Edge while the tab is open | a workflow watches the folder and handles new files by itself |

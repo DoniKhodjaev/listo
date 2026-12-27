@@ -55,6 +55,16 @@ contextBridge.exposeInMainWorld('listo', {
   },
   stopUpdate: () => ask('stopUpdate'),
   restart: () => ask('restart'),
+  async scanners(on) {
+    const hear = (_e, list) => on(list);
+    ipcRenderer.on('scanners', hear);
+    try { return await ask('scanners'); } finally { ipcRenderer.off('scanners', hear); }
+  },
+  scannerAt: (address) => ask('scannerAt', address),
+  scannerLook: (id) => ask('scannerLook', id),
+  scan: (id, o) => ask('scan', id, o),
+  nextPage: () => ask('nextPage'),
+  stopScan: () => ask('stopScan'),
   onPhone(cb) {
     const hear = (_e, x) => cb(x);
     ipcRenderer.on('phone', hear);

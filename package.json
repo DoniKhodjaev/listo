@@ -24,7 +24,7 @@
     "test:desktop": "playwright test -c playwright.desktop.config.ts",
     "desktop": "npm run build && electron .",
     "desktop:dev": "node desktop/dev.mjs",
-    "desktop:build": "npm run build && node desktop/installer/build.mjs && electron-builder --publish never",
+    "desktop:build": "npm run build && node desktop/installer/build.mjs && node desktop/win/build.mjs && electron-builder --publish never",
     "store": "node scripts/store.mjs",
     "shots": "node scripts/shots/make.mjs",
     "film": "node scripts/film/make.mjs",

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Quad } from '@/core/ops/scan';
 import { plural } from '@/core/pages';
+import { jpegInfo } from '@/core/picture';
 import { dayStamp, t, texts, timeStamp } from '@/i18n';
 import type { Tool } from '@/tools/types';
 import { call } from '@/worker/client';
@@ -16,7 +17,7 @@ import { useJobs } from '../jobs';
 import { readFiles } from '../read';
 import { dropRun, startRun, useRuns } from '../runs';
 import { ocrLangs, setSettings, useSettings } from '../settings';
-import { openPhone, phoneScans } from '../Sources';
+import { openPhone, openScanner, phoneScans } from '../Sources';
 import { explain, toast, toastError } from '../toast';
 import { Results, ToolHead, Working } from '../ToolPage';
 import './screens.css';
@@ -31,6 +32,8 @@ interface Shot {
   quad: Quad;
   sure: boolean;
   turn: number;
+  /** Лист со сканера: он уже ровный и точного размера */
+  dpi?: number;
 }
 
 type Look = 'none' | 'clean' | 'gray' | 'bw';
@@ -85,6 +88,17 @@ export default function Scan({ tool }: { tool: Tool }) {
   };
   // Телефон присылает и снимки, и готовые файлы: им место на столе
   const fromPhone = () => openPhone({ take: (l) => (l.every((f) => kindOf(f.name, f.bytes) === 'image') ? void add(l) : void addBytes(l)) });
+  const fromScanner = () => openScanner({
+    raw: true,
+    take: (l) => {
+      const list = l.map(({ name, bytes }): Shot => {
+        const { width, height, dpi } = jpegInfo(bytes);
+        return { id: uid(), name, bytes, url: URL.createObjectURL(new Blob([bytes as BlobPart])), width, height, quad: [[0, 0], [1, 0], [1, 1], [0, 1]], sure: true, turn: 0, dpi };
+      });
+      setShots((s) => [...s, ...list]);
+      setActive(list[0].id);
+    },
+  });
   const addFiles = async (files: Iterable<File>) => add(await readFiles(files));
   const drop = (id: string) => {
     const i = shots.findIndex((s) => s.id === id);
@@ -107,7 +121,7 @@ export default function Scan({ tool }: { tool: Tool }) {
       ...tool, takes: ['pdf'], mode: 'all',
       run: async (_files, _o, ctx) => {
         const flat = await Promise.all(list.map(async (s, i) => {
-          const r = await call('scanFlat', [s.bytes, { quad: s.quad, look: o.look, turn: s.turn }], { signal: ctx.signal });
+          const r = await call('scanFlat', [s.bytes, { quad: s.quad, look: o.look, turn: s.turn, dpi: s.dpi }], { signal: ctx.signal });
           ctx.progress(((i + 1) / list.length) * 0.4, t('Выпрямляю листы'));
           return { name: t`Лист ${i + 1}.${r.mime === 'image/png' ? 'png' : 'jpg'}`, bytes: r.bytes };
         }));
@@ -133,6 +147,7 @@ export default function Scan({ tool }: { tool: Tool }) {
             <p>{t('Снимайте под любым углом: лист найдётся сам, выпрямится и станет ровной страницей.')}</p>
             <div className="invite-do">
               <Button main size="big" icon="camera" onClick={() => setCamera(true)}>{t('Включить камеру')}</Button>
+              {desktop && <Button size="big" icon="scan" onClick={fromScanner}>{t('Со сканера')}</Button>}
               {phoneScans() && <Button size="big" icon="phone" onClick={fromPhone}>{t('Снять телефоном')}</Button>}
               <Button size="big" icon="folder" onClick={async () => void addFiles(await chooseFiles('image/*,.heic'))}>{t('Выбрать фото')}</Button>
               {photos.length > 0 && <Button size="big" onClick={() => void add(photos)}>{t`Взять со стола: ${photos.length}`}</Button>}
@@ -145,6 +160,7 @@ export default function Scan({ tool }: { tool: Tool }) {
               {busy > 0 && <Icon name="spinner" className="spin" />}
               <span className="grow" />
               <Button size="small" icon="camera" onClick={() => setCamera(true)}>{t('Снять ещё')}</Button>
+              {desktop && <Button size="small" icon="scan" onClick={fromScanner}>{t('Со сканера')}</Button>}
               {phoneScans() && <Button size="small" icon="phone" onClick={fromPhone}>{t('Снять телефоном')}</Button>}
               <Button size="small" icon="plus" onClick={async () => void addFiles(await chooseFiles('image/*,.heic'))}>{t('Добавить фото')}</Button>
             </div>
@@ -290,7 +306,7 @@ function Flat({ shot, look }: { shot: Shot; look: Look }) {
   useEffect(() => {
     const stop = new AbortController();
     const t = setTimeout(() => {
-      call('scanFlat', [shot.bytes, { quad: shot.quad, look, turn: shot.turn, max: 1300 }], { signal: stop.signal }).then(
+      call('scanFlat', [shot.bytes, { quad: shot.quad, look, turn: shot.turn, dpi: shot.dpi, max: 1300 }], { signal: stop.signal }).then(
         (r) => {
           setError('');
           setPic((old) => {

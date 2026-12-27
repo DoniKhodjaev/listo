@@ -1,5 +1,5 @@
 // Listo для Windows, macOS и Linux: окно с той же программой, что и в браузере, плюс доступ к диску, шрифтам, печати и сайтам.
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, screen, session, shell, systemPreferences } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, screen, session, shell, systemPreferences } from 'electron';
 import { createHash } from 'node:crypto';
 import { accessSync, constants, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { copyFile, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -15,8 +15,11 @@ import { portable } from './home.mjs';
 import { fileFor, latest } from './latest.mjs';
 import { EDITOR, template } from './menu.mjs';
 import { Phone } from './phone.mjs';
+import { Sane } from './sane.mjs';
+import { Scanners } from './scan.mjs';
 import { Update } from './update.mjs';
 import { fetchFile, stampTime, stopFetch, urlToPdf } from './web.mjs';
+import { Wia } from './wia.mjs';
 import { guess, knows, lang, say, speak } from './words.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -208,6 +211,8 @@ function why(e) {
 }
 
 const all = () => ({ name: say().all, extensions: ['*'] });
+/** Сообщить окну, если оно ещё открыто */
+const send = (name, what) => { if (win && !win.isDestroyed()) win.webContents.send(name, what); };
 
 const api = {
   async openFiles() {
@@ -254,7 +259,7 @@ const api = {
     return out.filter(Boolean);
   },
   urlToPdf,
-  fetchFile: (url) => fetchFile(url, (share) => { if (win && !win.isDestroyed()) win.webContents.send('fetched', share); }),
+  fetchFile: (url) => fetchFile(url, (share) => send('fetched', share)),
   stopFetch,
   stampTime,
   async fonts() {
@@ -266,6 +271,12 @@ const api = {
   // В проверках слушаем только себя: иначе брандмауэр Windows спросит разрешение у человека за компьютером
   phoneOpen: (o) => phone.open({ ...o, list: process.env.LISTO_TEST ? [{ name: 'test', address: '127.0.0.1' }] : undefined }),
   phoneClose: () => phone.close(),
+  scanners: () => scanners.find((list) => send('scanners', list)),
+  scannerAt: (address) => scanners.at(address),
+  scannerLook: (id) => scanners.look(id),
+  scan(id, o) { sheets = scanners.pages(id, o); },
+  nextPage: async () => (await sheets?.next())?.value ?? null,
+  stopScan: () => scanners.stop(),
   async latest() {
     release = await latest(ask, repo, fileFor({
       platform: process.platform,
@@ -276,7 +287,7 @@ const api = {
     const { version, page, file, size, sum } = release;
     return { version, page, file, size, self: !!sum && renewable(), admin: windows && process.execPath.toLowerCase().startsWith(`${process.env.ProgramFiles}\\`.toLowerCase()) };
   },
-  update: () => update.load(release, (share) => { if (win && !win.isDestroyed()) win.webContents.send('updated', share); }),
+  update: () => update.load(release, (share) => send('updated', share)),
   stopUpdate: () => update.stop(),
   async restart() {
     await update.check();
@@ -339,7 +350,19 @@ const explorer = new Explorer(app.getPath('temp'), process.env.LISTO_TEST ? asyn
 } : undefined);
 // Проверки не спрашивают и не меняют, чем человек за компьютером открывает PDF
 const opener = process.env.LISTO_TEST ? { on: false, async state() { return { can: true, on: this.on }; }, async set() { this.on = true; return null; } } : new Opener(process.platform, undefined, store ? storeId(process.execPath) : '');
-const phone = new Phone(dist, (e) => { if (win && !win.isDestroyed()) win.webContents.send('phone', e); });
+const phone = new Phone(dist, (e) => send('phone', e));
+
+/* Сканеры с проводом знает сама система. В Windows с ней говорит помощник desktop/win, в Linux программа scanimage,
+   а в macOS остаются сетевые. До сети и сканеров человека за компьютером проверкам дела нет: у них всё своё. */
+const { LISTO_TEST: test, LISTO_SCAN: crowd, LISTO_WIA: wia, SANE_CONFIG_DIR: sane } = process.env;
+const helper = test ? wia : app.isPackaged ? path.join(process.resourcesPath, 'ListoScan.exe') : path.join(here, 'win', 'bin', 'ListoScan.exe');
+const jpeg = (png) => nativeImage.createFromBuffer(png).toJPEG(90);
+const scanners = new Scanners({
+  net: test ? { crowd: { address: '127.0.0.1', port: +crowd || 9 }, from: ['127.0.0.1'], ms: 700 } : {},
+  local: windows ? helper && new Wia(helper) : !mac && (!test || sane) ? new Sane({ jpeg }) : undefined,
+});
+/** Страницы, которые сканер снимает сейчас */
+let sheets = null;
 
 /** Документ уходит на принтер как есть: его показывает и печатает встроенный просмотр PDF */
 async function print(name, bytes) {
@@ -435,13 +458,17 @@ function create() {
     win = null;
     ready = false;
     phone.close();
+    scanners.stop();
     if (mac) dim();
     // Окно с лицензиями не должно держать обновление
     if (renew) for (const w of BrowserWindow.getAllWindows()) w.destroy();
   });
   if (mac) for (const e of ['did-navigate', 'did-navigate-in-page']) win.webContents.on(e, dim);
-  // Страница перезагрузилась: окна с кодом на ней уже нет
-  win.webContents.on('did-start-loading', () => phone.close());
+  // Страница перезагрузилась: ни окна с кодом, ни сканера на ней уже нет
+  win.webContents.on('did-start-loading', () => {
+    phone.close();
+    scanners.stop();
+  });
   win.webContents.on('will-prevent-unload', (e) => {
     const leave = dialog.showMessageBoxSync(win, { type: 'question', message: say().leave, detail: say().leaveWhy, buttons: say().leaveButtons, defaultId: 1, cancelId: 1, noLink: true }) === 0;
     if (leave) return e.preventDefault();

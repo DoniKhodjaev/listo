@@ -105,8 +105,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # Запись файлов, права и сеть в каждой системе устроены по-своему
-      - run: npx vitest run disk home phone update
+      # В Linux сканером с проводом управляет scanimage. У неё есть устройство для проверок, которое рисует листы само
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends sane-utils
+        if: runner.os == 'Linux'
+      # Запись файлов, права, сеть и сканеры в каждой системе устроены по-своему
+      - run: npx vitest run disk home phone update scan
       - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} npm run test:desktop
       - uses: actions/upload-artifact@v7
         if: failure()

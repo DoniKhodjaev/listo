@@ -53,6 +53,14 @@ describe('картинки в PDF', () => {
     expect((await pixel(r.bytes, 0, w * (1 - x), h * (1 - y)))[1]).toBeGreaterThan(240);
   });
 
+  it('вид можно задать каждой картинке отдельно', async () => {
+    const [r] = await inp.imagesToPdf([{ name: 'цвет.jpg', bytes: await corner(300, 200) }, { name: 'чб.jpg', bytes: await corner(300, 200), look: 'bw' }], { ...base, paper: 'fit', margin: 0 }, ctx);
+    const [w, h] = (await inspect(r.bytes)).sizes[0];
+    const [color, bw] = [await pixel(r.bytes, 0, w * 0.25, h * 0.25), await pixel(r.bytes, 1, w * 0.25, h * 0.25)];
+    expect(color[0] - color[1]).toBeGreaterThan(150);
+    expect(new Set(bw.slice(0, 3)).size).toBe(1);
+  });
+
   it('по четыре на лист, отдельные файлы и CBZ', async () => {
     const five = Array.from({ length: 5 }, (_, i) => ({ name: `${i}.png`, bytes: samplePng(100, 140) }));
     expect((await inspect((await inp.imagesToPdf(five, { ...base, perPage: 4 }, ctx))[0].bytes)).pages).toBe(2);

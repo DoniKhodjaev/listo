@@ -1,0 +1,45 @@
+// Собирает маленькие программы, которые в Windows лежат рядом с Listo. Компилятор C# есть в каждой Windows 10 и 11, ставить ничего не нужно.
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const net = path.join(process.env.WINDIR ?? 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319');
+const csc = path.join(net, 'csc.exe');
+
+/** Собрать out из этих исходников. title видно в свойствах файла и в диспетчере задач */
+export function compile(out, title, sources, refs = []) {
+  const { version, author } = JSON.parse(readFileSync(path.join(here, '..', '..', 'package.json'), 'utf8'));
+  mkdirSync(path.dirname(out), { recursive: true });
+  const about = `${out}.about.cs`;
+  writeFileSync(about, `using System.Reflection;
+[assembly: AssemblyTitle("${title}")]
+[assembly: AssemblyProduct("Listo")]
+[assembly: AssemblyCompany("${author}")]
+[assembly: AssemblyCopyright("Copyright © ${new Date().getFullYear()} ${author}")]
+[assembly: AssemblyVersion("${version.split('-')[0]}.0")]
+[assembly: AssemblyInformationalVersion("${version}")]
+`);
+  try {
+    execFileSync(csc, [
+      '/nologo', '/target:exe', '/platform:anycpu', '/optimize+', '/warn:4', '/warnaserror+', '/utf8output', '/codepage:65001',
+      `/out:${out}`, `/win32icon:${path.join(here, '..', 'icon.ico')}`, ...refs.map((r) => `/reference:${path.join(net, `${r}.dll`)}`), ...sources.map((f) => path.resolve(f)), about,
+    ], { stdio: 'inherit' });
+  } finally {
+    rmSync(about);
+  }
+}
+
+export const canCompile = existsSync(csc);
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (!canCompile) console.log('Помощники для Windows собираются только в Windows.');
+  else {
+    const bin = path.join(here, 'bin');
+    rmSync(bin, { recursive: true, force: true });
+    const scan = path.join(bin, 'ListoScan.exe');
+    compile(scan, 'Listo scanner helper', ['Scan.cs', 'Devices.cs'].map((f) => path.join(here, f)), ['Microsoft.CSharp', 'System.Core', 'System.Drawing']);
+    console.log(`${path.relative(process.cwd(), scan)}: ${Math.round(statSync(scan).size / 1024)} КБ`);
+  }
+}

@@ -37,6 +37,8 @@ win:
   files: [desktop/icon.ico]
   target: [nsis, zip]
   artifactName: Listo-Portable.${ext}
+  # Помощник, который говорит с драйверами сканеров: desktop/win
+  extraResources: [{ from: desktop/win/bin, to: . }]
 nsis:
   # По этому номеру установщик узнаёт прежнюю версию. Он остался от имени Ottisk, поэтому Listo ставится на её место, а не рядом
   guid: 3b879d99-fae6-5cfd-a2ff-5b518b91d215
@@ -63,7 +65,7 @@ mac:
   extraResources: [{ from: desktop/mac, to: . }]
   extendInfo:
     NSCameraUsageDescription: Listo uses the camera to take pictures of documents. They stay on this computer.
-    NSLocalNetworkUsageDescription: Listo exchanges files with your phone over your own network.
+    NSLocalNetworkUsageDescription: Listo finds scanners on your network and exchanges files with your phone.
     NSDesktopFolderUsageDescription: Listo saves your edits here and watches the folders you choose.
     NSDocumentsFolderUsageDescription: Listo saves your edits here and watches the folders you choose.
     NSDownloadsFolderUsageDescription: Listo saves your edits here and watches the folders you choose.
@@ -111,8 +113,8 @@ deb:
   # Обычный список electron-builder и две библиотеки, которые он забывает. У libasound2 важен номер:
   # без него в новых Ubuntu под тем же именем подходит посторонний пакет
   depends: [libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0, libgbm1, libasound2 (>= 1.0.17)]
-  # Голос для инструмента «Прочитать вслух»
-  recommends: [speech-dispatcher-espeak-ng]
+  # Голос для инструмента «Прочитать вслух» и сканеры, подключённые проводом
+  recommends: [speech-dispatcher-espeak-ng, sane-utils]
 toolsets:
   # Со старым набором для запуска AppImage нужна библиотека FUSE 2, которой в свежих системах уже нет
   appimage: 1.0.3

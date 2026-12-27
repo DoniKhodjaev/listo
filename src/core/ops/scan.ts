@@ -2,6 +2,7 @@ import { t } from '@/i18n';
 import { env, UserError, type Raster } from '../env';
 import { sniffImage } from '../light';
 import { binarize, fromGray, toGray, whiten } from '../pixels';
+import { withDpi } from '../shot';
 
 /** Скан с камеры: найти лист на фото, выпрямить его и привести в порядок */
 
@@ -222,17 +223,24 @@ export interface FlatOptions {
   /** Поворот готового листа */
   turn?: number;
   max?: number;
+  /** Разрешение снимка со сканера. Такой лист уже ровный: пропорции не подправляем, точки бережём, размер запишем в файл */
+  dpi?: number;
 }
+
+/** Весь снимок целиком */
+export const WHOLE: Quad = [[0, 0], [1, 0], [1, 1], [0, 1]];
 
 export async function scanFlat(bytes: Uint8Array, o: FlatOptions): Promise<{ bytes: Uint8Array; mime: string; width: number; height: number }> {
   const src = await env().decodeImage(bytes);
-  let r = flat(src, o.quad, o.max ?? 3508);
+  const whole = String(o.quad) === String(WHOLE);
+  let r = o.dpi && whole && !o.max ? src : flat(src, o.quad, o.max ?? (o.dpi ? Infinity : 3508), !!o.dpi);
   for (let k = ((((o.turn ?? 0) / 90) % 4) + 4) % 4; k > 0; k--) r = quarter(r);
   if (o.look === 'clean') r = whiten(r);
   else if (o.look === 'gray') r = fromGray(toGray(whiten(r, 0.6)), r.width, r.height);
   else if (o.look === 'bw') r = binarize(r);
   const mime = o.look === 'bw' ? 'image/png' : 'image/jpeg';
-  return { bytes: await env().encodeImage(r, mime, 0.88), mime, width: r.width, height: r.height };
+  const made = await env().encodeImage(r, mime, 0.88);
+  return { bytes: o.dpi && !o.max ? withDpi(made, o.dpi) : made, mime, width: r.width, height: r.height };
 }
 
 function quarter(r: Raster): Raster {
@@ -249,7 +257,7 @@ function quarter(r: Raster): Raster {
 }
 
 /** Перспектива: каждой точке ровного листа находим место на фото */
-export function flat(src: Raster, quad: Quad, max: number): Raster {
+export function flat(src: Raster, quad: Quad, max: number, exact = false): Raster {
   const q = quad.map(([x, y]) => [x * src.width, y * src.height] as Point);
   if (polygon(q) < 400) throw new UserError(t('Углы листа сошлись в одну точку. Растяните рамку по краям листа.'));
   const side = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -257,7 +265,7 @@ export function flat(src: Raster, quad: Quad, max: number): Raster {
   let h = Math.max(side(q[0], q[3]), side(q[1], q[2]));
   // Съёмка под углом искажает пропорции: если почти А4, делаем ровно А4
   const ratio = Math.max(w, h) / Math.min(w, h);
-  if (Math.abs(ratio / Math.SQRT2 - 1) < 0.14) {
+  if (!exact && Math.abs(ratio / Math.SQRT2 - 1) < 0.14) {
     if (h > w) h = w * Math.SQRT2;
     else w = h * Math.SQRT2;
   }
