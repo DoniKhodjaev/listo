@@ -96,7 +96,8 @@ else
   command_works listo
   # Если Chromium когда-нибудь согласится работать от имени root, уберите запрет из desktop/unix/listo и docs/COMMAND-LINE
   if sudo /opt/Listo/listo --ozone-platform=headless -- version; then fail 'от имени root программа работает'; fi
-  sudo listo version 2>&1 | grep root || fail 'команда не объяснила, что от имени root не работает'
+  if said=$(sudo listo version 2>&1); then fail 'от имени root команда сработала'; fi
+  grep root <<<"$said" || fail 'команда не объяснила, что от имени root не работает'
   opens terminal listo "$paper"
 
   step 'Файловый менеджер открывает ею документ'
