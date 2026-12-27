@@ -2,11 +2,40 @@ import { create } from 'zustand';
 import { deskLasts } from './desk';
 import { desktop } from './desktop';
 
-/** Что уже скачано для работы без интернета. null — браузер так не умеет или это приложение, где всё внутри. */
-export const useOffline = create<{ state: { done: number; total: number; office: boolean; busy: boolean } | null }>()(() => ({ state: null }));
+/** done и total в байтах, office: LibreOffice уже скачан, full: на диске кончилось место */
+interface Kept { done: number; total: number; office: boolean; busy: boolean; full: boolean }
 
-const ask = (fill: 'main' | 'office') => navigator.serviceWorker.controller?.postMessage({ fill });
-export const fetchOffice = () => ask('office');
+/** Что уже скачано для работы без интернета. null — браузер так не умеет или это приложение, где всё внутри. */
+export const useOffline = create<{ state: Kept | null }>()(() => ({ state: null }));
+
+let wish: 'main' | 'office' = 'main';
+const ask = () => navigator.serviceWorker.controller?.postMessage({ fill: wish });
+export function fetchOffice(): void {
+  wish = 'office';
+  ask();
+}
+
+const FIRST = 5000;
+let pause = FIRST;
+let timer: ReturnType<typeof setTimeout> | undefined;
+const lacks = () => {
+  const s = useOffline.getState().state;
+  return !!s && (s.done < s.total || (wish === 'office' && !s.office));
+};
+
+/**
+ * Файлы качает работник sw.js, и он может не закончить: пропала связь или браузер его остановил, а Chrome делает это через пять минут.
+ * Тогда просим ещё раз: после ошибки с каждым разом реже, а если работник просто замолчал, через полминуты.
+ * Когда на диске нет места, повторять незачем: то же самое скачалось бы снова и снова.
+ */
+function hear(s: Kept): void {
+  if (s.done > (useOffline.getState().state?.done ?? 0)) pause = FIRST;
+  useOffline.setState({ state: s });
+  clearTimeout(timer);
+  if (!lacks() || s.full) return;
+  timer = setTimeout(ask, s.busy ? 30_000 : pause);
+  if (!s.busy) pause = Math.min(pause * 2, 300_000);
+}
 
 /** desk исполнится, когда на столе будет всё, что лежало в прошлый раз, и всё присланное */
 export async function startOffline(desk: Promise<unknown>): Promise<void> {
@@ -14,7 +43,11 @@ export async function startOffline(desk: Promise<unknown>): Promise<void> {
   let started = false;
   for (const e of ['pointerdown', 'keydown', 'drop']) addEventListener(e, () => { started = true; }, { once: true, capture: true });
   navigator.serviceWorker.addEventListener('message', (e: MessageEvent) => {
-    if (e.data?.offline) useOffline.setState({ state: { done: e.data.done, total: e.data.total, office: e.data.office, busy: e.data.busy } });
+    if (e.data?.offline) hear({ done: e.data.done, total: e.data.total, office: e.data.office, busy: e.data.busy, full: !!e.data.full });
+  });
+  addEventListener('online', () => {
+    pause = FIRST;
+    if (lacks()) ask();
   });
   const worker = await navigator.serviceWorker.register('./sw.js').catch(() => null);
   if (!worker) return;
@@ -30,7 +63,7 @@ export async function startOffline(desk: Promise<unknown>): Promise<void> {
       return;
     }
     const saver = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-    if (!saver) setTimeout(() => ask('main'), 2500);
+    if (!saver) setTimeout(ask, 2500);
   };
   if (navigator.serviceWorker.controller) return void ready();
   navigator.serviceWorker.addEventListener('controllerchange', () => void ready(), { once: true });

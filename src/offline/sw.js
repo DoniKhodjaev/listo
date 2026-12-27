@@ -69,20 +69,20 @@ function state(have) {
   return s;
 }
 
-let filling = null;
 async function fill(office) {
   const box = await caches.open(BOX);
   // Спрашиваем один раз, дальше считаем сами: ради этого списка Safari читает с диска всё сохранённое целиком
   const have = new Set((await box.keys()).map((r) => r.url));
+  let full = false;
   const tell = async (busy) => {
-    const s = { offline: true, busy, ...state(have) };
+    const s = { offline: true, busy, full, ...state(have) };
     for (const c of await self.clients.matchAll()) c.postMessage(s);
   };
   const list = [...known].filter(([url, f]) => (needed(url, f.group) || (office && f.group === 'office')) && !have.has(key(url, f.rev))).map(([url]) => url);
   await tell(true);
   const one = async () => {
-    for (let url = list.shift(); url; url = list.shift()) {
-      await store(box, url).then(() => have.add(key(url, known.get(url).rev)), () => {});
+    for (let url = list.shift(); url && !full; url = list.shift()) {
+      await store(box, url).then(() => have.add(key(url, known.get(url).rev)), (e) => { full ||= e?.name === 'QuotaExceededError'; });
       await tell(true);
     }
   };
@@ -90,12 +90,19 @@ async function fill(office) {
   await tell(false);
 }
 
+/** Что качается сейчас и что стоит за ним. Такая же просьба посреди работы ничего не добавляет: её повторяет каждая вкладка */
+const going = new Map();
+function want(office) {
+  if (!going.has(office)) {
+    const before = going.get(!office) ?? Promise.resolve();
+    going.set(office, before.then(() => fill(office)).catch(() => {}).then(() => { going.delete(office); }));
+  }
+  return going.get(office);
+}
+
 self.addEventListener('message', (e) => {
   if (e.data?.claim) return e.waitUntil(self.clients.claim());
-  if (e.data?.fill === undefined) return;
-  const wish = e.data.fill === 'office';
-  filling = (filling ?? Promise.resolve()).then(() => fill(wish)).catch(() => {});
-  e.waitUntil(filling);
+  if (e.data?.fill !== undefined) e.waitUntil(want(e.data.fill === 'office'));
 });
 
 /** Файлы, присланные через «Поделиться» на телефоне */

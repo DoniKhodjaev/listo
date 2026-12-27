@@ -660,6 +660,7 @@ export const EN: Record<string, string> = {
   'Загружено {0} из {1}. {2}': '{0} of {1} downloaded. {2}',
   'Работать можно уже сейчас, остальное загрузится само.': 'You can already work, the rest will download by itself.',
   'Остальное загрузится, когда появится интернет.': 'The rest will download when you\'re back online.',
+  'На диске не хватает места для остального.': 'There is not enough disk space for the rest.',
   'Загружено всё. Интернет понадобится только для новых языков распознавания.': 'Everything is downloaded. You only need the internet for new recognition languages.',
   'Инструменты и распознавание на русском и английском уже работают без интернета.': 'The tools and text recognition in English and Russian already work offline.',
   'Загрузить LibreOffice': 'Download LibreOffice',

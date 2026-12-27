@@ -215,7 +215,7 @@ Once a day `desktop/latest.mjs` asks GitHub for the number of the latest version
 
 ## Work without the internet
 
-During a build `vite.config.ts` writes a list of all files with their fingerprints into `dist/sw.js`. When a new version comes out, the browser downloads only what has changed. LibreOffice downloads separately, on the first conversion from Word, Excel or PowerPoint. Language packs for recognition and translation have caches of their own and are not affected by updates.
+During a build `vite.config.ts` writes a list of all files with their fingerprints into `dist/sw.js`. When a new version comes out, the browser downloads only what has changed. If a download breaks off, `src/app/offline.ts` continues it by itself while the page is open. LibreOffice downloads separately, on the first conversion from Word, Excel or PowerPoint. Language packs for recognition and translation have caches of their own and are not affected by updates.
 
 ## Licenses
 

@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
 type File = [path: string, rev: string, size: number, group: string];
-type Said = { offline: boolean; busy: boolean; done: number; total: number; office: boolean };
+type Said = { offline: boolean; busy: boolean; full: boolean; done: number; total: number; office: boolean };
 
 const SITE = 'https://example.com/listo/';
 const kept = (list: File[]) => list.map(([path, rev]) => `${SITE}${path}?rev=${rev}`);
@@ -11,8 +11,8 @@ const main: File[] = Array.from({ length: 40 }, (_, i) => [`assets/${i}.js`, `r$
 const office: File[] = [['vendor/libreoffice/soffice.wasm.gz', 'w', 5000, 'office'], ['vendor/libreoffice/soffice.data.gz', 'd', 3000, 'office']];
 const weight = (list: File[]) => list.reduce((n, f) => n + f[2], 0);
 
-/** sw.js без браузера: хранилище в памяти, вместо сети список сломанных адресов */
-function worker(list: File[], have: string[] = []) {
+/** sw.js без браузера: хранилище в памяти на room файлов, вместо сети список сломанных адресов */
+function worker(list: File[], have: string[] = [], room = Infinity) {
   const box = new Set(have);
   const said: Said[] = [];
   const asked: string[] = [];
@@ -31,7 +31,10 @@ function worker(list: File[], have: string[] = []) {
       open: async () => ({
         keys: async () => { count.lists++; return [...box].map((url) => ({ url })); },
         match: async (url: string) => (box.has(url) ? {} : undefined),
-        put: async (url: string) => void box.add(url),
+        put: async (url: string) => {
+          if (box.size >= room) throw new DOMException('Quota exceeded.', 'QuotaExceededError');
+          box.add(url);
+        },
       }),
     },
     fetch: async (url: string) => { asked.push(url); return { status: broken.has(url) ? 500 : 200 }; },
@@ -48,7 +51,7 @@ function worker(list: File[], have: string[] = []) {
 describe('копия для работы без интернета', () => {
   it('докачивается целиком и по дороге говорит, сколько уже есть', async () => {
     const w = worker([...main, ...office]);
-    expect(await w.fill('main')).toEqual({ offline: true, busy: false, done: weight(main), total: weight(main), office: false });
+    expect(await w.fill('main')).toEqual({ offline: true, busy: false, full: false, done: weight(main), total: weight(main), office: false });
     expect([...w.box].sort()).toEqual(kept(main).sort());
     expect(w.said.map((s) => s.done)).toEqual(w.said.map((s) => s.done).sort((a, b) => a - b));
     // В начале, после каждого файла и в конце
@@ -77,6 +80,26 @@ describe('копия для работы без интернета', () => {
     w.asked.length = 0;
     expect(await w.fill('main')).toMatchObject({ done: weight(main) });
     expect(w.asked).toEqual([`${SITE}assets/7.js`]);
+  });
+
+  it('место кончилось: остальное не качает зря и говорит об этом, а когда место есть, докачивает', async () => {
+    const w = worker(main, [], 10);
+    expect(await w.fill('main')).toMatchObject({ busy: false, full: true });
+    expect(w.box.size).toBe(10);
+    // Десять легли, и ещё три просили одновременно
+    expect(w.asked.length).toBeLessThanOrEqual(13);
+    const again = worker(main, [...w.box]);
+    expect(await again.fill('main')).toMatchObject({ full: false, done: weight(main) });
+  });
+
+  it('одну и ту же просьбу нескольких вкладок выполняет один раз', async () => {
+    const w = worker([...main, ...office]);
+    await Promise.all([w.fill('main'), w.fill('main'), w.fill('office'), w.fill('main'), w.fill('office')]);
+    expect(w.asked).toHaveLength(main.length + office.length);
+    // Две просьбы, main и office, и у каждой свой список сохранённого
+    expect(w.count.lists).toBe(2);
+    await w.fill('main');
+    expect(w.count.lists).toBe(3);
   });
 
   it('LibreOffice качает только по просьбе', async () => {

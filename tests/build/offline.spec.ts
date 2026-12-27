@@ -94,6 +94,63 @@ test('связь моргнула: файл программы приходит 
   await site.stop();
 });
 
+/** Файл, который странице самой не нужен: его просит только копия для работы без интернета */
+const RARE = 'vendor/tesseract/lang/rus.traineddata.gz';
+
+test('связь пропала, пока Listo сохранял себя для работы без интернета: остальное он докачивает сам', async ({ page }) => {
+  const site = await host({}, { [RARE]: 4000 });
+  await page.goto(`${site.url}app.html`);
+  await isolated(page);
+  await filled(page, site.url);
+  await site.stop();
+});
+
+test('интернет вернулся, и копия докачивается сразу, а не когда-нибудь потом', async ({ page }) => {
+  const site = await host({}, { [RARE]: 60_000 });
+  const asked = () => site.hits.filter((x) => x === RARE).length;
+  await page.goto(`${site.url}app.html`);
+  await isolated(page);
+  await page.goto(`${site.url}app.html#/settings`);
+  await expect(page.getByText('Остальное загрузится, когда появится интернет')).toBeVisible({ timeout: 40_000 });
+  const before = asked();
+  await page.evaluate(() => dispatchEvent(new Event('online')));
+  await expect.poll(asked, { timeout: 2500 }).toBeGreaterThan(before);
+  await site.stop();
+});
+
+test('браузер остановил фоновую загрузку посередине: через полминуты тишины она начинается снова @chrome', async ({ page, context }) => {
+  const site = await host({ [RARE]: 2500 });
+  await page.clock.install();
+  await page.goto(`${site.url}app.html`);
+  await isolated(page);
+  await page.goto(`${site.url}app.html#/settings`);
+  await expect.poll(() => site.hits.includes(RARE), { timeout: 40_000 }).toBe(true);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('ServiceWorker.enable');
+  await cdp.send('ServiceWorker.stopAllWorkers');
+  await page.waitForTimeout(500);
+  await expect(page.getByText('уже работают без интернета')).toHaveCount(0);
+  await page.clock.fastForward(35_000);
+  await expect(page.getByText('уже работают без интернета')).toBeVisible({ timeout: 20_000 });
+  await site.stop();
+});
+
+test('на диске нет места: Listo говорит об этом и не качает одно и то же снова и снова @chrome', async ({ page, context }) => {
+  const site = await host();
+  await page.clock.install();
+  await page.goto(`${site.url}app.html`);
+  await isolated(page);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(site.url).origin, quotaSize: 12e6 });
+  await page.goto(`${site.url}app.html#/settings`);
+  await expect(page.getByText('На диске не хватает места для остального')).toBeVisible({ timeout: 40_000 });
+  const before = site.hits.length;
+  await page.clock.fastForward(600_000);
+  await page.waitForTimeout(2500);
+  expect(site.hits.slice(before)).toEqual([]);
+  await site.stop();
+});
+
 test('LibreOffice загружается один раз и дальше переводит Word без сервера', async ({ page }) => {
   await plainPicker(page);
   const site = await host();

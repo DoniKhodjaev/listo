@@ -227,12 +227,12 @@ function Offline() {
     <section>
       <h2>{t('Без интернета')}</h2>
       <div>
-        {!ready && <p>{t`Загружено ${humanSize(s.done)} из ${humanSize(s.total)}. ${s.busy ? t('Работать можно уже сейчас, остальное загрузится само.') : t('Остальное загрузится, когда появится интернет.')}`}</p>}
+        {!ready && <p>{t`Загружено ${humanSize(s.done)} из ${humanSize(s.total)}. ${s.full ? t('На диске не хватает места для остального.') : s.busy ? t('Работать можно уже сейчас, остальное загрузится само.') : t('Остальное загрузится, когда появится интернет.')}`}</p>}
         {ready && <p>{s.office ? t('Загружено всё. Интернет понадобится только для новых языков распознавания.') : t('Инструменты и распознавание на русском и английском уже работают без интернета.')}</p>}
         {ready && !s.office && (
           <div className="screen-do" style={{ alignItems: 'center', marginTop: 10 }}>
             <Button icon="download" busy={asked && s.busy} onClick={() => { setAsked(true); fetchOffice(); }}>{t('Загрузить LibreOffice')}</Button>
-            <span className="hint">{t('74 МБ, чтобы открывать Word, Excel и PowerPoint')}</span>
+            <span className="hint">{s.full ? t('На диске не хватает места. Освободите его и повторите.') : t('74 МБ, чтобы открывать Word, Excel и PowerPoint')}</span>
           </div>
         )}
       </div>
