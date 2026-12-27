@@ -155,14 +155,14 @@ export default function Scan({ tool }: { tool: Tool }) {
           </div>
         ) : (
           <>
-            <div className="bench-bar">
-              <span>{shots.length} {plural(shots.length, 'лист', 'листа', 'листов')}</span>
-              {busy > 0 && <Icon name="spinner" className="spin" />}
-              <span className="grow" />
+            <div className="bench-bar ends">
+              <span className="count">{shots.length} {plural(shots.length, 'лист', 'листа', 'листов')} {busy > 0 && <Icon name="spinner" className="spin" />}</span>
               <Button size="small" icon="camera" onClick={() => setCamera(true)}>{t('Снять ещё')}</Button>
               {desktop && <Button size="small" icon="scan" onClick={fromScanner}>{t('Со сканера')}</Button>}
-              {phoneScans() && <Button size="small" icon="phone" onClick={fromPhone}>{t('Снять телефоном')}</Button>}
-              <Button size="small" icon="plus" onClick={async () => void addFiles(await chooseFiles('image/*,.heic'))}>{t('Добавить фото')}</Button>
+              <span className="last-two">
+                {phoneScans() && <Button size="small" icon="phone" onClick={fromPhone}>{t('Снять телефоном')}</Button>}
+                <Button size="small" icon="plus" onClick={async () => void addFiles(await chooseFiles('image/*,.heic'))}>{t('Добавить фото')}</Button>
+              </span>
             </div>
             <div className="sheets strip">
               {shots.map((s, i) => (
@@ -222,11 +222,17 @@ function Camera({ onShot, onClose, count }: { onShot: (b: Uint8Array) => void; o
   const video = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState('');
   const [list, setList] = useState<MediaDeviceInfo[]>([]);
+  /** Камера, которую выбрал сам браузер, и та, которую попросил человек */
+  const [first, setFirst] = useState('');
   const [device, setDevice] = useState('');
+  /** Камера включается не сразу. Пока картинки нет, снимать нечего */
+  const [ready, setReady] = useState(false);
   const [flash, setFlash] = useState(false);
   useEffect(() => {
     let stream: MediaStream | null = null;
     let live = true;
+    setError('');
+    setReady(false);
     if (!navigator.mediaDevices) {
       setError(t('Камера работает только по защищённому адресу или в приложении. Выберите готовые фото.'));
       return;
@@ -236,6 +242,7 @@ function Camera({ onShot, onClose, count }: { onShot: (b: Uint8Array) => void; o
         if (!live) return s.getTracks().forEach((t) => t.stop());
         stream = s;
         if (video.current) video.current.srcObject = s;
+        if (!device) setFirst(s.getVideoTracks()[0].getSettings().deviceId ?? '');
         setList((await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'));
       },
       (e: Error) => setError(e.name === 'NotAllowedError' ? BLOCKED[desktop ? system : 'browser'] : e.name === 'NotFoundError' ? t('Камера не нашлась. Подключите её или выберите готовые фото.') : t`Камера не включилась: ${e.message}`),
@@ -258,15 +265,17 @@ function Camera({ onShot, onClose, count }: { onShot: (b: Uint8Array) => void; o
   };
   return (
     <>
-      <div className="bench-bar">
-        <span>{count ? t`Снято: ${count}` : t('Положите лист на тёмный стол и наведите камеру')}</span>
-        <span className="grow" />
-        {list.length > 1 && <Button size="small" icon="arrowsOut" onClick={() => setDevice(list[(Math.max(0, list.findIndex((d) => d.deviceId === device)) + 1) % list.length].deviceId)}>{t('Другая камера')}</Button>}
-        <Button size="small" icon="check" onClick={onClose}>{t('Готово')}</Button>
+      <div className="bench-bar ends">
+        <span className={count ? 'count' : 'tell'}>{count ? t`Снято: ${count}` : t('Положите лист на тёмный стол и наведите камеру')}</span>
+        <span className="last-two">
+          {list.length > 1 && <Button size="small" icon="arrowsOut" onClick={() => setDevice(list[(Math.max(0, list.findIndex((d) => d.deviceId === (device || first))) + 1) % list.length].deviceId)}>{t('Другая камера')}</Button>}
+          <Button size="small" icon="check" onClick={onClose}>{t('Готово')}</Button>
+        </span>
       </div>
       <div className="cam" style={flash ? { opacity: 0.35 } : undefined}>
-        {error ? <p className="note warn" style={{ maxWidth: 420 }}>{error}</p> : <video ref={video} autoPlay playsInline muted />}
-        {!error && <div className="cam-do"><button type="button" className="shutter" aria-label={t('Снять')} onClick={() => void shoot().catch(toastError)} /></div>}
+        {error && <p className="note warn" style={{ maxWidth: 420 }}>{error}</p>}
+        <video ref={video} hidden={!!error} autoPlay playsInline muted onLoadedData={() => setReady(true)} onPlaying={() => setReady(true)} />
+        {!error && <div className="cam-do"><button type="button" className="shutter" aria-label={t('Снять')} disabled={!ready} onClick={() => void shoot().catch(toastError)} /></div>}
       </div>
     </>
   );

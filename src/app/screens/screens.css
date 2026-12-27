@@ -192,6 +192,7 @@
 .cam-do .btn:hover:not(:disabled) { background: rgb(72 72 74 / 0.9); }
 .shutter { width: 64px; height: 64px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #000, 0 0 0 7px #fff; transition: scale 0.15s; }
 .shutter:active { scale: 0.92; }
+.shutter:disabled { opacity: 0.35; scale: none; }
 .quad-stage { flex: 1; min-height: 360px; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
 .quad-box { container-type: size; display: grid; place-items: center; min-height: 300px; }
 .quad { position: relative; touch-action: none; -webkit-user-select: none; user-select: none; width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); }

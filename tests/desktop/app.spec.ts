@@ -504,6 +504,16 @@ it('листы приходят прямо со сканера: из лотка 
     await dialog.getByRole('button', { name: 'Закрыть' }).click();
     await expect(page.locator('.shot')).toHaveCount(1);
     await expect(page.locator('.note.warn')).toHaveCount(0);
+    // В узком окне кнопкам нужно два ряда. Оба стоят справа, и ни одна кнопка не остаётся в ряду одна.
+    for (const width of [900, 720, 400, 1280]) {
+      await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setContentSize(w, 800), width);
+      await expect.poll(() => page.locator('.bench-bar').evaluate((bar) => {
+        const rows: Record<number, DOMRect[]> = {};
+        for (const b of bar.querySelectorAll('button')) { const r = b.getBoundingClientRect(); (rows[Math.round(r.top)] ??= []).push(r); }
+        const right = bar.getBoundingClientRect().right;
+        return [innerWidth, ...Object.values(rows).map((row) => (row.length > 1 ? Math.round(right - Math.max(...row.map((r) => r.right))) : 'одна'))];
+      }), `${width}`).toEqual(width === 900 || width === 400 ? [width, 0, 0] : [width, 0]);
+    }
     await page.getByRole('combobox', { name: 'Размер страницы' }).selectOption('fit');
     await page.getByRole('checkbox', { name: 'Распознать текст' }).uncheck();
     await page.getByRole('button', { name: 'Собрать PDF' }).click();

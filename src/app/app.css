@@ -187,6 +187,11 @@ main:not(:has(> .ed)) { padding-inline: var(--left) var(--right); }
 .bench-bar .grow { flex: 1; }
 /* Две последние кнопки переходят на новую строку только вместе: одна она там выглядела бы забытой */
 .last-two { display: inline-flex; align-items: center; justify-content: inherit; gap: inherit; }
+/* Слова слева, кнопки справа. Если кнопкам тесно, второй ряд тоже стоит справа. */
+.bench-bar.ends { justify-content: flex-end; }
+.ends > .count { margin-right: auto; white-space: nowrap; }
+.ends > .tell { flex: 1 1 180px; }
+.ends > .last-two { flex-wrap: wrap; }
 .desk .bench-bar { margin-bottom: 18px; }
 /* Ступени тесноты считает useFit из src/ui/fit.ts. Рядом с заголовком кнопкам уже не поместиться: он занимает свою строку, а они все вместе встают под ним. */
 .desk [data-fit~='1'] h1 { flex: 1 0 100%; line-height: 30px; }
@@ -413,6 +418,7 @@ button.sheet.closer { cursor: zoom-in; }
   .long { display: none; }
   .short { display: inline; }
   .bench-bar { gap: 4px; }
+  .ends .icon:not(.spin) { display: none; }
   /* Главная кнопка во всю ширину, остальные мельче: иначе они занимают пять рядов, а сам результат уходит с экрана */
   .results-do { gap: 8px 6px; }
   .results-do .main { flex: 1 0 100%; }
