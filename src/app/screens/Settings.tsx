@@ -21,12 +21,14 @@ import { dropPairs, savedPairs } from '@/services/translate';
 import { setSettings, useSettings } from '../settings';
 import { tell } from '../tabs';
 import { toast, toastError } from '../toast';
+import { startUpdate, useUpdate } from '../update';
 import './screens.css';
 
 const cores = navigator.hardwareConcurrency || 4;
 
 /** Что сделать со скачанным файлом новой версии: зависит от его вида */
 const HOW: Record<string, string> = texts({
+  self: 'Listo скачает обновление, закроется, обновится и откроется снова. Файлы и настройки останутся.',
   exe: 'Установщик скачает браузер. Запустите его, и программа обновится. Файлы и настройки останутся.',
   zip: 'Архив скачает браузер. Закройте Listo и распакуйте архив поверх прежней папки. Файлы и настройки останутся.',
   dmg: 'Образ скачает браузер. Закройте Listo, откройте образ и перетащите новую программу в «Программы» с заменой. Файлы и настройки останутся. macOS снова остановит первый запуск: разрешите его в «Системных настройках», в разделе «Конфиденциальность и безопасность».',
@@ -126,7 +128,7 @@ export default function Settings() {
         <div>
           <p>{t`Listo ${desktop ? t`${desktop.version} для ${systemName}` : __APP_VERSION__}. Бесплатный, с открытым кодом, лицензия MIT. Файлы никуда не отправляются: вся работа идёт на вашем устройстве.`}</p>
           <p>{desktop && s.news
-            ? t('В интернет программа выходит за новыми языками распознавания и перевода, по адресам, которые вы вставите сами, и за номером последней версии.')
+            ? t('В интернет программа выходит за новыми языками распознавания и перевода, по адресам, которые вы вставите сами, за номером последней версии и, когда вы согласитесь, за самим обновлением.')
             : t('В интернет программа выходит только за новыми языками распознавания и перевода и по адресам, которые вы вставите сами.')}</p>
           <dl className="engines">
             {ENGINES.map((e) => <div key={e.name}><dt><a href={e.url} target="_blank" rel="noreferrer">{e.name}</a></dt><dd>{e.what}</dd><dd>{e.license}</dd></div>)}
@@ -197,7 +199,8 @@ function Versions() {
     setState('wait');
     askNews().then((r) => setState(r ? '' : 'last'), (e) => { setState(''); toastError(e); });
   };
-  const how = fresh && HOW[fresh.file.split('.').pop()!];
+  const how = fresh && HOW[fresh.self ? 'self' : fresh.file.split('.').pop()!];
+  const now = useUpdate((x) => x.now);
   return (
     <section>
       <h2>{t('Новые версии')}</h2>
@@ -207,7 +210,9 @@ function Versions() {
           {fresh ? (
             <div className="screen-do">
               <Button onClick={() => readRelease(fresh)}>{t('Что нового')}</Button>
-              <Button main icon="download" onClick={() => getRelease(fresh)}>{t('Скачать')}</Button>
+              {fresh.self
+                ? <Button main icon="download" onClick={() => void startUpdate(fresh)}>{now?.stage === 'load' ? t`Загружаю, ${Math.floor(now.share * 100)} %` : now?.stage === 'ready' ? t('Обновить и открыть заново') : t('Обновить')}</Button>
+                : <Button main icon="download" onClick={() => getRelease(fresh)}>{t('Скачать')}</Button>}
             </div>
           ) : <Button busy={state === 'wait'} disabled={state === 'wait'} onClick={check}>{t('Проверить сейчас')}</Button>}
           {how && <p className="hint">{how}</p>}

@@ -46,6 +46,13 @@ contextBridge.exposeInMainWorld('listo', {
   phoneOpen: (o) => ask('phoneOpen', o),
   phoneClose: () => ask('phoneClose'),
   latest: () => ask('latest'),
+  async update(on) {
+    const hear = (_e, share) => on(share);
+    ipcRenderer.on('updated', hear);
+    try { await ask('update'); } finally { ipcRenderer.off('updated', hear); }
+  },
+  stopUpdate: () => ask('stopUpdate'),
+  restart: () => ask('restart'),
   onPhone(cb) {
     const hear = (_e, x) => cb(x);
     ipcRenderer.on('phone', hear);

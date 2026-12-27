@@ -18,6 +18,7 @@ import { setSettings, useSettings } from './settings';
 import { openLink, SourceDialogs } from './Sources';
 import { Tile } from './Tile';
 import { ToolPage } from './ToolPage';
+import { Updating } from './Updating';
 
 const Viewer = lazy(() => import('@/viewer/Viewer'));
 const Editor = lazy(() => import('@/editor/Editor'));
@@ -125,6 +126,7 @@ export function App() {
       </main>
       {find && <Finder onClose={() => setFind(false)} />}
       <SourceDialogs />
+      <Updating />
       <Tips />
       <Toasts />
     </div>

@@ -8,11 +8,14 @@ export function fileFor({ platform, arch, portable, appImage }) {
   return appImage ? 'Listo-Linux.AppImage' : 'Listo-Linux.deb';
 }
 
-/** @returns {Promise<{ version: string, page: string, file: string }>} file: сам файл, а если его в выпуске нет, страница выпуска */
+/**
+ * file: сам файл, а если его в выпуске нет, страница выпуска. size и sum: его размер и отпечаток SHA-256.
+ * @returns {Promise<{ version: string, page: string, file: string, size: number, sum: string }>}
+ */
 export async function latest(get, repo, file) {
   let r;
   try {
-    r = await get(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' }, credentials: 'omit', cache: 'no-store' });
+    r = await get(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' }, credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(20_000) });
   } catch {
     throw new Error(say().offline);
   }
@@ -21,6 +24,6 @@ export async function latest(get, repo, file) {
   const version = /^v(\d+\.\d+\.\d+)$/.exec(tag)?.[1];
   const own = `https://github.com/${repo}/releases/`;
   if (!version || page !== `${own}tag/${tag}`) throw new Error(say().noNews(tag));
-  const mine = assets?.find((a) => a.name === file)?.browser_download_url;
-  return { version, page, file: mine === `${own}download/${tag}/${file}` ? mine : page };
+  const mine = assets?.find((a) => a.name === file && a.browser_download_url === `${own}download/${tag}/${file}`);
+  return { version, page, file: mine?.browser_download_url ?? page, size: mine?.size ?? 0, sum: /^sha256:([\da-f]{64})$/.exec(mine?.digest)?.[1] ?? '' };
 }

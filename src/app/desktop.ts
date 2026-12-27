@@ -16,6 +16,11 @@ export interface Release {
   version: string;
   page: string;
   file: string;
+  size: number;
+  /** Программа поставит её сама. Иначе файл скачает браузер, а поставит человек */
+  self: boolean;
+  /** Windows спросит разрешение администратора: программа стоит для всех пользователей */
+  admin: boolean;
 }
 
 export interface DesktopApi {
@@ -43,6 +48,11 @@ export interface DesktopApi {
   phoneOpen(o: { address?: string; files?: { name: string; bytes: Uint8Array }[] }): Promise<{ url: string; address: string; networks: { name: string; address: string }[] }>;
   phoneClose(): Promise<void>;
   latest(): Promise<Release>;
+  /** Скачать ту версию, о которой ответил latest, и сверить её. on: доля от 0 до 1 */
+  update(on: (share: number) => void): Promise<void>;
+  stopUpdate(): Promise<void>;
+  /** Закрыться, обновиться и открыться снова. false: человек передумал закрывать, правки не сохранены */
+  restart(): Promise<false>;
   /** Действия в меню Проводника: можно ли их включить, включены ли, не устарели ли (сменили язык, папку или версию программы) */
   explorer(): Promise<{ can: boolean; on: boolean; stale: boolean }>;
   setExplorer(menu: ExplorerMenu | null): Promise<void>;

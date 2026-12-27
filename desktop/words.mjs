@@ -32,6 +32,8 @@ const RU = {
   tooMuch: 'За один раз на телефон уходит до 300 МБ. Выберите меньше файлов.',
   otherPhone: 'Этот код уже открыт на другом устройстве. Закройте окно с кодом на компьютере и откройте его снова.',
   noNews: (code) => `GitHub ответил не то, что ожидалось (${code}). Попробуйте позже.`,
+  badUpdate: 'Файл обновления повреждён. Скачайте его ещё раз.',
+  notUpdated: 'Listo не обновился',
   // Строка меню macOS. Названия те же, что в программах Apple
   menu: {
     about: 'О программе Listo', settings: 'Настройки…', services: 'Службы', hide: 'Скрыть Listo', hideOthers: 'Скрыть остальные', unhide: 'Показать все', quit: 'Завершить Listo',
@@ -77,6 +79,8 @@ const EN = {
   tooMuch: 'You can send up to 300 MB to a phone at once. Choose fewer files.',
   otherPhone: 'This code is already open on another device. Close the code window on the computer and open it again.',
   noNews: (code) => `GitHub gave an unexpected answer (${code}). Try again later.`,
+  badUpdate: 'The update file is damaged. Download it again.',
+  notUpdated: "Listo wasn't updated",
   menu: {
     about: 'About Listo', settings: 'Settings…', services: 'Services', hide: 'Hide Listo', hideOthers: 'Hide Others', unhide: 'Show All', quit: 'Quit Listo',
     file: 'File', open: 'Open…', recentDocuments: 'Open Recent', clearRecentDocuments: 'Clear Menu', close: 'Close', save: 'Save', saveAs: 'Save As…', print: 'Print…',

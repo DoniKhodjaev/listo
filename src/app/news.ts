@@ -1,8 +1,10 @@
 import { create } from 'zustand';
+import { notesOf } from '@/author';
 import { t } from '@/i18n';
 import { desktop, type Release } from './desktop';
 import { useSettings } from './settings';
 import { toast } from './toast';
+import { startUpdate } from './update';
 
 /** Новая версия программы. Номер узнаёт сама программа (desktop/latest.mjs), здесь решаем, когда спросить и что показать. */
 
@@ -63,11 +65,26 @@ async function look(): Promise<void> {
   const r = await askNews().catch(() => null);
   if (!r || r.version === useStore.getState().told) return;
   keep({ told: r.version });
-  toast(t`Вышла новая версия: Listo ${r.version}`, { action: { label: t('Скачать'), run: () => getRelease(r) }, ms: 20_000 });
+  const act = r.self ? { label: t('Обновить'), run: () => void startUpdate(r) } : { label: t('Скачать'), run: () => getRelease(r) };
+  toast(t`Вышла новая версия: Listo ${r.version}`, { action: act, ms: 20_000 });
+}
+
+/** Программу обновили: говорим об этом один раз */
+function sayRenewed(): void {
+  const now = desktop!.version;
+  let was: string | null;
+  try {
+    was = localStorage.getItem('listo.version');
+    localStorage.setItem('listo.version', now);
+  } catch {
+    return;
+  }
+  if (was && newer(now, was)) toast(t`Listo обновлён до версии ${now}`, { kind: 'good', action: { label: t('Что нового'), run: () => void window.open(notesOf(now)) }, ms: 12_000 });
 }
 
 export function startNews(): void {
   if (!desktop) return;
+  sayRenewed();
   // Сначала пусть откроется то, ради чего человек пришёл
   setTimeout(() => void look(), 5000);
   setInterval(() => void look(), 3_600_000);

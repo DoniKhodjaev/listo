@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { _electron, chromium, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import jsQR from 'jsqr';
 import { createServer } from 'node:http';
@@ -578,6 +579,168 @@ it('о новой версии программа говорит один раз
   await quiet.page.getByRole('button', { name: 'Проверить сейчас' }).click();
   await expect(quiet.page.locator('.toast')).toContainText('GitHub ответил не то, что ожидалось (503)');
   expect(errors).toEqual([]);
+});
+
+/** GitHub с новой версией на этом же компьютере. hold: отдать часть файла и ждать, пока не позовут go */
+const newVersion = it.extend<{ next: { name: string; hold: number; go(): void; asked: string[]; sum?: string } }>({
+  next: async ({ box }, use) => {
+    const name = windows ? 'Listo-Portable.zip' : mac ? `Listo-Mac-${process.arch}.dmg` : 'Listo-Linux.deb';
+    const bytes = randomBytes(3 * 2 ** 20);
+    let go = () => {};
+    const next = { name, hold: 0, go: () => go(), asked: [] as string[], sum: createHash('sha256').update(bytes).digest('hex') };
+    const server = createServer((q, a) => {
+      next.asked.push(q.headers.range ?? '');
+      const from = Number(/bytes=(\d+)-/.exec(q.headers.range ?? '')?.[1] ?? 0);
+      a.writeHead(from ? 206 : 200, { 'content-length': bytes.length - from });
+      if (!next.hold) return void a.end(bytes.subarray(from));
+      a.write(bytes.subarray(from, next.hold));
+      go = () => a.end(bytes.subarray(next.hold));
+    });
+    await new Promise<void>((ok) => { server.listen(0, '127.0.0.1', ok); });
+    const at = 'https://github.com/DoniKhodjaev/listo/releases';
+    box.env.LISTO_UPDATE = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+    Object.defineProperty(box.env, 'LISTO_LATEST', {
+      enumerable: true,
+      get: () => JSON.stringify({ tag_name: 'v99.0.0', html_url: `${at}/tag/v99.0.0`, assets: [{ name, size: bytes.length, digest: `sha256:${next.sum}`, browser_download_url: `${at}/download/v99.0.0/${name}` }] }),
+    });
+    await use(next);
+    server.closeAllConnections();
+    server.close();
+  },
+});
+/** Что программа запустила бы, если бы была установлена */
+const launched = (box: { env: Record<string, string> }) => readFile(path.join(box.env.LISTO_DATA, 'update.json'), 'utf8').then((s) => JSON.parse(s) as [string, string[]], () => null);
+
+newVersion('обновление одной кнопкой: Listo скачивает его, дописывает черновик, закрывается и отдаёт дело установщику', async ({ box, next }) => {
+  const file = await paper(path.join(box.dir, 'Акт.pdf'), 'Act');
+  const { app, page, errors } = await box.start(file);
+  await page.waitForSelector('.rd .page canvas[data-ready]');
+  const toast = page.locator('.toast').filter({ hasText: 'Вышла новая версия: Listo 99.0.0' });
+  await expect(toast).toBeVisible({ timeout: 20_000 });
+  const over = app.waitForEvent('close');
+  await toast.getByRole('button', { name: 'Обновить' }).click();
+  await over;
+  const [exe, args] = (await launched(box))!;
+  expect(path.basename(exe)).toBe(`99.0.0-${next.name}`);
+  expect(args).toEqual(['--update']);
+  expect(createHash('sha256').update(await readFile(exe)).digest('hex')).toBe(next.sum);
+  expect(errors).toEqual([]);
+});
+
+newVersion('пока обновление качается, можно работать: Listo не закроется, пока его не попросят', async ({ box, next }) => {
+  next.hold = 2 ** 20;
+  const { app, page, errors } = await box.start();
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  const part = page.locator('.settings section').filter({ has: page.getByRole('heading', { name: 'Новые версии' }) });
+  await part.getByRole('button', { name: 'Обновить' }).click({ timeout: 20_000 });
+  const modal = page.getByRole('dialog', { name: 'Обновление до Listo 99.0.0' });
+  await expect(modal).toContainText('Загружено 1,0 МБ из 3,0 МБ');
+  await modal.getByRole('button', { name: 'Продолжить работу' }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(part.getByRole('button', { name: 'Загружаю, 33 %' })).toBeVisible();
+  next.go();
+  await expect(page.locator('.toast').filter({ hasText: 'Listo 99.0.0 загружен' })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await launched(box)).toBe(null);
+  const over = app.waitForEvent('close');
+  await part.getByRole('button', { name: 'Обновить и открыть заново' }).click();
+  await over;
+  expect((await launched(box))![1]).toEqual(['--update']);
+  expect(errors).toEqual([]);
+});
+
+newVersion('загрузку можно отменить, а потом продолжить с того же места', async ({ box, next }) => {
+  next.hold = 2 ** 20;
+  const { app, page } = await box.start();
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  const button = page.locator('.settings').getByRole('button', { name: 'Обновить' });
+  await button.click({ timeout: 20_000 });
+  const modal = page.getByRole('dialog', { name: 'Обновление до Listo 99.0.0' });
+  await expect(modal).toContainText('Загружено 1,0 МБ');
+  await modal.getByRole('button', { name: 'Отменить' }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(page.locator('.toast').filter({ hasText: /Не получилось|stopped/ })).toHaveCount(0);
+  next.hold = 0;
+  const over = app.waitForEvent('close');
+  await button.click();
+  await over;
+  expect(next.asked).toEqual(['', `bytes=${2 ** 20}-`]);
+});
+
+newVersion('программу закрыли посреди загрузки: она закрывается сразу, а в следующий раз продолжает с того же места', async ({ box, next }) => {
+  next.hold = 2 ** 20;
+  const first = await box.start();
+  await first.page.evaluate(() => { location.hash = '#/settings'; });
+  await first.page.locator('.settings').getByRole('button', { name: 'Обновить' }).click({ timeout: 20_000 });
+  await expect(first.page.getByRole('dialog')).toContainText('Загружено 1,0 МБ');
+  const gone = first.app.waitForEvent('close', { timeout: 10_000 });
+  await first.page.evaluate(() => window.close()).catch(() => {});
+  if (mac) await first.app.evaluate(({ app }) => app.quit()).catch(() => {});
+  await gone;
+  expect(await launched(box)).toBe(null);
+  next.hold = 0;
+  const { app, page } = await box.start();
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  const over = app.waitForEvent('close');
+  await page.locator('.settings').getByRole('button', { name: 'Обновить' }).click({ timeout: 20_000 });
+  await over;
+  expect(next.asked).toEqual(['', `bytes=${2 ** 20}-`]);
+  expect((await launched(box))![1]).toEqual(['--update']);
+});
+
+it('после обновления Listo один раз говорит, что обновился, и показывает, что нового', async ({ box }) => {
+  const { version } = JSON.parse(await readFile(path.join(ROOT, 'package.json'), 'utf8')) as { version: string };
+  const about = (page: Page) => page.locator('.toast').filter({ hasText: 'Listo обновлён' });
+  const first = await box.start();
+  // Программу только что поставили: обновления не было
+  await expect.poll(() => first.page.evaluate(() => localStorage.getItem('listo.version'))).toBe(version);
+  await expect(about(first.page)).toHaveCount(0);
+  await first.page.evaluate(() => localStorage.setItem('listo.version', '1.0.0'));
+  await first.app.close();
+  const second = await box.start();
+  await watchBrowser(second.app);
+  await expect(about(second.page)).toContainText(`Listo обновлён до версии ${version}`);
+  await about(second.page).getByRole('button', { name: 'Что нового' }).click();
+  await expect.poll(() => visited(second.app)).toEqual([`https://github.com/DoniKhodjaev/listo/releases/tag/v${version}`]);
+  await second.app.close();
+  const third = await box.start();
+  await third.page.waitForTimeout(1500);
+  await expect(about(third.page)).toHaveCount(0);
+});
+
+newVersion('испорченное обновление Listo не запускает и предлагает скачать файл браузером', async ({ box, next }) => {
+  next.sum = '0'.repeat(64);
+  const { app, page } = await box.start();
+  await watchBrowser(app);
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  await page.locator('.settings').getByRole('button', { name: 'Обновить' }).click({ timeout: 20_000 });
+  const modal = page.getByRole('dialog', { name: 'Listo не обновился' });
+  await expect(modal.getByRole('alert')).toHaveText('Файл обновления повреждён. Скачайте его ещё раз.');
+  await modal.getByRole('button', { name: 'Скачать в браузере' }).click();
+  await expect.poll(() => visited(app)).toEqual([`https://github.com/DoniKhodjaev/listo/releases/download/v99.0.0/${next.name}`]);
+  expect(await launched(box)).toBe(null);
+});
+
+newVersion('правки не сохранены, и человек вернулся к ним: обновление ждёт', async ({ box, next: _ }) => {
+  const file = await paper(path.join(box.dir, 'Акт.pdf'), 'Act');
+  const { app, page } = await box.start(file);
+  await page.waitForSelector('.rd .page canvas[data-ready]');
+  await app.evaluate(({ dialog }) => { (dialog as { showMessageBoxSync: unknown }).showMessageBoxSync = () => 1; });
+  await page.evaluate(() => {
+    // Так страница говорит, что правки пропадут: src/editor/files.ts
+    addEventListener('beforeunload', (e) => { if (!(window as { calm?: boolean }).calm) e.preventDefault(); });
+    location.hash = '#/settings';
+  });
+  await page.locator('.settings').getByRole('button', { name: 'Обновить' }).click({ timeout: 20_000 });
+  const again = page.locator('.settings').getByRole('button', { name: 'Обновить и открыть заново' });
+  await expect(again).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await launched(box)).toBe(null);
+  await page.evaluate(() => { (window as { calm?: boolean }).calm = true; });
+  const over = app.waitForEvent('close');
+  await again.click();
+  await over;
+  expect((await launched(box))![1]).toEqual(['--update']);
 });
 
 it('файл, который передали адресом file://, тоже открывается', async ({ box }) => {

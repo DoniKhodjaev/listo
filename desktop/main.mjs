@@ -1,7 +1,7 @@
 // Listo для Windows, macOS и Linux: окно с той же программой, что и в браузере, плюс доступ к диску, шрифтам, печати и сайтам.
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, screen, session, shell, systemPreferences } from 'electron';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { copyFile, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +15,7 @@ import { portable } from './home.mjs';
 import { fileFor, latest } from './latest.mjs';
 import { EDITOR, template } from './menu.mjs';
 import { Phone } from './phone.mjs';
+import { Update } from './update.mjs';
 import { fetchFile, stopFetch, urlToPdf } from './web.mjs';
 import { guess, lang, say, speak } from './words.mjs';
 
@@ -262,12 +263,25 @@ const api = {
   // В проверках слушаем только себя: иначе брандмауэр Windows спросит разрешение у человека за компьютером
   phoneOpen: (o) => phone.open({ ...o, list: process.env.LISTO_TEST ? [{ name: 'test', address: '127.0.0.1' }] : undefined }),
   phoneClose: () => phone.close(),
-  latest: () => latest(ask, repo, fileFor({
-    platform: process.platform,
-    // Программу для Intel запустили на чипе Apple: предложим ту, что быстрее
-    arch: app.runningUnderARM64Translation ? 'arm64' : process.arch,
-    portable: portable(path.dirname(process.execPath)), appImage: !!process.env.APPIMAGE,
-  })),
+  async latest() {
+    release = await latest(ask, repo, fileFor({
+      platform: process.platform,
+      // Программу для Intel запустили на чипе Apple: предложим ту, что быстрее
+      arch: app.runningUnderARM64Translation ? 'arm64' : process.arch,
+      portable: byHand, appImage: !!appImage,
+    }));
+    const { version, page, file, size, sum } = release;
+    return { version, page, file, size, self: !!sum && renewable(), admin: windows && process.execPath.toLowerCase().startsWith(`${process.env.ProgramFiles}\\`.toLowerCase()) };
+  },
+  update: () => update.load(release, (share) => { if (win && !win.isDestroyed()) win.webContents.send('updated', share); }),
+  stopUpdate: () => update.stop(),
+  async restart() {
+    await update.check();
+    return new Promise((ok) => {
+      renew = { stay: () => ok(false) };
+      win.close();
+    });
+  },
   // Меню переписывается, когда программу перенесли, сменили язык или обновили: обновление стирает его вместе с прежней версией
   async explorer() {
     const stale = !isDeepStrictEqual(look.menu, menuFor());
@@ -284,10 +298,35 @@ const api = {
   },
 };
 let fontFiles = new Set();
-// В проверках GitHub отвечает то, что ему велели: в интернет они не ходят
-const ask = process.env.LISTO_TEST
-  ? async () => new Response(process.env.LISTO_LATEST ?? '', { status: process.env.LISTO_LATEST ? 200 : 503 })
-  : (url, o) => net.fetch(url, { ...o, signal: AbortSignal.timeout(20_000) });
+// В проверках GitHub отвечает то, что ему велели, а новая версия лежит на этом же компьютере
+const { LISTO_LATEST: said, LISTO_UPDATE: copy } = process.env;
+const ask = !process.env.LISTO_TEST && !said ? (url, o) => net.fetch(url, o)
+  : async (url, o) => (url.startsWith('https://api.') ? new Response(said ?? '', { status: said ? 200 : 503 }) : net.fetch(copy, o));
+
+/* Обновление одной кнопкой: в Windows его ставит установщик, а файл AppImage программа меняет сама.
+   Архив, пакет deb и образ macOS ставил сам человек, поэтому он их и меняет. */
+const appImage = process.env.APPIMAGE;
+const byHand = portable(path.dirname(process.execPath));
+function renewable() {
+  if (process.env.LISTO_TEST) return !!copy;
+  if (!appImage) return windows && app.isPackaged && !byHand;
+  try {
+    accessSync(path.dirname(appImage), constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+/** Что GitHub ответил в последний раз */
+let release = null;
+/** Окно закрывается не насовсем: после него начнётся обновление */
+let renew = null;
+const update = new Update({
+  get: ask, appImage,
+  folder: process.env.LISTO_DATA ? path.join(data, 'update') : appImage ? path.dirname(appImage) : path.join(app.getPath('temp'), 'listo-update'),
+  // Несобранной программе обновлять нечего: проверки смотрят, что она запустила бы
+  start: app.isPackaged ? undefined : async (...what) => writeFile(path.join(data, 'update.json'), JSON.stringify(what)),
+});
 const menuFor = () => ({ exe: process.execPath, lang: lang(), version });
 // Проверки пишут в файл, а не в реестр человека за компьютером
 const explorer = new Explorer(app.getPath('temp'), process.env.LISTO_TEST ? async ([what, file]) => {
@@ -394,14 +433,18 @@ function create() {
     ready = false;
     phone.close();
     if (mac) dim();
+    // Окно с лицензиями не должно держать обновление
+    if (renew) for (const w of BrowserWindow.getAllWindows()) w.destroy();
   });
   if (mac) for (const e of ['did-navigate', 'did-navigate-in-page']) win.webContents.on(e, dim);
   // Страница перезагрузилась: окна с кодом на ней уже нет
   win.webContents.on('did-start-loading', () => phone.close());
   win.webContents.on('will-prevent-unload', (e) => {
     const leave = dialog.showMessageBoxSync(win, { type: 'question', message: say().leave, detail: say().leaveWhy, buttons: say().leaveButtons, defaultId: 1, cancelId: 1, noLink: true }) === 0;
-    if (leave) e.preventDefault();
-    else asked = quitting = false;
+    if (leave) return e.preventDefault();
+    asked = quitting = false;
+    renew?.stay();
+    renew = null;
   });
   win.webContents.on('render-process-gone', (_e, d) => {
     if (d.reason === 'clean-exit') return;
@@ -447,7 +490,21 @@ app.on('second-instance', (_e, argv, cwd) => {
   open(fromArgs(argv, cwd), wanted(argv));
 });
 app.on('before-quit', () => { quitting = true; });
-app.on('window-all-closed', () => { if (!mac || quitting) app.quit(); });
+app.on('window-all-closed', async () => {
+  if (!renew) {
+    if (!mac || quitting) app.quit();
+    return;
+  }
+  renew = null;
+  try {
+    await update.run();
+    app.quit();
+  } catch (e) {
+    // Антивирус или защита системы не дали запустить файл: прежняя версия на месте, возвращаемся в неё
+    dialog.showErrorBox(say().notUpdated, why(e));
+    create();
+  }
+});
 // Finder отдаёт файлы событием, и первое приходит раньше, чем программа готова
 app.on('open-file', (e, p) => {
   e.preventDefault();
@@ -461,6 +518,8 @@ if (!mac) Menu.setApplicationMenu(null);
 void app.whenReady().then(() => {
   // Копии документов, которые печатали в прошлый раз
   void rm(path.join(app.getPath('temp'), 'listo-print'), { recursive: true, force: true }).catch(() => {});
+  // И то, чем обновились. Установщик в первую минуту ещё закрывается
+  for (const ms of [0, 60_000]) setTimeout(() => void update.clean(version), ms);
   protocol.handle('app', serve);
   wear({ theme: look.theme, lang: tongue() });
   // Камера нужна сканеру, буфер обмена редактору. Остальное программе ни к чему.

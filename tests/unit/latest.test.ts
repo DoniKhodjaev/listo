@@ -6,9 +6,10 @@ import { fileFor, latest } from '../../desktop/latest.mjs';
 
 const REPO = 'DoniKhodjaev/listo';
 const at = `https://github.com/${REPO}/releases`;
+const SUM = '702e3dbd6103cc547394e911f9bd715266c636917d9a021c39aded2eb65b65e8';
 const release = (tag: string, files: string[], more = {}) => ({
   tag_name: tag, html_url: `${at}/tag/${tag}`, ...more,
-  assets: files.map((name) => ({ name, browser_download_url: `${at}/download/${tag}/${name}` })),
+  assets: files.map((name) => ({ name, size: 208_475_401, digest: `sha256:${SUM}`, browser_download_url: `${at}/download/${tag}/${name}` })),
 });
 const answer = (body: unknown, status = 200) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
 
@@ -47,10 +48,18 @@ describe('новая версия', () => {
 
   it('узнаёт у GitHub последнюю версию и адрес своего файла', async () => {
     const get = answer(release('v1.3.0', ['Listo-Setup.exe', 'Listo-Linux.deb']));
-    expect(await latest(get, REPO, 'Listo-Linux.deb')).toEqual({ version: '1.3.0', page: `${at}/tag/v1.3.0`, file: `${at}/download/v1.3.0/Listo-Linux.deb` });
+    expect(await latest(get, REPO, 'Listo-Linux.deb')).toEqual({ version: '1.3.0', page: `${at}/tag/v1.3.0`, file: `${at}/download/v1.3.0/Listo-Linux.deb`, size: 208_475_401, sum: SUM });
     expect(get.mock.calls).toHaveLength(1);
     // Нужного файла в выпуске нет: ведём на его страницу
-    expect(await latest(answer(release('v1.3.0', ['Listo-Setup.exe'])), REPO, 'Listo-Linux.deb')).toEqual({ version: '1.3.0', page: `${at}/tag/v1.3.0`, file: `${at}/tag/v1.3.0` });
+    expect(await latest(answer(release('v1.3.0', ['Listo-Setup.exe'])), REPO, 'Listo-Linux.deb')).toEqual({ version: '1.3.0', page: `${at}/tag/v1.3.0`, file: `${at}/tag/v1.3.0`, size: 0, sum: '' });
+  });
+
+  it('без отпечатка или размера файл не считается проверенным', async () => {
+    for (const digest of [undefined, null, 'md5:123', 'sha256:короткий']) {
+      const r = release('v1.3.0', ['Listo-Setup.exe']);
+      Object.assign(r.assets[0], { digest });
+      expect(await latest(answer(r), REPO, 'Listo-Setup.exe')).toMatchObject({ file: `${at}/download/v1.3.0/Listo-Setup.exe`, sum: '' });
+    }
   });
 
   it('ответу, который не похож на выпуск Listo, не верит', async () => {
