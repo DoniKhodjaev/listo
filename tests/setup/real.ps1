@@ -1,5 +1,5 @@
 ﻿# Настоящая установка от начала до конца. Ottisk 1.0.0 из выпуска обновляется до Listo через окно установщика,
-# потом Listo ставится поверх самого себя, для всех пользователей, и удаляется вместе с данными.
+# потом Listo ставится поверх самого себя, обновляет себя сам, ставится для всех пользователей и удаляется вместе с данными.
 # Нажимает те же кнопки, что и человек, и сверяет файлы, реестр, ярлыки и данные. Снимки экрана остаются в test-results/setup.
 param(
   [Parameter(Mandatory = $true)] [string] $Old,
@@ -82,6 +82,21 @@ function Watch-Work([string] $Until, [string] $Shot = '', [switch] $Down, [int] 
   Assert-That ($wrong -eq 0) "«$Until» через $([Math]::Round($time.Elapsed.TotalSeconds, 1)) с, круг не дёргался"
 }
 
+# Listo узнаёт о новой версии, скачивает её и закрывается. Дальше всё само: окно ни о чём не спрашивает и снова открывает программу
+function Update-Listo([string] $Folder, [string] $Done, [string] $Shot) {
+  Set-Content "$Folder\old.txt" 'прежняя версия'
+  node "$PSScriptRoot/app.mjs" update "$Folder\Listo.exe" $New | Out-Host
+  if ($LASTEXITCODE) { throw 'Listo не начал обновляться' }
+  $null = Wait-Until { Find-Window ListoSetup } 60 'окно обновления'
+  Watch-Work $Done $Shot
+  $null = Wait-Until { Find-Window Listo } 60 'Listo открылся сам'
+  $null = Wait-Until { -not (Get-Process ListoSetup -ErrorAction SilentlyContinue) } 30 'окно обновления закрылось само'
+  Assert-Gone 'файлы прежней версии убраны' "$Folder\old.txt"
+  Start-Sleep 2; Save-Screen "$Shot-listo"
+  Get-Process Listo -ErrorAction SilentlyContinue | ForEach-Object { $null = $_.CloseMainWindow() }
+  $null = Wait-Until { -not (Get-Process Listo -ErrorAction SilentlyContinue) } 20 'Listo закрылся'
+}
+
 try {
   Write-Step 'Ottisk 1.0.0'
   Start-Process $Old '/S' -Wait
@@ -137,6 +152,12 @@ try {
   node "$PSScriptRoot/app.mjs" check "$mine\Listo\Listo.exe" en | Out-Host
   if ($LASTEXITCODE) { throw 'после обновления в Listo не всё на месте' }
 
+  Write-Step 'Обновление одной кнопкой'
+  Update-Listo "$mine\Listo" 'Listo is updated' 'update'
+  Assert-That (Test-Path "$menu\Listo") 'меню Проводника осталось'
+  node "$PSScriptRoot/app.mjs" check "$mine\Listo\Listo.exe" en | Out-Host
+  if ($LASTEXITCODE) { throw 'после обновления одной кнопкой в Listo не всё на месте' }
+
   Write-Step 'Для всех пользователей, по-русски, в тёмной теме'
   $look = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
   if (-not (Test-Path $look)) { $null = New-Item $look -Force }
@@ -161,6 +182,12 @@ try {
   if ($LASTEXITCODE) { throw 'после установки для всех в Listo не всё на месте' }
   $command = (Get-ChildItem "$menu\Listo\shell" | Select-Object -First 1 | ForEach-Object { Get-ItemProperty "$($_.PSPath)\command" }).'(default)'
   Assert-That ($command -like "*$forAll\Listo.exe*") 'меню Проводника открывает новую копию'
+
+  Write-Step 'Обновление одной кнопкой у программы для всех'
+  Update-Listo $forAll 'Listo обновлён' 'update-dark'
+  Assert-That ((Get-Entry HKLM).DisplayVersion -eq $version -and -not (Get-Entry HKCU)) 'Listo по-прежнему стоит для всех, и он один'
+  node "$PSScriptRoot/app.mjs" check "$forAll\Listo.exe" ru | Out-Host
+  if ($LASTEXITCODE) { throw 'после обновления одной кнопкой в Listo для всех не всё на месте' }
 
   Write-Step 'Удаление вместе с данными'
   $exe = ((Get-Entry HKLM).UninstallString -split '"')[1]

@@ -1,15 +1,19 @@
-// Заглядывает в установленную программу снаружи, как в страницу браузера. Нужен проверке real.ps1.
-// node tests/setup/app.mjs fill  <Ottisk.exe>       файл на столе, тёмная тема, имя автора, меню Проводника. Программа остаётся открытой
-// node tests/setup/app.mjs check <Listo.exe> <язык>  всё это на месте и после обновления. Программа закрывается
+// Заглядывает в установленную программу снаружи, как в страницу браузера. Нужен проверкам real.ps1 и real.sh.
+// node tests/setup/app.mjs fill   <Ottisk.exe>        файл на столе, тёмная тема, имя автора, меню Проводника. Программа остаётся открытой
+// node tests/setup/app.mjs check  <Listo.exe> <язык>  всё это на месте и после обновления. Программа закрывается
+// node tests/setup/app.mjs update <Listo> <файл>      вышла версия 99.0.0, и вот её файл. Нажимает «Обновить» и ждёт, пока программа скачает его и закроется
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import http from 'node:http';
 import { createServer } from 'node:net';
 import path from 'node:path';
 
-const [what, exe, lang] = process.argv.slice(2);
+const [what, exe, more] = process.argv.slice(2);
 const FILE = 'Договор на поставку.pdf', AUTHOR = 'Проверка 1.0';
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -27,7 +31,22 @@ if (what === 'fill') {
   await writeFile(files[0], await doc.save());
 }
 
-const app = spawn(exe, [`--remote-debugging-port=${port}`, ...files], { detached: true, stdio: 'ignore' });
+const env = { ...process.env };
+if (what === 'update') {
+  // Вместо GitHub программе отвечаем мы: и о том, что вышла новая версия, и её файлом
+  const { size } = await stat(more), hash = createHash('sha256'), name = path.basename(more);
+  for await (const part of createReadStream(more)) hash.update(part);
+  const server = http.createServer((q, a) => { a.writeHead(200, { 'content-length': size }); createReadStream(more).pipe(a); });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const releases = 'https://github.com/DoniKhodjaev/listo/releases';
+  env.LISTO_UPDATE = `http://127.0.0.1:${server.address().port}/`;
+  env.LISTO_LATEST = JSON.stringify({
+    tag_name: 'v99.0.0', html_url: `${releases}/tag/v99.0.0`,
+    assets: [{ name, size, digest: `sha256:${hash.digest('hex')}`, browser_download_url: `${releases}/download/v99.0.0/${name}` }],
+  });
+}
+
+const app = spawn(exe, [`--remote-debugging-port=${port}`, ...files], { detached: true, stdio: 'ignore', env });
 const over = new Promise((ok) => app.on('exit', ok));
 
 let browser;
@@ -40,6 +59,21 @@ for (let i = 0; !browser; i++) {
 const context = browser.contexts()[0];
 const page = context.pages()[0] ?? await context.waitForEvent('page');
 page.setDefaultTimeout(30_000);
+
+if (what === 'update') {
+  await page.waitForSelector('main');
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  const part = page.locator('.settings');
+  // Сегодня программа GitHub уже спрашивала и сама ещё раз не спросит
+  await part.getByRole('button', { name: /^(Check now|Проверить сейчас)$/ }).click({ timeout: 5000 }).catch(() => {});
+  await part.getByRole('button', { name: /^(Update|Обновить)$/ }).click();
+  let said = '';
+  const look = setInterval(() => void page.getByRole('dialog').innerText({ timeout: 900 }).then((s) => { said = s; }, () => {}), 1000);
+  if (await Promise.race([over, wait(120_000).then(() => 'late')]) === 'late') throw new Error(`программа не закрылась, в окне: ${said}`);
+  clearInterval(look);
+  console.log('новая версия скачана, программа закрылась');
+  process.exit(0);
+}
 
 const sheet = page.locator('.fsheet');
 await sheet.first().waitFor();
@@ -62,7 +96,7 @@ if (what === 'fill') {
 } else {
   const { version } = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
   assert.equal(await page.evaluate(() => window.listo.version), version, 'версия');
-  assert.equal(await page.evaluate(() => document.documentElement.lang), lang, 'язык');
+  assert.equal(await page.evaluate(() => document.documentElement.lang), more, 'язык');
   assert.equal(await theme.isChecked(), true, 'тёмная тема');
   assert.equal(await author.inputValue(), AUTHOR, 'имя автора');
   assert.equal(await menu.isChecked(), true, 'меню Проводника');

@@ -81,5 +81,23 @@ else
   chmod +x "$2"
   packed "$PWD/$2" "$2" xvfb-run -a
   opens image "$PWD/$2" "$paper"
+
+  step 'AppImage обновляет себя сам'
+  mkdir "$box/new" "$box/config"
+  cp "$2" "$box/Listo.AppImage"
+  # Лишние байты в конце образу не мешают, зато видно, что файл заменился
+  { cat "$2"; echo 'новая версия'; } > "$box/new/Listo-Linux.AppImage"
+  export LISTO_DATA="$box/config/Listo"
+  xvfb-run -a env -u LISTO_DATA XDG_CONFIG_HOME="$box/config" bash -c "$(declare -f wait_for took fail)"'
+    set -e
+    node tests/setup/app.mjs update "$1" "$2"
+    wait_for cmp "$1" "$2"
+    wait_for pgrep -f "mount_Listo[^/]*/[l]isto"
+    # Второй запуск отдаёт документ программе, которая открылась после обновления
+    LISTO_DATA="$XDG_CONFIG_HOME/Listo"
+    "$1" "$3" & wait_for took
+  ' _ "$box/Listo.AppImage" "$box/new/Listo-Linux.AppImage" "$paper"
+  wait_for gone 'mount_Listo[^/]*/[l]isto'
+  [ "$(find "$box" -maxdepth 1 -name '.*Listo*' | wc -l)" = 0 ] || fail 'рядом с программой остался лишний файл'
 fi
 step 'Всё верно'

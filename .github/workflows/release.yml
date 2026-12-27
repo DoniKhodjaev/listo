@@ -1,11 +1,17 @@
 name: Выпуск
 
-# Собирает программу для Windows, macOS и Linux. Тег v1.0.0 создаёт выпуск с файлами,
-# а запуск вручную оставляет их в самой проверке.
+# Собирает программу для Windows, macOS и Linux и ставит её по-настоящему. Тег v1.0.0 создаёт выпуск с файлами,
+# а ветка следующей версии (next-1.4) и запуск вручную оставляют их в самой проверке.
 on:
   push:
     tags: ['v*']
+    branches: ['next-*']
   workflow_dispatch:
+
+# В ветке новая правка отменяет сборку прежней
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
 
 permissions:
   contents: read
@@ -53,7 +59,7 @@ jobs:
       - name: Проверить программу в macOS
         if: runner.os == 'macOS'
         run: |
-          npx vitest run disk home phone
+          npx vitest run disk home phone update
           npm run test:desktop
 
       # Дальше каждый файл ставят так же, как это сделает человек, и запускают то, что получилось
@@ -62,8 +68,8 @@ jobs:
         run: npm run test:desktop -- packed
         env:
           LISTO_EXE: ${{ github.workspace }}\release\win-unpacked\Listo.exe
-      # Окно установщика нажимают по-настоящему: Ottisk 1.0.0 обновляется до Listo, потом Listo ставится для всех и удаляется
-      - name: Обновить прежнюю версию, установить для всех, удалить
+      # Окно установщика нажимают по-настоящему: Ottisk 1.0.0 обновляется до Listo, Listo обновляет себя сам, ставится для всех и удаляется
+      - name: Обновить прежнюю версию, обновиться одной кнопкой, установить для всех, удалить
         if: runner.os == 'Windows'
         shell: powershell
         env:
@@ -80,7 +86,7 @@ jobs:
       - name: Перетащить программу из образа и запустить
         if: runner.os == 'macOS'
         run: ./tests/setup/real.sh release/Listo-Mac-${{ matrix.arch }}.dmg
-      - name: Установить пакет, запустить его и AppImage, удалить
+      - name: Установить пакет, запустить его и AppImage, обновить AppImage, удалить
         if: runner.os == 'Linux'
         run: ./tests/setup/real.sh release/Listo-Linux.deb release/Listo-Linux.AppImage
       - uses: actions/upload-artifact@v7
