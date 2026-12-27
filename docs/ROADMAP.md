@@ -6,11 +6,6 @@ What is planned for the next versions of Listo. There are no dates: a version co
 
 Missing a tool, or would you change the order? [Open an issue](../../../issues).
 
-## 1.3.1: fixes
-
-- **Numbers and labels in translation** — “No. 18” now turns into the word for “no” in Polish, Portuguese and Turkish.
-- **First feedback** — the bugs people report once 1.3 is out.
-
 ## 1.4: easier to install and update
 
 - **One-click updates** — Listo now only tells you about a new version, and you download and install it yourself. Windows comes first.
