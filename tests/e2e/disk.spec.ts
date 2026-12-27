@@ -51,14 +51,15 @@ async function mark(page: Page, nth: number) {
   await page.keyboard.press('h');
   const box = (await page.locator('.page-slot').first().boundingBox())!;
   await page.mouse.dblclick(box.x + box.width * 0.4, box.y + box.height * [0.3, 0.162][nth]);
+  await expect(dot(page)).toBeVisible();
 }
+/** Точка на вкладке: есть правки, которых нет в файле */
 const dot = (page: Page) => page.locator('.ed-tab i');
 
 test('правки ложатся поверх исходного файла, а повторное открытие показывает тот же документ', { tag: '@chrome' }, async ({ page }) => {
   const errors = await sit(page);
   const id = await lay(page, 'Книга.pdf');
   await mark(page, 0);
-  await expect(dot(page)).toBeVisible();
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
   await expect(page.locator('.toast')).toContainText('Сохранено: Книга.pdf', within(10));
   expect(await notes(page, 'Книга.pdf')).toEqual(['highlight']);
@@ -101,7 +102,6 @@ test('файл, который поменяли на диске, открыва�
   // Правок не было: новое содержимое приходит на то же место
   expect(await page.evaluate(() => window.D.open('Отчёт.pdf'))).toBe(id);
   await mark(page, 0);
-  await expect(dot(page)).toBeVisible();
   await page.evaluate(async () => window.D.write('Отчёт.pdf', await window.D.sample('long')));
   expect(await page.evaluate(() => window.D.open('Отчёт.pdf'))).not.toBe(id);
   await expect(page.locator('.ed-tab')).toHaveCount(2);

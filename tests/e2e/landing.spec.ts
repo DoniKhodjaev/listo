@@ -43,7 +43,8 @@ test('конструктор рисует печать с введённым н�
   await expect(img).toHaveAttribute('src', /^blob:/);
   // Красные чернила действительно красные. Печать перерисовывается дважды: сначала с новым названием, потом с новым цветом
   await expect.poll(() => img.evaluate(async (i: HTMLImageElement) => {
-    await i.decode();
+    // Картинку как раз сменили на следующую: спросим ещё раз
+    if (await i.decode().then(() => false, () => true)) return 0;
     const c = document.createElement('canvas');
     c.width = c.height = 100;
     const g = c.getContext('2d')!;

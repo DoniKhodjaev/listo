@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { allow, read, start } from './bench';
+import { allow, read, repaint, start } from './bench';
 
 /**
  * Если настроек больше, чем помещается по высоте, панель прокручивается.
@@ -106,8 +106,7 @@ for (const locale of ALL) {
       const sweep = async (what: string, bar: string, from: number) => {
         for (const width of [305, 320, 340, 360, 390, 430, 480, 500, 560, 600, 640, 667, 700, 768, 800, 844, 900, 932, 980, 1024, 1100, 1180, 1280, 1366].filter((w) => w >= from)) {
           await page.setViewportSize({ width, height: 800 });
-          await page.waitForTimeout(40);
-          // Строка меняет раскладку в следующем кадре, а Safari на занятом компьютере может с ним задержаться
+          await repaint(page);
           await expect.soft.poll(() => rows(bar), `${what}, ${width}`).not.toContain(1);
         }
       };
@@ -247,7 +246,7 @@ for (const locale of ALL) {
       }).map((b) => b.getAttribute('aria-label') ?? b.textContent));
       for (const width of [1440, 1200, 1040, 960, 901, 899, 768, 600, 560, 430, 390, 360]) {
         await page.setViewportSize({ width, height: 760 });
-        await page.waitForTimeout(60);
+        await repaint(page);
         // В узком окне панель страниц прячется сама, но не в тот же миг
         await expect.poll(lost, { message: `${width}`, timeout: 3000 }).toEqual([]);
       }
@@ -256,8 +255,7 @@ for (const locale of ALL) {
       await start(page, 'pdf');
       for (const width of [900, 760, 639, 560, 480, 430, 412, 390, 375, 360, 320]) {
         await page.setViewportSize({ width, height: 844 });
-        await page.waitForTimeout(60);
-        // Раскладка меняется в следующем кадре, и на занятом компьютере Safari приходит к ней не сразу
+        await repaint(page);
         const rows = () => page.evaluate(() => new Set([...document.querySelectorAll('.ed-tools > *')].map((x) => x.getBoundingClientRect()).filter((r) => r.width).map((r) => Math.round((r.top + r.height / 2) / 8))).size);
         await expect.soft.poll(rows, `${width}`).toBe(2);
         expect.soft(await page.evaluate(() => document.querySelector('.ed-tools')!.scrollWidth - innerWidth), `${width}`).toBeLessThanOrEqual(0);

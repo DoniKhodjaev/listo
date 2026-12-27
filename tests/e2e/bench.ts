@@ -14,6 +14,9 @@ export const allow = (seconds: number) => test.setTimeout(seconds * 1000 * slowe
 /** Сколько секунд ждать одного ответа: expect(…).toBeVisible(within(30)) */
 export const within = (seconds: number) => ({ timeout: seconds * 1000 * slower });
 
+/** Дождаться, пока страница перерисует себя: после новой ширины строки подстраиваются со следующего кадра. Движок Safari на сервере без экрана рисует кадры редко, поэтому считаем их, а не время */
+export const repaint = (page: Page) => page.evaluate(async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); });
+
 /** Выбирать файлы по-старому, как в Firefox и Safari: новым окном выбора проверка управлять не умеет */
 export const plainPicker = (page: Page) => page.addInitScript(() => { delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker; });
 
