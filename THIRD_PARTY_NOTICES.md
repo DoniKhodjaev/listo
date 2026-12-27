@@ -12,7 +12,7 @@
 | [libwebp](https://chromium.googlesource.com/webm/libwebp) | BSD-3-Clause | inside @jsquash/webp |
 | [Tesseract OCR and its language data](https://github.com/tesseract-ocr/tesseract) | Apache-2.0 | inside tesseract.js-core and @tesseract.js-data |
 | [Bergamot](https://github.com/browsermt/bergamot-translator) | MPL-2.0 | inside @anylang/bergamot-wasm, as a separate file |
-| [Firefox translation models](https://github.com/mozilla/translations) | MPL-2.0 | not included, downloaded by the user from @langle/mt-* |
+| [Firefox translation models](https://github.com/mozilla/translations) | MPL-2.0 | not included, downloaded by the user from @langle/mt-* and from refs/dict of this repository |
 | [LibreOffice](https://www.libreoffice.org/about-us/source-code/) | MPL-2.0 | inside @bentopdf/libreoffice-wasm, as separate files |
 | [libheif](https://github.com/strukturag/libheif) | LGPL-3.0 | inside heic-to, as a separate file that can be replaced |
 | [Phosphor Icons](https://github.com/phosphor-icons/core) | MIT | icons on buttons |

@@ -19,8 +19,8 @@ Comments in the code are in Russian. Names of files and functions are in English
 | `src/editor` | The page editor |
 | `src/viewer` | The viewer: text selection, comments, page view |
 | `src/ui` | Buttons, fields, icons, colors of both themes |
-| `src/i18n` | Russian and English |
-| `src/landing`, `index.html`, `privacy.html`, `ru` | The site: the page about the app and the page about your data, in two languages |
+| `src/i18n` | The words of the interface in six languages |
+| `src/landing`, `index.html`, `privacy.html` | The site: the page about the app and the page about your data, in six languages |
 | `src/phone`, `phone.html` | The page a phone opens to exchange files |
 | `src/offline` | Work without the internet |
 | `desktop` | The app for Windows, macOS and Linux |
@@ -131,9 +131,9 @@ electron-builder makes an ordinary NSIS installer, but the window that people se
 | `Wordmark.cs` | the word Listo, whose last letter shows the progress |
 | `Job.cs` | the silent run, the progress and the check that the installer file is intact |
 | `Machine.cs` | everything the window asks Windows about |
-| `Words.cs` | all texts in both languages |
+| `Words.cs` | all texts in six languages |
 
-If the window can’t open, the user sees the ordinary NSIS wizard. After changing the window, run `node desktop/installer/build.mjs` and then `desktop/installer/bin/ListoSetup.exe shots <folder>`: it draws every page in both languages and themes and names the texts that don’t fit. `npm run shots readme` puts the same windows into the README. `tests/setup` installs, updates and removes the real app through this window, on GitHub only.
+If the window can’t open, the user sees the ordinary NSIS wizard. After changing the window, run `node desktop/installer/build.mjs` and then `desktop/installer/bin/ListoSetup.exe shots <folder>`: it draws every page in all languages and both themes and names the texts that don’t fit. `npm run shots readme` puts the same windows into the README. `tests/setup` installs, updates and removes the real app through this window, on GitHub only.
 
 The app was called Ottisk before version 1.1. The installer recognises it by the `guid` in `electron-builder.yml` and puts Listo in its place, and `desktop/home.mjs` moves the data when Listo starts for the first time.
 
@@ -141,9 +141,9 @@ The app was called Ottisk before version 1.1. The installer recognises it by the
 
 `src/core/archive.ts` checks the main requirements of ISO 19005 parts 1, 2 and 3. A violation it finds is real, but "no violations" is not a verdict yet: only veraPDF checks glyph widths and the contents of fonts. The tool's screen says so too, and this promise must not be stretched.
 
-## Two languages
+## Six languages
 
-The Russian text itself is the key of a translation. The English strings are in `src/i18n/en.ts`.
+The Russian text itself is the key of a translation. The other five languages are in `src/i18n`: `en.ts`, `es.ts`, `de.ts`, `fr.ts` and `pt.ts` have the same keys. The app loads only the language it needs.
 
 | In the code | When to use it |
 | --- | --- |
@@ -152,10 +152,13 @@ The Russian text itself is the key of a translation. The English strings are in 
 | `texts([['auto', 'Сама'], …])` | a table at the module level |
 | `plural(n, 'файл', 'файла', 'файлов')` | numbers |
 | `t('Поля\|\|на странице')` | one word that needs different translations in different places |
+| `colon(t('Файлов'), n)` | a label with its value: French puts a space before the colon |
 
-`npm run i18n -- --check` finds strings without a translation, unused strings in the dictionary and Russian text that nobody wrapped. If a string is Russian on purpose, put `/* ru */` before it. The texts of the app's own dialogs are in `desktop/words.mjs`, the texts of the phone page in `src/phone/words.ts`.
+`npm run i18n -- --check` finds strings without a translation, unused strings in the dictionary and Russian text that nobody wrapped. If a string is Russian on purpose, put `/* ru */` before it. The texts of the app's own dialogs are in `desktop/words.mjs`, the texts of the phone page in `src/phone/words.ts`, and the texts of the installer in `desktop/installer/src/Words.cs`.
 
-Each page of the site is one file for both languages, `index.html` and `privacy.html`: `[[English||Русский]]` becomes the language you need, and `src/landing/static.ts` fills in `{{…}}`. The bottom of the page and the script that picks the language and the theme are shared: `foot.html` and `early.html` in `src/landing`.
+Each page of the site is one file for all languages, `index.html` and `privacy.html`. `[[English||Русский]]` holds two of them, and for the other four the English text is the key in `src/landing/words`. `src/landing/static.ts` picks the language and fills in `{{…}}`. The build writes a folder for every language, such as `de` and `es`, and stops if a translation is missing. The bottom of the page and the script that picks the language and the theme are shared: `foot.html` and `early.html` in `src/landing`.
+
+To add a language, start with the list in `src/i18n/list.ts`. After that `npm run typecheck` and `npm test` name the places where it is still missing.
 
 ## Themes
 
@@ -182,7 +185,7 @@ Text selection is our own, not the browser’s: `src/viewer/pick.ts` takes the w
 1. Write an operation in `src/core/ops`. It receives a file, settings and `ctx` with the progress of the job, and returns a list of files. Throw errors meant for people through `UserError` and explain in them what to do.
 2. Add an entry to `TOOLS` in `src/tools/registry.ts`: a title, one sentence about the result, the settings fields and their defaults. The screen, the search, workflows and the page about the app pick it up by themselves.
 3. Draw an icon in `src/ui/pictograms.tsx`.
-4. Translate the new strings in `src/i18n/en.ts`. `npm run i18n -- --todo` lists them.
+4. Translate the new strings in all five files of `src/i18n`. `npm run i18n -- --todo` lists them.
 5. Add a test to `tests/unit`. The test `tests/e2e/options.spec.ts` turns on every setting by itself and makes sure that the result changes.
 6. Run `npm run features` to update the lists of features.
 

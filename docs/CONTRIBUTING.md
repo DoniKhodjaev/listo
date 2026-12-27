@@ -18,7 +18,7 @@ You need [Node.js](https://nodejs.org/) 22 or newer. After `npm install`:
 | `npm run test:e2e` | the app in the browser: editor, every tool, workflows. Needs Chrome. `BROWSER=firefox` and `BROWSER=webkit` check the engines of Firefox and Safari, `PORT=5180` helps when port 5173 is taken |
 | `npm run test:build` | the built site without the internet. Run `npm run build` first |
 | `npm run test:desktop` | the desktop app. Run `npm run build` first |
-| `npm run i18n -- --check` | finds interface texts without an English translation |
+| `npm run i18n -- --check` | finds interface texts without a translation |
 | `npm run features` | updates the lists of features in `docs` |
 | `npm run shots` | takes new pictures for the site and the README. `npm run shots chain` measures the sample scans again |
 | `npm run film` | makes the promo films, their covers and the pictures for social media in `media`. `npm run film story en` makes just the long film in English. First `node scripts/film/takes.mjs` films the app frame by frame. Needs Chrome and ffmpeg, and a graphics card for the long film |
@@ -27,7 +27,7 @@ You need [Node.js](https://nodejs.org/) 22 or newer. After `npm install`:
 
 GitHub runs all these checks on every pull request. A few rules save time:
 
-- Every text exists in both languages: [Two languages](ARCHITECTURE.md#two-languages).
+- Every text exists in all six languages: [Six languages](ARCHITECTURE.md#six-languages). If you don’t know one of them, put the English text there and say so in the pull request.
 - A new tool takes six steps: [Add a tool](ARCHITECTURE.md#add-a-tool).
 - A new library needs a license that goes together with MIT: [Licenses](ARCHITECTURE.md#licenses).
 - Comments in the code are in Russian, names of files and functions are in English.

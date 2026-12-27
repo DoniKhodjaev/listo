@@ -34,7 +34,7 @@
 
 ## What is Listo?
 
-Listo is a free, open source app for PDF: a viewer with a highlighter and notes, an editor and 95 tools, among them signatures and stamps, text recognition and translation. It runs in the browser, on Windows, macOS and Linux, in English and in Russian, with a light and a dark theme.
+Listo is a free, open source app for PDF: a viewer with a highlighter and notes, an editor and 95 tools, among them signatures and stamps, text recognition and translation. It runs in the browser, on Windows, macOS and Linux, in a light and a dark theme. Its interface is in six languages: English, Spanish, German, French, Portuguese and Russian.
 
 Your documents stay on your computer. The site only delivers the app, and your own processor does the work. There is no account to create and nothing to pay for.
 
