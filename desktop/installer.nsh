@@ -224,6 +224,9 @@ Var pid
     DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.ods\shell\Listo"
     DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.odp\shell\Listo"
     DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.rtf\shell\Listo"
+    ; Папка с командой listo в PATH, если её включали там же: desktop/command.mjs
+    nsExec::Exec '"$INSTDIR\bin\listo.exe" --path remove'
+    Pop $R8
   ${EndIf}
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 

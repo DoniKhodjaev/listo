@@ -367,7 +367,7 @@ namespace Listo.Setup
             {
                 go.IsEnabled = false;
                 go.Turn(words.Closing, Pill.Kind.Main);
-                CloseApp();
+                CloseApp(true);
             });
             c.Children.Add(Row(26, go));
             return c;
@@ -377,12 +377,13 @@ namespace Listo.Setup
         public void Renew()
         {
             Show(Page.Work, true);
-            CloseApp();
+            CloseApp(false);
         }
 
-        void CloseApp()
+        /// <param name="commands">Прерывать ли команды в терминале. Без спроса нельзя: обновление подождёт, пока они закончат, и только потом спросит</param>
+        void CloseApp(bool commands)
         {
-            Machine.AskToClose(RunningFolder);
+            Machine.AskToClose(RunningFolder, commands);
             var since = Stopwatch.StartNew();
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
             timer.Tick += delegate

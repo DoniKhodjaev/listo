@@ -7,6 +7,7 @@ import { OCR_LANGS } from '@/services/langs';
 import { TOOLS, toolById } from '@/tools/registry';
 import type { FieldDef, Opts, Tool, ToolCtx } from '@/tools/types';
 import { awake, quietly, uid } from './db';
+import { desktop } from './desktop';
 import { REDACT_LABELS } from './labels';
 import { runTool, type RunResult } from './run';
 import { uniqueNames } from './names';
@@ -17,6 +18,8 @@ export interface Step {
   id: string;
   tool: string;
   opts: Opts;
+  /** Пароли, которые здесь стояли. На диск они не записываются, и ввести их надо заново */
+  asks?: string[];
 }
 
 export interface Scenario {
@@ -55,6 +58,9 @@ export const isLast = (tool: string) => tool in LAST;
 
 export const visible = (t: Tool, o: Opts) => t.fields.filter((f) => !f.when || f.when(o));
 
+/** Поле, пароль из которого пропал вместе с закрытой программой */
+export const lostSecret = (s: Step): FieldDef | undefined => toolById(s.tool)?.fields.find((f) => f.t === 'password' && s.asks?.includes(f.k) && !s.opts[f.k]);
+
 /** Что мешает запустить. Находим заранее, а не после получаса распознавания. */
 export function problems(steps: Step[]): Map<string, string> {
   const bad = new Map<string, string>();
@@ -66,6 +72,9 @@ export function problems(steps: Step[]): Map<string, string> {
     if (LAST[tool.id] && i < steps.length - 1) return bad.set(s.id, LAST[tool.id]);
     const empty = visible(tool, s.opts).find((f) => (f.t === 'asset' || f.t === 'file' ? !s.opts[f.k]?.bytes?.length : f.t === 'files' ? !s.opts[f.k]?.length : false));
     if (empty) return bad.set(s.id, t`Выберите: ${inline(empty.label ?? t('файл'))}.`);
+    // Молча отдать документ без пароля, который человек однажды поставил, нельзя
+    const lost = lostSecret(s);
+    if (lost) return bad.set(s.id, t`Введите ещё раз: ${inline(lost.label ?? '')}. На диск пароль не записывается.`);
     if (tool.pick === 'area' && s.opts.mode === 'area' && !s.opts.area) return bad.set(s.id, t('Нарисуйте рамку на странице.'));
     if (tool.pick === 'spot' && s.opts.where === 'spot' && !s.opts.spot) return bad.set(s.id, t('Нажмите на страницу, чтобы указать место.'));
     if (tool.id === 'find-replace' && !s.opts.find) return bad.set(s.id, t('Напишите, что найти.'));
@@ -160,8 +169,9 @@ function withoutSecrets(s: Scenario): Scenario {
   return {
     ...s,
     steps: s.steps.map((x) => {
-      const secret = new Set(toolById(x.tool)?.fields.filter((f) => f.t === 'password').map((f) => f.k));
-      return { ...x, opts: Object.fromEntries(Object.entries(x.opts).filter(([k]) => !secret.has(k))) };
+      const secret = toolById(x.tool)?.fields.filter((f) => f.t === 'password').map((f) => f.k) ?? [];
+      const asks = secret.filter((k) => x.opts[k] || x.asks?.includes(k));
+      return { ...x, opts: Object.fromEntries(Object.entries(x.opts).filter(([k]) => !secret.includes(k))), asks: asks.length ? asks : undefined };
     }),
   };
 }
@@ -170,8 +180,14 @@ let timer = 0;
 const persist = () => {
   clearTimeout(timer);
   // Записывается весь список, поэтому сначала в нём должны оказаться сохранённые раньше
-  timer = setTimeout(() => void restoreScenarios().then(() => quietly((d) => d.put('kv', useScenarios.getState().list.filter((s) => s.steps.length).map(withoutSecrets), 'scenarios'))).then(() => tell('scenarios')), 300) as unknown as number;
+  timer = setTimeout(() => void restoreScenarios().then(() => {
+    share();
+    return quietly((d) => d.put('kv', filled().map(withoutSecrets), 'scenarios'));
+  }).then(() => tell('scenarios')), 300) as unknown as number;
 };
+const filled = () => useScenarios.getState().list.filter((s) => s.steps.length);
+/** Копия для команды listo run: хранилища окна она не видит */
+const share = () => void desktop?.keepWorkflows(`[${filled().map(toText).join()}]`).catch(console.warn);
 
 const stored = async () => ((await quietly((d) => d.get('kv', 'scenarios'))) as Scenario[] | undefined) ?? [];
 
@@ -188,7 +204,16 @@ export const restoreScenarios = (): Promise<void> => (restoring ??= (async () =>
   if (!(await awake())) useScenarios.setState({ ready: true });
   const list = await saved;
   useScenarios.setState((s) => ({ list: [...s.list, ...list.filter((x) => !s.list.some((y) => y.id === x.id))], ready: true }));
+  // Хранилище не ответило, и копию на диске пустым списком не затираем
+  if (list.length) share();
 })());
+
+/** Всё стёрли: иначе первая же правка вернула бы прежние сценарии на диск */
+export function forgetScenarios(): void {
+  clearTimeout(timer);
+  useScenarios.setState({ list: [] });
+  share();
+}
 
 export function putScenario(s: Scenario): void {
   const next = { ...s, changed: Date.now() };
@@ -214,17 +239,15 @@ export function toBase64(b: Uint8Array): string {
   return btoa(s);
 }
 
-export function scenarioToFile(s: Scenario): Uint8Array {
-  const text = JSON.stringify({ listo: 'scenario', name: s.name, steps: withoutSecrets(s).steps }, (_, v) => (v instanceof Uint8Array ? { $bytes: toBase64(v) } : v), 1);
-  return new TextEncoder().encode(text);
-}
+const toText = (s: Scenario) => JSON.stringify({ listo: 'scenario', name: s.name, steps: withoutSecrets(s).steps }, (_, v) => (v instanceof Uint8Array ? { $bytes: toBase64(v) } : v), 1);
+export const scenarioToFile = (s: Scenario): Uint8Array => new TextEncoder().encode(toText(s));
 
 export function scenarioFromFile(bytes: Uint8Array): Scenario | null {
   try {
     const x = JSON.parse(new TextDecoder().decode(bytes), (_, v) => (v && typeof v.$bytes === 'string' ? fromBase64(v.$bytes) : v));
     // До версии 1.1 программа называлась Ottisk, а самая первая писала сюда русское слово
     if (!['scenario', /* ru */ 'сценарий'].includes(x?.listo ?? x?.ottisk) || !Array.isArray(x.steps)) return null;
-    const steps = (x.steps as Step[]).filter((s) => STEP_TOOLS.some((t) => t.id === s.tool)).map((s) => makeStep(s.tool, s.opts));
+    const steps = (x.steps as Step[]).filter((s) => STEP_TOOLS.some((t) => t.id === s.tool)).map((s) => ({ ...makeStep(s.tool, s.opts), asks: s.asks }));
     return { ...blankScenario(), name: String(x.name || t('Сценарий')), steps };
   } catch {
     return null;

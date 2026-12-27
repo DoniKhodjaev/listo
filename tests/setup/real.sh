@@ -32,6 +32,14 @@ opens() {
   unset LISTO_TEST LISTO_DATA
 }
 
+# Команда listo для терминала. Экрана у сервера нет, и обходиться надо без него: command_works <команда>
+command_works() {
+  [ "$("$@" version)" = "Listo $(node -p 'require("./package.json").version')" ] || fail 'listo version отвечает не то'
+  "$@" merge "$paper" "$paper" -o "$box/Вместе.pdf"
+  [ "$(stat -c %s "$box/Вместе.pdf" 2>/dev/null || stat -f %z "$box/Вместе.pdf")" -gt 1000 ] || fail 'listo merge не объединил файлы'
+  rm "$box/Вместе.pdf"
+}
+
 if [ "$(uname)" = Darwin ]; then
   app=/Applications/Listo.app
   step 'Образ открывается, внутри программа и папка «Программы»'
@@ -55,6 +63,21 @@ if [ "$(uname)" = Darwin ]; then
   # Скобки здесь и дальше нужны, чтобы поиск не нашёл сам себя
   pkill -TERM -f "$app/Contents/MacOS/[L]isto"
   wait_for gone "$app/Contents/MacOS/[L]isto"
+
+  step 'Команда listo работает в терминале'
+  how=$(node --input-type=module -e "import { Command } from './desktop/command.mjs'; console.log((await new Command({ exe: process.argv[1] }).state()).how)" "$app/Contents/MacOS/Listo")
+  echo "$how"
+  bash -c "$how"
+  command_works listo
+  on=$(node --input-type=module -e "import { Command } from './desktop/command.mjs'; console.log((await new Command({ exe: process.argv[1] }).state()).on)" "$app/Contents/MacOS/Listo")
+  [ "$on" = true ] || fail 'программа не видит, что команда уже есть'
+  # Документ открывает обычное окно, и команда его не ждёт
+  LISTO_DATA="$HOME/Library/Application Support/Listo"
+  listo "$paper"
+  wait_for took
+  pkill -TERM -f "$app/Contents/MacOS/[L]isto"
+  wait_for gone "$app/Contents/MacOS/[L]isto"
+  sudo rm /usr/local/bin/listo
   rm -rf "$app"
 else
   sudo apt-get update -qq
@@ -63,10 +86,14 @@ else
   sudo apt-get install -y "./$1"
   ! ldd /opt/Listo/listo | grep 'not found' || fail 'пакету не хватает библиотек'
   desktop-file-validate /usr/share/applications/listo.desktop
-  [ "$(readlink -f /usr/bin/listo)" = /opt/Listo/listo ] || fail 'нет команды listo'
+  [ "$(readlink -f /usr/bin/listo)" = /opt/Listo/resources/bin/listo ] || fail 'нет команды listo'
 
   step 'Программа работает'
-  packed /usr/bin/listo "$1" xvfb-run -a
+  packed /opt/Listo/listo "$1" xvfb-run -a
+
+  step 'Команда listo работает в терминале'
+  command_works listo
+  opens terminal listo "$paper"
 
   step 'Файловый менеджер открывает ею документ'
   opens package gio launch /usr/share/applications/listo.desktop "$paper"
@@ -81,6 +108,7 @@ else
   chmod +x "$2"
   packed "$PWD/$2" "$2" xvfb-run -a
   opens image "$PWD/$2" "$paper"
+  command_works "$PWD/$2" --log-level=3 --ozone-platform=headless --
 
   step 'AppImage обновляет себя сам'
   mkdir "$box/new" "$box/config"

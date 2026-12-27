@@ -1,0 +1,18 @@
+#!/bin/sh
+# Команда listo в терминале macOS и Linux. Всё, что стоит после двух черт, программа читает сама:
+# без них Chromium принял бы часть слов на свой счёт.
+file=$0
+while [ -L "$file" ]; do
+  to=$(readlink "$file")
+  case $to in
+    /*) file=$to ;;
+    *) file=$(dirname "$file")/$to ;;
+  esac
+done
+here=$(cd "$(dirname "$file")/../.." && pwd)
+
+if [ -x "$here/MacOS/Listo" ]; then exec "$here/MacOS/Listo" -- "$@"; fi
+
+# На сервере экрана нет, и рисовать Chromium негде. Его заметки для разработчиков в терминале тоже ни к чему
+if [ -n "$DISPLAY$WAYLAND_DISPLAY" ]; then exec "$here/listo" --log-level=3 -- "$@"; fi
+exec "$here/listo" --log-level=3 --ozone-platform=headless -- "$@"

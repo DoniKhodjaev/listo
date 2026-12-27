@@ -364,6 +364,7 @@ export const desk = () => import('@/app/desk');
 export const drop = () => import('@/app/drop');
 export const library = () => import('@/app/library');
 export const scenarios = () => import('@/app/scenarios');
+export const store = async () => (await import('@/app/db')).database();
 export const incoming = () => import('@/app/incoming');
 /** Какие файлы принимают инструменты: так об этом узнаёт окно выбора */
 export const accepts = async () => { const { acceptOf } = await import('@/app/ToolPage'); return [...new Set(TOOLS.map(acceptOf))]; };

@@ -10,25 +10,23 @@ import { ocrLangs, useSettings } from '@/app/settings';
 import { t } from '@/i18n';
 import { Gate, inTurns } from './gate';
 import { OCR_LANGS } from './langs';
+import { openShelf } from './shelf';
 
 const LOCAL = new Set(['rus', 'eng']);
 
 const base = () => new URL('./vendor/tesseract/', document.baseURI).href;
-/** Адрес словаря служит и ключом в кэше: по нему же его ищет public/ocr-worker.js */
+/** Адрес словаря служит ему и именем на полке: по нему же его ищет public/ocr-worker.js */
 const remote = (code: string) => `https://cdn.jsdelivr.net/npm/@tesseract.js-data/${code}/4.0.0_best_int/${code}.traineddata.gz`;
 
 const title = (code: string) => OCR_LANGS.find(([c]) => c === code)?.[1] ?? code;
 
-/** Скачать язык в кэш браузера. Дальше он работает и без интернета. */
+/** Скачать язык. Дальше он работает и без интернета. */
 async function ensureLang(code: string): Promise<void> {
   if (LOCAL.has(code)) return;
-  let box: Cache;
-  try {
-    box = await caches.open('listo-ocr');
-  } catch {
+  const shelf = await openShelf('ocr').catch(() => {
     throw new UserError(t`Язык «${title(code)}» некуда сохранить: браузер закрыл хранилище. Откройте приложение в обычном окне, не в режиме инкогнито.`);
-  }
-  if (await box.match(remote(code))) return;
+  });
+  if ((await shelf.urls()).includes(remote(code))) return;
   let r: Response;
   try {
     r = await fetch(remote(code));
@@ -36,8 +34,8 @@ async function ensureLang(code: string): Promise<void> {
     throw new UserError(navigator.onLine ? t('Сервер со словарями не отвечает. Проверьте интернет или попробуйте позже.') : t`Язык «${title(code)}» нужно скачать один раз, а интернета нет`);
   }
   if (!r.ok) throw new UserError(t`Не удалось загрузить язык «${title(code)}»`);
-  // Заголовки сервера не переносим: иначе браузер сам распакует архив, и Tesseract его не узнает
-  await box.put(remote(code), new Response(await r.arrayBuffer(), { headers: { 'Content-Type': 'application/octet-stream' } }));
+  const bytes = await r.arrayBuffer();
+  await shelf.put(remote(code), bytes).catch(() => { throw new UserError(t('На диске не хватает места. Освободите его и повторите.')); });
 }
 
 /* ---------- Распознаватели: несколько страниц сразу ---------- */

@@ -58,6 +58,19 @@ describe('сценарии', () => {
     expect(back.steps[1].opts).toMatchObject({ allowPrint: 'none', openPassword: '' });
   });
 
+  it('о пароле, который не записан, помнит и без него не работает', () => {
+    const own: Scenario = { id: 'x', name: 'Мой', changed: 1, steps: steps(['protect', { openPassword: 'секрет-123' }]) };
+    expect(text(own.steps)).toEqual([]);
+    const back = scenarioFromFile(scenarioToFile(own))!;
+    expect(text(back.steps)).toEqual(['Введите ещё раз: пароль на открытие. На диск пароль не записывается.']);
+    // И после второго сохранения тоже
+    expect(text(scenarioFromFile(scenarioToFile(back))!.steps)).toHaveLength(1);
+    back.steps[0].opts.openPassword = 'новый';
+    expect(text(back.steps)).toEqual([]);
+    // Пароля и не было: спрашивать нечего
+    expect(text(scenarioFromFile(scenarioToFile({ ...own, steps: steps(['protect', { allowPrint: 'none' }]) }))!.steps)).toEqual([]);
+  });
+
   it('чужой файл и незнакомый шаг не ломают загрузку', () => {
     const file = (x: unknown) => new TextEncoder().encode(JSON.stringify(x));
     expect(scenarioFromFile(file({ a: 1 }))).toBeNull();

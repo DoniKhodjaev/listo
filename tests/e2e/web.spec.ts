@@ -181,6 +181,25 @@ test('стёртое в одной вкладке исчезает и из сп�
   await expect(second.getByText('Перетащите файлы сюда')).toBeVisible();
 });
 
+test('стёртые сценарии не возвращаются вместе с новыми', async ({ page }) => {
+  const make = (name: string) => page.evaluate(async (name) => {
+    const { blankScenario, makeStep, putScenario } = await (await import('/tests/e2e/harness.ts' as string)).scenarios();
+    putScenario({ ...blankScenario(), name, steps: [makeStep('flatten')] });
+  }, name);
+  const saved = () => page.evaluate(async () => {
+    const d = await (await import('/tests/e2e/harness.ts' as string)).store();
+    return ((await d.get('kv', 'scenarios')) ?? []).map((s: { name: string }) => s.name);
+  });
+  await page.goto('/app.html#/settings');
+  await make('Прежний');
+  await expect.poll(saved).toEqual(['Прежний']);
+  await page.getByRole('button', { name: 'Стереть всё' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Стереть всё' }).click();
+  await expect(page.locator('.toast')).toHaveText('Всё стёрто');
+  await make('Новый');
+  await expect.poll(saved).toEqual(['Новый']);
+});
+
 test('программа работает, даже если хранилище браузера не отвечает, а когда оно очнётся, всё возвращается', async ({ page, context }) => {
   allow(60);
   const things = () => page.evaluate(async () => {

@@ -109,7 +109,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends sane-utils
         if: runner.os == 'Linux'
       # Запись файлов, права, сеть и сканеры в каждой системе устроены по-своему
-      - run: npx vitest run disk home phone update scan
+      - run: npx vitest run disk home phone update scan named shelf command terminal
       - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} npm run test:desktop
       - uses: actions/upload-artifact@v7
         if: failure()

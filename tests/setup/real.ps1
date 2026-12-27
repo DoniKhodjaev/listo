@@ -22,6 +22,33 @@ $menu = 'HKCU:\Software\Classes\SystemFileAssociations\.pdf\shell'
 function Get-Entry([string] $Hive) { Get-ItemProperty "${Hive}:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$guid" -ErrorAction SilentlyContinue }
 function Test-Value([string] $Key, [string] $Name) { $k = Get-Item $Key -ErrorAction SilentlyContinue; [bool] ($k -and $k.GetValueNames() -contains $Name) }
 
+# Папки с командой listo в PATH этого человека. Должна быть не больше чем одна
+function Get-OnPath { (@([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -like '*\Listo\bin') -join ';' }
+
+# Команда listo из этой папки: и помощник, и программа настоящие
+function Test-Command([string] $Folder) {
+  $listo = "$Folder\bin\listo.exe"
+  $box = (New-Item -ItemType Directory (Join-Path $env:TEMP "listo $(Get-Random)")).FullName
+  Copy-Item "$PSScriptRoot/../fixtures/request-ottisk-1.0.pdf" "$box\Счёт № 5 100%.pdf"
+  $said = & $listo version
+  Assert-That ($LASTEXITCODE -eq 0 -and $said -eq "Listo $version") "listo version отвечает: $said"
+  $null = & $listo merge "$box\Счёт № 5 100%.pdf" "$box\Счёт № 5 100%.pdf" -o "$box\Вместе.pdf"
+  Assert-That ($LASTEXITCODE -eq 0 -and (Get-Item "$box\Вместе.pdf").Length -gt 1000) 'listo merge объединил файлы'
+  Remove-Item $box -Recurse
+}
+
+# Долгая работа в терминале: страниц много, и точек на дюйм тоже
+function Start-Long([string] $Folder) {
+  $box = (New-Item -ItemType Directory (Join-Path $env:TEMP "listo $(Get-Random)")).FullName
+  Copy-Item "$PSScriptRoot/../fixtures/request-ottisk-1.0.pdf" "$box\a.pdf"
+  $null = & "$Folder\bin\listo.exe" merge (@("$box\a.pdf") * 200) -o "$box\big.pdf"
+  $p = Start-Process "$Folder\bin\listo.exe" "to-images `"$box\big.pdf`" --dpi 600 -o `"$box\pages`"" -PassThru -WindowStyle Hidden
+  $null = $p.Handle
+  Start-Sleep 3
+  Assert-That (-not $p.HasExited) 'долгая команда работает'
+  $p
+}
+
 function Start-Setup {
   $p = Start-Process $New -PassThru
   $null = $p.Handle # без этого Windows PowerShell потом не скажет код выхода
@@ -108,8 +135,11 @@ try {
   $null = Wait-Until { Test-Path "$menu\Listo" } 30 'Listo вернул меню Проводника'
   Assert-Gone 'меню Ottisk убрано, данные переехали' "$menu\Ottisk", "$env:APPDATA\Ottisk"
   Start-Sleep 2; Save-Screen 'listo'
+  Test-Command "$mine\Listo"
+  Assert-That ((Get-OnPath) -eq '') 'без спроса в PATH ничего не попало'
 
-  Write-Step 'Та же версия ещё раз, а Listo открыт'
+  Write-Step 'Та же версия ещё раз, а Listo открыт и ещё работает в терминале'
+  $long = Start-Long "$mine\Listo"
   # Язык, выбранный в настройках программы, окно находит в её папке
   $window = "$env:APPDATA\Listo\window.json"
   $kept = [IO.File]::ReadAllText($window)
@@ -124,18 +154,21 @@ try {
   $null = Wait-Text ListoSetup 'Listo is open.*'
   Push-Button ListoSetup 'Close Listo and continue'
   Watch-Work 'Ready'
+  Assert-That ($long.WaitForExit(5000) -and $long.ExitCode -eq 130) "команда в терминале прервана вместе с окном, код $($long.ExitCode)"
   Push-Button ListoSetup 'Close'
   Assert-Closed $setup 'установщик закрыт'
   [IO.File]::WriteAllText($window, $kept)
   Assert-That (Test-Path "$menu\Listo") 'меню Проводника осталось'
-  node "$PSScriptRoot/app.mjs" check "$mine\Listo\Listo.exe" en | Out-Host
+  node "$PSScriptRoot/app.mjs" check "$mine\Listo\Listo.exe" en turn | Out-Host
   if ($LASTEXITCODE) { throw 'после обновления в Listo не всё на месте' }
+  Assert-That ((Get-OnPath) -eq "$mine\Listo\bin") 'команда listo включена в настройках, её папка в PATH'
 
   Write-Step 'Обновление одной кнопкой'
   Update-Listo "$mine\Listo" 'Listo is updated' 'update'
   Assert-That (Test-Path "$menu\Listo") 'меню Проводника осталось'
-  node "$PSScriptRoot/app.mjs" check "$mine\Listo\Listo.exe" en | Out-Host
+  node "$PSScriptRoot/app.mjs" check "$mine\Listo\Listo.exe" en on | Out-Host
   if ($LASTEXITCODE) { throw 'после обновления одной кнопкой в Listo не всё на месте' }
+  Test-Command "$mine\Listo"
 
   Write-Step 'Для всех пользователей, по-русски, в тёмной теме'
   $look = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
@@ -158,16 +191,18 @@ try {
   Assert-That ((Test-Path "$allDesk\Listo.lnk") -and (Test-Path "$allStart\Listo.lnk")) 'ярлыки есть у всех'
   Assert-That (-not (Get-Entry HKCU)) 'в списке программ он один'
   Assert-Gone 'прежняя копия убрана' "$mine\Listo", "$desk\Listo.lnk", "$start\Listo.lnk", 'HKCU:\Software\Classes\Listo.Document'
-  node "$PSScriptRoot/app.mjs" check "$forAll\Listo.exe" ru | Out-Host
+  node "$PSScriptRoot/app.mjs" check "$forAll\Listo.exe" ru on | Out-Host
   if ($LASTEXITCODE) { throw 'после установки для всех в Listo не всё на месте' }
+  Assert-That ((Get-OnPath) -eq "$forAll\bin") 'папка в PATH переехала вместе с программой'
   $command = (Get-ChildItem "$menu\Listo\shell" | Select-Object -First 1 | ForEach-Object { Get-ItemProperty "$($_.PSPath)\command" }).'(default)'
   Assert-That ($command -like "*$forAll\Listo.exe*") 'меню Проводника открывает новую копию'
 
   Write-Step 'Обновление одной кнопкой у программы для всех'
   Update-Listo $forAll 'Listo обновлён' 'update-dark'
   Assert-That ((Get-Entry HKLM).DisplayVersion -eq $version -and -not (Get-Entry HKCU)) 'Listo по-прежнему стоит для всех, и он один'
-  node "$PSScriptRoot/app.mjs" check "$forAll\Listo.exe" ru | Out-Host
+  node "$PSScriptRoot/app.mjs" check "$forAll\Listo.exe" ru on | Out-Host
   if ($LASTEXITCODE) { throw 'после обновления одной кнопкой в Listo для всех не всё на месте' }
+  Test-Command $forAll
 
   Write-Step 'Удаление вместе с данными'
   $exe = ((Get-Entry HKLM).UninstallString -split '"')[1]
@@ -182,6 +217,7 @@ try {
   Push-Button ListoSetup 'Закрыть'
   $null = Wait-Until { -not (Get-Process ListoSetup -ErrorAction SilentlyContinue) } 20 'окно закрылось'
   Assert-That (-not (Get-Entry HKLM)) 'в списке программ Listo нет'
+  Assert-That ((Get-OnPath) -eq '') 'в PATH его папки тоже нет'
   Assert-Gone 'от Listo ничего не осталось' $forAll, "$env:APPDATA\Listo", "$allDesk\Listo.lnk", "$allStart\Listo.lnk", "$menu\Listo", 'HKLM:\Software\Classes\Listo.Document', 'HKLM:\Software\Listo', "HKLM:\Software\$guid"
   Write-Step 'Всё хорошо'
 } catch {

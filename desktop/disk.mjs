@@ -23,14 +23,18 @@ async function swap(temp, to) {
   }
 }
 
-/** Сначала пишем рядом, потом подменяем: если свет погаснет посередине, старый файл уцелеет */
-export async function put(file, bytes) {
+/**
+ * Сначала пишем рядом, потом подменяем: если свет погаснет посередине, старый файл уцелеет
+ * @param {Set<string>} [unfinished] сюда попадает имя файла, который ещё пишется
+ */
+export async function put(file, bytes, unfinished) {
   // Ссылка на файл остаётся ссылкой: меняем то, на что она указывает
   const to = windows ? file : await realpath(file).catch(() => file);
   const old = await stat(to).catch(() => null);
   // Подмене всё равно, что сам файл защищён от записи: проверяем это сами
   if (old) await access(to, constants.W_OK);
   const temp = path.join(path.dirname(to), `${path.basename(to).slice(0, 60)}.${process.pid}-${++seq}.tmp`);
+  unfinished?.add(temp);
   try {
     await writeFile(temp, bytes);
     // На флешке прав у файлов нет, и менять там нечего
@@ -41,7 +45,17 @@ export async function put(file, bytes) {
     // В папке нельзя заводить новые файлы, но этот менять можно
     if (old && !windows && ['EACCES', 'EPERM'].includes(e.code)) return writeFile(to, bytes);
     throw e;
+  } finally {
+    unfinished?.delete(temp);
   }
+}
+
+/** Чего не дал сделать диск, словами */
+export function why(e) {
+  if (['EBUSY', 'EPERM', 'EACCES', 'EROFS'].includes(e.code)) return say().busy;
+  if (e.code === 'ENOENT') return say().gone;
+  if (e.code === 'ENOSPC') return say().full;
+  return e.message;
 }
 
 /** Linux считает длину имени в байтах, а русская буква занимает два */

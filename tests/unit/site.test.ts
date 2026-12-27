@@ -136,7 +136,7 @@ describe('страница сайта', () => {
   it.each(CODES)('%s: страница о данных называет всех, к кому Listo обращается через интернет', (lang) => {
     const page = fill(data, site, lang, 'privacy.html');
     // Чужие адреса, куда программе разрешено ходить, перечислены в её правилах безопасности
-    const allowed = /"connect-src ([^"]*)"/.exec(read('desktop/main.mjs'))![1]!.match(/https?:\/\/\S+/g);
+    const allowed = /"connect-src ([^"]*)"/.exec(read('desktop/files.mjs'))![1]!.match(/https?:\/\/\S+/g);
     expect(allowed).toEqual(['https://cdn.jsdelivr.net', 'http://127.0.0.1:11434']);
     for (const name of ['jsDelivr', 'Ollama', 'GitHub']) expect(page).toContain(name);
     // Кнопки названы так же, как в программе

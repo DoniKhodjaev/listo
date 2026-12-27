@@ -67,15 +67,29 @@ try {
   $told = node --input-type=module -e "import { storeId } from './desktop/opener.mjs'; console.log(storeId(process.argv[1]))" "$($app.InstallLocation)\app\Listo.exe"
   Assert-That ($told -eq $id) "программа знает, что она $told"
 
-  Write-Step 'Первый запуск командой listo'
-  Invoke-App store "$env:LOCALAPPDATA\Microsoft\WindowsApps\listo.exe" en
+  Write-Step 'Первый запуск'
+  Start-Process "shell:AppsFolder\$id" -ArgumentList '--remote-debugging-port=9333'
+  Invoke-App store 9333 en
+  $null = Wait-Until { -not (Get-Process Listo -ErrorAction SilentlyContinue) } 30 'Listo закрылся'
   $own = "$env:LOCALAPPDATA\Packages\$($app.PackageFamilyName)\LocalCache\Roaming\Listo Store"
   Assert-That (Test-Path "$own\window.json") 'данные лежат в папке пакета'
   Assert-Gone 'в общей папке программ лишнего нет' "$env:APPDATA\Listo Store", "$env:APPDATA\Listo Store.new"
 
-  Write-Step 'Документ из Проводника'
   $paper = Join-Path $env:TEMP 'Счёт № 5 100%.pdf'
   Copy-Item "$PSScriptRoot/../fixtures/request-ottisk-1.0.pdf" $paper
+
+  Write-Step 'Команда listo в терминале'
+  $command = "$env:LOCALAPPDATA\Microsoft\WindowsApps\listo.exe"
+  $said = & $command version
+  Assert-That ($LASTEXITCODE -eq 0 -and $said -eq "Listo $version") "listo version отвечает: $said"
+  $made = Join-Path $env:TEMP 'Вместе.pdf'
+  $null = & $command merge $paper $paper -o $made
+  Assert-That ($LASTEXITCODE -eq 0 -and (Get-Item $made).Length -gt 1000) 'listo merge объединил файлы'
+  & $command
+  $null = Wait-Until { Find-Window Listo } 60 'listo без слов открывает окно'
+  Close-Listo
+
+  Write-Step 'Документ из Проводника'
   [Explorer]::Open($named, $paper)
   $null = Wait-Until { (Get-Content "$own\access.json" -Raw -Encoding UTF8 -ErrorAction SilentlyContinue) -match '5 100%' } 60 'Listo открыл документ'
   $null = Wait-Until { Find-Window Listo } 30 'окно Listo'

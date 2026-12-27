@@ -18,7 +18,7 @@ files:
   - '!dist/og.*.jpg'
   - desktop/*.mjs
   - '!desktop/dev.mjs'
-  - desktop/preload.cjs
+  - desktop/*.cjs
   - package.json
 asar: true
 compression: normal
@@ -39,6 +39,8 @@ win:
   artifactName: Listo-Portable.${ext}
   # Помощник, который говорит с драйверами сканеров: desktop/win
   extraResources: [{ from: desktop/win/bin, to: . }]
+  # Команда listo для терминала лежит в своей папке: её и прописывают в PATH
+  extraFiles: [{ from: desktop/win/cli, to: bin }]
 nsis:
   # По этому номеру установщик узнаёт прежнюю версию. Он остался от имени Ottisk, поэтому Listo ставится на её место, а не рядом
   guid: 3b879d99-fae6-5cfd-a2ff-5b518b91d215
@@ -62,7 +64,8 @@ mac:
   identity: '-'
   hardenedRuntime: false
   # Почему система спрашивает разрешение, по-русски сказано в desktop/mac
-  extraResources: [{ from: desktop/mac, to: . }]
+  # Команда listo для терминала: desktop/unix
+  extraResources: [{ from: desktop/mac, to: . }, { from: desktop/unix, to: bin }]
   extendInfo:
     NSCameraUsageDescription: Listo uses the camera to take pictures of documents. They stay on this computer.
     NSLocalNetworkUsageDescription: Listo finds scanners on your network and exchanges files with your phone.
@@ -94,6 +97,7 @@ linux:
   executableName: listo
   icon: desktop/icons
   files: [desktop/icons/256x256.png]
+  extraResources: [{ from: desktop/unix, to: bin }]
   target: [deb, AppImage]
   artifactName: Listo-Linux.${ext}
   category: Office
@@ -110,6 +114,9 @@ linux:
       'Keywords[ru]': пдф;скан;распознать;подписать;объединить;разделить;
 deb:
   packageCategory: text
+  # Сценарии electron-builder, в которых команда listo ведёт на desktop/unix: их готовит desktop/linux/build.mjs
+  afterInstall: desktop/linux/bin/after-install.tpl
+  afterRemove: desktop/linux/bin/after-remove.tpl
   # Обычный список electron-builder и две библиотеки, которые он забывает. У libasound2 важен номер:
   # без него в новых Ubuntu под тем же именем подходит посторонний пакет
   depends: [libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0, libgbm1, libasound2 (>= 1.0.17)]

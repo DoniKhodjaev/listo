@@ -17,7 +17,7 @@ function take(now, before) {
 }
 
 /** Здесь всё, что сделал человек: стол, библиотека, настройки и скачанные словари. Остальное Chromium соберёт заново */
-const WORK = ['IndexedDB', 'Local Storage', 'WebStorage', 'window.json', 'access.json'];
+const WORK = ['IndexedDB', 'Local Storage', 'WebStorage', 'dictionaries', 'window.json', 'access.json', 'workflows.json'];
 
 /**
  * Программе из Microsoft Store нужна своя папка. Новые файлы Windows складывает ей отдельно от настоящих,

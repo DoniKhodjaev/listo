@@ -9,7 +9,8 @@ const net = path.join(process.env.WINDIR ?? 'C:\\Windows', 'Microsoft.NET', 'Fra
 const csc = path.join(net, 'csc.exe');
 
 /** Собрать out из этих исходников. title видно в свойствах файла и в диспетчере задач */
-export function compile(out, title, sources, refs = []) {
+export function compile(to, title, sources, refs = []) {
+  const out = path.resolve(to);
   const { version, author } = JSON.parse(readFileSync(path.join(here, '..', '..', 'package.json'), 'utf8'));
   mkdirSync(path.dirname(out), { recursive: true });
   const about = `${out}.about.cs`;
@@ -32,14 +33,15 @@ export function compile(out, title, sources, refs = []) {
 }
 
 export const canCompile = existsSync(csc);
+const SCAN = ['Scan.cs', 'Devices.cs'], COMMAND = ['Command.cs'];
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!canCompile) console.log('Помощники для Windows собираются только в Windows.');
   else {
-    const bin = path.join(here, 'bin');
-    rmSync(bin, { recursive: true, force: true });
-    const scan = path.join(bin, 'ListoScan.exe');
-    compile(scan, 'Listo scanner helper', ['Scan.cs', 'Devices.cs'].map((f) => path.join(here, f)), ['Microsoft.CSharp', 'System.Core', 'System.Drawing']);
-    console.log(`${path.relative(process.cwd(), scan)}: ${Math.round(statSync(scan).size / 1024)} КБ`);
+    for (const folder of ['bin', 'cli']) rmSync(path.join(here, folder), { recursive: true, force: true });
+    const [scan, command] = [path.join(here, 'bin', 'ListoScan.exe'), path.join(here, 'cli', 'listo.exe')];
+    compile(scan, 'Listo scanner helper', SCAN.map((f) => path.join(here, f)), ['Microsoft.CSharp', 'System.Core', 'System.Drawing']);
+    compile(command, 'Listo command line', COMMAND.map((f) => path.join(here, f)), ['System.Core']);
+    for (const f of [scan, command]) console.log(`${path.relative(process.cwd(), f)}: ${Math.round(statSync(f).size / 1024)} КБ`);
   }
 }

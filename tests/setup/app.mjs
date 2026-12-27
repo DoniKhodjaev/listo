@@ -1,7 +1,9 @@
 // Заглядывает в установленную программу снаружи, как в страницу браузера. Нужен проверкам real.ps1, store.ps1 и real.sh.
 // node tests/setup/app.mjs fill   <программа>         файл на столе, тёмная тема, имя автора, меню Проводника. Программа остаётся открытой
-// node tests/setup/app.mjs check  <Listo.exe> <язык>  всё это на месте и после обновления. Программа закрывается
-// node tests/setup/app.mjs store  <listo.exe> <язык>  то же у программы из Microsoft Store, а меню Проводника она не предлагает
+// node tests/setup/app.mjs check  <Listo.exe> <язык> [turn|on]  всё это на месте и после обновления. Программа закрывается.
+//                                                     turn: включить команду listo для терминала, on: она уже включена
+// node tests/setup/app.mjs store  <порт> <язык>       то же у программы из Microsoft Store, а меню Проводника она не предлагает.
+//                                                     Открывает её Windows, поэтому она уже ждёт на этом порту
 // node tests/setup/app.mjs update <Listo> <файл>      вышла версия 99.0.0, и вот её файл. Нажимает «Обновить» и ждёт, пока программа скачает его и закроется
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { chromium } from '@playwright/test';
@@ -14,11 +16,12 @@ import http from 'node:http';
 import { createServer } from 'node:net';
 import path from 'node:path';
 
-const [what, exe, more] = process.argv.slice(2);
+const [what, exe, more, terminal] = process.argv.slice(2);
 const FILE = 'Договор на поставку.pdf', AUTHOR = 'Проверка 1.0';
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-const port = await new Promise((ok) => {
+const opened = /^\d+$/.test(exe);
+const port = opened ? Number(exe) : await new Promise((ok) => {
   const s = createServer().listen(0, '127.0.0.1', () => { const { port: free } = s.address(); s.close(() => ok(free)); });
 });
 
@@ -47,8 +50,7 @@ if (what === 'update') {
   });
 }
 
-const app = spawn(exe, [`--remote-debugging-port=${port}`, ...files], { detached: true, stdio: 'ignore', env });
-const over = new Promise((ok) => app.on('exit', ok));
+const over = opened ? Promise.resolve() : new Promise((ok) => { spawn(exe, [`--remote-debugging-port=${port}`, ...files], { detached: true, stdio: 'ignore', env }).on('exit', ok); });
 
 let browser;
 for (let i = 0; !browser; i++) {
@@ -111,7 +113,14 @@ if (what === 'fill') {
     // Windows знает её под именем пакета, и кнопка ведёт на её страницу в настройках
     await page.getByRole('button', { name: /^(Open PDFs in Listo|Открывать PDF в Listo)$/ }).waitFor();
     assert.equal(await menu.count(), 0, 'меню Проводника');
+    await page.getByText(/^(The listo command works in the terminal|Команда listo работает в терминале)$/).waitFor();
   } else assert.equal(await menu.isChecked(), true, 'меню Проводника');
+  if (terminal) {
+    const command = page.getByRole('checkbox', { name: /^(The listo command|Команда listo)/ });
+    if (terminal === 'turn') await command.setChecked(true, { force: true });
+    await wait(1500);
+    assert.equal(await command.isChecked(), true, 'команда listo для терминала');
+  }
   await page.evaluate(() => window.close()).catch(() => {});
   await over;
 }

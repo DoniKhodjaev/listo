@@ -236,14 +236,24 @@ namespace Listo.Setup
             return yes;
         }
 
-        public static void AskToClose(string folder)
+        /// <param name="commands">Прервать и команды listo, которые работают в терминалах: окно у них есть, но его не видно</param>
+        public static void AskToClose(string folder, bool commands)
         {
+            var hidden = new HashSet<uint>();
             foreach (var p in Running(folder))
             {
-                try { if (p.MainWindowHandle != IntPtr.Zero) p.CloseMainWindow(); }
+                try { if (p.MainWindowHandle != IntPtr.Zero) p.CloseMainWindow(); else hidden.Add((uint)p.Id); }
                 catch (Exception) { }
                 p.Dispose();
             }
+            if (commands) EnumWindows((window, _) =>
+            {
+                uint owner;
+                var kind = new StringBuilder(64);
+                GetWindowThreadProcessId(window, out owner);
+                if (hidden.Contains(owner) && GetClassName(window, kind, 64) > 0 && kind.ToString() == "Chrome_WidgetWin_1") PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero);
+                return true;
+            }, IntPtr.Zero);
         }
 
         /// <summary>
@@ -293,6 +303,11 @@ namespace Listo.Setup
 
         [DllImport("user32.dll")] static extern bool FlashWindowEx(ref FlashInfo info);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+        delegate bool See(IntPtr window, IntPtr extra);
+        [DllImport("user32.dll")] static extern bool EnumWindows(See see, IntPtr extra);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint what, IntPtr w, IntPtr l);
         [DllImport("shell32.dll")] static extern int SHGetKnownFolderPath(ref Guid id, uint flags, IntPtr token, out IntPtr path);
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHCreateItemFromParsingName(string path, IntPtr context, ref Guid id, out IShellItem item);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool GetDiskFreeSpaceEx(string folder, out ulong free, out ulong total, out ulong allFree);

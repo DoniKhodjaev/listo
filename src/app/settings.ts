@@ -66,6 +66,7 @@ export function setSettings(patch: Partial<Settings>): void {
   if (patch.theme) applyTheme();
   if (patch.lang && patch.lang !== lang()) void applyLang();
   if (patch.workers) pool.resize(patch.workers);
+  if (patch.workers || patch.ocrLangs) tellWindow();
 }
 
 const dark = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-color-scheme: dark)');
@@ -85,11 +86,11 @@ export async function applyLang(): Promise<void> {
   document.documentElement.lang = lang();
 }
 
-/** Рамка окна программы и её меню следуют за темой и языком страницы */
-const tellWindow = () => {
-  const s = useSettings.getState();
-  desktop?.look({ theme: s.theme, lang: s.lang ?? desktop.lang, chosen: !!s.lang });
-};
+/** Рамка окна программы и её меню следуют за темой и языком страницы, а команда в терминале за остальным */
+function tellWindow(): void {
+  const { theme, lang, workers, ocrLangs } = useSettings.getState();
+  desktop?.look({ theme, lang: lang ?? desktop.lang, chosen: !!lang, workers, ocrLangs });
+}
 
 export function startSettings(): void {
   applyTheme();

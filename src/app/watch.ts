@@ -6,7 +6,7 @@ import { quietly } from './db';
 import { desktop } from './desktop';
 import { allowed, listPlace, placeName, readFrom, samePlace, writeTo, type Entry, type Place } from './folders';
 import { runJob } from './jobs';
-import { runChain, scenarioById, takesOf } from './scenarios';
+import { problems, runChain, scenarioById, takesOf } from './scenarios';
 import { explain, isAbort, toast } from './toast';
 
 /** Слежение за папкой: новый файл проходит сценарий, результат ложится в другую папку */
@@ -45,6 +45,10 @@ const junk = (name: string) => /^(~\$|\.)|\.(tmp|part|partial|crdownload|downloa
 const keyOf = (e: Entry) => `${e.name}|${e.size}|${e.time}`;
 
 export async function startWatch(id: string, from: Place, to: Place, old: boolean): Promise<void> {
+  // После перезапуска в шагах нет паролей: без них документы ушли бы в папку открытыми
+  const flow = scenarioById(id);
+  const [wrong] = problems(flow?.steps ?? []).values();
+  if (wrong) throw new UserError(colon(flow!.name, wrong));
   if (await samePlace(from, to)) throw new UserError(t('Выберите разные папки: иначе готовый файл снова попадёт на вход.'));
   if (!(await allowed(from, false)) || !(await allowed(to, true))) throw new UserError(t('Нет доступа к папке. Нажмите «Начать следить» ещё раз и разрешите его.'));
   const again = stops.has(id);

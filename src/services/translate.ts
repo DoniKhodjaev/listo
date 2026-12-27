@@ -12,6 +12,7 @@ import { Gate, inTurns } from './gate';
 import MODELS from './mt-models.json';
 import { MT_FROM, title, within } from './mt-langs';
 import type { Ctx } from './ocr';
+import { dropShelf, openShelf, type Shelf } from './shelf';
 
 /**
  * Перевод документа на компьютере человека: движок и словари взяты из Firefox.
@@ -27,7 +28,6 @@ interface Model {
   files: Record<string, [path: string, size: number, sha256: string][]>;
 }
 const models = MODELS as unknown as Record<string, Model>;
-const BOX = 'listo-mt';
 /** Откуда взять файл. Готовит словари scripts/mt-models.mjs */
 export function address(pair: string, path: string): string {
   const { own, v } = models[pair];
@@ -43,20 +43,16 @@ export const route = (from: string, to: string): string[] => (from === 'en' || t
 const mb = (n: number) => Math.round(n / 1048576);
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 
-async function openBox(): Promise<Cache> {
-  try {
-    return await caches.open(BOX);
-  } catch {
-    throw new UserError(t('Словарь переводчика некуда сохранить: браузер закрыл хранилище. Откройте приложение в обычном окне, не в режиме инкогнито.'));
-  }
-}
+const open = (): Promise<Shelf> => openShelf('mt').catch(() => {
+  throw new UserError(t('Словарь переводчика некуда сохранить: браузер закрыл хранилище. Откройте приложение в обычном окне, не в режиме инкогнито.'));
+});
 
 async function ensure(pairs: string[], ctx: Ctx): Promise<void> {
-  const box = await openBox();
-  const need: { url: string; size: number; sha: string }[] = [];
-  for (const pair of pairs) for (const [path, size, sha] of parts(pair)) if (!(await box.match(address(pair, path)))) need.push({ url: address(pair, path), size, sha });
+  const shelf = await open();
+  const have = new Set(await shelf.urls());
+  const need = pairs.flatMap((pair) => parts(pair).map(([path, size, sha]) => ({ url: address(pair, path), size, sha }))).filter((x) => !have.has(x.url));
   if (!need.length) return;
-  await tidy(box);
+  await tidy(shelf);
   const total = need.reduce((s, x) => s + x.size, 0);
   let got = 0;
   const tell = (n: number) => {
@@ -68,7 +64,7 @@ async function ensure(pairs: string[], ctx: Ctx): Promise<void> {
     const bytes = await download(url, tell, ctx.signal);
     if (hex(await crypto.subtle.digest('SHA-256', bytes as BufferSource)) !== sha) throw new UserError(t('Словарь переводчика скачался с ошибкой. Попробуйте ещё раз.'));
     try {
-      await box.put(url, new Response(bytes as BodyInit, { headers: { 'Content-Type': 'application/octet-stream' } }));
+      await shelf.put(url, bytes as BodyInit);
     } catch {
       throw new UserError(t`Для словаря переводчика не хватило места. Освободите на диске ${mb(total)} МБ и попробуйте ещё раз.`);
     }
@@ -76,9 +72,9 @@ async function ensure(pairs: string[], ctx: Ctx): Promise<void> {
 }
 
 /** Словари прежних версий больше никто не откроет, а места они занимают много */
-async function tidy(box: Cache): Promise<void> {
+async function tidy(shelf: Shelf): Promise<void> {
   const known = new Set(Object.keys(models).flatMap((pair) => parts(pair).map(([path]) => address(pair, path))));
-  for (const r of await box.keys()) if (!known.has(r.url)) await box.delete(r);
+  for (const url of await shelf.urls()) if (!known.has(url)) await shelf.delete(url);
 }
 
 async function download(url: string, tell: (n: number) => void, signal?: AbortSignal): Promise<Uint8Array> {
@@ -101,10 +97,10 @@ async function download(url: string, tell: (n: number) => void, signal?: AbortSi
 }
 
 async function readModel(pair: string): Promise<ModelFiles> {
-  const box = await openBox();
+  const shelf = await open();
   const out: ModelFiles = {};
   for (const [kind, list] of Object.entries(models[pair].files)) {
-    const chunks = await Promise.all(list.map(async ([path]) => (await box.match(address(pair, path)))!.blob()));
+    const chunks = await Promise.all(list.map(async ([path]) => (await shelf.match(address(pair, path)))!.blob()));
     const whole = new Blob(chunks);
     const plain = models[pair].own ? new Response(whole.stream().pipeThrough(new DecompressionStream('gzip') as ReadableWritablePair<Uint8Array, Uint8Array>)) : whole;
     out[kind] = new Uint8Array(await plain.arrayBuffer());
@@ -114,8 +110,7 @@ async function readModel(pair: string): Promise<ModelFiles> {
 
 /** Что уже скачано: для настроек. С боснийского, сербского и хорватского переводит один словарь, поэтому и строка у них одна. */
 export async function savedPairs(): Promise<{ title: string; size: number }[]> {
-  const box = await caches.open(BOX).catch(() => null);
-  const urls = new Set((await box?.keys().catch(() => []))?.map((r) => r.url) ?? []);
+  const urls = new Set(await openShelf('mt').then((shelf) => shelf.urls()).catch(() => []));
   const saved = new Map<string, string[]>();
   for (const pair of Object.keys(models)) {
     const mine = parts(pair).map(([path]) => address(pair, path));
@@ -131,7 +126,7 @@ export async function savedPairs(): Promise<{ title: string; size: number }[]> {
 
 export async function dropPairs(): Promise<void> {
   dismiss();
-  await caches.delete(BOX).catch(() => false);
+  await dropShelf('mt').catch(() => {});
 }
 
 /* ---------- Потоки ---------- */

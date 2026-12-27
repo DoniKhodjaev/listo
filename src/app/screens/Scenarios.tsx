@@ -139,7 +139,7 @@ function Route({ s }: { s: Scenario }) {
     putScenario(own);
     location.replace(`#/scenarios/${own.id}`);
   };
-  const setOpts = (p: Opts) => step && change({ steps: s.steps.map((x) => (x.id === step.id ? { ...x, opts: { ...x.opts, ...p } } : x)) });
+  const setOpts = (p: Opts) => step && change({ steps: s.steps.map((x) => (x.id === step.id ? { ...x, opts: { ...x.opts, ...p }, asks: x.asks?.filter((k) => !(k in p)) } : x)) });
   const add = (t: Tool) => {
     const next = makeStep(t.id);
     const at = s.steps.length && isLast(s.steps.at(-1)!.tool) ? s.steps.length - 1 : s.steps.length;

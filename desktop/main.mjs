@@ -1,14 +1,15 @@
 // Listo для Windows, macOS и Linux: окно с той же программой, что и в браузере, плюс доступ к диску, шрифтам, печати и сайтам.
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, screen, session, shell, systemPreferences } from 'electron';
-import { createHash } from 'node:crypto';
 import { accessSync, constants, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { copyFile, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { Access } from './access.mjs';
-import { freePath, put, safeName } from './disk.mjs';
+import { freePath, put, safeName, why } from './disk.mjs';
+import { Command } from './command.mjs';
 import { Explorer } from './explorer.mjs';
+import { dist, here, homepage, HOST, repository, SCHEME, serve, version } from './files.mjs';
 import { Opener, storeId } from './opener.mjs';
 import { systemFonts } from './fonts.mjs';
 import { portable } from './home.mjs';
@@ -17,15 +18,12 @@ import { EDITOR, template } from './menu.mjs';
 import { Phone } from './phone.mjs';
 import { Sane } from './sane.mjs';
 import { Scanners } from './scan.mjs';
+import { Shelf } from './shelf.mjs';
 import { Update } from './update.mjs';
 import { fetchFile, stampTime, stopFetch, urlToPdf } from './web.mjs';
 import { Wia } from './wia.mjs';
-import { guess, knows, lang, say, speak } from './words.mjs';
+import { lang, say, speak, tongue } from './words.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.join(here, '..');
-const dist = path.join(root, 'dist');
-const { version, homepage, repository } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
 const repo = repository.replace('github:', '');
 const windows = process.platform === 'win32';
 const mac = process.platform === 'darwin';
@@ -33,8 +31,6 @@ const mac = process.platform === 'darwin';
 const store = !!process.windowsStore || !!(process.env.LISTO_TEST && process.env.LISTO_STORE);
 // В macOS значок окна не показывается, его берут из самой программы
 const icon = path.join(here, windows ? 'icon.ico' : 'icons/256x256.png');
-// Адрес остался от прежнего имени программы: под ним Chromium хранит файлы и настройки с версии 1.0. Человек его не видит.
-const HOST = 'ottisk';
 // npm run desktop:dev показывает страницу с сервера Vite, собранная программа только свою
 const HOME = (!app.isPackaged && process.env.LISTO_URL) || `app://${HOST}/app.html`;
 const BASE = HOME.slice(0, HOME.lastIndexOf('/') + 1);
@@ -45,7 +41,7 @@ const data = app.getPath('userData');
 // Без этого Chromium в Linux не видит голосов системы, и читать вслух некому
 if (process.platform === 'linux') app.commandLine.appendSwitch('enable-speech-dispatcher');
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } }]);
+protocol.registerSchemesAsPrivileged([SCHEME]);
 
 const access = new Access(path.join(data, 'access.json'));
 let win = null;
@@ -72,11 +68,7 @@ const back = () => (dark() ? '#000000' : '#f5f5f7');
 /** Кнопки окна лежат поверх шапки страницы, своей полосы у них нет. Высота та же, что у --top. */
 const controls = () => ({ color: '#00000000', symbolColor: dark() ? '#f5f5f7' : '#1d1d1f', height: 52 });
 
-/** Язык, который человек выбрал в окне установщика Windows: его записал installer.nsh */
-let picked;
-try { picked = readFileSync(path.join(process.resourcesPath, 'lang'), 'utf8').trim(); } catch { /* установщик оставил язык системы */ }
-/** Пока человек не выбрал язык в настройках, программа говорит на языке установщика, а без него на языке системы */
-const tongue = () => look.lang ?? (knows(picked) ? picked : guess(app.getPreferredSystemLanguages()));
+const native = () => tongue(look.lang, app.getPreferredSystemLanguages());
 
 function wear({ theme, lang }) {
   if (['system', 'light', 'dark'].includes(theme)) nativeTheme.themeSource = theme;
@@ -107,54 +99,6 @@ nativeTheme.on('updated', () => {
   // Кнопки macOS перекрашивает сама система
   if (!mac) win.setTitleBarOverlay(controls());
 });
-
-/* ---------- Файлы программы ---------- */
-
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8' };
-
-/** Страница исполняет только свои файлы. Наружу ходит за одним: словарями распознавания. */
-function policy(html, evals) {
-  const own = [...(html ?? '').matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
-  return [
-    "default-src 'none'",
-    `script-src 'self' blob: 'wasm-unsafe-eval' ${evals ? "'unsafe-eval'" : own.join(' ')}`,
-    "worker-src 'self' blob:",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' blob: data:",
-    "media-src 'self' blob: data:",
-    "font-src 'self' blob: data:",
-    // Языки распознавания и перевода лежат на jsDelivr, Ollama отвечает с этого же компьютера
-    "connect-src 'self' blob: data: https://cdn.jsdelivr.net http://127.0.0.1:11434",
-    "frame-src 'self' blob:",
-    "manifest-src 'self'",
-    "base-uri 'none'",
-    "form-action 'none'",
-  ].join('; ');
-}
-
-async function serve(request) {
-  const url = new URL(request.url);
-  const file = path.normalize(path.join(dist, decodeURIComponent(url.pathname)));
-  if (url.host !== HOST || !file.startsWith(dist + path.sep)) return new Response('Not found', { status: 404 });
-  try {
-    const bytes = await readFile(file);
-    const html = file.endsWith('.html');
-    return new Response(bytes, {
-      headers: {
-        'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream',
-        'Content-Length': String(bytes.length),
-        'Cross-Origin-Opener-Policy': 'same-origin',
-        'Cross-Origin-Embedder-Policy': 'require-corp',
-        'Cross-Origin-Resource-Policy': 'same-origin',
-        // LibreOffice собирает часть функций из строк. Ему это можно: он живёт в своём потоке, страницы не касается
-        'Content-Security-Policy': policy(html ? bytes.toString('utf8') : '', /^\/(vendor\/libreoffice\/|office-worker\.js$)/.test(url.pathname)),
-        'X-Content-Type-Options': 'nosniff',
-      },
-    });
-  } catch {
-    return new Response('Not found', { status: 404 });
-  }
-}
 
 /* ---------- Открыть файлы ---------- */
 
@@ -202,13 +146,6 @@ function hand() {
 }
 
 /* ---------- Запись ---------- */
-
-function why(e) {
-  if (['EBUSY', 'EPERM', 'EACCES', 'EROFS'].includes(e.code)) return say().busy;
-  if (e.code === 'ENOENT') return say().gone;
-  if (e.code === 'ENOSPC') return say().full;
-  return e.message;
-}
 
 const all = () => ({ name: say().all, extensions: ['*'] });
 /** Сообщить окну, если оно ещё открыто */
@@ -305,6 +242,9 @@ const api = {
     await explorer.set(process.execPath, say().brand, menu);
     keep({ menu: menu ? menuFor() : undefined });
   },
+  keepWorkflows: (text) => put(path.join(data, 'workflows.json'), String(text)),
+  command: () => command.state(),
+  setCommand: async (on) => keep({ command: await command.set(!!on) }),
   opener: () => opener.state(),
   async setOpener() {
     const page = await opener.set();
@@ -349,6 +289,8 @@ const explorer = new Explorer(app.getPath('temp'), process.env.LISTO_TEST ? asyn
   else if (!(await readFile(log, 'utf16le')).includes('--do=')) throw new Error('пусто');
 } : undefined);
 // Проверки не спрашивают и не меняют, чем человек за компьютером открывает PDF
+const command = process.env.LISTO_TEST ? { on: false, async state() { return { can: true, on: this.on }; }, async set(on) { this.on = on; }, follow: async (kept) => kept }
+  : app.isPackaged ? new Command({ exe: process.execPath, store, image: appImage }) : { state: async () => null, follow: async (kept) => kept };
 const opener = process.env.LISTO_TEST ? { on: false, async state() { return { can: true, on: this.on }; }, async set() { this.on = true; return null; } } : new Opener(process.platform, undefined, store ? storeId(process.execPath) : '');
 const phone = new Phone(dist, (e) => send('phone', e));
 
@@ -393,10 +335,10 @@ for (const [name, fn] of Object.entries(api)) {
 }
 ipcMain.on('dropped', (e, p) => { if (mine(e) && isFile(p)) access.allow('files', p); });
 ipcMain.on('reveal', (e, p) => { if (mine(e)) try { shell.showItemInFolder(access.folders.has(access.key(path.dirname(p))) ? path.resolve(p) : access.check(p)); } catch { /* файл уже убрали */ } });
-ipcMain.on('look', (e, { theme, lang, chosen }) => {
+ipcMain.on('look', (e, { theme, lang, chosen, workers, ocrLangs }) => {
   if (!mine(e)) return;
   wear({ theme, lang });
-  keep({ theme, lang: chosen ? lang : undefined });
+  keep({ theme, lang: chosen ? lang : undefined, workers, ocrLangs });
 });
 ipcMain.on('progress', (e, value) => {
   if (!mine(e)) return;
@@ -437,7 +379,7 @@ function create() {
   win = new BrowserWindow({
     ...bounds, minWidth: 380, minHeight: 480, show: false, title: 'Listo', icon,
     titleBarStyle: 'hidden', titleBarOverlay: controls(), trafficLightPosition: { x: 19, y: 18 }, backgroundColor: back(),
-    webPreferences: { preload: path.join(here, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false, additionalArguments: [`--listo-version=${version}`, `--listo-lang=${tongue()}`, `--listo-store=${store ? 1 : ''}`] },
+    webPreferences: { preload: path.join(here, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false, additionalArguments: [`--listo-version=${version}`, `--listo-lang=${native()}`, `--listo-store=${store ? 1 : ''}`] },
   });
   if (max) win.maximize();
   win.once('ready-to-show', () => { if (!process.env.LISTO_HIDDEN) win.show(); });
@@ -550,8 +492,9 @@ void app.whenReady().then(() => {
   void rm(path.join(app.getPath('temp'), 'listo-print'), { recursive: true, force: true }).catch(() => {});
   // И то, чем обновились. Установщик в первую минуту ещё закрывается
   for (const ms of [0, 60_000]) setTimeout(() => void update.clean(version), ms);
-  protocol.handle('app', serve);
-  wear({ theme: look.theme, lang: tongue() });
+  const shelf = new Shelf(path.join(data, 'dictionaries'));
+  protocol.handle('app', (request) => serve(request, shelf));
+  wear({ theme: look.theme, lang: native() });
   // Камера нужна сканеру, буфер обмена редактору. Остальное программе ни к чему.
   const fine = new Set(['media', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen', 'persistent-storage', 'local-fonts']);
   session.defaultSession.setPermissionRequestHandler((_w, p, done, d) => {
@@ -561,6 +504,7 @@ void app.whenReady().then(() => {
     else done(yes);
   });
   session.defaultSession.setPermissionCheckHandler((_w, p) => fine.has(p));
+  void command.follow(look.command).then((now) => { if (now !== look.command) keep({ command: now }); }, () => {});
   open(fromArgs(process.argv, process.cwd()), wanted(process.argv));
   create();
 });

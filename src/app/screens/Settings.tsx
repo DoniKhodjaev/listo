@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AUTHOR, notesOf } from '@/author';
+import { AUTHOR, commandsOf, notesOf } from '@/author';
 import { humanSize } from '@/core/pages';
 import { colon, lang, LANGS, t, texts } from '@/i18n';
 import { OCR_LANGS } from '@/services/langs';
@@ -9,7 +9,7 @@ import { system, systemName } from '@/ui/system';
 import { AsApp } from '../AsApp';
 import { awake, database, quietly } from '../db';
 import { forgetFiles, useDesk } from '../desk';
-import { desktop } from '../desktop';
+import { desktop, type DesktopApi } from '../desktop';
 import { ENGINES } from '../engines';
 import { setMenu } from '../explorer';
 import { Langs } from '../Fields';
@@ -17,11 +17,15 @@ import { restoreLibrary } from '../library';
 import { askNews, getRelease, readRelease, useNews } from '../news';
 import { fetchOffice, useOffline } from '../offline';
 import { FIRST_LANGS } from '@/services/langs';
+import { dropShelf, openShelf, shelfSize } from '@/services/shelf';
 import { dropPairs, savedPairs } from '@/services/translate';
+import { Command } from '../Command';
+import { forgetScenarios } from '../scenarios';
 import { setSettings, useSettings } from '../settings';
 import { tell } from '../tabs';
 import { toast, toastError } from '../toast';
 import { startUpdate, useUpdate } from '../update';
+import { forgetWatch, useWatch } from '../watch';
 import './screens.css';
 
 const cores = navigator.hardwareConcurrency || 4;
@@ -43,9 +47,10 @@ export default function Settings() {
   const [pairs, setPairs] = useState<Awaited<ReturnType<typeof savedPairs>>>([]);
   const [ask, setAsk] = useState(false);
   const refresh = async () => {
-    setSize((await navigator.storage?.estimate?.().catch(() => null))?.usage ?? null);
-    const box = await caches.open('listo-ocr').catch(() => null);
-    setLangs((await box?.keys().catch(() => []))?.map((r) => /(\w+)\.traineddata/.exec(r.url)?.[1] ?? '').filter(Boolean) ?? []);
+    const used = (await navigator.storage?.estimate?.().catch(() => null))?.usage;
+    setSize(used === undefined ? null : used + await shelfSize().catch(() => 0));
+    const urls = await openShelf('ocr').then((shelf) => shelf.urls()).catch(() => []);
+    setLangs(urls.map((url) => /(\w+)\.traineddata/.exec(url)?.[1] ?? '').filter(Boolean));
     setPairs(await savedPairs());
   };
   useEffect(() => {
@@ -61,9 +66,11 @@ export default function Settings() {
       const d = await database();
       for (const store of ['files', 'assets', 'kv'] as const) await d.clear(store);
     });
-    await caches.delete('listo-ocr').catch(() => false);
+    await dropShelf('ocr').catch(() => {});
     await dropPairs();
     useDesk.setState({ files: [], picked: [] });
+    Object.keys(useWatch.getState().map).forEach(forgetWatch);
+    forgetScenarios();
     tell('wiped');
     await restoreLibrary();
     setAsk(false);
@@ -121,6 +128,7 @@ export default function Settings() {
       {!desktop && <AsApp />}
       {desktop && <Opener />}
       {desktop && <Explorer />}
+      {desktop && <Terminal />}
       {desktop && <Versions />}
       <Offline />
       <section>
@@ -186,6 +194,45 @@ function Explorer() {
       <h2>{t('Проводник Windows')}</h2>
       <div>
         <Check value={on} onValue={turn} hint={t('Правая кнопка на PDF: открыть, править, объединить, разделить, сжать, распознать, защитить. На картинках и документах Word, Excel, PowerPoint: сделать PDF. В Windows 11 пункт «Listo» лежит в «Показать дополнительные параметры».')}>{t('Действия в меню файла')}</Check>
+      </div>
+    </section>
+  );
+}
+
+/** Инструменты и сценарии без окна программы: listo merge a.pdf b.pdf */
+function Terminal() {
+  const [state, setState] = useState<Awaited<ReturnType<DesktopApi['command']>>>(null);
+  const look = useCallback(() => void desktop!.command().then(setState, () => {}), []);
+  useEffect(() => {
+    look();
+    // Строку выполняют в терминале, поэтому спрашиваем снова, когда человек вернулся в окно
+    addEventListener('focus', look);
+    return () => removeEventListener('focus', look);
+  }, [look]);
+  if (!state) return null;
+  const { can, on, how } = state;
+  const turn = (on: boolean) => {
+    setState({ can, on });
+    desktop!.setCommand(on).catch((e) => { setState({ can, on: !on }); toastError(e); });
+  };
+  const about = t('Инструменты и сценарии работают и без окна программы: с одним файлом или сразу со всей папкой.');
+  const start = t`Откройте новый терминал и наберите ${'listo help'}.`;
+  return (
+    <section>
+      <h2>{t('Терминал')}</h2>
+      <div>
+        {can ? <Check value={on} onValue={turn} hint={`${about} ${start}`}>{t('Команда listo')}</Check> : on ? (
+          <>
+            <p className="set-ok"><Icon name="checkCircle" size={20} />{t('Команда listo работает в терминале')}</p>
+            <p className="hint">{`${about} ${start}`}</p>
+          </>
+        ) : (
+          <>
+            <p>{`${about} ${system === 'mac' ? t('Чтобы появилась команда listo, один раз выполните в Терминале эту строку. macOS попросит ваш пароль.') : t('Вместо команды listo пишите имя файла и две черты:')}`}</p>
+            <Command text={how!} />
+          </>
+        )}
+        <div className="screen-do"><Button onClick={() => void window.open(commandsOf(lang()))}>{t('Все команды и примеры')}</Button></div>
       </div>
     </section>
   );

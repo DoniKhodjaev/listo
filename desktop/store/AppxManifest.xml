@@ -3,10 +3,10 @@
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
-  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
-  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap3 desktop rescap">
+  IgnorableNamespaces="uap uap5 desktop4 rescap">
   <!-- Name, Publisher и PublisherDisplayName выдаёт Partner Center, раздел Product identity. Пока программы там нет, стоят пробные -->
   <Identity Name="DoniyorKhodjaev.Listo" Publisher="CN=Doniyor Khodjaev" ProcessorArchitecture="x64" Version="0.0.0.0" />
   <Properties>
@@ -47,12 +47,12 @@
             </uap:SupportedFileTypes>
           </uap:FileTypeAssociation>
         </uap:Extension>
-        <!-- Команда listo в терминале -->
-        <uap3:Extension Category="windows.appExecutionAlias" Executable="app\Listo.exe" EntryPoint="Windows.FullTrustApplication">
-          <uap3:AppExecutionAlias>
-            <desktop:ExecutionAlias Alias="listo.exe" />
-          </uap3:AppExecutionAlias>
-        </uap3:Extension>
+        <!-- Команда listo в терминале: desktop/win/Command.cs -->
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="app\bin\listo.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias desktop4:Subsystem="console">
+            <uap5:ExecutionAlias Alias="listo.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
       </Extensions>
     </Application>
   </Applications>

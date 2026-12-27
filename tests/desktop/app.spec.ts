@@ -182,6 +182,24 @@ it('кнопка в настройках делает Listo программой
   expect(errors).toEqual([]);
 });
 
+it('команда listo для терминала включается в настройках', async ({ box }) => {
+  const { app, page, errors } = await box.start();
+  const show = (hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
+  const part = page.locator('.settings section').filter({ has: page.getByRole('heading', { name: 'Терминал' }) });
+  const on = part.getByRole('checkbox', { name: /^Команда listo/ });
+  await show('#/settings');
+  await on.check({ force: true });
+  await show('#/');
+  await expect(part).toHaveCount(0);
+  await show('#/settings');
+  await expect(on).toBeChecked();
+  // Описание команд открывается в браузере
+  await app.evaluate(({ shell }) => { shell.openExternal = async (url) => { (globalThis as { opened?: string }).opened = url; }; });
+  await part.getByRole('button', { name: 'Все команды и примеры' }).click();
+  await expect.poll(() => app.evaluate(() => (globalThis as { opened?: string }).opened)).toBe('https://github.com/DoniKhodjaev/listo/blob/main/docs/COMMAND-LINE.ru.md');
+  expect(errors).toEqual([]);
+});
+
 it('программа читает и пишет только то, что выбрал человек', async ({ box }) => {
   const secret = path.join(box.dir, 'Чужое.txt');
   await writeFile(secret, 'секрет');

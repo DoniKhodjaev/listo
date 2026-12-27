@@ -89,6 +89,9 @@ export interface DesktopApi {
   opener(): Promise<{ can: boolean; on: boolean }>;
   /** В Windows открывает её настройки: выбрать там может только сам человек */
   setOpener(): Promise<void>;
+  /** Команда listo в терминале. can: её включают отсюда, how: строка, которую человек выполнит в терминале сам. null: здесь она не нужна */
+  command(): Promise<{ can: boolean; on: boolean; how?: string } | null>;
+  setCommand(on: boolean): Promise<void>;
   /** Файл из интернета: программе ответит и сайт, который не пускает к себе чужие страницы */
   fetchFile(url: string, on: (share: number) => void): Promise<{ url: string; disposition: string | null; type: string; bytes: Uint8Array }>;
   stopFetch(): Promise<void>;
@@ -105,8 +108,10 @@ export interface DesktopApi {
   stopScan(): Promise<void>;
   /** Ход работы на кнопке в панели задач: от 0 до 1, null убирает */
   progress(value: number | null): void;
-  /** Тема и язык: их повторяют рамка окна, меню правой кнопки и окна выбора файлов */
-  look(o: { theme: 'system' | 'light' | 'dark'; lang: Lang; chosen: boolean }): void;
+  /** Тема и язык: их повторяют рамка окна, меню правой кнопки и окна выбора файлов. Остальное нужно команде в терминале */
+  look(o: { theme: 'system' | 'light' | 'dark'; lang: Lang; chosen: boolean; workers: number; ocrLangs?: string[] }): void;
+  /** Сценарии для команды listo run: хранилища окна она не видит, поэтому программа держит их копию в файле */
+  keepWorkflows(text: string): Promise<void>;
   /** Пункт из строки меню macOS */
   onMenu(cb: (what: string) => void): void;
   /** Окно закрывают: последний шанс дописать черновики */

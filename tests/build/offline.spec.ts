@@ -253,7 +253,8 @@ test('новые языки в собранном сайте: страницы �
     await settled(page);
     await page.getByRole('link', { name: open as RegExp }).first().click();
     await expect(page).toHaveURL(/\/listo\/app\.html/);
-    await expect(page.getByRole('link', { name: tools as string }).first()).toBeVisible();
+    // Приложений открывается четыре сразу, и медленному Firefox на сервере пяти секунд на это мало
+    await expect(page.getByRole('link', { name: tools as string }).first()).toBeVisible({ timeout: 20_000 });
     expect(errors).toEqual([]);
     await context.close();
   }));

@@ -3,6 +3,8 @@ dist/
 release/
 desktop/installer/bin/
 desktop/win/bin/
+desktop/win/cli/
+desktop/linux/bin/
 public/vendor/
 public/licenses.txt
 .vercel/

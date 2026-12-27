@@ -1,4 +1,7 @@
 /** Что говорит сама программа, а не её страница: окна системы, меню, ошибки диска. */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 const RU = {
   documents: 'Документы, картинки и книги', all: 'Все файлы', file: 'Файл',
   kinds: { pdf: 'PDF', docx: 'Документ Word', xlsx: 'Книга Excel', pptx: 'Презентация PowerPoint', txt: 'Текст', html: 'Страница HTML', md: 'Markdown', epub: 'Книга EPUB', csv: 'Таблица CSV', json: 'JSON', zip: 'Архив ZIP', png: 'Картинка PNG', jpg: 'Картинка JPEG', webp: 'Картинка WebP', p12: 'Сертификат', xfdf: 'Данные анкеты' },
@@ -357,3 +360,10 @@ export function guess(list) {
   const first = known[0] ?? 'en';
   return first === 'en' && known.includes('ru') ? 'ru' : first;
 }
+
+/** Язык, который человек выбрал в окне установщика Windows: его записал installer.nsh */
+function picked() {
+  try { return readFileSync(path.join(process.resourcesPath ?? '', 'lang'), 'utf8').trim(); } catch { return ''; /* установщик оставил язык системы */ }
+}
+/** Пока человек не выбрал язык в настройках, программа говорит на языке установщика, а без него на языке системы */
+export const tongue = (chosen, system) => chosen ?? (knows(picked()) ? picked() : guess(system));

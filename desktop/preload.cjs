@@ -45,6 +45,8 @@ contextBridge.exposeInMainWorld('listo', {
   setExplorer: (menu) => ask('setExplorer', menu),
   opener: () => ask('opener'),
   setOpener: () => ask('setOpener'),
+  command: () => ask('command'),
+  setCommand: (on) => ask('setCommand', on),
   phoneOpen: (o) => ask('phoneOpen', o),
   phoneClose: () => ask('phoneClose'),
   latest: () => ask('latest'),
@@ -73,6 +75,7 @@ contextBridge.exposeInMainWorld('listo', {
   reveal: (path) => ipcRenderer.send('reveal', path),
   progress: (value) => ipcRenderer.send('progress', value),
   look: (o) => ipcRenderer.send('look', o),
+  keepWorkflows: (text) => ask('keepWorkflows', text),
   onOpen(cb) {
     ipcRenderer.on('open-files', (_e, files, act) => cb(files, act));
     ipcRenderer.send('ready');

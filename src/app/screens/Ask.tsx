@@ -6,6 +6,7 @@ import { answer, findModels, MARK, retell, type Model, type RetellSize, type Tur
 import { Icon } from '@/ui/icons';
 import { Button, IconButton, Segmented, Select, TextArea } from '@/ui/kit';
 import { system, type System } from '@/ui/system';
+import { Command } from '../Command';
 import { desktop } from '../desktop';
 import { setSettings, useSettings } from '../settings';
 import { explain, isAbort, toast, toastError } from '../toast';
@@ -122,10 +123,6 @@ export function Ask({ d, onPage }: { d: Digest; onPage: (page: number, said: str
       </form>
     </>
   );
-}
-
-function Command({ text }: { text: string }) {
-  return <button type="button" className="command" data-tip={t('Скопировать')} onClick={() => void navigator.clipboard.writeText(text).then(() => toast(t('Команда скопирована'), { kind: 'good' }), toastError)}><code>{text}</code></button>;
 }
 
 /** Ответ модели: абзацы, списки, жирный шрифт и ссылки на страницы. Разметку HTML не разбираем, она останется текстом. */

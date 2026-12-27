@@ -7,3 +7,5 @@ export const AUTHOR = {
 
 /** Страница, где написано, что изменилось в этой версии */
 export const notesOf = (version: string) => `${AUTHOR.github}/listo/releases/tag/v${version}`;
+/** Как пользоваться командой listo. Документы в репозитории есть на английском и русском */
+export const commandsOf = (lang: string) => `${AUTHOR.github}/listo/blob/main/docs/COMMAND-LINE${lang === 'ru' ? '.ru' : ''}.md`;
