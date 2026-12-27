@@ -212,6 +212,13 @@ When the user clicks “Update”, `desktop/update.mjs` downloads this file and 
 | **With the installer on Windows** | Listo closes and starts the installer with the `--update` key. It asks nothing, installs the new version and opens it. If the app is installed for all users, Windows asks for administrator permission |
 | **As an AppImage** | the app closes, the new file takes the place of the old one and starts |
 | **From the archive, the deb package or on macOS** | Listo shows “Download” instead of “Update”: the browser downloads the file, and the user installs it |
+| **From Microsoft Store** | Listo doesn't ask GitHub about new versions: the Store installs them |
+
+`npm run store` makes the package for Microsoft Store from the same finished app, its manifest and icons are in `desktop/store`. Inside, the app learns about the Store from `process.windowsStore`, and a few things are different:
+
+- **The data** is in a folder of its own, `Listo Store`. Windows keeps new files of such apps apart from all others, and if two copies of Listo shared a folder, their databases would damage each other. The first time, `desktop/home.mjs` copies everything made in Listo from the site.
+- **The File Explorer menu** is missing: other programs can't see what such an app writes to the registry.
+- **The app for PDF** is known to Windows by the name of the package, `storeId` in `desktop/opener.mjs` puts it together.
 
 | Variable | What for |
 | --- | --- |
@@ -219,6 +226,7 @@ When the user clicks “Update”, `desktop/update.mjs` downloads this file and 
 | `LISTO_HIDDEN=1` | do not show the window, for tests |
 | `LISTO_TEST=1` | do not open the print dialog, do not write to recent files or the registry |
 | `LISTO_LATEST`, `LISTO_UPDATE` | what GitHub would answer and where to take the file of the new version, for tests |
+| `LISTO_STORE=1` | behave as the app from Microsoft Store, for tests |
 | `LISTO_URL` | open the program from this address instead of `dist`: this is how `npm run desktop:dev` works |
 | `SITE_REPO`, `SITE_URL` | at build time: the addresses of the repository and the site, if the hosting did not report them |
 

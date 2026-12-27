@@ -85,6 +85,7 @@ function sayRenewed(): void {
 export function startNews(): void {
   if (!desktop) return;
   sayRenewed();
+  if (desktop.store) return;
   // Сначала пусть откроется то, ради чего человек пришёл
   setTimeout(() => void look(), 5000);
   setInterval(() => void look(), 3_600_000);

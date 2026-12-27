@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AUTHOR } from '@/author';
+import { AUTHOR, notesOf } from '@/author';
 import { humanSize } from '@/core/pages';
 import { lang, t, texts } from '@/i18n';
 import { OCR_LANGS } from '@/services/langs';
@@ -127,7 +127,7 @@ export default function Settings() {
         <h2>{t('О программе')}</h2>
         <div>
           <p>{t`Listo ${desktop ? t`${desktop.version} для ${systemName}` : __APP_VERSION__}. Бесплатный, с открытым кодом, лицензия MIT. Файлы никуда не отправляются: вся работа идёт на вашем устройстве.`}</p>
-          <p>{desktop && s.news
+          <p>{desktop && !desktop.store && s.news
             ? t('В интернет программа выходит за новыми языками распознавания и перевода, по адресам, которые вы вставите сами, за номером последней версии и, когда вы согласитесь, за самим обновлением.')
             : t('В интернет программа выходит только за новыми языками распознавания и перевода и по адресам, которые вы вставите сами.')}</p>
           <dl className="engines">
@@ -201,6 +201,18 @@ function Versions() {
   };
   const how = fresh && HOW[fresh.self ? 'self' : fresh.file.split('.').pop()!];
   const now = useUpdate((x) => x.now);
+  if (desktop!.store) {
+    return (
+      <section>
+        <h2>{t('Новые версии')}</h2>
+        <div className="set">
+          <span className="lab">{t`У вас версия ${desktop!.version}.`}</span>
+          <Button onClick={() => void window.open(notesOf(desktop!.version))}>{t('Что нового')}</Button>
+          <p className="hint">{t('Listo поставлен из Microsoft Store, и новые версии ставит сам магазин.')}</p>
+        </div>
+      </section>
+    );
+  }
   return (
     <section>
       <h2>{t('Новые версии')}</h2>

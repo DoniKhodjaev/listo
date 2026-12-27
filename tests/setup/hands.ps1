@@ -1,10 +1,32 @@
 ﻿# Руки для проверки установщика: находят его окно, читают текст и нажимают кнопки через UI Automation,
 # то есть так же, как программа чтения с экрана. Подключается точкой: . ./hands.ps1
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+$script:out = Join-Path (Get-Location) 'test-results/setup'
+$null = New-Item -ItemType Directory -Force $script:out
+$script:clock = [Diagnostics.Stopwatch]::StartNew()
+$script:shots = 0
 $script:Root = [System.Windows.Automation.AutomationElement]::RootElement
 $script:Tree = [System.Windows.Automation.TreeScope]
 $script:El = [System.Windows.Automation.AutomationElement]
+
+function Write-Step([string] $Text) { '{0,6:0.0} с  {1}' -f $script:clock.Elapsed.TotalSeconds, $Text | Out-Host }
+function Assert-That($Ok, [string] $What) { if (-not $Ok) { throw "не так: $What" }; Write-Step "верно: $What" }
+function Assert-Gone([string] $What, [string[]] $Paths) {
+  $left = @($Paths | Where-Object { Test-Path $_ })
+  Assert-That (-not $left) "$What$(if ($left) { ", а осталось: $($left -join '; ')" })"
+}
+function Save-Screen([string] $Name) {
+  $script:shots++
+  $box = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $picture = New-Object Drawing.Bitmap $box.Width, $box.Height
+  $pen = [Drawing.Graphics]::FromImage($picture)
+  $pen.CopyFromScreen($box.Location, [Drawing.Point]::Empty, $box.Size)
+  $pen.Dispose()
+  $picture.Save((Join-Path $script:out ('{0:00}-{1}.png' -f $script:shots, $Name)))
+  $picture.Dispose()
+}
 
 function Wait-Until([scriptblock] $Check, [int] $Seconds, [string] $What) {
   $end = [DateTime]::UtcNow.AddSeconds($Seconds)

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Описание программы для Microsoft Store. Пакет собирает npm run store, номер версии он подставляет сам -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 desktop rescap">
+  <!-- Name, Publisher и PublisherDisplayName выдаёт Partner Center, раздел Product identity. Пока программы там нет, стоят пробные -->
+  <Identity Name="DoniyorKhodjaev.Listo" Publisher="CN=Doniyor Khodjaev" ProcessorArchitecture="x64" Version="0.0.0.0" />
+  <Properties>
+    <DisplayName>Listo</DisplayName>
+    <PublisherDisplayName>Doniyor Khodjaev</PublisherDisplayName>
+    <Logo>assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-US" />
+    <Resource Language="ru-RU" />
+  </Resources>
+  <Applications>
+    <!-- Id знает и desktop/opener.mjs: по нему Windows отличает программу внутри пакета -->
+    <Application Id="Listo" Executable="app\Listo.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Listo" Description="Free PDF tools that work on your computer" BackgroundColor="transparent" Square150x150Logo="assets\Square150x150Logo.png" Square44x44Logo="assets\Square44x44Logo.png">
+        <uap:DefaultTile Square71x71Logo="assets\SmallTile.png" Wide310x150Logo="assets\Wide310x150Logo.png" Square310x310Logo="assets\LargeTile.png">
+          <uap:ShowNameOnTiles>
+            <uap:ShowOn Tile="square150x150Logo" />
+            <uap:ShowOn Tile="wide310x150Logo" />
+            <uap:ShowOn Tile="square310x310Logo" />
+          </uap:ShowNameOnTiles>
+        </uap:DefaultTile>
+      </uap:VisualElements>
+      <Extensions>
+        <!-- «Открыть с помощью» и выбор программы для PDF. То же для программы с сайта пишет в реестр installer.nsh -->
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="pdf">
+            <uap:DisplayName>PDF</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType ContentType="application/pdf">.pdf</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+        <!-- Команда listo в терминале -->
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="app\Listo.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="listo.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

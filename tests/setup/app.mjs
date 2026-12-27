@@ -1,6 +1,7 @@
-// Заглядывает в установленную программу снаружи, как в страницу браузера. Нужен проверкам real.ps1 и real.sh.
+// Заглядывает в установленную программу снаружи, как в страницу браузера. Нужен проверкам real.ps1, store.ps1 и real.sh.
 // node tests/setup/app.mjs fill   <Ottisk.exe>        файл на столе, тёмная тема, имя автора, меню Проводника. Программа остаётся открытой
 // node tests/setup/app.mjs check  <Listo.exe> <язык>  всё это на месте и после обновления. Программа закрывается
+// node tests/setup/app.mjs store  <listo.exe> <язык>  то же у программы из Microsoft Store, а меню Проводника она не предлагает
 // node tests/setup/app.mjs update <Listo> <файл>      вышла версия 99.0.0, и вот её файл. Нажимает «Обновить» и ждёт, пока программа скачает его и закроется
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { chromium } from '@playwright/test';
@@ -84,7 +85,7 @@ await page.evaluate(() => { location.hash = '#/settings'; });
 const theme = page.getByRole('radio', { name: /^(Dark|Тёмная)$/ });
 const author = page.getByRole('textbox', { name: /^(Your name|Ваше имя)$/ });
 const menu = page.getByRole('checkbox', { name: /^(Actions in the file menu|Действия в меню файла)/ });
-await menu.waitFor({ state: 'attached' });
+if (what !== 'store') await menu.waitFor({ state: 'attached' });
 if (what === 'fill') {
   await theme.click({ force: true });
   await author.fill(AUTHOR);
@@ -99,9 +100,14 @@ if (what === 'fill') {
   assert.equal(await page.evaluate(() => document.documentElement.lang), more, 'язык');
   assert.equal(await theme.isChecked(), true, 'тёмная тема');
   assert.equal(await author.inputValue(), AUTHOR, 'имя автора');
-  assert.equal(await menu.isChecked(), true, 'меню Проводника');
+  assert.equal(await page.evaluate(() => !!window.listo.store), what === 'store', 'откуда программа');
+  if (what === 'store') {
+    // Windows знает её под именем пакета, и кнопка ведёт на её страницу в настройках
+    await page.getByRole('button', { name: /^(Open PDFs in Listo|Открывать PDF в Listo)$/ }).waitFor();
+    assert.equal(await menu.count(), 0, 'меню Проводника');
+  } else assert.equal(await menu.isChecked(), true, 'меню Проводника');
   await page.evaluate(() => window.close()).catch(() => {});
   await over;
 }
-console.log(what === 'fill' ? 'Ottisk заполнен и открыт' : 'файл, тема, имя и меню на месте');
+console.log(what === 'fill' ? `${path.basename(exe, '.exe')} заполнен и открыт` : what === 'store' ? 'файл, тема и имя перешли в программу из магазина' : 'файл, тема, имя и меню на месте');
 process.exit(0);

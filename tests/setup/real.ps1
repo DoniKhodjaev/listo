@@ -7,11 +7,7 @@ param(
 )
 if (-not $env:CI) { throw 'Проверка по-настоящему ставит и удаляет программу вместе с её данными, поэтому работает только на GitHub.' }
 . "$PSScriptRoot/hands.ps1"
-Add-Type -AssemblyName System.Drawing, System.Windows.Forms
-[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
 
-$out = Join-Path (Get-Location) 'test-results/setup'
-$null = New-Item -ItemType Directory -Force $out
 $guid = '3b879d99-fae6-5cfd-a2ff-5b518b91d215'
 $package = Get-Content "$PSScriptRoot/../../package.json" -Raw | ConvertFrom-Json
 $version = $package.version
@@ -22,28 +18,9 @@ $start = [Environment]::GetFolderPath('Programs')
 $allDesk = [Environment]::GetFolderPath('CommonDesktopDirectory')
 $allStart = [Environment]::GetFolderPath('CommonPrograms')
 $menu = 'HKCU:\Software\Classes\SystemFileAssociations\.pdf\shell'
-$clock = [Diagnostics.Stopwatch]::StartNew()
-$script:shots = 0
 
-function Write-Step([string] $Text) { '{0,6:0.0} с  {1}' -f $clock.Elapsed.TotalSeconds, $Text | Out-Host }
-function Assert-That($Ok, [string] $What) { if (-not $Ok) { throw "не так: $What" }; Write-Step "верно: $What" }
-function Assert-Gone([string] $What, [string[]] $Paths) {
-  $left = @($Paths | Where-Object { Test-Path $_ })
-  Assert-That (-not $left) "$What$(if ($left) { ", а осталось: $($left -join '; ')" })"
-}
 function Get-Entry([string] $Hive) { Get-ItemProperty "${Hive}:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$guid" -ErrorAction SilentlyContinue }
 function Test-Value([string] $Key, [string] $Name) { $k = Get-Item $Key -ErrorAction SilentlyContinue; [bool] ($k -and $k.GetValueNames() -contains $Name) }
-
-function Save-Screen([string] $Name) {
-  $script:shots++
-  $box = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-  $picture = New-Object Drawing.Bitmap $box.Width, $box.Height
-  $pen = [Drawing.Graphics]::FromImage($picture)
-  $pen.CopyFromScreen($box.Location, [Drawing.Point]::Empty, $box.Size)
-  $pen.Dispose()
-  $picture.Save((Join-Path $out ('{0:00}-{1}.png' -f $script:shots, $Name)))
-  $picture.Dispose()
-}
 
 function Start-Setup {
   $p = Start-Process $New -PassThru

@@ -27,6 +27,8 @@ export interface DesktopApi {
   version: string;
   /** Язык системы, если человек не выбрал свой */
   lang: 'ru' | 'en';
+  /** Программа поставлена из Microsoft Store: новые версии ставит сам магазин */
+  store: boolean;
   pathOf(file: File): string;
   openFiles(): Promise<DiskFile[]>;
   readFile(path: string): Promise<Uint8Array>;

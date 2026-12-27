@@ -77,6 +77,20 @@ jobs:
         run: |
           gh release download v1.0.0 --repo DoniKhodjaev/listo --pattern 'Ottisk-Setup-*.exe' --dir previous
           ./tests/setup/real.ps1 -Old (Get-Item previous/*.exe).FullName -New (Get-Item release/Listo-Setup.exe).FullName
+      # В магазин пакет загружает человек, поэтому среди файлов выпуска его нет, он остаётся в самой проверке
+      - name: Собрать пакет для Microsoft Store
+        if: runner.os == 'Windows'
+        run: npm run store
+      - name: Поставить пакет рядом с Listo, открыть им документ, удалить
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./tests/setup/store.ps1 -Package (Get-Item release/Listo-Store.msix).FullName -Setup (Get-Item release/Listo-Setup.exe).FullName
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Windows'
+        with:
+          name: store
+          path: release/Listo-Store.msix
+          retention-days: 30
       - uses: actions/upload-artifact@v7
         if: always() && runner.os == 'Windows'
         with:

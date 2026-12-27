@@ -13,6 +13,7 @@
 | `npm run dev` | программа в браузере с живой перезагрузкой |
 | `npm run desktop:dev` | то же в отдельном окне, как программа для компьютера |
 | `npm run desktop:build` | собирает программу для вашей системы в папку `release` |
+| `npm run store` | укладывает готовую программу в пакет для Microsoft Store. Нужны Windows и её SDK. Сначала `npm run desktop:build` |
 | `npm run typecheck`, `npm test` | типы и проверки движков |
 | `npm run test:e2e` | программа в браузере: редактор, все инструменты, сценарии. Нужен Chrome. `BROWSER=firefox` и `BROWSER=webkit` проверяют движки Firefox и Safari, `PORT=5180` выручает, когда порт 5173 занят |
 | `npm run test:build` | собранный сайт без интернета. Сначала `npm run build` |
@@ -46,5 +47,13 @@ GitHub запускает все эти проверки на каждый pull 
    Чтобы проделать то же самое заранее, отправьте ветку с именем вроде `next-1.4`: файлы останутся в самой проверке, а выпуска не будет.
 
    `npm run test:desktop` в macOS идёт тоже здесь, а не на каждый pull request: свободных Mac у GitHub часто нет. Если Mac не нашлось и сборка остановилась, откройте её в Actions и нажмите Re-run failed jobs.
+
+### Microsoft Store
+
+Пакет `Listo-Store.msix` лежит в самой проверке, в разделе Artifacts под именем `store`. GitHub уже поставил его рядом с Listo с сайта, открыл им документ и удалил. Загрузите его в [Partner Center](https://partner.microsoft.com/dashboard): магазин подпишет пакет сам, поэтому предупреждения о неизвестном издателе не будет.
+
+Перед первой загрузкой закрепите там за программой название. Partner Center выдаст имя и издателя, раздел Product identity, а в `desktop/store/AppxManifest.xml` до тех пор стоят пробные.
+
+### Имена файлов
 
 Имена файлов в выпусках одни и те же: на них ведут ссылки с сайта и сама программа, когда выходит новая версия. Если имя поменялось, поправьте `desktop/latest.mjs`, `index.html`, `README.md` и `README.ru.md`.

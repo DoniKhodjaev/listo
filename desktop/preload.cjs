@@ -17,6 +17,7 @@ const given = (name) => process.argv.find((a) => a.startsWith(`--listo-${name}=`
 contextBridge.exposeInMainWorld('listo', {
   version: given('version'),
   lang: given('lang'),
+  store: !!given('store'),
   pathOf(file) {
     const p = webUtils.getPathForFile(file);
     // Человек сам перетащил или выбрал этот файл, значит, к нему есть доступ

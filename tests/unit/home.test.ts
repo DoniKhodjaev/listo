@@ -45,6 +45,40 @@ describe('папка с данными программы', () => {
     expect(readdirSync(at('app', 'listo-data')).sort()).toEqual(['readme.txt', 'window.json']);
   });
 
+  it('у программы из Microsoft Store папка своя: базы двух программ в одной папке испортили бы друг друга', () => {
+    expect(home(at('data'), at('app'), true, true, true)).toBe(at('data', 'Listo Store'));
+    expect(readdirSync(at('app'))).toEqual([]);
+  });
+
+  it('программа из магазина в первый раз берёт с собой всё, что сделано в установленной', () => {
+    put('data', 'Listo', 'IndexedDB', 'app_ottisk_0.indexeddb.leveldb', '000003.log');
+    put('data', 'Listo', 'IndexedDB', 'app_ottisk_0.indexeddb.leveldb', 'LOCK');
+    put('data', 'Listo', 'Local Storage', 'leveldb', 'CURRENT');
+    put('data', 'Listo', 'WebStorage', '1', 'CacheStorage', 'index.txt');
+    put('data', 'Listo', 'window.json');
+    put('data', 'Listo', 'access.json');
+    // Кэши Chromium соберёт заново, а они бывают больше самих файлов
+    put('data', 'Listo', 'Cache', 'data_0');
+    put('data', 'Listo', 'Code Cache', 'js', 'index');
+    expect(home(at('data'), at('app'), true, true, true)).toBe(at('data', 'Listo Store'));
+    expect(readdirSync(at('data', 'Listo Store')).sort()).toEqual(['IndexedDB', 'Local Storage', 'WebStorage', 'access.json', 'window.json']);
+    expect(readdirSync(at('data', 'Listo Store', 'IndexedDB', 'app_ottisk_0.indexeddb.leveldb'))).toEqual(['000003.log']);
+    // Установленная остаётся как была
+    expect(readdirSync(at('data')).sort()).toEqual(['Listo', 'Listo Store']);
+    expect(readdirSync(at('data', 'Listo'))).toHaveLength(7);
+    // Дальше у каждой своё
+    writeFileSync(at('data', 'Listo Store', 'window.json'), 'своё');
+    home(at('data'), at('app'), true, true, true);
+    expect(readFileSync(at('data', 'Listo Store', 'window.json'), 'utf8')).toBe('своё');
+  });
+
+  it('установленная программа открыта и пишет в свои файлы: программа из магазина начинает с чистого стола', () => {
+    put('data', 'Listo', 'window.json');
+    put('data', 'Listo', 'lockfile');
+    expect(home(at('data'), at('app'), true, true, true)).toBe(at('data', 'Listo Store'));
+    expect(readdirSync(at('data'))).toEqual(['Listo']);
+  });
+
   it('в macOS и Linux программа рядом с собой ничего не пишет', () => {
     expect(home(at('data'), at('app'), true, false)).toBe(at('data', 'Listo'));
     expect(readdirSync(at('app'))).toEqual([]);

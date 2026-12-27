@@ -13,6 +13,7 @@ You need [Node.js](https://nodejs.org/) 22 or newer. After `npm install`:
 | `npm run dev` | the app in the browser with live reload |
 | `npm run desktop:dev` | the same in a window of its own, as the desktop app |
 | `npm run desktop:build` | builds the app for your system into `release` |
+| `npm run store` | puts the finished app into a package for Microsoft Store. Needs Windows and its SDK. Run `npm run desktop:build` first |
 | `npm run typecheck`, `npm test` | types and engine tests |
 | `npm run test:e2e` | the app in the browser: editor, every tool, workflows. Needs Chrome. `BROWSER=firefox` and `BROWSER=webkit` check the engines of Firefox and Safari, `PORT=5180` helps when port 5173 is taken |
 | `npm run test:build` | the built site without the internet. Run `npm run build` first |
@@ -46,5 +47,13 @@ GitHub runs all these checks on every pull request. A few rules save time:
    To go through the same steps in advance, push a branch with a name like `next-1.4`: the files stay in the run itself, and nothing is released.
 
    On macOS, `npm run test:desktop` runs here too, not on every pull request: GitHub often has no Mac to spare. If the build stopped because there was no Mac, open it in Actions and click Re-run failed jobs.
+
+### Microsoft Store
+
+The package `Listo-Store.msix` is in the run itself, under Artifacts, named `store`. GitHub has already installed it next to Listo from the site, opened a document with it and removed it. Upload it to [Partner Center](https://partner.microsoft.com/dashboard): the Store signs the package itself, so there will be no warning about an unknown publisher.
+
+Before the first upload, reserve a name for the app there. Partner Center gives you the name and the publisher under Product identity, and until then `desktop/store/AppxManifest.xml` holds test ones.
+
+### File names
 
 The files have the same names in every release: the site links to them, and so does the app when a new version comes out. If you change a name, also change `desktop/latest.mjs`, `index.html`, `README.md` and `README.ru.md`.

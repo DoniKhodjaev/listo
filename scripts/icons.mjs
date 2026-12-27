@@ -70,6 +70,26 @@ save('desktop/icon.ico', Buffer.concat([head, ...frames]));
 mkdirSync('desktop/icons', { recursive: true });
 for (const s of [16, 24, 32, 48, 64, 128, 256, 512]) save(`desktop/icons/${s}x${s}.png`, Buffer.from((await draw(s)).png, 'base64'));
 
+/* Microsoft Store: плитки меню «Пуск» и значки для панели задач. Последнее число: какую часть высоты занимает рисунок.
+   Две последние формы нужны, чтобы Windows не подкладывала под значок свою плашку */
+mkdirSync('desktop/store/assets', { recursive: true });
+const inner = svg.trim().replace(/^<svg[^>]*>|<\/svg>$/g, '');
+const tile = async (name, w, h, part) => {
+  const d = await page.evaluate(async ({ inner, w, h, part }) => {
+    const side = Math.round(h * part);
+    const img = new Image();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="${side}" height="${side}">${inner}</svg>`);
+    await img.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    c.getContext('2d').drawImage(img, Math.round((w - side) / 2), Math.round((h - side) / 2), side, side);
+    return c.toDataURL('image/png').split(',')[1];
+  }, { inner, w, h, part });
+  save(`desktop/store/assets/${name}.png`, Buffer.from(d, 'base64'));
+};
+for (const [name, w, h, part] of [['StoreLogo', 50, 50, 1], ['Square44x44Logo', 44, 44, 0.86], ['SmallTile', 71, 71, 0.62], ['Square150x150Logo', 150, 150, 0.46], ['Wide310x150Logo', 310, 150, 0.46], ['LargeTile', 310, 310, 0.34]])
+  for (const scale of [1, 2, 4]) await tile(`${name}.scale-${scale * 100}`, w * scale, h * scale, part);
+for (const s of [16, 24, 32, 48, 256]) for (const form of ['', '_altform-unplated', '_altform-lightunplated']) await tile(`Square44x44Logo.targetsize-${s}${form}`, s, s, 1);
+
 /* В macOS у значков общая сетка: квадрат 824 точки посреди поля в 1024, со своим скруглением и мягкой тенью */
 const shape = svg.trim().replace(/^<svg[^>]*>|<\/svg>$/g, '').replace(/ rx="[\d.]+"/, ' rx="7.2"');
 const apple = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><g style="filter: drop-shadow(0 10px 10px rgb(0 0 0 / 0.3))"><g transform="translate(100 100) scale(25.75)">${shape}</g></g></svg>`;

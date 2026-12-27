@@ -9,7 +9,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Access } from './access.mjs';
 import { freePath, put, safeName } from './disk.mjs';
 import { Explorer } from './explorer.mjs';
-import { Opener } from './opener.mjs';
+import { Opener, storeId } from './opener.mjs';
 import { systemFonts } from './fonts.mjs';
 import { portable } from './home.mjs';
 import { fileFor, latest } from './latest.mjs';
@@ -26,6 +26,8 @@ const { version, homepage, repository } = JSON.parse(readFileSync(path.join(root
 const repo = repository.replace('github:', '');
 const windows = process.platform === 'win32';
 const mac = process.platform === 'darwin';
+/** Программа из Microsoft Store: обновляет её магазин, а её записи в реестре другим программам не видны */
+const store = !!process.windowsStore || !!(process.env.LISTO_TEST && process.env.LISTO_STORE);
 // В macOS значок окна не показывается, его берут из самой программы
 const icon = path.join(here, windows ? 'icon.ico' : 'icons/256x256.png');
 // Адрес остался от прежнего имени программы: под ним Chromium хранит файлы и настройки с версии 1.0. Человек его не видит.
@@ -285,7 +287,7 @@ const api = {
   // Меню переписывается, когда программу перенесли, сменили язык или обновили: обновление стирает его вместе с прежней версией
   async explorer() {
     const stale = !isDeepStrictEqual(look.menu, menuFor());
-    return { can: windows && (app.isPackaged || !!process.env.LISTO_TEST), on: !!look.menu && (stale || await explorer.on()), stale };
+    return { can: windows && !store && (app.isPackaged || !!process.env.LISTO_TEST), on: !!look.menu && (stale || await explorer.on()), stale };
   },
   async setExplorer(menu) {
     await explorer.set(process.execPath, say().brand, menu);
@@ -335,7 +337,7 @@ const explorer = new Explorer(app.getPath('temp'), process.env.LISTO_TEST ? asyn
   else if (!(await readFile(log, 'utf16le')).includes('--do=')) throw new Error('пусто');
 } : undefined);
 // Проверки не спрашивают и не меняют, чем человек за компьютером открывает PDF
-const opener = process.env.LISTO_TEST ? { on: false, async state() { return { can: true, on: this.on }; }, async set() { this.on = true; return null; } } : new Opener();
+const opener = process.env.LISTO_TEST ? { on: false, async state() { return { can: true, on: this.on }; }, async set() { this.on = true; return null; } } : new Opener(process.platform, undefined, store ? storeId(process.execPath) : '');
 const phone = new Phone(dist, (e) => { if (win && !win.isDestroyed()) win.webContents.send('phone', e); });
 
 /** Документ уходит на принтер как есть: его показывает и печатает встроенный просмотр PDF */
@@ -411,7 +413,7 @@ function create() {
   win = new BrowserWindow({
     ...bounds, minWidth: 380, minHeight: 480, show: false, title: 'Listo', icon,
     titleBarStyle: 'hidden', titleBarOverlay: controls(), trafficLightPosition: { x: 19, y: 18 }, backgroundColor: back(),
-    webPreferences: { preload: path.join(here, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false, additionalArguments: [`--listo-version=${version}`, `--listo-lang=${tongue()}`] },
+    webPreferences: { preload: path.join(here, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false, additionalArguments: [`--listo-version=${version}`, `--listo-lang=${tongue()}`, `--listo-store=${store ? 1 : ''}`] },
   });
   if (max) win.maximize();
   win.once('ready-to-show', () => { if (!process.env.LISTO_HIDDEN) win.show(); });

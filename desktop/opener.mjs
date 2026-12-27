@@ -10,10 +10,18 @@ const CHOICE = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Fi
 /** Имена, под которыми Windows знает Listo: первое пишет установщик, второе появляется после «Открыть с помощью» */
 const OURS = /\s(Listo\.Document|Applications\\Listo\.exe)\s*$/im;
 
+/** Имя, под которым Windows знает программу из Microsoft Store. Оно собирается из названия папки пакета: имя_версия_x64__издатель */
+export function storeId(exe) {
+  const m = /\\([\w.-]+)_[\d.]+_\w*_\w*_([a-z\d]{13})\\/i.exec(exe);
+  return m ? `${m[1]}_${m[2]}!Listo` : '';
+}
+
 export class Opener {
-  constructor(platform = process.platform, exec = run) {
+  /** store: имя программы, если она из Microsoft Store */
+  constructor(platform = process.platform, exec = run, store = '') {
     this.platform = platform;
     this.exec = exec;
+    this.store = store;
   }
 
   ask(...args) {
@@ -28,14 +36,21 @@ export class Opener {
     return null;
   }
 
+  /** Программам из магазина Windows сама придумывает имя вида AppX…, а чьё оно, записано рядом */
+  async ours(choice) {
+    if (!this.store) return OURS.test(choice);
+    const id = /\sProgId\s+REG_SZ\s+(AppX[a-z\d]+)\s*$/im.exec(choice)?.[1];
+    return !!id && (await this.ask('reg.exe', ['query', `HKCU\\Software\\Classes\\${id}\\Application`, '/v', 'AppUserModelID'])).split(/\s+/).includes(this.store);
+  }
+
   /** can: кнопка в настройках есть, on: PDF уже открывает Listo */
   async state() {
     if (this.platform === 'win32') {
-      if (!(await this.listed())) return { can: false, on: false };
+      if (!this.store && !(await this.listed())) return { can: false, on: false };
       // В новых Windows 11 выбор лежит в другой ветке, и смотреть надо сначала туда
       for (const name of ['UserChoiceLatest\\ProgId', 'UserChoice']) {
         const out = await this.ask('reg.exe', ['query', CHOICE + name, '/v', 'ProgId']);
-        if (/\sProgId\s/i.test(out)) return { can: true, on: OURS.test(out) };
+        if (/\sProgId\s/i.test(out)) return { can: true, on: await this.ours(out) };
       }
       return { can: true, on: false };
     }
@@ -53,6 +68,7 @@ export class Opener {
       await this.exec('xdg-mime', ['default', 'listo.desktop', 'application/pdf']);
       return null;
     }
+    if (this.store) return `ms-settings:defaultapps?registeredAUMID=${this.store}`;
     const key = await this.listed();
     return key && `ms-settings:defaultapps?${key}=Listo`;
   }

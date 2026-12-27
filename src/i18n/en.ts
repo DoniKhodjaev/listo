@@ -644,6 +644,7 @@ export const EN: Record<string, string> = {
   'Что нового': 'What\'s new',
   'Проверить сейчас': 'Check now',
   'Сообщать о новых версиях': 'Tell me about new versions',
+  'Listo поставлен из Microsoft Store, и новые версии ставит сам магазин.': 'Listo comes from Microsoft Store, and the Store installs new versions itself.',
   'Раз в день программа спрашивает у GitHub номер последней версии. О вас и ваших файлах она ничего не сообщает.': 'Once a day the app asks GitHub for the number of the latest version. It says nothing about you or your files.',
   'Настройки. Вышла версия {0}': 'Settings. Version {0} is out',
   'Вышла новая версия: Listo {0}': 'A new version is out: Listo {0}',

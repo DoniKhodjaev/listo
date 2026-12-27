@@ -581,6 +581,30 @@ it('о новой версии программа говорит один раз
   expect(errors).toEqual([]);
 });
 
+it('программу из Microsoft Store обновляет магазин: она не ходит на GitHub и не обещает того, что Windows ей не даст', async ({ box }) => {
+  it.skip(!windows, 'Microsoft Store есть только в Windows');
+  box.env.LISTO_STORE = '1';
+  // Ответ наготове: если программа всё-таки спросит, появится сообщение о новой версии
+  box.env.LISTO_LATEST = JSON.stringify({ tag_name: 'v99.0.0', html_url: 'https://github.com/DoniKhodjaev/listo/releases/tag/v99.0.0', assets: [] });
+  const { app, page, errors } = await box.start();
+  await watchBrowser(app);
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  const part = page.locator('.settings section').filter({ has: page.getByRole('heading', { name: 'Новые версии' }) });
+  await expect(part).toContainText('Listo поставлен из Microsoft Store, и новые версии ставит сам магазин');
+  await expect(part.getByRole('button')).toHaveText(['Что нового']);
+  await expect(part.getByText('GitHub')).toHaveCount(0);
+  await expect(page.locator('.settings')).not.toContainText('номером последней версии');
+  const { version } = JSON.parse(await readFile('package.json', 'utf8')) as { version: string };
+  await part.getByRole('button', { name: 'Что нового' }).click();
+  await expect.poll(() => visited(app)).toEqual([`https://github.com/DoniKhodjaev/listo/releases/tag/v${version}`]);
+  // В реестр, который видит Проводник, такая программа писать не может
+  await expect(page.getByRole('heading', { name: 'Файлы PDF' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Проводник' })).toHaveCount(0);
+  await page.waitForTimeout(6000);
+  await expect(page.locator('.toast')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 /** GitHub с новой версией на этом же компьютере. hold: отдать часть файла и ждать, пока не позовут go */
 const newVersion = it.extend<{ next: { name: string; hold: number; go(): void; asked: string[]; sum?: string } }>({
   next: async ({ box }, use) => {

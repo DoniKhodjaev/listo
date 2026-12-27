@@ -4,8 +4,9 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { home } from './home.mjs';
 
-app.setAppUserModelId('io.github.donikhodjaev.listo');
-const data = process.env.LISTO_DATA || home(app.getPath('appData'), path.dirname(process.execPath), app.isPackaged);
+// Программе из Microsoft Store имя даёт сам пакет
+if (!process.windowsStore) app.setAppUserModelId('io.github.donikhodjaev.listo');
+const data = process.env.LISTO_DATA || home(app.getPath('appData'), path.dirname(process.execPath), app.isPackaged, undefined, process.windowsStore);
 mkdirSync(data, { recursive: true });
 app.setPath('userData', data);
 
