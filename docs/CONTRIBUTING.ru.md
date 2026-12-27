@@ -20,7 +20,7 @@
 | `npm run test:desktop` | программа для компьютера. Сначала `npm run build` |
 | `npm run i18n -- --check` | ищет тексты без перевода |
 | `npm run features` | обновляет списки возможностей в `docs` |
-| `npm run shots` | заново снимает картинки для сайта и README. `npm run shots chain` ещё раз измеряет сканы-образцы |
+| `npm run shots` | заново снимает картинки для сайта и README. `npm run shots chain` ещё раз измеряет сканы-образцы, `npm run shots store` снимает кадры для Microsoft Store |
 | `npm run film` | собирает ролики, обложки и картинки для соцсетей в папку `media`. `npm run film story ru` соберёт только длинный ролик на русском. Сначала `node scripts/film/takes.mjs` снимает программу по кадрам. Нужны Chrome и ffmpeg, а для длинного ролика ещё и видеокарта |
 
 ## Прежде чем отправить правку
@@ -53,6 +53,12 @@ GitHub запускает все эти проверки на каждый pull 
 Пакет `Listo-Store.msix` лежит в самой проверке, в разделе Artifacts под именем `store`. GitHub уже поставил его рядом с Listo с сайта, открыл им документ и удалил. Загрузите его в [Partner Center](https://partner.microsoft.com/dashboard): магазин подпишет пакет сам, поэтому предупреждения о неизвестном издателе не будет.
 
 Перед первой загрузкой закрепите там за программой название. Partner Center выдаст имя и издателя, раздел Product identity, а в `desktop/store/AppxManifest.xml` до тех пор стоят пробные.
+
+Тексты страницы в магазине лежат в `desktop/store/listing.json`, на всех шести языках. Чтобы отправить их вместе с кадрами:
+
+1. Запустите `npm run shots store`. Кадры лягут в `media/store`.
+2. В Partner Center нажмите Export listing и передайте полученный файл команде `node scripts/listing.mjs`. Заполненная таблица ляжет в ту же папку.
+3. Нажмите Import listings, затем Import folder и выберите `media/store`.
 
 ### Имена файлов
 

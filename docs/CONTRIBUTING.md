@@ -20,7 +20,7 @@ You need [Node.js](https://nodejs.org/) 22 or newer. After `npm install`:
 | `npm run test:desktop` | the desktop app. Run `npm run build` first |
 | `npm run i18n -- --check` | finds interface texts without a translation |
 | `npm run features` | updates the lists of features in `docs` |
-| `npm run shots` | takes new pictures for the site and the README. `npm run shots chain` measures the sample scans again |
+| `npm run shots` | takes new pictures for the site and the README. `npm run shots chain` measures the sample scans again, `npm run shots store` takes the pictures for Microsoft Store |
 | `npm run film` | makes the promo films, their covers and the pictures for social media in `media`. `npm run film story en` makes just the long film in English. First `node scripts/film/takes.mjs` films the app frame by frame. Needs Chrome and ffmpeg, and a graphics card for the long film |
 
 ## Before you send a change
@@ -53,6 +53,12 @@ GitHub runs all these checks on every pull request. A few rules save time:
 The package `Listo-Store.msix` is in the run itself, under Artifacts, named `store`. GitHub has already installed it next to Listo from the site, opened a document with it and removed it. Upload it to [Partner Center](https://partner.microsoft.com/dashboard): the Store signs the package itself, so there will be no warning about an unknown publisher.
 
 Before the first upload, reserve a name for the app there. Partner Center gives you the name and the publisher under Product identity, and until then `desktop/store/AppxManifest.xml` holds test ones.
+
+The texts of the Store page are in `desktop/store/listing.json`, in all six languages. To send them together with the pictures:
+
+1. Run `npm run shots store`. The pictures go to `media/store`.
+2. In Partner Center, click Export listing and pass the file to `node scripts/listing.mjs`. The filled table goes to the same folder.
+3. Click Import listings, then Import folder, and choose `media/store`.
 
 ### File names
 

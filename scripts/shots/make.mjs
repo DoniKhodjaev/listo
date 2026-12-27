@@ -1,6 +1,7 @@
 // Снимки программы для сайта и README: node scripts/shots/make.mjs [что…]
 // Запускает сборщик, открывает настоящее приложение в Chrome и снимает его на всех языках и в двух темах.
 // Что можно снять отдельно: stamp, scan, chain, translate, screens, phones, og, readme. Уточнить: язык (en, de…), light, dark.
+// Кадры для Microsoft Store снимаются, только если назвать их: store. Они ложатся в media, в репозиторий эта папка не входит.
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -9,6 +10,7 @@ import path from 'node:path';
 import { createServer } from 'vite';
 import { LANGS as ALL } from '../../src/i18n/list.ts';
 import { LEAFLET } from './leaflet.mjs';
+import { LEFT, METRE, plan, planName, TOP } from './plan.mjs';
 import { highlights, setup } from './readme.mjs';
 
 const args = process.argv.slice(2);
@@ -17,7 +19,7 @@ const CODES = ALL.map(([code]) => code);
 const LANGS = pick(CODES);
 const THEMES = pick(['light', 'dark']);
 const only = args.filter((a) => ![...CODES, 'light', 'dark'].includes(a));
-const want = (name) => !only.length || only.includes(name);
+const want = (name) => (only.length ? only.includes(name) : name !== 'store');
 const SITE = 'src/landing/img/';
 const DOCS = 'docs/img/';
 for (const d of [...LANGS.map((lang) => `${SITE}${lang}`), DOCS]) mkdirSync(d, { recursive: true });
@@ -51,12 +53,13 @@ async function cached(route) {
   return route.fulfill({ body: readFileSync(at), headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } });
 }
 
-async function open({ size = [1280, 800], theme = 'light', scale = 2, phone = false, lang = 'en' } = {}) {
+async function open({ size = [1280, 800], theme = 'light', scale = 2, phone = false, lang = 'en', before } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, colorScheme: theme, deviceScaleFactor: scale, isMobile: phone, hasTouch: phone, locale: LOCALE[lang] });
   await context.route('https://cdn.jsdelivr.net/**', cached);
   const page = await context.newPage();
   page.setDefaultTimeout(40_000);
   page.on('pageerror', (e) => console.log('Ошибка на странице:', e.message));
+  await before?.(page);
   await page.goto(url);
   await page.evaluate(async () => { window.S = await import('/scripts/shots/scenes.ts'); });
   await page.waitForFunction((code) => S.speaks() === code, lang);
@@ -64,15 +67,40 @@ async function open({ size = [1280, 800], theme = 'light', scale = 2, phone = fa
   if (phone) await page.addStyleTag({ content: ':root { --dock: 74px !important; } .nav { padding-bottom: 18px !important; }' });
   return page;
 }
-/** Снимок сразу в WebP: PNG в четыре раза тяжелее */
-async function shoot(page, file, quality = 0.82) {
+/**
+ * Та же страница, но как в окне программы: с мостом к компьютеру, у которого всё спокойно, и с кнопками окна справа.
+ * Само окно на экран не выводим. Кнопки рисует Windows, на снимок страницы они не попадают, поэтому рисуем их сами.
+ */
+async function inProgram({ lang, theme = 'light' }) {
+  const page = await open({ lang, theme, before: (page) => page.addInitScript((lang) => {
+    const quiet = Object.fromEntries(['openFiles', 'saveAs', 'writeFile', 'chooseFolder', 'saveMany', 'print', 'keepWorkflows', 'command', 'stopScan'].map((name) => [name, async () => null]));
+    window.listo = {
+      ...quiet, version: '', lang, store: true, pathOf: () => '', onOpen() {}, onMenu() {}, onClose() {}, onPhone: () => () => {}, look() {}, progress() {}, reveal() {},
+      explorer: async () => ({ can: false, on: false, stale: false }), opener: async () => ({ can: false, on: false }), fonts: async () => [], listFolder: async () => [], scanners: async () => [],
+    };
+  }, lang) });
+  await page.addStyleTag({ content: `.top { padding-right: 150px !important }
+.window-buttons { position: fixed; top: 0; right: 0; z-index: 60; display: flex; font: 10px 'Segoe MDL2 Assets'; color: ${theme === 'dark' ? '#f5f5f7' : '#1d1d1f'} }
+.window-buttons i { width: 46px; height: 52px; display: grid; place-items: center; font-style: normal }` });
+  await page.evaluate(() => {
+    const box = Object.assign(document.createElement('div'), { className: 'window-buttons', innerHTML: '<i>\ue921</i><i>\ue922</i><i>\ue8bb</i>' });
+    document.body.append(box);
+  });
+  return page;
+}
+/** Дождаться, пока на экране всё дорисуется, и снять */
+async function snap(page) {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(700);
   await page.waitForFunction(() => [...document.querySelectorAll('.page canvas')].every((c) => {
     const r = c.getBoundingClientRect();
     return c.dataset.ready || r.bottom < 0 || r.top > innerHeight || !r.width;
   }));
-  const png = await page.screenshot();
+  return page.screenshot();
+}
+/** Снимок сразу в WebP: PNG в четыре раза тяжелее */
+async function shoot(page, file, quality = 0.82) {
+  const png = await snap(page);
   const webp = await page.evaluate(async ([b64, q]) => {
     const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
     const c = new OffscreenCanvas(bmp.width, bmp.height);
@@ -118,6 +146,15 @@ async function screens(lang, theme, phone) {
   await page.context().close();
 }
 
+/** Документ из готовой страницы: линии и буквы в нём настоящие, а не картинка */
+async function printed(html) {
+  const page = await browser.newPage();
+  await page.setContent(html);
+  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  await page.close();
+  return pdf.toString('base64');
+}
+
 const jobs = {
   stamp: () => each(async (lang) => {
     const page = await open({ scale: 1, lang });
@@ -140,17 +177,70 @@ const jobs = {
   /** Листок до и после переводчика. Читателю показываем чужой язык слева и его родной справа, перевод без правки */
   translate: () => each(async (lang) => {
     const from = lang === 'en' ? 'ru' : 'en';
-    const sheet = await browser.newPage();
-    await sheet.setContent(LEAFLET[from]);
-    const pdf = await sheet.pdf({ preferCSSPageSize: true, printBackground: true });
-    await sheet.close();
+    const pdf = await printed(LEAFLET[from]);
     const page = await open({ scale: 1, lang });
-    const r = await page.evaluate(([b64, f, t]) => S.translated(b64, f, t), [pdf.toString('base64'), from, lang]);
+    const r = await page.evaluate(([b64, f, t]) => S.translated(b64, f, t), [pdf, from, lang]);
     save(`${SITE}${lang}/leaflet-from.webp`, r.from);
     save(`${SITE}${lang}/leaflet-to.webp`, r.to);
     console.log(r.text, r.note);
   }),
   screens: () => Promise.all(LANGS.flatMap((l) => THEMES.map((t) => screens(l, t, false)))),
+  /** Кадры и значок для Microsoft Store: магазин берёт только PNG. Тексты к ним лежат в desktop/store/listing.json */
+  store: () => each(async (lang) => {
+    const to = `media/store/${lang}/`;
+    mkdirSync(to, { recursive: true });
+    const take = async (page, name) => {
+      writeFileSync(`${to}${name}.png`, await snap(page));
+      console.log(`${to}${name}.png`);
+    };
+    const ready = (page, what, least) => page.waitForFunction(([what, least]) => document.querySelectorAll(what).length >= least, [what, least]);
+    const reader = await inProgram({ lang });
+    await reader.evaluate(() => S.read());
+    await ready(reader, '.page canvas[data-ready]', 1);
+    await take(reader, '2-viewer');
+    await reader.context().close();
+
+    const [drawing, plans] = [await printed(plan(lang)), await inProgram({ lang })];
+    const at = (list) => list.map(([x, y]) => [LEFT + x * METRE, TOP + y * METRE]);
+    await plans.evaluate(([b64, name, lay]) => S.measured(b64, name, lay), [drawing, planName(lang), [
+      ['area', '#0a66d8', at([[0, 0], [5, 0], [5, 4.2], [0, 4.2]])],
+      ['area', '#1f8a4c', at([[3.7, 4.3], [11.2, 4.3], [11.2, 5.4], [8.1, 5.4], [8.1, 7.6], [3.7, 7.6]])],
+      ['length', '#bf3420', at([[-0.3, 8.35], [11.5, 8.35]])],
+      ['path', '#bf3420', at([[5.9, 7.4], [5.9, 4.85], [8.8, 4.85], [8.8, 3.3]])],
+    ]]);
+    await ready(plans, '.page canvas[data-ready]', 1);
+    await take(plans, '4-measure');
+    await plans.context().close();
+
+    const page = await inProgram({ lang });
+    await page.evaluate(() => S.everything());
+    await ready(page, '.fsheet canvas[data-ready], .fsheet img', 4);
+    await page.evaluate(() => { location.hash = '/scenarios/ready-scan'; });
+    await page.waitForTimeout(1200);
+    await take(page, '5-workflow');
+    await page.evaluate(() => S.pairOpen());
+    await ready(page, '.page canvas[data-ready]', 2);
+    await take(page, '1-editor');
+    // Все документы в одном: видно, что страницы разных файлов лежат рядом и их можно переложить
+    await page.evaluate(() => { location.hash = '/pages'; });
+    await page.locator('.join').click();
+    await ready(page, '.leaf canvas[data-ready], .leaf img', 9);
+    for (const n of [4, 5]) await page.locator('.leaf-hit').nth(n).click({ modifiers: ['Control'] });
+    await page.waitForTimeout(900);
+    await take(page, '3-pages');
+    await page.context().close();
+
+    const night = await inProgram({ lang, theme: 'dark' });
+    await night.evaluate(() => S.everything());
+    await ready(night, '.fsheet canvas[data-ready], .fsheet img', 4);
+    await take(night, '6-tools');
+    await night.context().close();
+    if (lang !== 'en') return;
+    const icon = await browser.newPage({ viewport: { width: 300, height: 300 } });
+    await icon.setContent(`<style>body { margin: 0 } svg { display: block; width: 300px; height: 300px }</style>${readFileSync('public/favicon.svg', 'utf8')}`);
+    writeFileSync('media/store/icon.png', await icon.screenshot({ omitBackground: true }));
+    await icon.close();
+  }),
   phones: () => Promise.all(LANGS.flatMap((l) => THEMES.map((t) => screens(l, t, true)))),
   /** Картинка для ссылок: первый экран сайта без кнопок */
   og: () => each(async (lang) => {

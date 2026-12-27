@@ -13,7 +13,8 @@ import { ocr } from '@/services/ocr';
 import { toolById } from '@/tools/registry';
 import { presets, runChain } from '@/app/scenarios';
 import { marksOf, reveal } from '@/viewer/marks';
-import { setLook } from '@/viewer/state';
+import { finishLaying, setScale, useRuler } from '@/viewer/measuring';
+import { setLook, setReadTool } from '@/viewer/state';
 import { call } from '@/worker/client';
 import { View } from '@/worker/views';
 import * as docs from './docs';
@@ -129,6 +130,24 @@ export async function read(): Promise<void> {
   const [canvas, z] = [document.querySelector<HTMLElement>('.canvas')!, Number(document.querySelector<HTMLElement>('.canvas')!.dataset.z)];
   const sheet = document.querySelectorAll<HTMLElement>('.page-slot')[mark.page].getBoundingClientRect();
   canvas.scrollTop += sheet.top + top.y * z - canvas.getBoundingClientRect().top - 26;
+}
+
+/**
+ * План в просмотре, а на нём измерения. Кладём их теми же действиями, что и рука: точки идут одна за другой.
+ * @param lay что измерить, каким цветом и по каким точкам. Точки в миллиметрах листа.
+ */
+export async function measured(b64: string, name: string, lay: ['length' | 'path' | 'area', string, [number, number][]][]): Promise<void> {
+  const [id] = await put(Promise.resolve({ name, bytes: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)) }));
+  setLook({ open: false, fit: 'page' });
+  location.hash = `/view/${id}`;
+  while (!useEditor.getState().docs[id]) await new Promise((r) => setTimeout(r, 50));
+  setReadTool('measure');
+  setScale(id, 0, { by: 50, unit: 'm' });
+  for (const [what, color, pts] of lay) {
+    setLook({ measure: { what, color, unit: 'm' } });
+    useRuler.setState({ laying: { doc: id, page: 0, pts: pts.map(([x, y]) => [mm(x), mm(y)]), width: 1.6, size: 13 } });
+    finishLaying();
+  }
 }
 
 /** Телефон: оба документа видны, выбранного нет, иначе панель займёт полэкрана */
