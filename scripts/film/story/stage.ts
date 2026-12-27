@@ -186,8 +186,10 @@ export interface Say {
   end?: 'up' | 'fade' | 'cut';
   /** Появляется из-под строки или сразу */
   start?: 'rise' | 'cut' | 'fade';
-  /** Первое слово меняется на ходу: счёт или название языка */
+  /** Слово меняется на ходу: счёт или название языка */
   live?: (t: number) => string;
+  /** Какое слово меняется, если не первое */
+  nth?: number;
   /** Когда поднимается каждое слово, если не друг за другом */
   late?: number[];
 }
@@ -207,7 +209,7 @@ export function captions(root: HTMLElement, list: Say[], [W, H]: [number, number
       const on = t >= s.from && t < s.to + long;
       w.box.hidden = !on;
       if (!on) continue;
-      if (s.live) { const now = s.live(t - s.from); if (w.words[0].textContent !== now) w.words[0].textContent = now; }
+      if (s.live) { const [word, now] = [w.words[s.nth ?? 0], s.live(t - s.from)]; if (word.textContent !== now) word.textContent = now; }
       const step = s.step ?? 0.07;
       const gone = long ? seg(t, s.to, s.to + long) : 0;
       if (s.start === 'cut' || s.start === 'fade') w.words.forEach((x) => { x.style.transform = ''; });

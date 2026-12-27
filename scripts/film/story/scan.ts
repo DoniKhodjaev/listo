@@ -9,9 +9,10 @@ import { framed, type Look, type V3 } from './world';
 
 const NAVY = '#0c1836';
 export const VIOLET = '#5a3df0';
+/** Читает программа 50 языков, а переводит на 14. У каждого числа рядом свой глагол, иначе они спорят друг с другом */
 const SAY = {
-  ru: { read: ['Прочитайте', 'скан.'], langs: 'языков', turn: ['И переведите.'], many: ['На 14 языков.', 'Прямо на вашем', 'компьютере.'] },
-  en: { read: ['Read a scan.'], langs: 'languages', turn: ['And translate it.'], many: ['Into 14 languages.', 'Right on your', 'computer.'] },
+  ru: { read: ['Прочитайте', 'скан.'], reads: 'Читает', langs: 'языков', turn: ['И переведите', 'на 14 языков.'], here: ['Прямо на вашем', 'компьютере.'] },
+  en: { read: ['Read a scan.'], reads: 'Reads', langs: 'languages', turn: ['And translate it', 'into 14 languages.'], here: ['Right on your', 'computer.'] },
 };
 /** Все языки, которые программа читает, каждый своими буквами */
 export const READS = ('Русский|English|Українська|Беларуская|Қазақша|Oʻzbekcha|Ўзбекча|Кыргызча|Тоҷикӣ|Татарча|Azərbaycanca|Հայերեն|ქართული|Deutsch|Français|Español|Italiano|Português|Polski|Čeština|Slovenčina|Nederlands|Svenska|Norsk|Dansk|'
@@ -219,15 +220,16 @@ export const scan: Part = {
     return [
       { from: 0.15, to: 3.6, text: s.read, size: by(lang === 'ru' ? 136 : 128, 150), y: by(0.5, 0.13), ...side },
       ...by<Say[]>(
-        [{ from: WALL + 0.9, to: WORD, end: 'cut', text: [`50 ${s.langs}`], live: (t) => String(when.filter((w) => t + 0.9 >= w).length), late: [0, when[49] - 0.85], size: 196, y: 0.17, weight: 700 }],
+        [{ from: WALL + 0.9, to: WORD, end: 'cut', text: [`${s.reads} 50 ${s.langs}`], live: (t) => String(when.filter((w) => t + 0.9 >= w).length), nth: 1, late: [0, 0.07, when[49] - 0.85], size: lang === 'ru' ? 184 : 176, y: 0.17, weight: 700 }],
         [
-          { from: WALL + 0.5, to: WORD, end: 'cut', text: ['50'], live: (t) => String(when.filter((w) => t + 0.5 >= w).length), size: 400, y: 0.13, weight: 720, ...side },
-          { from: WALL + when[49], to: WORD, end: 'cut', text: [s.langs], size: 124, y: 0.245, ...side },
+          { from: WALL + 0.45, to: WORD, end: 'cut', text: [s.reads], size: 124, y: 0.066, ...side },
+          { from: WALL + 0.8, to: WORD, end: 'cut', text: ['50'], live: (t) => String(when.filter((w) => t + 0.8 >= w).length), size: 300, y: 0.163, weight: 720, ...side },
+          { from: WALL + when[49], to: WORD, end: 'cut', text: [s.langs], size: 124, y: 0.252, ...side },
         ],
       ),
-      { from: WORD, to: PAGE, start: 'cut', end: 'cut', text: s.turn, size: by(110, lang === 'ru' ? 124 : 112), y: by(0.13, 0.17), color: '#fff' },
+      { from: WORD, to: PAGE, start: 'cut', end: 'cut', text: by<string[]>([s.turn.join(' ')], s.turn), size: by(lang === 'ru' ? 110 : 104, lang === 'ru' ? 124 : 112), y: by(0.13, 0.17), color: '#fff' },
       { from: WORD, to: PAGE, start: 'cut', end: 'cut', text: ['Русский'], live: (t) => tongues[FLIPS.filter((f) => t + WORD >= f + 0.06).length], size: by(56, 60), y: by(0.86, 0.72), color: 'rgb(255 255 255 / 0.85)', weight: 560 },
-      { from: PAGE + 0.2, to: 16, end: 'cut', text: by<string[]>(s.many, [s.many[0], `${s.many[1]}`, s.many[2]]), size: by(100, 104), y: by(0.5, 0.135), ...side },
+      { from: PAGE + 0.2, to: 16, end: 'cut', text: s.here, size: by(108, 124), y: by(0.5, 0.13), ...side },
     ];
   },
 };
