@@ -111,3 +111,25 @@ test('«Объединить» складывает документы, карт
   const joined = r['Объединённый документ.pdf'] ?? Object.values(r).at(-1);
   for (const word of ['Договор поставки', 'Анна', 'второе', 'Договор во вложении']) expect(joined).toContain(word);
 });
+
+test('письмо ложится на лист правильно, даже если скрытая рамка получила ширину не сразу', async ({ page }) => {
+  // Safari раздаёт рамкам размеры отложенной задачей. Здесь та же задержка сделана нарочно: первые полсекунды рамка нулевой ширины
+  await page.addInitScript(() => {
+    const put = Element.prototype.append;
+    Element.prototype.append = function (this: Element, ...a: (Node | string)[]) {
+      const f = a[0];
+      if (!(f instanceof HTMLIFrameElement) || f.style.visibility !== 'hidden') return put.apply(this, a);
+      const { width } = f.style;
+      f.style.width = '0px';
+      put.apply(this, a);
+      setTimeout(() => (f.style.width = width), 500);
+    };
+  });
+  await open(page, 'eml');
+  await page.goto('/app.html#/t/email-to-pdf');
+  await page.locator('.btn.main').last().click();
+  await expect(page.locator('.results h2')).toContainText('Готово: 1 файл');
+  await page.getByRole('button', { name: 'На стол' }).click();
+  const r = await page.evaluate(async (h) => (await import(h)).deskTexts(), HARNESS);
+  expect(Object.values(r).at(-1)).toContain('Договор во вложении');
+});

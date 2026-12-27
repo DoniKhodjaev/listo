@@ -58,10 +58,11 @@ export async function htmlToPdf(html: string, o: PageOptions, ctx: Ctx): Promise
   const [W, H] = paperSize(o.paper, o.landscape);
   const pad = mm(o.margin);
   const innerH = (H - 2 * pad - (o.numbers ? 8 : 0)) / PX;
+  const innerW = (W - 2 * pad) / PX;
   const frame = document.createElement('iframe');
   // Скрипты из чужого файла не запускаются: разрешаем только читать раскладку
   frame.setAttribute('sandbox', 'allow-same-origin');
-  frame.style.cssText = `position:fixed;left:-20000px;top:0;width:${(W - 2 * pad) / PX}px;height:1200px;border:0;visibility:hidden`;
+  frame.style.cssText = `position:fixed;left:-20000px;top:0;width:${innerW}px;height:1200px;border:0;visibility:hidden`;
   const csp = `default-src 'none';img-src blob: data:;style-src 'unsafe-inline';font-src ${location.protocol === 'file:' ? 'file:' : location.origin} ${location.protocol}`;
   const system = `*{font-kerning:none!important;font-variant-ligatures:none!important;letter-spacing:0!important;-webkit-text-size-adjust:none}img,svg,video{max-width:100%!important;max-height:${innerH - 4}px!important}img{height:auto}`;
   const loaded = new Promise<void>((ok) => (frame.onload = () => ok()));
@@ -69,6 +70,8 @@ export async function htmlToPdf(html: string, o: PageOptions, ctx: Ctx): Promise
   document.body.append(frame);
   try {
     await loaded;
+    // Safari даёт рамке ширину отложенной задачей. До неё текст ложится столбиком по одной букве
+    for (let i = 0; i < 200 && Math.abs(frame.contentWindow!.innerWidth - innerW) > 1; i++) await new Promise((ok) => setTimeout(ok, 15));
     const doc = frame.contentDocument!;
     ctx.progress(0.1, t('Раскладываю текст'));
     if (!o.own) doc.body.style.background = '#fff';
