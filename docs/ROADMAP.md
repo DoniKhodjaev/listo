@@ -6,10 +6,9 @@ What is planned for the next versions of Listo. There are no dates: a version co
 
 Missing a tool, or would you change the order? [Open an issue](../../../issues).
 
-## 1.4: easier to install and update
+## Microsoft Store
 
-- **One-click updates** — Listo now only tells you about a new version, and you download and install it yourself. Windows comes first.
-- **Microsoft Store** — installation without the Windows warning about an unknown publisher.
+Installation without the Windows warning about an unknown publisher. The package is ready and passes Microsoft’s own check, it only has to be published.
 
 ## 1.5: more languages
 
