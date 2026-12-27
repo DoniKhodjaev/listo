@@ -128,6 +128,8 @@ test('сайт из подпапки: язык по браузеру и по в�
   await en.page.getByRole('link', { name: 'Русский' }).first().click();
   await expect(en.page).toHaveURL(`${site.url}ru/`);
   await expect(en.page.locator('h1')).toContainText('инструментов для PDF');
+  // Уйти, пока страница догружает свои файлы, для Firefox ошибка
+  await en.page.waitForLoadState('networkidle');
   // Выбор запомнен: с русской страницы программа открывается по-русски, хотя браузер английский
   await en.page.getByRole('link', { name: /^Открыть/ }).first().click();
   await expect(en.page).toHaveURL(/\/listo\/app\.html/);
@@ -135,6 +137,7 @@ test('сайт из подпапки: язык по браузеру и по в�
 
   const ru = await visit('ru-RU');
   await expect(ru.page).toHaveURL(`${site.url}ru/`);
+  await ru.page.waitForLoadState('networkidle');
   await ru.page.getByRole('link', { name: 'English' }).first().click();
   await expect(ru.page).toHaveURL(site.url);
   await expect(ru.page.locator('h1')).toContainText('tools for PDF');
