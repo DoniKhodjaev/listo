@@ -15,11 +15,31 @@ const clean = (word) => (windows ? word.replace(/"$/, '') : word);
 
 const write = promisify(writeFile);
 
+/** Файлы, которые ещё пишутся. Когда команду прервали, новых больше не заводим: дописать их она уже не успеет */
+class Unfinished extends Set {
+  #over = false;
+
+  check() {
+    if (this.#over) throw new Error(say().noAccess);
+  }
+
+  add(p) {
+    this.check();
+    return super.add(p);
+  }
+
+  drop() {
+    this.#over = true;
+    for (const p of this) try { rmSync(p, { force: true }); } catch { /* не вышло, и ладно */ }
+  }
+}
+
 /** Завести новый файл. Занятое имя получает номер, даже если его в это же мгновение занял кто-то другой */
 async function fresh(folder, name, bytes, unfinished) {
   const { name: stem, ext } = path.parse(safeName(name));
   for (let n = 1; ; n++) {
     const p = path.join(folder, n === 1 ? stem + ext : `${stem} (${n})${ext}`);
+    unfinished.check();
     let file;
     try {
       // Завести файл и запомнить, что он не дописан, надо одним движением: команду могут прервать в любое мгновение
@@ -55,7 +75,7 @@ export class Named {
     this.files = new Set();
     /** Что команда уже записала и что ещё пишет */
     this.written = new Set();
-    this.unfinished = new Set();
+    this.unfinished = new Unfinished();
   }
 
   at(word) {
@@ -105,7 +125,7 @@ export class Named {
 
   /** Команду прервали: половины файла после неё оставаться не должно */
   drop() {
-    for (const p of this.unfinished) try { rmSync(p, { force: true }); } catch { /* не вышло, и ладно */ }
+    this.unfinished.drop();
   }
 }
 

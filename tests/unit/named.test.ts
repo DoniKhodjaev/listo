@@ -122,6 +122,17 @@ describe('куда писать', () => {
     expect(read(at('большой.bin'))).toBe('старый');
   });
 
+  it('после обрыва новых файлов не заводит, даже если уже собирался', async () => {
+    make('старый.pdf', 'старый');
+    const n = new Named(['готово'], dir);
+    // Папку ещё готовят, а программу уже закрывают
+    const saving = [n.save({ out: 'готово', name: 'a.pdf' }, bytes('1')), n.save({ name: 'старый.pdf', overwrite: true }, bytes('2'))].map((x) => x.catch(() => 'отказ'));
+    n.drop();
+    expect(await Promise.all(saving)).toEqual(['отказ', 'отказ']);
+    expect(fs.readdirSync(dir, { recursive: true }).filter((x) => String(x).endsWith('.pdf'))).toEqual(['старый.pdf']);
+    expect(read(at('старый.pdf'))).toBe('старый');
+  });
+
   it('понимает, файл это или папка', async () => {
     make('готово/x.txt');
     make('есть.pdf');
