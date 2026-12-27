@@ -22,7 +22,7 @@ interface Job {
   args: unknown[];
   signal?: AbortSignal;
   haste: Haste;
-  /** Чем открыть документ заново, если движок его выгрузил */
+  /** Чем открыть документ заново, если движок его выгрузил. У закрытого пусто: ответа уже никто не ждёт */
   doc?: () => OpArgs<'viewOpen'> | undefined;
   ok: (v: unknown) => void;
   no: (e: Error) => void;
@@ -57,8 +57,9 @@ class Lane {
   private next(): void {
     if (this.current) return;
     this.queue = this.queue.filter((j) => {
-      if (j.signal?.aborted) j.no(new DOMException(t('Отменено'), 'AbortError'));
-      return !j.signal?.aborted;
+      const off = j.signal?.aborted || (j.doc && !j.doc());
+      if (off) j.no(new DOMException(t('Отменено'), 'AbortError'));
+      return !off;
     });
     if (!this.queue.length) return;
     let best = 0;
