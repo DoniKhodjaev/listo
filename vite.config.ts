@@ -49,6 +49,8 @@ const site = (e: NodeJS.ProcessEnv) => ({
 
 const alias = { '@': fileURLToPath(new URL('./src', import.meta.url)) };
 
+const pages = () => runnerImport<typeof import('./src/landing/static')>(fileURLToPath(new URL('./src/landing/static.ts', import.meta.url)), { configFile: false, logLevel: 'error', resolve: { alias } });
+
 /** Сайт на двух языках собирается из одного index.html, а списки инструментов и лицензий берутся из самой программы */
 const landing: Plugin = {
   name: 'landing',
@@ -62,9 +64,15 @@ const landing: Plugin = {
       const ru = /[\\/]ru[\\/]index\.html$/.test(filename);
       if (!ru && !html.includes('{{tools}}')) return html;
       const page = ru ? readFileSync(new URL('./index.html', import.meta.url), 'utf8') : html;
-      const { module } = await runnerImport<typeof import('./src/landing/static')>(fileURLToPath(new URL('./src/landing/static.ts', import.meta.url)), { configFile: false, logLevel: 'error', resolve: { alias } });
+      const { module } = await pages();
       return module.fill(page, { version, ...site(process.env) }, ru ? 'ru' : 'en');
     },
+  },
+  async generateBundle() {
+    const { url } = site(process.env);
+    if (!url) return;
+    const { module } = await pages();
+    for (const [fileName, source] of Object.entries(module.forSearch(url))) this.emitFile({ type: 'asset', fileName, source });
   },
 };
 
@@ -87,7 +95,7 @@ const offline: Plugin = {
     sequential: true,
     handler({ dir }) {
       const root = dir!;
-      const files = (readdirSync(root, { recursive: true }) as string[]).map((f) => f.replaceAll('\\', '/')).filter((f) => statSync(path.join(root, f)).isFile() && !/^(sw\.js|og\.\w+\.jpg|_headers|phone\.html|assets\/phone-.*)$|\.(txt|map|webp)$/.test(f));
+      const files = (readdirSync(root, { recursive: true }) as string[]).map((f) => f.replaceAll('\\', '/')).filter((f) => statSync(path.join(root, f)).isFile() && !/^(sw\.js|og\.\w+\.jpg|_headers|phone\.html|sitemap\.xml|assets\/phone-.*)$|\.(txt|map|webp)$/.test(f));
       const list = files.sort().map((f) => {
         const bytes = readFileSync(path.join(root, f));
         const group = f.startsWith('vendor/libreoffice/') ? 'office' : /tesseract-core-/.test(f) ? 'ocr-core' : '';

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AUTHOR } from '@/author';
 import { READING } from '@/landing/reading';
-import { fill } from '@/landing/static';
+import { fill, forSearch } from '@/landing/static';
 
 const html = readFileSync('index.html', 'utf8').replace(/\r\n/g, '\n');
 const site = { version: '9.8.7', repo: 'someone/listo', url: 'https://example.com/listo' };
@@ -37,6 +37,16 @@ describe('страница сайта', () => {
     const page = fill(html, { version: '9.8.7' }, 'en');
     expect(page).not.toMatch(/ld\+json|rel="canonical"|<!--\/?(ru|url|repo|no-repo|linkedin)-->/);
     expect(page).not.toMatch(/github\.com\/[^"/]+\/listo/i);
+  });
+
+  it('карта сайта знает обе страницы, а robots.txt есть только в корне домена', () => {
+    const own = forSearch('https://example.com');
+    expect([...own['sitemap.xml']!.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1])).toEqual(['https://example.com/', 'https://example.com/ru/']);
+    expect(own['sitemap.xml']!.match(/hreflang="ru" href="https:\/\/example\.com\/ru\/"/g)).toHaveLength(2);
+    expect(own['robots.txt']).toContain('Sitemap: https://example.com/sitemap.xml');
+    const folder = forSearch('https://example.com/listo/');
+    expect(folder['sitemap.xml']).toContain('<loc>https://example.com/listo/ru/</loc>');
+    expect(folder).not.toHaveProperty(['robots.txt']);
   });
 
   it('адреса автора настоящие', () => {

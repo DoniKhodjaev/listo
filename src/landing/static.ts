@@ -204,6 +204,17 @@ const en = collect('en');
 await setLang('ru');
 const FACTS = { en, ru: collect('ru') };
 
+/** Для поисковиков: карта с обеими страницами и robots.txt. Его читают только в корне домена, поэтому в папке он не нужен */
+export function forSearch(url: string): Record<string, string> {
+  const home = url.replace(/\/?$/, '/');
+  const also = [['en', ''], ['ru', 'ru/'], ['x-default', '']].map(([l, to]) => `<xhtml:link rel="alternate" hreflang="${l}" href="${home}${to}"/>`).join('');
+  const page = (to: string) => `<url><loc>${home}${to}</loc>${also}</url>`;
+  return {
+    'sitemap.xml': `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${page('')}${page('ru/')}</urlset>\n`,
+    ...(new URL(home).pathname === '/' && { 'robots.txt': `User-agent: *\nAllow: /\nSitemap: ${home}sitemap.xml\n` }),
+  };
+}
+
 export function fill(html: string, site: Site, lang: Lang): string {
   const values: Record<string, string> = {
     ...FACTS[lang],
