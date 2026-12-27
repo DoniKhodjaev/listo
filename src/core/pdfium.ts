@@ -186,6 +186,8 @@ const RENDER_PRINTING = 0x800;
 const MAX_PIXELS = 60_000_000;
 /** Код мягкого переноса */
 const SOFT = 0xad;
+/** Пробелы уже обычного. Во французских и немецких файлах такой стоит перед «%» и «:», между цифрами и в «z. B.» */
+const NARROW = /[\u2000-\u200a\u202f\u205f]/;
 
 export async function openPdfium(file: PdfFile): Promise<PdfiumDoc> {
   const m = await pdfium();
@@ -483,13 +485,14 @@ export class PdfiumDoc {
     });
   }
 
-  /** Найти текст. Возвращает прямоугольники каждой находки. */
+  /** Найти текст. Возвращает прямоугольники каждой находки. Какой пробел стоит в документе, обычный, неразрывный или узкий, на глаз не видно, поэтому искать это не мешает. */
   find(index: number, query: string, opts: { matchCase?: boolean; wholeWord?: boolean } = {}): { boxes: Box[]; start: number; count: number }[] {
     const { m, mem } = this;
+    const what = query.replace(/\s+/g, ' ');
     return this.withPage(index, (page, g) => {
       const tp = m.FPDFText_LoadPage(page);
-      const q = mem.malloc((query.length + 1) * 2);
-      new Uint16Array(this.heap.HEAPU8.buffer, q, query.length + 1).set([...query].join('').split('').map((c) => c.charCodeAt(0)).concat(0));
+      const q = mem.malloc((what.length + 1) * 2);
+      new Uint16Array(this.heap.HEAPU8.buffer, q, what.length + 1).set(what.split('').map((c) => c.charCodeAt(0)).concat(0));
       const search = m.FPDFText_FindStart(tp, q, opts.matchCase ? 1 : 0, 0);
       // Границы слов проверяем сами: PDFium знает только латинские
       const letter = (i: number) => i >= 0 && /[\p{L}\p{N}_]/u.test(String.fromCodePoint(m.FPDFText_GetUnicode(tp, i) || 32));
@@ -502,9 +505,31 @@ export class PdfiumDoc {
       }
       m.FPDFText_FindClose(search);
       mem.free(q);
+      // Неразрывный пробел PDFium знает, а узкий и тонкий для него буквы: фразы с ними ищем сами
+      const text = what.trim().includes(' ') ? this.chars(tp) : '';
+      if (NARROW.test(text)) {
+        const re = new RegExp(what.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(' ', '\\s+'), `gu${opts.matchCase ? '' : 'i'}`);
+        for (const { 0: { length: count }, index: start } of text.matchAll(re)) {
+          if (!NARROW.test(text.slice(start, start + count)) || (opts.wholeWord && (letter(start - 1) || letter(start + count)))) continue;
+          found.push({ start, count, boxes: this.rangeBoxes(tp, g, start, count) });
+        }
+        found.sort((a, b) => a.start - b.start);
+      }
       m.FPDFText_ClosePage(tp);
       return found;
     });
+  }
+
+  /** Текст страницы, где у каждого знака тот же номер, что у PDFium */
+  private chars(tp: number): string {
+    const { m } = this;
+    const n = m.FPDFText_CountChars(tp);
+    let s = '';
+    for (let i = 0; i < n; i++) {
+      const u = m.FPDFText_GetUnicode(tp, i);
+      s += u && u < 0x10000 ? String.fromCharCode(u) : ' ';
+    }
+    return s;
   }
 
   private rangeBoxes(tp: number, g: Geom, start: number, count: number): Box[] {
@@ -527,13 +552,7 @@ export class PdfiumDoc {
     const { m, mem } = this;
     return this.withPage(index, (page, g) => {
       const tp = m.FPDFText_LoadPage(page);
-      const n = m.FPDFText_CountChars(tp);
-      // Собираем строку посимвольно, чтобы индексы совпали с индексами PDFium
-      let s = '';
-      for (let i = 0; i < n; i++) {
-        const u = m.FPDFText_GetUnicode(tp, i);
-        s += u && u < 0x10000 ? String.fromCharCode(u) : ' ';
-      }
+      const s = this.chars(tp);
       const flags = re.flags.includes('g') ? re.flags : re.flags + 'g';
       const out: { text: string; boxes: Box[] }[] = [];
       for (const hit of s.matchAll(new RegExp(re.source, flags))) {

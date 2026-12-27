@@ -143,6 +143,16 @@ describe('скрытие данных', () => {
     expect((await inspect(r.bytes)).text[0]).toContain('партнёры');
   });
 
+  it('узкий или неразрывный пробел между инициалами и фамилией ничего не прячет от поиска', async () => {
+    const f = await makePdf({ pages: 1, text: () => ['Директор А.\u202fС.\u202fПетрова', 'Приказ подписала А.\u00a0С.\u00a0Петрова лично'] });
+    const [r] = await redact(f, { words: 'А. С. Петрова', black: true }, ctx);
+    const text = (await inspect(r.bytes)).text[0];
+    expect(text).not.toContain('Петрова');
+    expect(text).toContain('Директор');
+    expect(text).toContain('лично');
+    expect(r.note).toContain('удалено фрагментов: 2');
+  });
+
   it('если искать нечего, файл возвращается прежним', async () => {
     const f = await file();
     const [r] = await redact(f, { words: 'Кузнецов', black: true }, ctx);

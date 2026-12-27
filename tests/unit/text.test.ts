@@ -107,6 +107,22 @@ describe('поиск, сравнение, сведения', () => {
     expect(r.empty).toEqual([1]);
   });
 
+  it('поиску всё равно, какой пробел стоит в документе, а какой напечатали', async () => {
+    const spaces = { обычный: ' ', неразрывный: '\u00a0', узкий: '\u202f', тонкий: '\u2009' };
+    const missed: string[] = [];
+    for (const [there, a] of Object.entries(spaces)) {
+      const f = await makePdf({ pages: 1, text: () => [`Пеня${a}0,1${a}% за${a}каждый день`] });
+      for (const [here, b] of Object.entries(spaces)) {
+        const boxes = await withPdfium(f, (d) => d.find(0, `0,1${b}% за${b}каждый`));
+        if (boxes.length !== 1 || boxes[0]!.boxes[0]!.w < 60) missed.push(`в документе ${there}, в поиске ${here}`);
+      }
+    }
+    expect(missed).toEqual([]);
+    // Пробелы по краям искать не мешают, а слитно написанное остаётся слитным
+    const f = await makePdf({ pages: 1, text: () => ['Пеня 0,1\u00a0% за день'] });
+    expect(await withPdfium(f, (d) => [d.find(0, '\u00a0% за ').length, d.find(0, '0,1%').length])).toEqual([1, 0]);
+  });
+
   it('показывает вокруг находки целые слова и различает регистр у буквы Е', async () => {
     const lines = ['Стороны договорились о том, что передача имущества начинается Ежедневно', 'после подписания настоящего документа обеими сторонами без исключения', 'и продолжается до полного исполнения обязательств'];
     const a = await makePdf({ name: 'а.pdf', pages: 1, text: () => lines });
