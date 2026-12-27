@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { track } from '@/editor/gesture';
 import { t } from '@/i18n';
 import { filesWord, toolById } from '@/tools/registry';
@@ -232,8 +233,11 @@ function Slip({ s, sel, bad, at, label, onSel, onChange, onDrop }: { s: Scenario
     const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : -1;
     if (to < 0 || to >= steps.length) return;
     e.preventDefault();
-    onChange({ steps: steps.toSpliced(i, 1).toSpliced(to, 0, steps[i]) });
-    requestAnimationFrame(() => (list.current?.children[to]?.querySelector('.leg-grip') as HTMLElement | null)?.focus());
+    const focus = () => (list.current?.children[to]?.querySelector('.leg-grip') as HTMLElement | null)?.focus();
+    flushSync(() => onChange({ steps: steps.toSpliced(i, 1).toSpliced(to, 0, steps[i]) }));
+    focus();
+    // Из готового маршрута получается свой, и лист рисуется заново
+    requestAnimationFrame(() => { if (document.activeElement === document.body) focus(); });
   };
 
   return (
