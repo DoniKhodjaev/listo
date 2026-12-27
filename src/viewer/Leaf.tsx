@@ -20,7 +20,7 @@ import { spotAt } from '@/editor/words';
 import { Card, PickBar } from './Card';
 import { extrasNow } from './extras';
 import { closeCard, dropMarks, markAt, marksOf, without, type Mark } from './marks';
-import { around, between, caretAt, linesNow, loadLines, pick, under, type Caret } from './pick';
+import { around, between, caretAt, caretOf, linesNow, loadLines, pick, under, type Caret } from './pick';
 import { useMeasuring } from './Ruler';
 import { shownBox, toSheet, turned, type Turn } from './spread';
 import { setReadTool, useReader } from './state';
@@ -97,6 +97,8 @@ function Open({ doc, index, view, z, turn, fields, hits, now, links, marks }: Pr
   const ruler = useMeasuring({ doc, index, view, z, turn, marks, open: open || undefined, at, scroller });
   const caret = (e: PointerEvent) => caretAt(e, doc, view);
   const parts = (a: Caret, b: Caret) => between((p) => linesNow(view, p), a, b);
+  /** Место в тексте этого листа. Пока текст не прочитан, его нет */
+  const wordAt = (p: Point, far: number) => spotAt(linesNow(view, index) ?? [], p, far);
 
   const openAt = (e: Press | PointerEvent, slack = 0) => {
     if ((e.target as Element).closest('a')) return;
@@ -107,15 +109,21 @@ function Open({ doc, index, view, z, turn, fields, hits, now, links, marks }: Pr
   /* ---------- Текст ---------- */
 
   const selectText = (e: Press) => {
-    const lines = linesNow(view, index) ?? [];
+    const from = at(e);
     const old = useReader.getState().picked;
     const n = clicks(e);
-    const spot = lines.length ? spotAt(lines, at(e), 5) : null;
     const start = caretAt(e, doc, view);
     if (!start) return;
     if (e.shiftKey && old?.doc === doc) return pick(doc, view, old.from, start);
-    if (n > 1 && spot) return pick(doc, view, ...around(lines, index, spot, n > 2 ? 'line' : 'word'));
+    const whole = () => {
+      const spot = wordAt(from, 5);
+      if (spot) pick(doc, view, ...around(linesNow(view, index)!, index, spot, n > 2 ? 'line' : 'word'));
+      return !!spot;
+    };
+    if (n > 1 && whole()) return;
     if (old) useReader.setState({ picked: null });
+    // Лист открыли только что: слово выделится, как только придёт его текст
+    if (n > 1 && !linesNow(view, index)) return void loadLines(view, [index]).then(() => useReader.getState().picked || whole());
     track(e, {
       move(ev) {
         pulled.current = true;
@@ -141,9 +149,10 @@ function Open({ doc, index, view, z, turn, fields, hits, now, links, marks }: Pr
 
   /** Пальцем листают. Задержался на месте — выделяем слово, дальше границы двигают за ручки. */
   const touchText = (e: Press) => {
-    const spot = spotAt(linesNow(view, index) ?? [], at(e), 8);
+    const from = at(e);
     let held = false;
     const timer = setTimeout(() => {
+      const spot = wordAt(from, 8);
       if (!spot) return;
       held = true;
       navigator.vibrate?.(8);
@@ -174,44 +183,41 @@ function Open({ doc, index, view, z, turn, fields, hits, now, links, marks }: Pr
   const markText = (e: Press, style: MarkObj['style']) => {
     const { look } = useReader.getState();
     const color = style === 'highlight' ? look.marker : look.line;
-    const lines = linesNow(view, index) ?? [];
-    const spot = lines.length ? spotAt(lines, at(e), 26) : null;
+    const from = at(e);
     const n = clicks(e);
     const put = (list: { page: number; boxes: Box[] }[]) => {
       if (list.length) add(doc, list.map((p): MarkObj => ({ id: uid(), page: p.page, kind: 'mark', style, color, boxes: p.boxes, date: Date.now(), ...frameOf(p.boxes) })), false);
     };
-    if (!spot) {
-      // На скане строк нет: маркер кладётся прямоугольником
-      const from = at(e);
-      return track(e, {
-        move: (ev) => setArea(boxOf(from, at(ev))),
-        up(ev, moved) {
-          setArea(null);
-          const b = boxOf(from, at(ev));
-          if (!moved) openAt(ev, 3);
-          else if (b.w > 3 && b.h > 3) put([{ page: index, boxes: [b] }]);
-        },
-        cancel: () => setArea(null),
-      });
-    }
-    const start: Caret = { page: index, spot };
     const show = (list: { page: number; boxes: Box[] }[] | null) => useReader.setState({ trace: list && { doc, style, color, parts: list } });
+    /** Место в тексте, где нажали. Лист могли открыть только что, тогда его текст приходит уже на ходу */
+    const begin = () => wordAt(from, 26);
+    const clear = () => { setArea(null); show(null); };
     track(e, {
       move(ev) {
+        const spot = begin();
+        // На скане строк нет: маркер кладётся прямоугольником
+        if (!spot) return setArea(boxOf(from, at(ev)));
+        setArea(null);
         const to = caret(ev);
         if (!to) return;
         void loadLines(view, [to.page]);
-        show(parts(start, to));
+        show(parts({ page: index, spot }, to));
       },
       up(ev, moved) {
-        show(null);
-        const to = caret(ev);
-        if (moved) return void (to && put(parts(start, to)));
+        clear();
+        const slack = begin() ? 0 : 3;
         // Щелчок по готовой пометке открывает её, двойной щелчок по тексту выделяет слово
-        if (markAt(marks, at(ev))) return openAt(ev);
-        if (n > 1) put(parts(...around(lines, index, spot, n > 2 ? 'line' : 'word')));
+        if (!moved && (n < 2 || markAt(marks, at(ev), slack))) return openAt(ev, slack);
+        const area = boxOf(from, at(ev));
+        const to = under(ev, doc, view);
+        void loadLines(view, to ? [index, to.page] : [index]).then(() => {
+          const spot = begin();
+          if (!spot) return void (area.w > 3 && area.h > 3 && put([{ page: index, boxes: [area] }]));
+          if (!moved) put(parts(...around(linesNow(view, index)!, index, spot, n > 2 ? 'line' : 'word')));
+          else if (to) put(parts({ page: index, spot }, caretOf(view, to)));
+        });
       },
-      cancel: () => show(null),
+      cancel: clear,
     }, { scroller: scroller() });
   };
 

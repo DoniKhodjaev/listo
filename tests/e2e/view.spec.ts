@@ -66,6 +66,44 @@ test('маркером ведут по строке, двойной щелчок
   expect(e.errors).toEqual([]);
 });
 
+/** Лист уже на экране, а до его текста очередь ещё не дошла: так бывает на слабом компьютере и с плотным чертежом. Текст придёт после arrive */
+const unread = (page: Page, id: string, n: number, i: number) => page.evaluate(async ([id, n, i]) => {
+  type Asking = { key: string; ask(fn: string, ...rest: unknown[]): Promise<unknown> };
+  const view = window.E.viewNow(window.E.docOf(id)!.source)! as unknown as Asking;
+  const ask = view.ask.bind(view);
+  const l = ((await ask('viewText', [view.key, n], 2)) as { x: number; y: number; w: number; h: number; words: { text: string; x: number; w: number }[] }[])[i];
+  const gate = new Promise<void>((ok) => { (window as unknown as { arrive(): void }).arrive = ok; });
+  view.ask = async (fn, ...rest) => { if (fn === 'viewText') await gate; return ask(fn, ...rest); };
+  return { ...l, mid: l.y + l.h / 2 };
+}, [id, n, i] as const);
+const arrive = (page: Page) => page.evaluate(() => (window as unknown as { arrive(): void }).arrive());
+
+test('текст листа ещё читается, а маркером уже провели: пометка ляжет по строке', async ({ page }) => {
+  const e = await read(page, 'book');
+  const l = await unread(page, e.ids[0], 3, 3);
+  await page.keyboard.press('h');
+  await e.pull(3, [l.x + 1, l.mid], [l.x + l.w - 1, l.mid + 1]);
+  const word = l.words[2];
+  await page.mouse.dblclick(...(await e.spot(3, word.x + word.w / 2, l.mid)));
+  expect(await e.objects()).toEqual([]);
+  await arrive(page);
+  await expect.poll(async () => (await e.objects()).map((o) => [o.kind, Math.round(o.w)])).toEqual([['mark', Math.round(l.w)], ['mark', Math.round(word.w)]]);
+  expect(e.errors).toEqual([]);
+});
+
+test('двойной щелчок выделит слово, даже если текст листа ещё читается', async ({ page }) => {
+  const e = await read(page, 'book');
+  const l = await unread(page, e.ids[0], 3, 3);
+  const word = l.words[2];
+  await page.mouse.dblclick(...(await e.spot(3, word.x + word.w / 2, l.mid)));
+  await arrive(page);
+  await expect(page.locator('.pick-bar')).toBeVisible();
+  const words = await copied(page);
+  await page.keyboard.press('Control+c');
+  expect(await words()).toBe(word.text);
+  expect(e.errors).toEqual([]);
+});
+
 test('чужую пометку видно с перепиской, на неё отвечают, и в файле она остаётся одна', async ({ page }) => {
   const e = await read(page, 'book');
   const [id] = e.ids;

@@ -98,11 +98,14 @@ export function under(e: { clientX: number; clientY: number }, doc: string, view
   return { page, at: toSheet([(e.clientX - r.left) / z, (e.clientY - r.top) / z], view.pages[page], turn) };
 }
 
+export function caretOf(view: View, { page, at }: Under): Caret {
+  const lines = linesNow(view, page);
+  return { page, spot: (lines?.length && spotAt(lines, at)) || (at[1] < view.pages[page].height / 2 ? 'start' : 'end') };
+}
+
 export function caretAt(e: { clientX: number; clientY: number }, doc: string, view: View): Caret | null {
   const u = under(e, doc, view);
-  if (!u) return null;
-  const lines = linesNow(view, u.page);
-  return { page: u.page, spot: (lines?.length && spotAt(lines, u.at)) || (u.at[1] < view.pages[u.page].height / 2 ? 'start' : 'end') };
+  return u && caretOf(view, u);
 }
 
 /** Что написано под маркером */
