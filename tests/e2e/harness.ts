@@ -651,6 +651,18 @@ export async function typeset(round: boolean): Promise<{ name: string; set: stri
   }
 }
 
+/** Ширина номера списка и такого же слова в самом пункте */
+export async function markers(): Promise<{ font: string; widths: number[] }[]> {
+  const out = [];
+  for (const font of ['arial', 'courier', 'ptsans']) {
+    const bytes = await htmlToPdf('<ol start="10"><li>10.</li><li style="font-weight:700">11.</li><li style="font-style:italic">12.</li></ol>', { paper: 'A4', landscape: false, margin: 20, font, size: 14, numbers: false }, quiet);
+    const view = await (await import('@/worker/views')).View.open({ name: 'a.pdf', bytes });
+    out.push(...(await view.lines(0)).map((l) => ({ font: `${font} ${l.text}`, widths: l.words.map((w) => w.w) })));
+    view.close();
+  }
+  return out;
+}
+
 /** Картинки для проверки рамок и миниатюр: левая половина синяя, правая оранжевая, внизу зелёная полоса */
 export async function deskPictures(): Promise<void> {
   const draw = async (w: number, h: number, type = 'image/png', turned = false) => {

@@ -289,10 +289,32 @@ class Snapshot {
       const roman = (k: number) => [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']].reduce((s, [v, t]) => { while (k >= +v) { s += t; k -= +v; } return s; }, '');
       mark = (type === 'lower-alpha' || type === 'lower-latin' ? abc(i, 'a') : type === 'upper-alpha' || type === 'upper-latin' ? abc(i, 'A') : type === 'lower-roman' ? roman(i) : type === 'upper-roman' ? roman(i).toUpperCase() : String(i)) + '.';
     }
-    const w = measure(mark, `${cs.fontWeight} ${size}px ${cs.fontFamily}`);
+    const w = this.width(mark, cs);
     const y = first.top + size * ASCENT + (first.height - size * 1.16) / 2;
-    this.add(first.top, first.bottom, { t: 'text', x: el.getBoundingClientRect().left + parseFloat(cs.paddingLeft) - w - size * 0.45, y, w, size, text: mark, font: family, color: hex(cs.color) });
+    this.add(first.top, first.bottom, { t: 'text', x: el.getBoundingClientRect().left + parseFloat(cs.paddingLeft) - w - size * 0.45, y, w, size, text: mark, font: family, bold: +cs.fontWeight >= 600, italic: cs.fontStyle !== 'normal', color: hex(cs.color) });
   }
+
+  /** Сколько места текст занимает сам по себе. Меряем в этом же документе: на странице программы наших шрифтов может не быть */
+  private width(text: string, cs: CSSStyleDeclaration): number {
+    const key = [cs.fontStyle, cs.fontWeight, cs.fontSize, cs.fontFamily, text].join('|');
+    let w = this.widths.get(key);
+    if (w === undefined) {
+      if (!this.ruler) {
+        this.ruler = this.doc.createElement('listo-ruler');
+        this.ruler.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:1px;contain:strict;visibility:hidden';
+        this.doc.documentElement.append(this.ruler);
+      }
+      const el = this.doc.createElement('listo-ruler');
+      Object.assign(el.style, { position: 'absolute', whiteSpace: 'pre', fontStyle: cs.fontStyle, fontWeight: cs.fontWeight, fontSize: cs.fontSize, fontFamily: cs.fontFamily });
+      el.textContent = text;
+      this.ruler.replaceChildren(el);
+      this.widths.set(key, (w = el.getBoundingClientRect().width));
+    }
+    return w;
+  }
+
+  private ruler: HTMLElement | null = null;
+  private widths = new Map<string, number>();
 
   private text(node: Text): void {
     const raw = node.data;
@@ -470,15 +492,6 @@ function outline(heads: Snapshot['heads'], pageAt: (y: number) => number): Outli
     stack.push({ level: h.level, list: node.children });
   }
   return root;
-}
-
-let ruler: CanvasRenderingContext2D | null = null;
-
-export function measure(text: string, font: string): number {
-  ruler ??= document.createElement('canvas').getContext('2d')!;
-  ruler.font = font;
-  (ruler as unknown as { fontKerning: string }).fontKerning = 'none';
-  return ruler.measureText(text).width;
 }
 
 function drawWord(a: { text: string; font: string; color: string; w: number; size: number }): Uint8Array {

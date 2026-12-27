@@ -43,6 +43,16 @@ test('слова в готовом PDF не слипаются и стоят т�
   }
 });
 
+test('номера списков не сплющены и набраны так же, как сам пункт', async ({ page }) => {
+  await page.goto('/app.html');
+  const lines: { font: string; widths: number[] }[] = await page.evaluate(async (h) => (await import(h)).markers(), HARNESS);
+  expect(lines).toHaveLength(9);
+  for (const { font, widths } of lines) {
+    expect.soft(widths, font).toHaveLength(2);
+    expect.soft(Math.abs(widths[0] - widths[1]), font).toBeLessThan(0.1);
+  }
+});
+
 test('распознавание возвращает настоящий текст', async ({ page }) => {
   allow(60);
   await page.goto('/app.html');
