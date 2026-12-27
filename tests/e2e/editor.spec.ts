@@ -247,6 +247,34 @@ test('закрашенное удаляется из файла', async ({ page 
   expect(e.errors).toEqual([]);
 });
 
+test('ссылка встаёт на строку одним нажатием на любом листе, даже если он ещё читается', async ({ page }) => {
+  const e = await start(page, 'long');
+  const links = async () => (await e.objects()).map((o) => o.kind === 'link' && { page: o.page, wide: o.w > 300, low: o.h < 25 });
+  // Пятый лист был далеко, когда взяли инструмент
+  await e.tool('Ссылка');
+  await e.click(4, 300, 150);
+  await expect(page.getByLabel('Адрес ссылки')).toBeFocused();
+  expect(await links()).toEqual([{ page: 4, wide: true, low: true }]);
+  // Медленный телефон отдаёт текст листа не сразу, а нажали уже сейчас
+  await page.evaluate(async () => {
+    const { View } = (await import('/src/worker/views.ts' as string)) as typeof import('../../src/worker/views');
+    const real = View.prototype.lines;
+    View.prototype.lines = async function (n) { await new Promise((ok) => setTimeout(ok, 700)); return real.call(this, n); };
+  });
+  await page.keyboard.press('Escape');
+  await e.tool('Ссылка');
+  await e.click(0, 300, 150);
+  await expect(page.getByLabel('Адрес ссылки')).toBeFocused();
+  expect(await links()).toEqual([{ page: 4, wide: true, low: true }, { page: 0, wide: true, low: true }]);
+  // Мимо строк нажатие ничего не ставит
+  await page.keyboard.press('Escape');
+  await e.tool('Ссылка');
+  await e.click(0, 300, 800);
+  await page.waitForTimeout(1000);
+  expect(await links()).toHaveLength(2);
+  expect(e.errors).toEqual([]);
+});
+
 test('поля формы заполняются на странице и создаются новые', async ({ page }) => {
   const e = await start(page, 'form');
   await page.waitForSelector('.ff');

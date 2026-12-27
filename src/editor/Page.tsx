@@ -49,9 +49,10 @@ export const Page = memo(function Page(p: Props) {
   );
 });
 
-/** Текст и картинки страницы. Грузим, только когда они понадобились инструменту. */
+const NONE: Line[] = [];
+/** Текст и картинки страницы. Грузим, только когда они понадобились инструменту. Пока текст не пришёл, вместо строк null. */
 function useContents(view: View, page: number, text: boolean, all: boolean) {
-  const [lines, setLines] = useState<Line[]>([]);
+  const [lines, setLines] = useState<Line[] | null>(null);
   const [rest, setRest] = useState<{ blocks: Block[]; images: ImageRef[] } | null>(null);
   useEffect(() => {
     if (!text && !all) return;
@@ -71,7 +72,8 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
   const selected = useEditor((s) => s.docs[doc]?.selected) ?? [];
   const { tool, placing, editing, crop, style } = useEditor(useShallow((s) => ({ tool: s.tool, placing: s.placing, editing: s.editing, crop: s.crop, style: s.style })));
   const objects = useMemo(() => every?.filter((o) => o.page === index) ?? [], [every, index]);
-  const { lines, rest } = useContents(view, index, tool === 'select' || tool === 'mark', tool === 'edit');
+  const { lines: ready, rest } = useContents(view, index, tool === 'select' || tool === 'mark' || tool === 'link', tool === 'edit');
+  const lines = ready ?? NONE;
   const items = useMemo(() => (tool === 'edit' && rest ? itemsOf(rest.blocks, lines, rest.images, erase, style.edit) : []), [tool, rest, lines, erase, style.edit]);
 
   const [guides, setGuides] = useState<{ gx?: number; gy?: number } | null>(null);
@@ -466,9 +468,16 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
       }, style.cut.lasso);
       case 'hide': return rect(e, (box, moved) => moved && box.w > 2 && box.h > 2 && add(doc, [{ id: uid(), page: index, kind: 'redact', black: style.hide === 'black', ...box } as RedactObj], false));
       case 'link': return rect(e, (box, moved) => {
-        const line = moved ? null : lines[spotAt(lines, at(e), 6)?.line ?? -1];
-        const b = line ? { x: line.x - 1, y: line.y - 1, w: line.w + 2, h: line.h + 2 } : box;
-        if (b.w > 4 && b.h > 4) { add(doc, [{ id: uid(), page: index, kind: 'link', url: '', ...b }]); setTool('select'); }
+        const put = (b: Box) => { add(doc, [{ id: uid(), page: index, kind: 'link', url: '', ...b }]); setTool('select'); };
+        if (moved) return void (box.w > 4 && box.h > 4 && put(box));
+        const from = at(e);
+        const over = (all: Line[]) => {
+          const l = all[spotAt(all, from, 6)?.line ?? -1];
+          if (l) put({ x: l.x - 1, y: l.y - 1, w: l.w + 2, h: l.h + 2 });
+        };
+        // Нажали раньше, чем лист дочитали: ссылка встанет, когда придёт его текст
+        if (ready) over(ready);
+        else run(view.lines(index).then(over));
       });
       // Значок встаёт, когда нажатие отпустили: первый из двух пальцев щипка ничего не ставит, а телефон открывает клавиатуру
       case 'note': return track(e, {
