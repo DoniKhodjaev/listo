@@ -161,6 +161,8 @@ test('стёртое в одной вкладке исчезает и из сп�
   await page.goto('/app.html#/settings');
   await page.getByRole('button', { name: 'Стереть всё' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Стереть всё' }).click();
+  // Окно закрылось, а сообщение, которое вышло в тот же миг, осталось
+  await expect(page.locator('.toast')).toHaveText('Всё стёрто');
   await expect(second.getByText('Перетащите файлы сюда')).toBeVisible();
 });
 

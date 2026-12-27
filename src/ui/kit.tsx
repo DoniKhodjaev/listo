@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentProps, type CSSProperties, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
+import { create } from 'zustand';
 import { closeToast, useToasts } from '@/app/toast';
 import { num, t, texts } from '@/i18n';
 import { INKS, MARKERS } from './colors';
@@ -190,6 +191,11 @@ export function Progress({ value, label }: { value?: number; label?: string }) {
   );
 }
 
+/** Верхнее из открытых окон. Меню, подсказки и сообщения живут в нём: всё, что снаружи, оказалось бы под ним. */
+const upper = () => [...document.querySelectorAll<HTMLElement>('dialog[open]')].at(-1) ?? document.body;
+/** Сколько окон уже закрыли */
+const useClosed = create<{ count: number }>()(() => ({ count: 0 }));
+
 export function Modal({ title, onClose, children, foot, wide }: { title: string; onClose: () => void; children: ReactNode; foot?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -200,6 +206,7 @@ export function Modal({ title, onClose, children, foot, wide }: { title: string;
     // Окно само ставит фокус на крестик. Отдаём его полю, которое просило, или самому окну.
     (d.querySelector<HTMLElement>('[data-focus]') ?? own ?? d).focus({ preventScroll: true });
   }, []);
+  useLayoutEffect(() => () => useClosed.setState((s) => ({ count: s.count + 1 })), []);
   return createPortal(
     <dialog
       ref={ref} tabIndex={-1} className={wide ? 'modal wide' : 'modal'} aria-label={title}
@@ -258,8 +265,7 @@ export function Menu({ at, items, onClose }: { at: { x: number; y: number; w?: n
     const all = [...ref.current!.querySelectorAll<HTMLElement>('button:not(:disabled)')];
     all[(all.indexOf(document.activeElement as HTMLElement) + d + all.length) % all.length]?.focus();
   };
-  // Меню внутри модального окна должно жить в нём же, иначе окажется под ним
-  const host = (document.querySelector('dialog[open]') as HTMLElement | null) ?? document.body;
+  const host = upper();
   return createPortal(
     <div
       ref={ref} className="menu" role="menu" style={pos} onClick={mine}
@@ -341,12 +347,14 @@ export function Tips() {
     setPos({ left: x, top: y });
   }, [tip]);
   if (!tip?.text) return null;
-  return createPortal(<div ref={ref} className="tip" role="tooltip" style={pos}>{tip.text}</div>, (document.querySelector('dialog[open]') as HTMLElement | null) ?? document.body);
+  return createPortal(<div ref={ref} className="tip" role="tooltip" style={pos}>{tip.text}</div>, upper());
 }
 
 export function Toasts() {
   const list = useToasts((s) => s.list);
-  const host = (document.querySelector('dialog[open]') as HTMLElement | null) ?? document.body;
+  // Окно закрылось вместе с сообщением, которое в нём показывали: ищем сообщению новое место
+  useClosed();
+  const host = upper();
   return createPortal(
     <div className="toasts" role="status" aria-live="polite" onClick={mine}>
       {list.map((x) => (
