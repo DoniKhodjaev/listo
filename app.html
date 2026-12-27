@@ -33,6 +33,33 @@
         d.title = 'Listo — все инструменты для PDF';
         d.querySelector('link[rel=manifest]').href = './manifest.ru.webmanifest';
       })(document);
+      // Слова вместо программы, когда рисовать её некому
+      function instead(ru, en) {
+        var root = document.getElementById('root');
+        if (!root) return;
+        root.id = 'old';
+        root.style.cssText = 'max-width:34em;margin:0 auto;padding:18vh 24px 24px;font-size:17px;line-height:1.5';
+        root.innerHTML = '<style>#old p { margin: 14px 0 0 }</style>' + (document.documentElement.lang === 'ru' ? ru : en);
+      }
+      // Связь моргнула, и главный файл не приехал. Один раз страница пробует сама, а потом говорит, что делать
+      if (!window.listo) addEventListener('error', function (e) {
+        var file = e.target;
+        var root = document.getElementById('root');
+        if (!file || !(file.tagName === 'SCRIPT' || file.rel === 'stylesheet') || (root && root.childElementCount)) return;
+        var last = Date.now();
+        try {
+          last = +sessionStorage.getItem('listo.again') || 0;
+          sessionStorage.setItem('listo.again', Date.now());
+        } catch (e) {}
+        if (Date.now() - last > 30000) return setTimeout(function () { location.reload(); }, 1000);
+        var say = function () {
+          instead(
+            '<h1>Listo не загрузился</h1><p>Похоже, пропала связь с интернетом. Проверьте её и попробуйте ещё раз.</p><p><button class="btn main" onclick="location.reload()">Попробовать ещё раз</button></p>',
+            '<h1>Listo did not load</h1><p>The internet connection seems to be lost. Check it and try again.</p><p><button class="btn main" onclick="location.reload()">Try again</button></p>');
+        };
+        if (root) say();
+        else document.addEventListener('DOMContentLoaded', say);
+      }, true);
     </script>
   </head>
   <!-- Клавиши листают страницу, пока выделено само её тело: src/app/app.css -->
@@ -40,16 +67,9 @@
     <div id="root"></div>
     <script>
       // Браузеру постарше не хватает того, на чём всё держится. Вместо пустого окна говорим, что делать. Написано по-старому: новое он не прочтёт
-      (function (d) {
-        if (window.OffscreenCanvas && [].toSpliced && window.CSS && CSS.supports && CSS.supports('selector(:has(a))')) return;
-        var ru = d.documentElement.lang === 'ru';
-        var root = d.getElementById('root');
-        root.id = 'old';
-        root.style.cssText = 'max-width:34em;margin:0 auto;padding:18vh 24px 24px;font-size:17px;line-height:1.5';
-        root.innerHTML = ru
-          ? '<h1>Для Listo нужен браузер поновее</h1><p>Подойдут Chrome и Edge с версии 111, Firefox с версии 121, Safari с версии 16.4. Обновите браузер и откройте эту страницу снова.</p><p>На компьютер можно поставить программу Listo: ей браузер не нужен. <a href="./ru/#download">Скачать программу</a></p>'
-          : '<h1>Listo needs a newer browser</h1><p>It works in Chrome and Edge 111, Firefox 121, Safari 16.4 and later versions. Update your browser and open this page again.</p><p>On a computer you can install the Listo app, which does not need a browser. <a href="./#download">Download the app</a></p>';
-      })(document);
+      if (!(window.OffscreenCanvas && [].toSpliced && window.CSS && CSS.supports && CSS.supports('selector(:has(a))'))) instead(
+        '<h1>Для Listo нужен браузер поновее</h1><p>Подойдут Chrome и Edge с версии 111, Firefox с версии 121, Safari с версии 16.4. Обновите браузер и откройте эту страницу снова.</p><p>На компьютер можно поставить программу Listo: ей браузер не нужен. <a href="./ru/#download">Скачать программу</a></p>',
+        '<h1>Listo needs a newer browser</h1><p>It works in Chrome and Edge 111, Firefox 121, Safari 16.4 and later versions. Update your browser and open this page again.</p><p>On a computer you can install the Listo app, which does not need a browser. <a href="./#download">Download the app</a></p>');
     </script>
     <noscript>
       <p>Listo needs JavaScript: documents are processed right in the browser, not on a server.</p>

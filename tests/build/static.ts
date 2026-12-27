@@ -24,7 +24,8 @@ export async function host(slow: Record<string, number> = {}, blink: Record<stri
     file = path.normalize(file);
     const name = url.pathname.slice(base.length);
     hits.push(name);
-    if (Date.now() - (asked[name] ??= Date.now()) < (blink[name] ?? 0)) return void req.socket.destroy();
+    asked[name] ??= Date.now();
+    if (Date.now() - asked[name] < (blink[name] ?? 0)) return void req.socket.destroy();
     const send = () => {
       res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Content-Length': statSync(file).size, 'Cache-Control': 'max-age=600' });
       createReadStream(file).pipe(res);

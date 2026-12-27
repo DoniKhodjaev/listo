@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { plainPicker } from '../e2e/bench';
 import { host } from './static';
@@ -91,6 +92,28 @@ test('связь моргнула: файл программы приходит 
   await page.goto(`${site.url}app.html`);
   await isolated(page);
   expect(await page.evaluate((f) => fetch(f).then((r) => r.status, String), rare)).toBe(200);
+  await site.stop();
+});
+
+/** Главный файл программы: пока его нет, рисовать страницу некому */
+const main = () => /src="\.\/(assets\/app-[^"]+\.js)"/.exec(readFileSync('dist/app.html', 'utf8'))![1];
+
+test('связь моргнула при самом первом входе: страница пробует ещё раз сама', async ({ page }) => {
+  const site = await host({}, { [main()]: 300 });
+  await page.goto(`${site.url}app.html`);
+  await expect(page.getByRole('link', { name: 'Инструменты' }).first()).toBeVisible({ timeout: 15_000 });
+  await site.stop();
+});
+
+test('связи нет: вместо пустого окна страница говорит, что делать, и ждёт', async ({ page }) => {
+  const site = await host({}, { [main()]: 60_000 });
+  await page.goto(`${site.url}app.html`);
+  await expect(page.getByRole('heading', { name: 'Listo не загрузился' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Попробовать ещё раз' })).toBeVisible();
+  // Сама собой страница больше не перезагружается
+  const before = site.hits.filter((x) => x === 'app.html').length;
+  await page.waitForTimeout(3000);
+  expect(site.hits.filter((x) => x === 'app.html').length).toBe(before);
   await site.stop();
 });
 
