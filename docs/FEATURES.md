@@ -303,17 +303,17 @@ For a stamp over text choose Multiply: the letters stay visible, as under real i
 
 ## Recognition languages
 
-Russian and English are built in. The other 48 are downloaded one at a time and then work offline: Ukrainian, Belarusian, Kazakh, Uzbek (Latin), Uzbek (Cyrillic), Kyrgyz, Tajik, Tatar, Azerbaijani, Armenian, Georgian, German, French, Spanish, Italian, Portuguese, Polish, Czech, Slovak, Dutch, Swedish, Norwegian, Danish, Finnish, Estonian, Latvian, Lithuanian, Hungarian, Romanian, Bulgarian, Serbian (Cyrillic), Serbian (Latin), Croatian, Slovenian, Greek, Turkish, Hebrew, Arabic, Persian, Hindi, Thai, Vietnamese, Indonesian, Chinese (Simplified), Chinese (Traditional), Japanese, Korean, Latin.
+Russian and English are built in. The other 57 are downloaded one at a time and then work offline: Ukrainian, Belarusian, Kazakh, Uzbek (Latin), Uzbek (Cyrillic), Kyrgyz, Tajik, Tatar, Azerbaijani, Armenian, Georgian, German, French, Spanish, Italian, Portuguese, Polish, Czech, Slovak, Dutch, Swedish, Norwegian, Danish, Finnish, Estonian, Latvian, Lithuanian, Hungarian, Romanian, Bulgarian, Serbian (Cyrillic), Serbian (Latin), Croatian, Slovenian, Greek, Turkish, Hebrew, Arabic, Persian, Hindi, Thai, Vietnamese, Indonesian, Chinese (Simplified), Chinese (Traditional), Japanese, Korean, Latin, Catalan, Galician, Basque, Bosnian, Albanian, Icelandic, Afrikaans, Malay, Filipino.
 
 “Redact data” finds on the pages by itself: phone numbers, email addresses, card numbers, IBAN accounts, dates, amounts of money, Russian passports, Russian SNILS numbers, Russian tax IDs (INN), Russian bank accounts, US Social Security numbers. You can add your own words.
 
 ## Translation languages
 
-The translator runs on your computer. Each pair of languages is downloaded once, 20 to 55 MB, and then works offline. Pairs without English go through English.
+The translator runs on your computer. Each pair of languages is downloaded once, 12 to 75 MB, and then works offline. Pairs without English go through English.
 
-- Both ways: English, Russian, German, French, Spanish, Italian, Portuguese
+- Both ways: Afrikaans, Albanian, Basque, Belarusian, Bosnian, Bulgarian, Catalan, Croatian, Czech, Danish, Dutch, English, Estonian, Filipino, Finnish, French, Galician, German, Greek, Hungarian, Icelandic, Indonesian, Italian, Latvian, Lithuanian, Malay, Norwegian, Polish, Portuguese, Romanian, Russian, Serbian, Slovak, Slovenian, Spanish, Swedish, Turkish, Ukrainian, Vietnamese
 - Only from: Chinese, Japanese, Korean
-- Only into: Polish, Ukrainian, Dutch, Romanian, Turkish, Vietnamese, Indonesian
+- Only into: Azerbaijani
 
 ## File formats
 

@@ -199,8 +199,8 @@ ${say('For a stamp over text choose Multiply: the letters stay visible, as under
 ${name(toolById('redact')!.title)} ${say('finds on the pages by itself:', 'сам находит на страницах:')} ${REDACT_LABELS.map(([, x]) => low(x)).join(', ')}. ${say('You can add your own words.', 'Можно добавить свои слова.')}`],
 
     [say('Translation languages', 'Языки перевода'), `${say(
-      'The translator runs on your computer. Each pair of languages is downloaded once, 20 to 55 MB, and then works offline. Pairs without English go through English.',
-      'Переводчик работает на вашем компьютере. Словарь для каждой пары языков скачивается один раз, от 20 до 55 МБ, и дальше работает без интернета. Пары без английского идут через английский.')}
+      'The translator runs on your computer. Each pair of languages is downloaded once, 12 to 75 MB, and then works offline. Pairs without English go through English.',
+      'Переводчик работает на вашем компьютере. Словарь для каждой пары языков скачивается один раз, от 12 до 75 МБ, и дальше работает без интернета. Пары без английского идут через английский.')}
 
 - ${say('Both ways', 'В обе стороны')}: ${tongues(from.filter((c) => into.includes(c)))}
 - ${say('Only from', 'Только с этих языков')}: ${tongues(from.filter((c) => !into.includes(c)))}

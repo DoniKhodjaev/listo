@@ -1528,6 +1528,16 @@ export const EN: Record<string, string> = {
   'Японский': 'Japanese',
   'Корейский': 'Korean',
   'Латинский': 'Latin',
+  'Каталанский': 'Catalan',
+  'Галисийский': 'Galician',
+  'Баскский': 'Basque',
+  'Боснийский': 'Bosnian',
+  'Албанский': 'Albanian',
+  'Исландский': 'Icelandic',
+  'Африкаанс': 'Afrikaans',
+  'Малайский': 'Malay',
+  'Филиппинский': 'Filipino',
+  'Сербский': 'Serbian',
   // services/ocr.ts
   'Язык «{0}» некуда сохранить: браузер закрыл хранилище. Откройте приложение в обычном окне, не в режиме инкогнито.': 'There\'s nowhere to store the language “{0}”: the browser blocked storage. Open the app in a normal window, not in incognito mode.',
   'Язык «{0}» нужно скачать один раз, а интернета нет': 'The language “{0}” has to be downloaded once, and there\'s no internet connection',
@@ -2349,7 +2359,7 @@ export const EN: Record<string, string> = {
   'PDF: слева оригинал, справа перевод': 'PDF with the original on the left and the translation on the right',
   'Сначала распознать сканы': 'Recognize scans first',
   'Страницы, где текст только нарисован, программа прочитает и переведёт': 'Pages where the text is only a picture are read first, then translated',
-  'Перевод идёт на вашем устройстве, документ никуда не отправляется. Словарь для каждой пары языков скачивается один раз, это от 20 до 55 МБ. Переводит программа, а не человек: важные бумаги сверьте с оригиналом.': 'Everything is translated on your device, and the document never leaves it. The language pack for each pair downloads once and takes 20 to 55 MB. This is a machine translation, so check important papers against the original.',
+  'Перевод идёт на вашем устройстве, документ никуда не отправляется. Словарь для каждой пары языков скачивается один раз, это от 12 до 75 МБ. Переводит программа, а не человек: важные бумаги сверьте с оригиналом.': 'Everything is translated on your device, and the document never leaves it. The language pack for each pair downloads once and takes 12 to 75 MB. This is a machine translation, so check important papers against the original.',
 
   /* Кратко о документе */
   'Тезисы': 'Key points',

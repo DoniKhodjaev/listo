@@ -1,12 +1,13 @@
 import { notLoaded, saysNotLoaded, UserError, type OutFile, type PdfFile } from '@/core/env';
+import { lead } from '@/core/lead';
 import { Phrases } from '@/core/phrases';
 import { baseName, pageList } from '@/core/pages';
-import { tongue } from '@/core/tongue';
+import { already, tongue } from '@/core/tongue';
 import type { ModelFiles } from '@/core/bergamot';
 import { call, stopped } from '@/worker/client';
 import type { MtAsk, MtReply } from '@/worker/mt';
 import { ocrLangs, useSettings } from '@/app/settings';
-import { t } from '@/i18n';
+import { locale, t } from '@/i18n';
 import { Gate, inTurns } from './gate';
 import MODELS from './mt-models.json';
 import { MT_FROM, title, within } from './mt-langs';
@@ -18,13 +19,20 @@ import type { Ctx } from './ocr';
  */
 
 interface Model {
+  /** Версия пакета в npm, а у своего словаря номер коммита */
   v: string;
+  /** Словарь лежит в репозитории Listo: там файлы такие же, как у Mozilla, сжатые */
+  own?: boolean;
   gemm: string;
   files: Record<string, [path: string, size: number, sha256: string][]>;
 }
 const models = MODELS as unknown as Record<string, Model>;
 const BOX = 'listo-mt';
-const address = (pair: string, path: string) => `https://cdn.jsdelivr.net/npm/@langle/mt-${pair}@${models[pair].v}/${path}`;
+/** Откуда взять файл. Готовит словари scripts/mt-models.mjs */
+export function address(pair: string, path: string): string {
+  const { own, v } = models[pair];
+  return `https://cdn.jsdelivr.net/${own ? 'gh/DoniKhodjaev/listo' : `npm/@langle/mt-${pair}`}@${v}/${path}`;
+}
 const parts = (pair: string) => Object.values(models[pair].files).flat();
 
 /** Словари есть только в паре с английским, поэтому остальные пары идут через него */
@@ -48,6 +56,7 @@ async function ensure(pairs: string[], ctx: Ctx): Promise<void> {
   const need: { url: string; size: number; sha: string }[] = [];
   for (const pair of pairs) for (const [path, size, sha] of parts(pair)) if (!(await box.match(address(pair, path)))) need.push({ url: address(pair, path), size, sha });
   if (!need.length) return;
+  await tidy(box);
   const total = need.reduce((s, x) => s + x.size, 0);
   let got = 0;
   const tell = (n: number) => {
@@ -64,6 +73,12 @@ async function ensure(pairs: string[], ctx: Ctx): Promise<void> {
       throw new UserError(t`Для словаря переводчика не хватило места. Освободите на диске ${mb(total)} МБ и попробуйте ещё раз.`);
     }
   });
+}
+
+/** Словари прежних версий больше никто не откроет, а места они занимают много */
+async function tidy(box: Cache): Promise<void> {
+  const known = new Set(Object.keys(models).flatMap((pair) => parts(pair).map(([path]) => address(pair, path))));
+  for (const r of await box.keys()) if (!known.has(r.url)) await box.delete(r);
 }
 
 async function download(url: string, tell: (n: number) => void, signal?: AbortSignal): Promise<Uint8Array> {
@@ -90,19 +105,28 @@ async function readModel(pair: string): Promise<ModelFiles> {
   const out: ModelFiles = {};
   for (const [kind, list] of Object.entries(models[pair].files)) {
     const chunks = await Promise.all(list.map(async ([path]) => (await box.match(address(pair, path)))!.blob()));
-    out[kind] = new Uint8Array(await new Blob(chunks).arrayBuffer());
+    const whole = new Blob(chunks);
+    const plain = models[pair].own ? new Response(whole.stream().pipeThrough(new DecompressionStream('gzip') as ReadableWritablePair<Uint8Array, Uint8Array>)) : whole;
+    out[kind] = new Uint8Array(await plain.arrayBuffer());
   }
   return out;
 }
 
-/** Что уже скачано: для настроек */
-export async function savedPairs(): Promise<{ pair: string; title: string; size: number }[]> {
+/** Что уже скачано: для настроек. С боснийского, сербского и хорватского переводит один словарь, поэтому и строка у них одна. */
+export async function savedPairs(): Promise<{ title: string; size: number }[]> {
   const box = await caches.open(BOX).catch(() => null);
   const urls = new Set((await box?.keys().catch(() => []))?.map((r) => r.url) ?? []);
-  return Object.keys(models).filter((pair) => parts(pair).every(([path]) => urls.has(address(pair, path)))).map((pair) => {
-    const [from, to] = pair.split('-');
-    return { pair, title: `${title(from)} → ${within(to)}`, size: parts(pair).reduce((s, x) => s + x[1], 0) };
-  });
+  const saved = new Map<string, string[]>();
+  for (const pair of Object.keys(models)) {
+    const mine = parts(pair).map(([path]) => address(pair, path));
+    if (mine.every((url) => urls.has(url))) saved.set(mine[0], [...(saved.get(mine[0]) ?? []), pair]);
+  }
+  const and = new Intl.ListFormat(locale());
+  const { compare } = new Intl.Collator(locale());
+  return [...saved.values()].map((pairs) => {
+    const from = MT_FROM.map(([code]) => code).filter((code) => pairs.some((p) => p.startsWith(`${code}-`)));
+    return { title: `${and.format(from.map((code, i) => (i ? within : title)(code)))} → ${within(pairs[0].split('-')[1])}`, size: parts(pairs[0]).reduce((s, x) => s + x[1], 0) };
+  }).sort((a, b) => compare(a.title, b.title));
 }
 
 export async function dropPairs(): Promise<void> {
@@ -208,12 +232,17 @@ async function step(list: string[], pair: string, tell: (words: number) => void)
     const missing = phrases.lost(ready[i], out[i]);
     if (missing.length) again.push({ i, html: phrases.guard(ready[i], missing) });
   });
-  await run(again, (i, html) => {
-    const second = phrases.after(ready[i], html, list[i]);
-    const missing = phrases.lost(ready[i], second).length;
-    if (missing < phrases.lost(ready[i], out[i]).length) out[i] = second;
-    if (missing) lost.add(i);
-  });
+  for (const last of [false, true]) {
+    await run(again.splice(0), (i, html) => {
+      const next = phrases.after(ready[i], html, list[i]);
+      const missing = phrases.lost(ready[i], next);
+      if (missing.length < phrases.lost(ready[i], out[i]).length) out[i] = next;
+      if (!missing.length) return;
+      const firm = phrases.guard(ready[i], missing, true);
+      if (!last && firm !== phrases.guard(ready[i], missing)) again.push({ i, html: firm });
+      else lost.add(i);
+    });
+  }
   return { out, lost };
 }
 
@@ -256,18 +285,27 @@ async function translateAll(list: string[], pairs: string[], ctx: Ctx): Promise<
 
 /* ---------- Документ ---------- */
 
-const SCRIPT: Record<string, RegExp> = { ru: /\p{Script=Cyrillic}/gu, zh: /\p{Script=Han}/gu, ja: /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu, ko: /\p{Script=Hangul}/gu };
 const LATIN = /\p{Script=Latin}/gu;
+const CYRILLIC = /\p{Script=Cyrillic}/gu;
+/** Каким письмом пишут на языке. Кого здесь нет, тот пишет латиницей, а по-сербски пишут и так, и так */
+const SCRIPT: Record<string, RegExp> = {
+  ru: CYRILLIC, uk: CYRILLIC, be: CYRILLIC, bg: CYRILLIC, sr: /[\p{Script=Cyrillic}\p{Script=Latin}]/gu, el: /\p{Script=Greek}/gu,
+  zh: /\p{Script=Han}/gu, ja: /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu, ko: /\p{Script=Hangul}/gu,
+};
 const bare = (html: string) => html.replace(/<[^>]*>/g, '');
 
 /** Кусок на другом языке не трогаем: в договоре на двух языках вторая колонка уже переведена */
 export function mine(html: string, from: string, to: string): boolean {
   const s = bare(html);
-  if ((s.match(SCRIPT[from] ?? LATIN)?.length ?? 0) < (from in SCRIPT ? 1 : 2)) return false;
-  return !((s.match(/\p{L}{2,}/gu)?.length ?? 0) > 7 && tongue(s) === to);
+  const letters = s.match(SCRIPT[from] ?? LATIN)?.length ?? 0;
+  return letters > (from in SCRIPT && from !== 'sr' ? 0 : 1) && !already(s, from, to);
 }
 
-const READERS: Record<string, string> = { en: 'eng', ru: 'rus', de: 'deu', fr: 'fra', es: 'spa', it: 'ita', pt: 'por', zh: 'chi_sim', ja: 'jpn', ko: 'kor' };
+/** Чем читать скан на этом языке: коды Tesseract */
+export const READERS: Record<string, string[]> = Object.fromEntries((
+  'en:eng ru:rus de:deu fr:fra es:spa it:ita pt:por pl:pol uk:ukr nl:nld ro:ron tr:tur vi:vie id:ind be:bel bg:bul bs:bos ca:cat cs:ces da:dan el:ell et:est eu:eus fi:fin gl:glg '
+  + 'hr:hrv hu:hun is:isl lt:lit lv:lav ms:msa nb:nor sk:slk sl:slv sq:sqi sr:srp,srp_latn sv:swe tl:fil af:afr zh:chi_sim ja:jpn ko:kor'
+).split(' ').map((x) => x.split(':')).map(([code, readers]) => [code, readers.split(',')]));
 
 export interface TranslateOptions {
   from: string;
@@ -291,7 +329,7 @@ async function one(input: PdfFile, o: TranslateOptions, ctx: Ctx): Promise<OutFi
   let plan = await call('translatePlan', [file, { pages: o.pages }], on(0, 0.05));
   if (plan.blank.length && o.scans) {
     const { ocr } = await import('./ocr');
-    const langs = o.from === 'auto' ? ocrLangs() : [READERS[o.from]];
+    const langs = o.from === 'auto' ? ocrLangs() : READERS[o.from];
     const [r] = await ocr(file, { langs, force: false, dpi: 300, clean: true, turn: true, deskew: false, pages: plan.blank.join(','), output: 'pdf' }, share(0.05, 0.4));
     file = { name: input.name, bytes: r.bytes };
     plan = await call('translatePlan', [file, { pages: o.pages }], c);
@@ -308,19 +346,21 @@ async function one(input: PdfFile, o: TranslateOptions, ctx: Ctx): Promise<OutFi
   const pairs = route(from, o.to);
   await ensure(pairs, share(0.4, 0.55));
 
-  // Одинаковые надписи переводим один раз: так они и в документе останутся одинаковыми
-  const all = [...plan.units.map((u) => u.html), ...plan.titles];
+  // Одинаковые надписи переводим один раз: так они и в документе останутся одинаковыми. Номер впереди в счёт не идёт
+  const text = (s: string) => s.slice(lead(s).length);
+  const all = [...plan.units.map((u) => u.html), ...plan.titles].map(text);
   const unique = [...new Set(all.filter((s) => s && mine(s, from, o.to)))];
   if (!unique.length) throw new UserError(t`В файле «${input.name}» не нашлось текста на выбранном языке: ${within(from)}`);
   const { out, lost } = await translateAll(unique, pairs, share(0.55, 0.92));
   const ready = new Map(unique.map((s, i) => [s, out[i]]));
+  const said = (s: string) => (ready.has(text(s)) ? lead(s) + ready.get(text(s)) : null);
   const doubtful = new Set([...lost].map((i) => unique[i]));
   const done = await call('applyTranslation', [file, {
-    units: plan.units, texts: plan.units.map((u) => ready.get(u.html) ?? null), titles: plan.titles.map((s) => ready.get(s) ?? s), lang: o.to,
+    units: plan.units, texts: plan.units.map((u) => said(u.html)), titles: plan.titles.map((s) => said(s) ?? s), lang: o.to,
   }], on(0.92, 0.98));
 
   const notes: string[] = [];
-  const check = [...new Set(plan.units.filter((u) => doubtful.has(u.html)).map((u) => u.page + 1))];
+  const check = [...new Set(plan.units.filter((u) => doubtful.has(text(u.html))).map((u) => u.page + 1))];
   if (check.length) notes.push(t`Сверьте числа и коды с оригиналом, часть могла измениться. Страницы: ${pageList(check)}`);
   if (done.tight.length) notes.push(t`Перевод длиннее оригинала, шрифт пришлось заметно уменьшить. Страницы: ${pageList(done.tight)}`);
   const extra = { ...(o.from === 'auto' ? { note: t`Язык документа: ${within(from)}` } : {}), ...(notes.length ? { warn: notes.join('. ') } : {}) };

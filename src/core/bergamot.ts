@@ -36,7 +36,7 @@ export class Bergamot {
       'beam-size: 1', 'normalize: 1.0', 'word-penalty: 0', 'cpu-threads: 0', `gemm-precision: ${gemm}`, 'skip-cost: true', 'alignment: soft',
       'quiet: true', 'quiet-translation: true', 'max-length-break: 128', 'mini-batch-words: 1024', 'workspace: 128', 'max-length-factor: 3.0', '',
     ].join('\n');
-    // files.lex — список слов, из которых переводчик выбирает ответ: он составляется по соседним фразам, и так быстрее на четверть.
+    // Пустое место здесь оставлено списку слов, из которых переводчик выбирает ответ. В Firefox он составляется по соседним фразам, и так быстрее на четверть.
     // Но когда на листе мало текста, нужных слов в нём нет: «Номер счета-факту», а покупателю не «оплачивает», а «выплачивается». Поэтому без него
     this.models.set(pair, new b.TranslationModel(config, put(files.model, 256), put(new Uint8Array(0), 64), vocabs, null));
   }

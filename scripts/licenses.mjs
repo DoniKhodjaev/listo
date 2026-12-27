@@ -33,7 +33,7 @@ const inside = [
   { name: 'libwebp', license: 'BSD-3-Clause', repo: 'https://chromium.googlesource.com/webm/libwebp', where: 'inside @jsquash/webp' },
   { name: 'Tesseract OCR and its language data', license: 'Apache-2.0', repo: 'https://github.com/tesseract-ocr/tesseract', where: 'inside tesseract.js-core and @tesseract.js-data' },
   { name: 'Bergamot', license: 'MPL-2.0', repo: 'https://github.com/browsermt/bergamot-translator', where: 'inside @anylang/bergamot-wasm, as a separate file' },
-  { name: 'Firefox translation models', license: 'MPL-2.0', repo: 'https://github.com/mozilla/translations', where: 'not included, downloaded by the user from @langle/mt-*' },
+  { name: 'Firefox translation models', license: 'MPL-2.0', repo: 'https://github.com/mozilla/translations', where: 'not included, downloaded by the user from @langle/mt-* and from refs/dict of this repository' },
   { name: 'LibreOffice', license: 'MPL-2.0', repo: 'https://www.libreoffice.org/about-us/source-code/', where: 'inside @bentopdf/libreoffice-wasm, as separate files' },
   { name: 'libheif', license: 'LGPL-3.0', repo: 'https://github.com/strukturag/libheif', where: 'inside heic-to, as a separate file that can be replaced' },
   { name: 'Phosphor Icons', license: 'MIT', repo: 'https://github.com/phosphor-icons/core', where: 'icons on buttons' },

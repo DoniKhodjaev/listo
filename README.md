@@ -44,7 +44,7 @@ Your documents stay on your computer. The site only delivers the app, and your o
   <source media="(prefers-color-scheme: dark) and (max-width: 640px)" srcset="docs/img/highlights-en-dark-phone.webp">
   <source media="(max-width: 640px)" srcset="docs/img/highlights-en-light-phone.webp">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/highlights-en-dark.webp">
-  <img alt="95 tools: 88 for PDF and 7 for images. 50 languages for scans, English and Russian are built in. 14 translation languages: download once, then work offline. 16 blend modes for stamps, signatures and images. 0 files sent to a server: your computer does the work." src="docs/img/highlights-en-light.webp">
+  <img alt="95 tools: 88 for PDF and 7 for images. 59 languages for scans, English and Russian are built in. 40 translation languages: download once, then work offline. 16 blend modes for stamps, signatures and images. 0 files sent to a server: your computer does the work." src="docs/img/highlights-en-light.webp">
 </picture></p>
 
 > *Listo* is Spanish for “ready”. Before version 1.1 the app was called Ottisk. Listo installs in its place and keeps the files and settings.
@@ -58,9 +58,9 @@ Your documents stay on your computer. The site only delivers the app, and your o
 | **Viewer** | Read a document from where you stopped, highlight text, write notes and answer other people’s, search, open the contents or go full screen |
 | **Editor** | Rewrite text on the page, add a signature or a stamp with 16 blend modes, cut a piece out of one file and place it in another, black out data, fill in forms |
 | **Pages** | Merge, split, rotate, move pages between documents, make a booklet or a poster |
-| **Scans** | Recognize text in 50 languages, straighten the page, remove shadows and blank pages, scan with a camera |
+| **Scans** | Recognize text in 59 languages, straighten the page, remove shadows and blank pages, scan with a camera |
 | **Conversion** | Word, Excel, PowerPoint, images, HTML, ebooks and emails to PDF. PDF to Word, Excel, PowerPoint, images, HTML, Markdown, EPUB and PDF/A |
-| **Translation and summary** | Translate a document together with its layout, from 10 languages into 14. Get the main points, dates and amounts with page numbers. With a local Ollama model, ask questions about the text |
+| **Translation and summary** | Translate a document together with its layout, from 42 languages into 40. Get the main points, dates and amounts with page numbers. With a local Ollama model, ask questions about the text |
 | **Signatures** | Sign by hand or with a certificate, ask others to sign by email, gather their copies into one file, verify a signature |
 | **Protection** | Password, removal of phone, passport and card numbers, cleaning of hidden data |
 | **Forms** | Turn the blanks of a document into fields, fill in a form for every row of a spreadsheet, gather the answers into one table |
@@ -243,7 +243,7 @@ You can host your own copy of the site for free, on GitHub Pages or anywhere els
 | You open Listo in the browser for the first time | the app itself |
 | You convert from Word, Excel or PowerPoint in the browser for the first time | LibreOffice, 74 MB. The desktop app already has it inside |
 | You choose a new recognition language | its dictionary, from `cdn.jsdelivr.net` |
-| You choose a new pair of languages for translation | its dictionary, 20 to 55 MB, from the same place |
+| You choose a new pair of languages for translation | its dictionary, 12 to 75 MB, from the same place |
 | You open a file from a link | the file, straight from its site |
 | You turn a web page into PDF by its address | that page |
 | Once a day in the desktop app | the number of the latest version, from GitHub. You can turn this off in Settings |

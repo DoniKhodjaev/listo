@@ -13,7 +13,6 @@ Installation without the Windows warning about an unknown publisher. The package
 ## 1.5: more languages
 
 - **Interface** — it is in English and Russian now. Spanish, German, French and Portuguese come next.
-- **Document translation** — Listo translates into 14 languages now, and there will be more.
 
 ## 1.6: working with documents
 

@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { allow, within } from './bench';
 import { packs } from './packs';
@@ -63,11 +65,43 @@ test('скан сначала распознаётся, потом перево�
 });
 
 test('испорченный словарь не принимается', async ({ page }) => {
-  await packs(page, (b, file) => (file.startsWith('lex') ? Buffer.concat([b.subarray(0, 100), Buffer.from('?'), b.subarray(101)]) : b));
+  await packs(page, (b, file) => (file.startsWith('model') ? Buffer.concat([b.subarray(0, 100), Buffer.from('?'), b.subarray(101)]) : b));
   await open(page, 'pdf');
   await page.getByLabel('На какой язык').selectOption('en');
   await run(page);
   await expect(page.getByText('Словарь переводчика скачался с ошибкой')).toBeVisible();
+});
+
+test('словарь из репозитория Listo склеивается и распаковывается, а словарь прежней версии удаляется', async ({ page }) => {
+  allow(60);
+  // Такой же словарь, какой готовит scripts/mt-models.mjs, только из русско-английского: он есть в проекте
+  const models = JSON.parse(fs.readFileSync('src/services/mt-models.json', 'utf8'));
+  const pieces = new Map<string, Buffer>();
+  const cut = ([kind, parts]: [string, [string][]]) => {
+    const whole = gzipSync(Buffer.concat(parts.map(([file]) => fs.readFileSync(`node_modules/@langle/mt-ru-en/${file}`))), { level: 1 });
+    return [kind, Array.from({ length: Math.ceil(whole.length / 8e6) }, (_, i) => {
+      const [name, piece] = [`${kind}.${i + 1}.bin`, whole.subarray(i * 8e6, (i + 1) * 8e6)];
+      pieces.set(name, piece);
+      return [name, piece.length, createHash('sha256').update(piece).digest('hex')];
+    })];
+  };
+  models['ru-en'] = { v: 'c0ffee', own: true, gemm: models['ru-en'].gemm, files: Object.fromEntries((Object.entries(models['ru-en'].files) as [string, [string][]][]).map(cut)) };
+  await page.route(/\/mt-models\.json/, (r) => r.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify(models)}` }));
+  const asked: string[] = [];
+  await page.route('https://cdn.jsdelivr.net/**', (r) => {
+    asked.push(r.request().url());
+    return r.fulfill({ body: pieces.get(r.request().url().split('/').pop()!), headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } });
+  });
+  await open(page, 'pdf');
+  await page.evaluate(async () => (await caches.open('listo-mt')).put('https://cdn.jsdelivr.net/npm/@langle/mt-ru-en@2020.1.0/model.bin', new Response('старый')));
+  await page.getByLabel('На какой язык').selectOption('en');
+  await run(page);
+  await expect(page.locator('.results')).toContainText('Договор en.pdf', within(40));
+  expect(await read(page, 'Договор en.pdf')).toMatch(/Supplier/);
+  const own = [...pieces.keys()].map((name) => `https://cdn.jsdelivr.net/gh/DoniKhodjaev/listo@c0ffee/${name}`).sort();
+  expect(own.length).toBeGreaterThan(3);
+  expect(asked.sort()).toEqual(own);
+  expect((await page.evaluate(async () => (await (await caches.open('listo-mt')).keys()).map((r) => r.url))).sort()).toEqual(own);
 });
 
 test('связь пропала, пока загружался движок переводчика: второй запуск работает без перезагрузки страницы', async ({ page }) => {

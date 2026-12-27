@@ -103,7 +103,7 @@ Translation takes three steps:
 2. `src/services/translate.ts` translates them in several background threads (`src/worker/mt.ts`). Language packs exist only in pairs with English, so other pairs go through it. `src/core/phrases.ts` prepares the text and corrects the result: short labels, abbreviations and numbers are what the model spoils most often.
 3. `applyTranslation()` erases the original text and lays the translation out in the same place at the same size. A long translation first takes the free space nearby, and only then do the letters get smaller.
 
-Mozilla made the language packs for Firefox. Their list with checksums is in `src/services/mt-models.json`, and `node scripts/mt-models.mjs` updates it.
+Mozilla made the language packs for Firefox. The first 22 come from npm. The other 56 are in this repository, each in a commit of its own under `refs/dict`: `git clone` does not download them, and jsDelivr serves the files by the number of the commit. The list with checksums is in `src/services/mt-models.json`. `node scripts/mt-models.mjs` prepares the packs and updates the list.
 
 The summary makes nothing up: `src/core/ops/digest.ts` picks the most important sentences, dates and amounts from the document, so each of them has a place on a page. Questions are answered by a language model on the user's computer, through Ollama. `src/services/ollama.ts` only talks to the address `127.0.0.1`, does not show the models that Ollama runs on other people's servers, and checks every reference in an answer against the document.
 

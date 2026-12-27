@@ -1,19 +1,105 @@
 {
- "ar-en": {
-  "v": "2026.1211.0",
+ "af-en": {
+  "v": "245c951c5b592cd775c0504793b9aa49e085b9b3",
+  "own": true,
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.aren.s2t.bin", 4627200, "4b45f14dbea40d368093a13563fc1ca48457ee70c1291c82b206f3baff210081"]
-   ],
    "model": [
-    ["model.aren.intgemm.alphas.bin.1", 8388608, "f3c8552133b25de0ba9b26a05ea9e0cd02926be5a334f6560a85df60f81264b3"],
-    ["model.aren.intgemm.alphas.bin.2", 8388608, "1d8ed41c232045ad33072aca2ca06a32c35b7d840bac55056fe191e085cfc05c"],
-    ["model.aren.intgemm.alphas.bin.3", 8388608, "b6d6e8eda2c378553ba67cb5e40cf21c1486e626c76836832f5d49feb98b86f3"],
-    ["model.aren.intgemm.alphas.bin.4", 6395963, "7fda2d71e0e093245ec12ba97383aa25099d272c51abeebea5c2a6a56fa76223"]
+    ["model.1.bin", 8388608, "e9e4322e02e4dc21b09968416a4ec83445b70043a53fede8e617d32b3d2c07c4"],
+    ["model.2.bin", 8388608, "81a565f7e4fec0a1efcb58cbf4be7704d2fb5f77bdea1fcd1221f995b7edcd88"],
+    ["model.3.bin", 6702464, "21de1b8aae660277c15e361721335142ea48c539669505c0abb48d2aed54871b"]
    ],
    "vocab": [
-    ["vocab.aren.spm", 860035, "51b4ee3f828d10015464523d0b4f5a6c086b0b2a9bde716a581001cf6c260366"]
+    ["vocab.bin", 408581, "3fb78ba5b6965c131c6437a3862e20540121b5cd5b2c7e8aa1760f2e780926ed"]
+   ]
+  }
+ },
+ "be-en": {
+  "v": "8f4ddf4d512c9620394985b528508db12a86f33e",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "ac8888092191b7a1c6921863bf955c0006f7e051fbbd04a8a90872cccabb06ed"],
+    ["model.2.bin", 8388608, "af1cd04f0f043162cec72b1889c59de045c0a19007141593639a3c4eb56b96d3"],
+    ["model.3.bin", 5887314, "71ea9f0fc09b71d8edbd7d0b6de9ef9a675b12d219905e750c26b746b829c9cc"]
+   ],
+   "vocab": [
+    ["vocab.bin", 435603, "5b34ef9ff5f6fd0321d72a08a1e84c9127c6373711f646ec68df451ea1e543ae"]
+   ]
+  }
+ },
+ "bg-en": {
+  "v": "429712f28b6da8bd8f5731d7a5cf869142cadd24",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "6df7abc974f94fae494c8bf377d0757448b464362860e4a59cc9bcd979de190e"],
+    ["model.2.bin", 8388608, "9ec0062f2ea7c8342d54528fae0ebae34e023eef99a0f4fd8347da4cde59c69f"],
+    ["model.3.bin", 5622053, "d24c95b579d7d325f715187a88ed98e3677400e05b8f36ec6fd76c25dd5510db"]
+   ],
+   "vocab": [
+    ["vocab.bin", 434940, "405926c43e22c5eaaef6316c545dfbcf4017f492366a09b2c029921c6651b05d"]
+   ]
+  }
+ },
+ "bs-en": {
+  "v": "ae464ea36f1b42800bc4dd1478484abece385052",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "ba150871de3a8ccc5f8aa5d1b5e4b8310cc76f3154b60eb9066b129fa5c93f04"],
+    ["model.2.bin", 8388608, "28e9fab8796c98745c3ff3cf54dfed8b49b6b5e55827216a99257c99c59a53a8"],
+    ["model.3.bin", 6172047, "e06d6d4d9ddfc088c99a0eda03010fc5b93b943b87fb11e35fa3617a93e718bf"]
+   ],
+   "vocab": [
+    ["vocab.bin", 410336, "43b9a29ee78dbbd87528eac7a34d7237add158ceab6b95e6584b8c3f7e22414d"]
+   ]
+  }
+ },
+ "ca-en": {
+  "v": "7e2e73e5d9512721abbe867da014037ddf86bed3",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "1bbb84d483a5e9d510c31dad161bdd497b81a0956cdfa3409c766446e5d63b97"],
+    ["model.2.bin", 8388608, "886b692706733e5c1e66ed1c31d98ca15eb33e68d3e3f289cce038a4c1911171"],
+    ["model.3.bin", 6010527, "75c3577a6ed2f07bc735a2ccecdfb91818b861b110f14bc4fd59995fe2563c5d"]
+   ],
+   "vocab": [
+    ["vocab.bin", 409662, "93398a42647c0af477281e9c2156f494641c18191800204b2516360ca1abb111"]
+   ]
+  }
+ },
+ "cs-en": {
+  "v": "2419e3522e107225587498020388c16600910155",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "d6d9c27d2aa1921fc468ba3575b0221cb7592dc729ff685b65c1d1a6660e39a2"],
+    ["model.2.bin", 8388608, "09a0270e1fad4a2310580cd96a4b465ba8e50fe764dce0a7f63edae19fb5a7e4"],
+    ["model.3.bin", 6053080, "9496ddf55b2d3d630aceeb744a779886b6e60271ec471a5ce4164cced468708e"]
+   ],
+   "vocab": [
+    ["vocab.bin", 412691, "6c35be6ead9eddbc2c2bda2a059c9cb91690314c15139b347d8e1f79a318f973"]
+   ]
+  }
+ },
+ "da-en": {
+  "v": "0b5d185bbf7f61a9bad7813aa0978732a159d9f7",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "0adbc8d43b31a5f48e05b431e5ea86df69c56a830c3af121f0d83f7a7a6ee722"],
+    ["model.2.bin", 4137161, "9ba7498ae1fa0fce0f41d0b3a5c6b064868e6cafb5c79562b10e1ba51748b07c"]
+   ],
+   "vocab": [
+    ["vocab.bin", 399344, "b0055ebdf5291b666c33f15ef41abba6820c09703fff7f6b1fc2726fa10ede73"]
    ]
   }
  },
@@ -21,9 +107,6 @@
   "v": "2026.1125.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.deen.s2t.bin", 4945796, "113b98460468360cca68c042e1cddf49c4e1931cbb975ed04349c9a3bd607010"]
-   ],
    "model": [
     ["model.deen.intgemm.alphas.bin.1", 8388608, "ba6946ddbe10dd5783bad617bfc8da4652a96f34ff6f35cf2cdb1f0fcd4200cf"],
     ["model.deen.intgemm.alphas.bin.2", 8388608, "aab3c774b985ee45da1e776d4b00773e535aa95e2f6933e8bce126292dc113ad"],
@@ -35,13 +118,143 @@
    ]
   }
  },
+ "el-en": {
+  "v": "b7514c1f156e68a257485993f0178e7fd953602e",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "7902143c9d1fd61bbf1772ee9c280c83964271f8331ab6ce8bae70fa2bd87490"],
+    ["model.2.bin", 4307933, "f0e174cc16d831600fdea58c1e70725991db75295bc802cc31a9756b093d0ed8"]
+   ],
+   "vocab": [
+    ["vocab.bin", 419174, "076f2f01f855b08870083c569bd264d22e5bee3c35d30a1d16f7c42ae0bfc50f"]
+   ]
+  }
+ },
+ "en-af": {
+  "v": "876150755103ca667edb5fc6f073f3e6c71cbb69",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "0f3bb7356a3e2f8112ba76d94c2b9a592433a960dcedc4cd6e5865744540cc40"],
+    ["model.2.bin", 8388608, "4260290b36b768c1d7c9e17ddb6308dd629c1a56620c5a343395b1e91c6a1929"],
+    ["model.3.bin", 6783906, "473cd500693e591a9f2376879722a3739862542d3061a2941f1a0fd495747ca8"]
+   ],
+   "vocab": [
+    ["vocab.bin", 409344, "2dfecb5a5e2182f3ee235ac612f6a259c8a77d665fdca4cb50e959ffec9cded7"]
+   ]
+  }
+ },
+ "en-az": {
+  "v": "f0b190a1052c1084e3ce5c285b9826704760bee1",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "05e061a8532dade2cb13a826f946c11efba411ea7d56ea5813df2ad18a2d9cdf"],
+    ["model.2.bin", 8388608, "fa99c29126c0ab0ea9246a40c8cf069dd3f51f7f23b46095f8de15613cc98174"],
+    ["model.3.bin", 6257847, "088be385d6adb3368065d4cd3e5e91dbd3aea58d92c24c7ab8c2727af18a561f"]
+   ],
+   "vocab": [
+    ["vocab.bin", 420132, "4e38edb28396535c8632677ae4f6d7b7ded62d982a695440ef6b9bf16334a9e4"]
+   ]
+  }
+ },
+ "en-be": {
+  "v": "f696b74e8d3fe658749b9527e8c165c4d6392ab2",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "4a2a205c999f48638758028589d98034723963e4a9ae32e8c2fd2a370724f3ec"],
+    ["model.2.bin", 8388608, "032395f6a06201dd6ed19bb38d568011b09d6c1f500f64d26209ced3579dfbfe"],
+    ["model.3.bin", 6074535, "1d84ae5be58a3c24119aff322db70bb18d75d0578fd178f1837d87d3ace1d6c0"]
+   ],
+   "vocab": [
+    ["vocab.bin", 437794, "a53745ded24566724ae91a0e67e9a89df209e359ec50304d1b3ec775d3c62f98"]
+   ]
+  }
+ },
+ "en-bg": {
+  "v": "fd4511525e3393f90769fb861246af16c0a7699b",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "68748f58f0cd6cb236c26405e518e9a39271c65ed0be124b34c45fafbb8b34be"],
+    ["model.2.bin", 8388608, "3d47af153f6460f5f1853ed6f011cf1bbf76e2e7243f0c706295ceaae7b66d4e"],
+    ["model.3.bin", 6654799, "fdd8c1c69e8337339e0f35efc80629af2cecd81189465e4eec318e30aeef1a7e"]
+   ],
+   "vocab": [
+    ["vocab.bin", 434940, "6647c72913621a7edbf04923573a7967092f29d3f3b35f570b7edd076e2437c2"]
+   ]
+  }
+ },
+ "en-bs": {
+  "v": "76e8c6fcf33322da110aeeadfefe3687d3b39dc3",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "261ab470c8bd5ac8e11d02f6bf5953bf99de63789ef88f6f535c0fcbc1544da8"],
+    ["model.2.bin", 8388608, "9b779295bd082a6fb44526172994dea3bb7a756d903a3d93b0b91ba827c7d778"],
+    ["model.3.bin", 6155563, "7441ea5a2cf02ea6b0929eac9f421ac0154c5d6e14b554399518e893a5e2b72b"]
+   ],
+   "vocab": [
+    ["vocab.bin", 412204, "b633dcfcedd4b6c5990159ec17eb127b601a5eeddc6f85ec744b4c394276ddf4"]
+   ]
+  }
+ },
+ "en-ca": {
+  "v": "fa814ac95adb03bdac78cbe75ff7e997a84a29fa",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "21ad300422f3e7b6eb428ffd731846ec5e496bc6fccdd8a2e44f614eb8bd1935"],
+    ["model.2.bin", 8388608, "863a219e762cc39fbc63f4926ff677e9dd1a41201fd40dc2b40bebd8c9e5dfc0"],
+    ["model.3.bin", 6397263, "324b4e17e6ceb15cab2aa4414a35c3bd752f8e8e48174f04ca71702fb9248396"]
+   ],
+   "vocab": [
+    ["vocab.bin", 409866, "873d5c52e9ff336a8dd24695de1ef4293c82f71e8e8a1c5370791292192c35d9"]
+   ]
+  }
+ },
+ "en-cs": {
+  "v": "17d413f029e8020a82c29b3cd4480318484d3d21",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "71fa595d5208242dcd8cf75adbe9986963e214c9a77716ce1e040b673432e6ff"],
+    ["model.2.bin", 8388608, "3564961e7ceb1df224140ea7cb045c255aae5e5290845df2dd52fda5095b6b85"],
+    ["model.3.bin", 6415085, "8fde7361510f7be4a7df09185fa9e146a1d59eb29266f0b80f2310bbf794d142"]
+   ],
+   "vocab": [
+    ["vocab.bin", 412691, "842c1396415257eb864d1ce4722eece82f024a23ecdc4e1be5defcdf6b6d2c0e"]
+   ]
+  }
+ },
+ "en-da": {
+  "v": "981b7bab88d9aa5d1cf434db148dd498b612f68b",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "fe971e03c9e2c6c15ea804c4648365c23faa82d41a9124908f35fd02e43391e4"],
+    ["model.2.bin", 4335281, "8487b350b6bc767549c219185619b84d765876c7622818ec80810cd08c281fc7"]
+   ],
+   "vocab": [
+    ["vocab.bin", 398818, "2d9ff33c0adfc4a137ba0cc51f64e7886ae92dbd53fd718cce30fb6ec9aa33c2"]
+   ]
+  }
+ },
  "en-de": {
   "v": "2026.1125.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.ende.s2t.bin", 4347672, "7ed39f1cffbd68a27ddf05bbfe068de2060f1d7e69f1a20e27ae923551dd7393"]
-   ],
    "model": [
     ["model.ende.intgemm.alphas.bin.1", 8388608, "dac3128b4a79cf59488a9464e4076495b27b8dac95d5902b2807fa11b0d1e6ad"],
     ["model.ende.intgemm.alphas.bin.2", 8388608, "421161b931a1a3404a3dff94594564a2a0ecf95a7d375b89e04da4aeb68c728a"],
@@ -53,13 +266,24 @@
    ]
   }
  },
+ "en-el": {
+  "v": "af4eaba71ad6c77002b8ec19b75a5b266cba1704",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "0926dca63efedc30d411f8533e51458abc8c2644121e72c0e8de47177d3afdd2"],
+    ["model.2.bin", 4419419, "ed7a84189b6352305343b285b3db981efcfcb32b94df6374242e943e59e55755"]
+   ],
+   "vocab": [
+    ["vocab.bin", 419275, "bfbab13d4ff67e08e98e9203ab0d7efd02fa143614b3244da1902baf47793b26"]
+   ]
+  }
+ },
  "en-es": {
   "v": "2026.1125.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.enes.s2t.bin", 4198436, "7d51237c0a07027dcd61643cfbbb0f8c48597d19907ef53d2cae9d6bec2cf25c"]
-   ],
    "model": [
     ["model.enes.intgemm.alphas.bin.1", 8388608, "cad71efbbfc313a259118223866016dde54a8800713a886329110ab1fae9c930"],
     ["model.enes.intgemm.alphas.bin.2", 8388608, "b8664a26d079204d9058698aa7080f5a570f4bc2169a5626c4793f8fa0383e74"],
@@ -71,13 +295,55 @@
    ]
   }
  },
+ "en-et": {
+  "v": "e66c64d1f9ad4703cbde29d534a39c4330522d9a",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "de045e17d4913a4d0992c6f8389616e8914b45a4ef8e420253134442933bbefb"],
+    ["model.2.bin", 8388608, "34857c6ceed40a10f810e9ab2ecf34c69c2e6b7d3a27bdbd97624489c45a3197"],
+    ["model.3.bin", 6174535, "59cfd01290eb14932587dc3cde305362884fa9d9c5cbec76bbc1352a787970c0"]
+   ],
+   "vocab": [
+    ["vocab.bin", 414262, "4fb13bc455726ffb3434a68bd210a83231198c9a62a059debf804821428044c4"]
+   ]
+  }
+ },
+ "en-eu": {
+  "v": "6595cb8bec7199f44edef69200b9df7138af6bb1",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "91458224afeda9178813bc9100d039b6c17fe2f22eab23bcc5b1cad51c7ff517"],
+    ["model.2.bin", 8388608, "d9ad8b0780d38cc9b6f4bb097aade6bcd82a3f122744da8523af606003b3941f"],
+    ["model.3.bin", 6290951, "adf5989f7b419a31098436c68deb372e0ddd7b880762caa2d144d66354c1621a"]
+   ],
+   "vocab": [
+    ["vocab.bin", 409774, "ff4a327aeae0d1fac1b2a331980e9e518b8e0778ce62eb557fc6d997101321be"]
+   ]
+  }
+ },
+ "en-fi": {
+  "v": "93b0f4c618e025b928e354cd8b950783723e636f",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "cab0719d2fcac2198c25af0817fe6a604fd8d88839080e3f32f2a0558afbde53"],
+    ["model.2.bin", 8388608, "928f8931e4585d278f110c904bb15c2273d3fb1c2c874214685ba3ce7fb6ac94"],
+    ["model.3.bin", 5802811, "db3d445e36234829684bb21d2e1d9d2a44040fccf00ce4680791033fb3a0d75e"]
+   ],
+   "vocab": [
+    ["vocab.bin", 414280, "607524d7b6b8460d823c6b0e90a6593be682bc334a6f9c2c0f0d3767be66bdf9"]
+   ]
+  }
+ },
  "en-fr": {
   "v": "2026.1125.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.enfr.s2t.bin", 4372936, "2585ed98d3af0bc949865aedeb390493d591f56870814376e73e4144c41ed059"]
-   ],
    "model": [
     ["model.enfr.intgemm.alphas.bin.1", 8388608, "5bc1be2506dc0b367ce8d099d83d78f75e15f1e33fc1a8f86016571c04e660bf"],
     ["model.enfr.intgemm.alphas.bin.2", 8388608, "7b876789ef084f2f9fd0f7f1daecf171a09b995ecb549ed8d29159a091850913"],
@@ -89,13 +355,55 @@
    ]
   }
  },
+ "en-gl": {
+  "v": "43bc670f9032dbcff0a9f353188fb78ef0b27e0f",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "6d969beeae7d85cf43cc754c257a9d9aab081f4d3d6a8d02776fb23855e8a4c8"],
+    ["model.2.bin", 8388608, "ff7d96b649ebafd339e194e78435abab8d596ec9596a90959bdfe1a78ea37c88"],
+    ["model.3.bin", 6650635, "5c8f0eab2093982b15a4aeeac7e18922e65a8d3ec53252ff62b001da8991af54"]
+   ],
+   "vocab": [
+    ["vocab.bin", 410563, "160e04cc1f2b165d7f17b27027c74d144660589b155f17832ad754657cd8587e"]
+   ]
+  }
+ },
+ "en-hr": {
+  "v": "9c3d93605cf2db8826eca92727218e9b74177ac7",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "4fc928e76e51503c73f50f760a90aac26ee2736df8ba237a2e6e565b4ecb1ba5"],
+    ["model.2.bin", 8388608, "80a329cf94db6291c52ecb070a85ac7191d9e7d6c9f84a1de6d2de284cab2c2a"],
+    ["model.3.bin", 5981024, "8d6175ee958cf2e522f0197b4805bcb59f9472fea8396e78274e64cca91ed4f3"]
+   ],
+   "vocab": [
+    ["vocab.bin", 410897, "5f32baf8df8f3203b3e85aa4997fa93e561434f3c1daa85b952e474710617989"]
+   ]
+  }
+ },
+ "en-hu": {
+  "v": "414597357da472db9d046f16d480d339512b3146",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "6ae14ccf40468b675a2fbc87c4790412ef66683e537d6a8646f39b51ee894b2c"],
+    ["model.2.bin", 8388608, "e502e65ab34c2ca6a248fc93658f060f4314b7218ddc9b2f468382d5b2053ec3"],
+    ["model.3.bin", 6112734, "b5be8dc49d70cad3bb669b01c8531ee9a74eb63662ca12994ba5184630a71ecb"]
+   ],
+   "vocab": [
+    ["vocab.bin", 421527, "a3d762e07561ede58968703ed9dbcb0b281fbb1a58c99160dd2cb1fffa2feb04"]
+   ]
+  }
+ },
  "en-id": {
   "v": "2026.1125.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.enid.s2t.bin", 3515428, "d37f72bcab6e7bc52fd223350f95521b5810bb2486a97275f86077988fced3f4"]
-   ],
    "model": [
     ["model.enid.intgemm.alphas.bin.1", 8388608, "167359fee59db515f006d11a45c1d13b8ddf925633d775ec9147f82bdc3c5e67"],
     ["model.enid.intgemm.alphas.bin.2", 8388608, "b99aa10946d7214434ffb2a41788dc5ac04f2845f7f4db40735c19994481cc29"],
@@ -106,13 +414,25 @@
    ]
   }
  },
+ "en-is": {
+  "v": "19cb917c7ce7f9747bb13a9b1929468f608cf2aa",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "6ef8f9b310212827b7371df4d05627bcd40b5b49dff684faad1b671c1358e928"],
+    ["model.2.bin", 8388608, "310c7094cab5a3b4d53bdd173461efb1c99a28fd0ec68df56121e36a3f2844b2"],
+    ["model.3.bin", 5810787, "07f0e7d8a35822f0ecb1c0ee04d8a6b5bb2d51ee7505b71df2f41cbbeb490145"]
+   ],
+   "vocab": [
+    ["vocab.bin", 413543, "38d5822b0b6de5198d28c0c60fd87b3957d2b02b1bc9882778e6cc04dc8a79db"]
+   ]
+  }
+ },
  "en-it": {
   "v": "2026.1125.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.enit.s2t.bin", 4133192, "8b21914804625b2777dae7fdb636eb78f02a3eb8b7bceaa50f29ac740961da93"]
-   ],
    "model": [
     ["model.enit.intgemm.alphas.bin.1", 8388608, "14df69c941e9032203e6c0eaa30b74e2dafe94ca62c86618c4b32177397f2b44"],
     ["model.enit.intgemm.alphas.bin.2", 8388608, "a11b07ea7badd13af718275096ee8d58a4c64bfe71ec323cbbd5d066cf84fbe9"],
@@ -124,13 +444,68 @@
    ]
   }
  },
+ "en-lt": {
+  "v": "06dd12e394a008773251f79d2145183c49b1bdef",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "e1f8fe083587a99e9e751550cc1c0f46e85f40ab9106ec1b935f8fc8cc03a3b1"],
+    ["model.2.bin", 8388608, "8c65ddb0508a56b9d54809fec07b028a9119639fde75b9cd4a6993e4a6686ea2"],
+    ["model.3.bin", 6088426, "4bf091a54f98adc43f98f4093a518eea96f77714c9ad02cd7abeaf550ddf561e"]
+   ],
+   "vocab": [
+    ["vocab.bin", 403356, "a337b0ec21968a4dbdb147e755f9b34f59ae438192f7148da607dbae9c839b87"]
+   ]
+  }
+ },
+ "en-lv": {
+  "v": "436392c046e817b423064c425f0016f1c72ae6dd",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "03a90844e91e1ac3904c918d638e6a397f7d6b7369fb93af731a3e593291397f"],
+    ["model.2.bin", 8388608, "91ad1b305f1792d915300f77bb4656e4f6289614f5da1accb9b82d9e50e3d454"],
+    ["model.3.bin", 6950452, "08d05433661055115e5c9d1bfb837602142308576067a84bf2371bf0ab74d484"]
+   ],
+   "vocab": [
+    ["vocab.bin", 407540, "9a76e5785b64445762b1771ba9c15468e20794530e332880a25999362c7c7774"]
+   ]
+  }
+ },
+ "en-ms": {
+  "v": "88e8f03bd415288fdd3e76fb313dce29493166ff",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "bf90c2006aa59087b57a583442478da5218a1e6558b3dca708b9606f246611a6"],
+    ["model.2.bin", 4651060, "37b0f57b305e4a6240ccf94c0d9bdf2aaec26d5a8a594b5d636ddf85dbab618a"]
+   ],
+   "vocab": [
+    ["vocab.bin", 404033, "26c4054e6712e3ad44a4a28ebb4e91dcd0f9b41848997bbfaf90ba5aee3fc99c"]
+   ]
+  }
+ },
+ "en-nb": {
+  "v": "57f10596521e2fefed7f2d22878acf84af3fccf0",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "2081a73837c8a92e1b7533b5c1472fee76aedc0b0288c8c4bcdf064923d30986"],
+    ["model.2.bin", 4325119, "9e59326649de5c4a98b9d4fbcf4078c6d8e8350156b6ac66a6767d282b347e9d"]
+   ],
+   "vocab": [
+    ["vocab.bin", 409037, "76e2cc7654d8282a8dc5b139a78d047aa2e71563cf671bd15f4dfc9bfdf75dad"]
+   ]
+  }
+ },
  "en-nl": {
   "v": "2026.1212.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.ennl.s2t.bin", 4030624, "bb4922718f8ca6d746ad090c0a88110a664dc050ee3f311bce33698b4e1679e9"]
-   ],
    "model": [
     ["model.ennl.intgemm.alphas.bin.1", 8388608, "4672f8148f133cc69a27a43f63551eb19fe0e5326ef75c1c03488a41a1c0edee"],
     ["model.ennl.intgemm.alphas.bin.2", 8388608, "3dc3f282ad6cf09156d3b21c78cd9ab03eb86beb1edf150209e17f5e6b2982a6"],
@@ -146,9 +521,6 @@
   "v": "2026.1125.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.enpl.s2t.bin", 3540052, "d7d7b364673f633763c9f8f2e8ee9c7a184e92f4086e8b84abe870a2a8dbe5d5"]
-   ],
    "model": [
     ["model.enpl.intgemm.alphas.bin.1", 8388608, "2adc35eaf9d8122f3a9f0bcb25e4d8334b2f613360bfc436b713bca452982b02"],
     ["model.enpl.intgemm.alphas.bin.2", 8388608, "7ab7749830c68e44aecf5885b55da7ca387ec856eaef18192b549eba07405a46"],
@@ -164,9 +536,6 @@
   "v": "2026.1125.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.enpt.s2t.bin", 3970340, "ccb4c31c9e1899d77a200e71a86958e6ef6c8649627d0bbf3f873b57d9f236bd"]
-   ],
    "model": [
     ["model.enpt.intgemm.alphas.bin.1", 8388608, "4685e20f13c2b12d53d7d27d560612c8fb496d81d6467f97d788fe7242e4c744"],
     ["model.enpt.intgemm.alphas.bin.2", 8388608, "a91f15cc93b1367c5130f43ff04851b200bd9715aa2b11172b3014af49c746c6"],
@@ -182,9 +551,6 @@
   "v": "2026.1212.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.enro.s2t.bin", 3739880, "508bce64a8bc906a99043ad2f4855b4662e06f8827c1c6a75ab83181b4f17f81"]
-   ],
    "model": [
     ["model.enro.intgemm.alphas.bin.1", 8388608, "1729bce75bb6110e226aae755ed9c11f9aa29178d6c9041ca9b336426160d53f"],
     ["model.enro.intgemm.alphas.bin.2", 8388608, "abc78a11db9d1230e0798aed7f49fdbcbe578bc08f770f55be92b278e6efc8e4"],
@@ -199,9 +565,6 @@
   "v": "2026.1125.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.enru.s2t.bin", 2774540, "4d91839726b960e70b6d05c53d0cffd16262832b1c0e1ea99d66f412dcc6a239"]
-   ],
    "model": [
     ["model.enru.intgemm.alphas.bin.1", 8388608, "4a88e33ad4b329fa35e5556147a232fa93f7c5c946facac7f6d19d602f3ce0d3"],
     ["model.enru.intgemm.alphas.bin.2", 8388608, "ea7bfa618bbd3f85c97e4cfe58a3c8538e86d873a1dcb61c05576d8a7b30a8a1"],
@@ -213,13 +576,98 @@
    ]
   }
  },
+ "en-sk": {
+  "v": "6d21b25fcc55c581c14340c42052a16317d9a627",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "10596a96d5e065e64f37f05f4a5f1e6993a2a0d3fd83f62e3c9270883d715cd5"],
+    ["model.2.bin", 8388608, "202834bf688d410ff42dc9032aab8225743945559c5793c4312a065a5861d968"],
+    ["model.3.bin", 6125767, "7e761d54f5d0f0896f77d8b6a36e2c871cc8896ec2e05f806d3412444cfb89a0"]
+   ],
+   "vocab": [
+    ["vocab.bin", 405652, "8fe4f76b56a8fa4aa48c60433306f536d19805116e104fc8230b3681ee99a8ed"]
+   ]
+  }
+ },
+ "en-sl": {
+  "v": "8fdd33fd3dd8d9e0b3f826bd591c30945814eab7",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "ecc0723be480add813fdee369dccef5216fe1a1f925e0506aafb021efa52accc"],
+    ["model.2.bin", 8388608, "6fd3805a33b67e1ff3bf80cd26c44ffa11826e62e7ae8862226f83c0c8db2c72"],
+    ["model.3.bin", 5892343, "ae3764331d8a1e23eabafbb696e79beb9e4bf2b3c0fcfa0643f3e08f8a6a0fe5"]
+   ],
+   "vocab": [
+    ["vocab.bin", 398763, "07d9137c7e54457325d6b5220382b5f184d34903fa99cabc10f7b98869220124"]
+   ]
+  }
+ },
+ "en-sq": {
+  "v": "bcbee5b72412d760258004e9ca5562d81a708a4d",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "260bac45644b6deba3c69b3875130a684cf5970fa49e94f16116b8abb30c128b"],
+    ["model.2.bin", 4977598, "844b7a3ce5c5d0ba32d8257b9a046153bc692c21d77578e7d63a69a4e84c647c"]
+   ],
+   "vocab": [
+    ["vocab.bin", 410650, "ad4bf4db75d99c491f6ab972deec4e9af3777b1721666c55f71bb01c7d92025d"]
+   ]
+  }
+ },
+ "en-sr": {
+  "v": "5de3d9f92f75c398e34aae186ff6d4fbfbb5fce0",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "764b3624246d6a0d44e33c664775a20170d56066fc9b134567b5ba117bf11b4e"],
+    ["model.2.bin", 8388608, "d399d89b8785e45901e4a14dd7403c8841b6025de3d573a1ae7d900cb62f4176"],
+    ["model.3.bin", 6237371, "a362a73c6a38d67003638688814d9a755e66ead2b678fa696d2b433025fccf37"]
+   ],
+   "vocab": [
+    ["vocab.bin", 433623, "b4b18fbaea393097804f1bd2ea068a43700a5500569ec3499a27a98cd2aac328"]
+   ]
+  }
+ },
+ "en-sv": {
+  "v": "129b7bd7d70a3a8938823e1ef53a3201b6658e72",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "74fc6774b5e06b7f770cd440059256a4c2a6bb8286b70a0be7649b0f110951cc"],
+    ["model.2.bin", 4386478, "5bdde1e0acd95f68d08d1c6b468a798ede01697b132c88a5107fe38f90d8c23a"]
+   ],
+   "vocab": [
+    ["vocab.bin", 398384, "534e7f952f6bb97903301332836bab5d76cbc965592a9f1af77ace05e84e2edf"]
+   ]
+  }
+ },
+ "en-tl": {
+  "v": "e42ed84121065d9f65fcddf305e4616fb0311dad",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "d9f89aa89558460ae7073324114b89349b359cd51392b70953fb21436c48958e"],
+    ["model.2.bin", 8388608, "6976fd4a3ec1b9f06a7d976e4b4bc4ee246139b84d2b7b796f23be34d8707159"],
+    ["model.3.bin", 6723445, "520c7811a02a9efe21a9637be8d380209f4a29a77891950c4cb543ff5a751707"]
+   ],
+   "vocab": [
+    ["vocab.bin", 408817, "8744f8a824935e4d5703ced3582180737ee52088da8be8d94ce321f0fea02627"]
+   ]
+  }
+ },
  "en-tr": {
   "v": "2026.1125.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.entr.s2t.bin", 3261300, "3aba0be842bd4c192659c781e6fdce8eb9b2b1fff29a40d22f75da369d59f46f"]
-   ],
    "model": [
     ["model.entr.intgemm.alphas.bin.1", 8388608, "efbac230b222dbbc10ff5f191e799935a5b37891f938e3f5143e6b723253ca53"],
     ["model.entr.intgemm.alphas.bin.2", 8388608, "05269dba7434d3b2679e42b8db7ea89e39070abb6330ffdb52adb35646d34511"],
@@ -234,9 +682,6 @@
   "v": "2026.1206.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.enuk.s2t.bin", 3054364, "dbfd4f8dc95da9c575164f7fc95ef00a2fb5f7d9f51b656559f99eeebdb57c87"]
-   ],
    "model": [
     ["model.enuk.intgemm.alphas.bin.1", 8388608, "2e98e4929a6b1a44091c43e22310c663ff278616d97f013c273f9cd76bcb4bfc"],
     ["model.enuk.intgemm.alphas.bin.2", 8388608, "b234241696cd9ce22a421e1abf58c17dfb5c5401cac6a06e04e4437cb0f82afb"],
@@ -252,9 +697,6 @@
   "v": "2026.1206.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.envi.s2t.bin", 4597684, "18116817fcd3d24dcdfd97cb57e9e60472800dae3b8a007f6f36d61d645f699c"]
-   ],
    "model": [
     ["model.envi.intgemm.alphas.bin.1", 8388608, "0da08ea4db143d7dd4c52a15860a44241281ac31b86f96d5e743bbbfe7155262"],
     ["model.envi.intgemm.alphas.bin.2", 8388608, "297498a6e7acf359b9b4decc23d611965d3d950e4885b6deae6c89cc349384f0"],
@@ -270,9 +712,6 @@
   "v": "2026.1125.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.esen.s2t.bin", 4636248, "e2610211d3b9577d012638fe7e7e74ed7b4b708ce96b9e792e67c282a6492daa"]
-   ],
    "model": [
     ["model.esen.intgemm.alphas.bin.1", 8388608, "0fb93b64c1d50013e4560a174ef94596ed131c0595c6d12a65affd3d709c1f32"],
     ["model.esen.intgemm.alphas.bin.2", 8388608, "7fafc3110337afa58d73508b4093d0a0d99134bd4f53d35ab5cc45097acfc246"],
@@ -284,13 +723,55 @@
    ]
   }
  },
+ "et-en": {
+  "v": "b19787d497811e1f457f2c463e671b09ec4dafcf",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "d79f3daa6682de23117406e910925cae0e9b2a0ef064344b5ce6a219835d9757"],
+    ["model.2.bin", 8388608, "6b87ba254a16a699083c565fb79eea9c7ebbdc0564101f9e7fa768214165725c"],
+    ["model.3.bin", 6007861, "52b352b8552555e06c216008f1dea35f303a8946ef5f18a68cff149c42e4f9aa"]
+   ],
+   "vocab": [
+    ["vocab.bin", 414262, "ae1edb16d6c7c7b9591f128038a98c4555ea3dfb9c0abfd80ee3bb4caebf8cae"]
+   ]
+  }
+ },
+ "eu-en": {
+  "v": "ad62fa56d289a5a3c1eea6c55ad862a8c62574f2",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "13d236ebe69e10f76e7a6eeac8cfb773802b6c50b40c50c2eaabd0427769d227"],
+    ["model.2.bin", 8388608, "8f83c0301f6fb0c7de29d084af7fb0ca1e312335147892f2821cea658581b7d4"],
+    ["model.3.bin", 6463841, "44c1a98384c6189ad781f244b8ecc42363f85e638db053e59e884d57c3226ce5"]
+   ],
+   "vocab": [
+    ["vocab.bin", 412669, "374721d13320d60ba9087d75030d8aa18f94dcaf102ac94251ba9e520600277a"]
+   ]
+  }
+ },
+ "fi-en": {
+  "v": "8c793204944069e1b7bc6a0fce80b0230ce76305",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "3d673962e48360649f1c92014b19957dab3ea2a70be63bafd4e118792b463bd7"],
+    ["model.2.bin", 8388608, "68e4eaf8709578d68c107e98d42329d487d819a39c48e426e4357922159261d4"],
+    ["model.3.bin", 6158030, "afdbab565b2433efd44753848be2d04edcd50cb60c419451ce90c4e11242f4cc"]
+   ],
+   "vocab": [
+    ["vocab.bin", 414280, "520424fc428c6465d64a9d48c0d14cc7bc6565a172bf9edf9220f6c62219e479"]
+   ]
+  }
+ },
  "fr-en": {
   "v": "2026.1125.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.fren.s2t.bin", 4824120, "87c6752ea908f5f0347c10ac0cf7d80d9c2f4f20c81c90168f3e8230b56d4440"]
-   ],
    "model": [
     ["model.fren.intgemm.alphas.bin.1", 8388608, "20bdb5cdbf3e20414f0012483cd10aa65ba28be406c2cb501abc86e40340a2e9"],
     ["model.fren.intgemm.alphas.bin.2", 8388608, "4c04963fc36093fe59866b0e9bbff51c34daff0863d8377190a50122449d97b7"],
@@ -302,13 +783,84 @@
    ]
   }
  },
+ "gl-en": {
+  "v": "ce59316dfc0bfaa52fa481a7229352a84dcc7921",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "a66f20fc5bfaa8f65ec5cd457ca9e029628341b81f64616c0a3bb3d4a8427ebb"],
+    ["model.2.bin", 8388608, "b71bbc7bb7c1d066cb178be2802f36f793650fec1136a9094bfb47e06640a97c"],
+    ["model.3.bin", 6277748, "88a30710f75911ec9109710b513e457dd7a7fbed7a0656f427c7dfddc933c06d"]
+   ],
+   "vocab": [
+    ["vocab.bin", 410400, "62378ca0109bb10f85c0b2c4999dc947452bd500539bfc63f9d61a43b0a7dc8f"]
+   ]
+  }
+ },
+ "hr-en": {
+  "v": "ae464ea36f1b42800bc4dd1478484abece385052",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "ba150871de3a8ccc5f8aa5d1b5e4b8310cc76f3154b60eb9066b129fa5c93f04"],
+    ["model.2.bin", 8388608, "28e9fab8796c98745c3ff3cf54dfed8b49b6b5e55827216a99257c99c59a53a8"],
+    ["model.3.bin", 6172047, "e06d6d4d9ddfc088c99a0eda03010fc5b93b943b87fb11e35fa3617a93e718bf"]
+   ],
+   "vocab": [
+    ["vocab.bin", 410336, "43b9a29ee78dbbd87528eac7a34d7237add158ceab6b95e6584b8c3f7e22414d"]
+   ]
+  }
+ },
+ "hu-en": {
+  "v": "16e74e40a25bbf299a2362aa1181bb3551dc0218",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "b70e5c8e9ca0111df4350b740089fdb7536f36aa3a91c5c77f581c35574747b3"],
+    ["model.2.bin", 8388608, "220c0427268a29a104b5b6d97ceda3695301ade7ecaa499394fe5754da9b1f4b"],
+    ["model.3.bin", 5805230, "1e44945deb86f68de4f970771ff263e2c311c2337fa407eaafae4c1e75c5e515"]
+   ],
+   "vocab": [
+    ["vocab.bin", 421716, "60fee5e35a452369e2920f6e2377d0da59df673945137af90040bfd46b3d5f6a"]
+   ]
+  }
+ },
+ "id-en": {
+  "v": "cc57a55af78a5a5ca8af0b9291c8675a0b5f52db",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "c6e62445bb125eac32d5e17a9558618162d29ec9669c0ece5faaef5f9f4bc5ff"],
+    ["model.2.bin", 4622049, "986fa8a0d91db0779e2e85263da0cf3b63026ada682409e69944eeab0cbc72b7"]
+   ],
+   "vocab": [
+    ["vocab.bin", 379859, "74daf618f0c78d508fda867f30983e9e5679a4e21c4cd42f5dcd5e501448f48e"]
+   ]
+  }
+ },
+ "is-en": {
+  "v": "e5db320e5d21729797e80ed663889f7e74ad2689",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "797631f577dbca51d8c5df2ad2ac1850e010209a7add330f5f2dc3df5c824e89"],
+    ["model.2.bin", 8388608, "503c47fcd3cfdb1eafe865948326b88d281ca8a6a3bd11ef1e1286ac18376cc1"],
+    ["model.3.bin", 6452162, "491a367359de6ae7883cc6521948e768a51b2249964617d87f34e9ef9d98a9bd"]
+   ],
+   "vocab": [
+    ["vocab.bin", 412304, "410332d7d2821eda3697d7b69748fe11510eedcd8a62a4aa5b014fc5be16b728"]
+   ]
+  }
+ },
  "it-en": {
   "v": "2026.1206.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.iten.s2t.bin", 4713616, "0700d6d70b30490e68ff9deca0b45b80310745b491855bde3a13e1692d0cbce1"]
-   ],
    "model": [
     ["model.iten.intgemm.alphas.bin.1", 8388608, "30bcc00089d4611071e952a5f78cc82ae4c809091a0d8a0aa9f2653f00304f7a"],
     ["model.iten.intgemm.alphas.bin.2", 8388608, "9690f7858397699b814e2a9ca89550941a186f762957abcadabe33075a7f9c72"],
@@ -324,10 +876,6 @@
   "v": "2026.1207.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.jaen.s2t.bin.1", 8388608, "1fae5112ac23471d33bf25b48cec6004a763f602a2b02e7fd2471a7f38fc0cd1"],
-    ["lex.50.50.jaen.s2t.bin.2", 959564, "c69d1e2fdedf5f7b5b3ca32f687ac9de387ebe984928cd86a237e9b63439c7c6"]
-   ],
    "model": [
     ["model.jaen.intgemm.alphas.bin.1", 8388608, "21db24f8cc97e79c1ca9481ed5b37883c55913581022077d70f0af59d3fe1f6f"],
     ["model.jaen.intgemm.alphas.bin.2", 8388608, "b3ad1923ab2066e9aabc6f56fa116d115a5c6f40b303cc3dde1353d28194757a"],
@@ -345,10 +893,6 @@
   "v": "2026.1210.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.koen.s2t.bin.1", 8388608, "5f1f94d23106d0bbdec72f2a3598c7e1def1ece7efd5f2ce95a3e02af4f68a19"],
-    ["lex.50.50.koen.s2t.bin.2", 228908, "bf8e13ee9c49e366cb8d943bfd52263582e8c63374206ba3599a8c55ab9d1023"]
-   ],
    "model": [
     ["model.koen.intgemm.alphas.bin.1", 8388608, "416cfff5790545e41728f62fb027d39a4beda49d374eaa18d648956644130c43"],
     ["model.koen.intgemm.alphas.bin.2", 8388608, "2ab4a4767d4cee094255e6903692d8b7485a7adb6adcb02e4c31c0e9749299b5"],
@@ -362,13 +906,96 @@
    ]
   }
  },
+ "lt-en": {
+  "v": "3ae445bc2ab8f27a87d0cb628f31be22080ca381",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "b37942bd6b7861c44a62e9739a6a4b06b47afb8869ab667f99dcae9f1cb82ac2"],
+    ["model.2.bin", 4182649, "eeb24abaea63325f8aceb6fa5bcf1fc9ae43c63ca36de7a4bf828cf9d4aa0482"]
+   ],
+   "vocab": [
+    ["vocab.bin", 403960, "3be489b994ec61caa9ab9a0bd5cd6d5253daacf45f0cf7dcbc2bb56a8c25391c"]
+   ]
+  }
+ },
+ "lv-en": {
+  "v": "e6665d55045fcdf5d776b6d273254ef7acf22134",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "ab9c89a79185696eb3f97665a9847b03643ec1595ee5ac53c30a06beb9211b3d"],
+    ["model.2.bin", 4300545, "5368e03c5e8e4d3629c87108419bc076368e6a39c1073296ac72c91a0ac95922"]
+   ],
+   "vocab": [
+    ["vocab.bin", 407237, "8d4e565e5f39f6e0d5033c4b2fdfc5c1e85a5857f28859765f98ced0366a4a8d"]
+   ]
+  }
+ },
+ "ms-en": {
+  "v": "1093975327ea22a2918ce2b9232f49c419f4871a",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "b1ecb235575005fb4a7d9411be8bc13611446d731fd8e1e38e36c01e36dd8a16"],
+    ["model.2.bin", 4149934, "55a117e97361e85b108e3cff9e5687f0b481eeb36212de2b553cc0adcd555194"]
+   ],
+   "vocab": [
+    ["vocab.bin", 403877, "1755f6619ae37dc8d694ebbec7b095b014ce6dc27ed8aac37bd7c749192e6997"]
+   ]
+  }
+ },
+ "nb-en": {
+  "v": "eeb33c603abca709e82497401a7a3eeba4c98e83",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "a3187e31e01719e44cb7b8f3da38525560db92b42ce73ea5f64e396c8cfd78d5"],
+    ["model.2.bin", 4805081, "94395b2bd28fd868d7a445adfcd344f7bd32a7e86ab630d4cfd2ae70d041a6f6"]
+   ],
+   "vocab": [
+    ["vocab.bin", 409135, "0801a124577a9f303084ac70c25513bbecf9e478d81493b97c0a8186a769e196"]
+   ]
+  }
+ },
+ "nl-en": {
+  "v": "5d33b81550dd8b150fdd5697e0f9f57150f68d36",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "16f3a5bff6a547a287450e0be6f066667a4544939ce20f5c6e42165858f87853"],
+    ["model.2.bin", 8388608, "c47a26c6eb89685a2dc996b38bcf7758b415429ea37f786e548a131f77fe61ee"],
+    ["model.3.bin", 5870527, "2eaa3ed7ed7f23f3e0ce44ba391a0fbff268fcf72831ddeff6a2943c9ecb50f5"]
+   ],
+   "vocab": [
+    ["vocab.bin", 410222, "12c2bb8bf4d7b39cba7dc1b3eb16232ea29f1325e963eb9a29d7cc886c306599"]
+   ]
+  }
+ },
+ "pl-en": {
+  "v": "7fcf5e846252705129a881b86eaedc22fe031d96",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "59a9305d6766f056daee5831cd079c7ed20655e98b55a0842bad388d40f864d3"],
+    ["model.2.bin", 8388608, "c56c310d020c654bd20d9d5147e252dde342aa6f8910fd54102273fe946d4f23"],
+    ["model.3.bin", 5853177, "d5ca0c09e0c8d288c961ba62b0728311cfd2983df055fd9f0f4bec761c17aa0d"]
+   ],
+   "vocab": [
+    ["vocab.bin", 413194, "90f3d5a707eb8b221ab4139de6146e4741ab3196fbadf4562b03d727a0f8b822"]
+   ]
+  }
+ },
  "pt-en": {
   "v": "2026.1206.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.pten.s2t.bin", 4634492, "2685d8b6530be92a4db4cc61f15a097eb114552be15cb6c1699e9d2d99d24470"]
-   ],
    "model": [
     ["model.pten.intgemm.alphas.bin.1", 8388608, "64857f7ffe2c4409d34cfc4717a561165f2e576c46bf8f9a230fb868fdae1f03"],
     ["model.pten.intgemm.alphas.bin.2", 8388608, "3bd3af3fc94d215bb7b1a36d6f25e91a8dce23fe72ae874eade0366c3f27309b"],
@@ -380,13 +1007,24 @@
    ]
   }
  },
+ "ro-en": {
+  "v": "8f83957a61d6fddee9beba7b329e3729fcda072e",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "143db4bcf0d961c3d573dadd0ee59decc86b51e13850b7eafab95e08d06c2408"],
+    ["model.2.bin", 4333592, "973a6d644c682d3147fbc651269afe9bb32795515cde632130cd72bec1790e51"]
+   ],
+   "vocab": [
+    ["vocab.bin", 396717, "0f7ce73533f0c8549d8498c67e2db7502654a462ed81de687ba666dc4cf64706"]
+   ]
+  }
+ },
  "ru-en": {
   "v": "2026.1207.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.ruen.s2t.bin", 4397908, "c944e753f298bbdf6506388de7257fb48cbd12c83e2807e2c284fc323771895b"]
-   ],
    "model": [
     ["model.ruen.intgemm.alphas.bin.1", 8388608, "74805f4adfac4abc4999e79b987d05aa8d8ebc6da676e0f5f7a875596860bb7c"],
     ["model.ruen.intgemm.alphas.bin.2", 8388608, "1fdf6751c0d4012a9d6d1b3fa27c4530decc53ef10f50ba42dde3250df40878c"],
@@ -398,14 +1036,139 @@
    ]
   }
  },
+ "sk-en": {
+  "v": "83127534ed6c711982f7863cdc5979e019197098",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "92562ece4a751cad44a8b57ff195de178d7a7d2bb1da0f0f2190bc3ede0c39c1"],
+    ["model.2.bin", 4432911, "5c076321101d5a0db1ce04fffb3255abf381be41df4fde7b36673116a20e4745"]
+   ],
+   "vocab": [
+    ["vocab.bin", 405122, "3954450491e4470532267c6af9ae05fc9dfc1a739c7fbea0dc0ea83cc3e1eba4"]
+   ]
+  }
+ },
+ "sl-en": {
+  "v": "c277fd55bd090cb690273311407153efb21179f5",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "a9a7b6f1df31ef7608a2a381e07a1fc7f84d55936e0b86c4b65f3d182eca9edc"],
+    ["model.2.bin", 8388608, "a552629a9df9640bba7d4a65a39d0e3784002ca7442453ae613f5dba658f5156"],
+    ["model.3.bin", 6953198, "cb9b99728a618f4c6806f41080bf6749fbeb4930248544bc319bfeea72105476"]
+   ],
+   "vocab": [
+    ["vocab.bin", 398535, "2887bddbbd49efc3a26b1e787cb3fe2d343db05ec9f209413bd735e505144105"]
+   ]
+  }
+ },
+ "sq-en": {
+  "v": "83783bfda1419f758183e0772b3b73e3f87c35af",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "2cb48b1dec5895b05061f2cc4f3c70527853121e1c7f010da754380df2809653"],
+    ["model.2.bin", 4205030, "860f7da0aa9215073bbe5ba0464b72b0ec7480d4cb8634e15ac62bcde7c5d693"]
+   ],
+   "vocab": [
+    ["vocab.bin", 410423, "b1d9e45bac3271e919939ca18688ccbf52d0e5d2bf901e4c55a2f17ecf9b00bd"]
+   ]
+  }
+ },
+ "sr-en": {
+  "v": "ae464ea36f1b42800bc4dd1478484abece385052",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "ba150871de3a8ccc5f8aa5d1b5e4b8310cc76f3154b60eb9066b129fa5c93f04"],
+    ["model.2.bin", 8388608, "28e9fab8796c98745c3ff3cf54dfed8b49b6b5e55827216a99257c99c59a53a8"],
+    ["model.3.bin", 6172047, "e06d6d4d9ddfc088c99a0eda03010fc5b93b943b87fb11e35fa3617a93e718bf"]
+   ],
+   "vocab": [
+    ["vocab.bin", 410336, "43b9a29ee78dbbd87528eac7a34d7237add158ceab6b95e6584b8c3f7e22414d"]
+   ]
+  }
+ },
+ "sv-en": {
+  "v": "162a9a6679ed15c6049287d20c6f3e3a2accab56",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "5ffb282fa7b9d42ee98393c602d43f7672b63eb59f31c4b770d0c194c8111417"],
+    ["model.2.bin", 4458651, "3da36c944e41fbcc9828f9b6d2bc5ad7d46d03b62f9eb891170c65d361d2c3b7"]
+   ],
+   "vocab": [
+    ["vocab.bin", 397625, "75c1784afa8d4b94d2f6ce064fb2facc2044c3cedfc0fbe25acd85f32b06589e"]
+   ]
+  }
+ },
+ "tl-en": {
+  "v": "11912e4b5d3cac0ca6ee3608d3c3d6e993c57dbd",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "a5d1afb0be8fb3424f918776493271f3337ce2f2d3927f5fe814978a6dce04df"],
+    ["model.2.bin", 8388608, "9df2a714172a0c485a5e0b03c905bc56c773fbbb3a9592aaaf091a45d4bc98da"],
+    ["model.3.bin", 6333031, "7f05f7a22963c7c5275d411fdc3d552153383603ffe5929515da57a4fe411786"]
+   ],
+   "vocab": [
+    ["vocab.bin", 408906, "546a5117cc9767ce42d031d74cedac01c6c8e05864b7fd465aaa56b8e868c8eb"]
+   ]
+  }
+ },
+ "tr-en": {
+  "v": "48df21b989d4c99a0fcea55bfd978d423925da04",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "0c053687d60d416651001af793024f55c9a41b22a315ffe9800dfa35262dd33f"],
+    ["model.2.bin", 3974300, "8541095b5043ca42a7c29b409f1b9b5a1cdb031ebb4e083f5ea96536d7ca7f15"]
+   ],
+   "vocab": [
+    ["vocab.bin", 409060, "dfa22c3d15a6bdfb7765edc9e42c77daff8597a9ebe088fe886094ff0baeaef1"]
+   ]
+  }
+ },
+ "uk-en": {
+  "v": "1822a1ae12f62b2c4eb31155ada234ab41e46882",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "c6c846c34f53ee044b86b5306af5ab1efb22dd1d64b125d65393bade53106a0e"],
+    ["model.2.bin", 4288824, "64a3ab88fb5168492d046d3f5ff656b4513c828dbf62a77f65396b8c07c8180c"]
+   ],
+   "vocab": [
+    ["vocab.bin", 415266, "7dbbba94effd24a118ade251686c0cea991217c29123362b36f56ea5f2de6362"]
+   ]
+  }
+ },
+ "vi-en": {
+  "v": "200b7e71e95d013367fe4ccbbbdf596e00d750ac",
+  "own": true,
+  "gemm": "int8shiftAlphaAll",
+  "files": {
+   "model": [
+    ["model.1.bin", 8388608, "4934fa5aae9ffc051df9083597be9046aa41927b43e1f2d4929caaacd2906279"],
+    ["model.2.bin", 4526001, "3335eb5704e24e0c91487ecb5d0161a87a24225ff59b75c4a8b3aea0d5ebf085"]
+   ],
+   "vocab": [
+    ["vocab.bin", 375643, "cb532c07aeeb22e22f1319b0cff91659e7e8a8bbfd67b18f1eb513d277368474"]
+   ]
+  }
+ },
  "zh-en": {
   "v": "2026.1207.0",
   "gemm": "int8shiftAlphaAll",
   "files": {
-   "lex": [
-    ["lex.50.50.zhen.s2t.bin.1", 8388608, "1596ac9cc2990fc74767e2e9e658270d4b218514daf109bae3d00678b551e6c4"],
-    ["lex.50.50.zhen.s2t.bin.2", 830584, "82bbf6f5dcd81cba2119dcd90c8f8e959d10da519a6ea3819b5103824867ead7"]
-   ],
    "model": [
     ["model.zhen.intgemm.alphas.bin.1", 8388608, "8d5959eed2a0f46443a399a3559b18325b99e0d1fb666107dbee38194d2f796d"],
     ["model.zhen.intgemm.alphas.bin.2", 8388608, "48bdadb4ad79bdc0171116dd30ca6aab23b9e491f2dd9c63a65addcc13177155"],
