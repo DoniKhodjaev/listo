@@ -6,7 +6,7 @@ import { createServer, type AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import type {} from '../../src/app/desktop';
-import { packs } from '../e2e/packs';
+import { packsAt } from '../e2e/packs';
 
 const EXE = process.env.LISTO_EXE;
 /** Из какого файла выпуска поставлена программа: его же она должна предложить, когда выйдет новая версия */
@@ -44,6 +44,7 @@ test('собранная программа открывает файл, раб�
   const env = { ...process.env, LISTO_DATA: data, LISTO_HIDDEN: '1', LISTO_TEST: '1', LISTO_LATEST: JSON.stringify(latest) };
   await mkdir(data);
   await writeFile(path.join(data, 'window.json'), '{"lang":"ru"}');
+  packsAt(data, 'en-ru');
   let stop = async () => {};
   const run = async (...files: string[]) => {
     const port = await freePort();
@@ -83,12 +84,14 @@ test('собранная программа открывает файл, раб�
     await a.page.evaluate(() => { location.hash = '#/t/office-to-pdf'; });
     await a.page.locator('.btn.main').last().click();
     await ready(a.page, 'Письмо.pdf', 90_000);
-    // Переводчик и страница для телефона тоже лежат внутри сборки
-    await packs(a.page);
+    // Переводчик и страница для телефона тоже лежат внутри сборки, а скачанный раньше словарь на диске
+    const asked: string[] = [];
+    a.page.on('request', (r) => { if (r.url().startsWith('http')) asked.push(r.url()); });
     await a.page.evaluate(() => { location.hash = '#/t/translate'; });
     await a.page.getByLabel('На какой язык').selectOption('ru');
     await a.page.locator('.btn.main').last().click();
     await ready(a.page, 'Акт ru.pdf', 60_000);
+    expect(asked).toEqual([]);
     await a.page.evaluate(() => { location.hash = '#/t/scan'; });
     await a.page.getByRole('button', { name: 'Снять телефоном' }).click();
     const link = await a.page.getByRole('dialog').locator('.qr[data-url]').getAttribute('data-url');
