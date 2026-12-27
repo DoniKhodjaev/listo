@@ -107,7 +107,8 @@ for (const locale of ALL) {
         for (const width of [305, 320, 340, 360, 390, 430, 480, 500, 560, 600, 640, 667, 700, 768, 800, 844, 900, 932, 980, 1024, 1100, 1180, 1280, 1366].filter((w) => w >= from)) {
           await page.setViewportSize({ width, height: 800 });
           await page.waitForTimeout(40);
-          expect.soft(await rows(bar), `${what}, ${width}`).not.toContain(1);
+          // Строка меняет раскладку в следующем кадре, а Safari на занятом компьютере может с ним задержаться
+          await expect.soft.poll(() => rows(bar), `${what}, ${width}`).not.toContain(1);
         }
       };
       await sweep('стол', '.desk .bench-bar', 305);
@@ -256,8 +257,9 @@ for (const locale of ALL) {
       for (const width of [900, 760, 639, 560, 480, 430, 412, 390, 375, 360, 320]) {
         await page.setViewportSize({ width, height: 844 });
         await page.waitForTimeout(60);
-        const rows = await page.evaluate(() => new Set([...document.querySelectorAll('.ed-tools > *')].map((x) => x.getBoundingClientRect()).filter((r) => r.width).map((r) => Math.round((r.top + r.height / 2) / 8))).size);
-        expect.soft(rows, `${width}`).toBe(2);
+        // Раскладка меняется в следующем кадре, и на занятом компьютере Safari приходит к ней не сразу
+        const rows = () => page.evaluate(() => new Set([...document.querySelectorAll('.ed-tools > *')].map((x) => x.getBoundingClientRect()).filter((r) => r.width).map((r) => Math.round((r.top + r.height / 2) / 8))).size);
+        await expect.soft.poll(rows, `${width}`).toBe(2);
         expect.soft(await page.evaluate(() => document.querySelector('.ed-tools')!.scrollWidth - innerWidth), `${width}`).toBeLessThanOrEqual(0);
       }
     });
@@ -346,8 +348,8 @@ test.describe('на телефоне', () => {
   test('страницу прокручивает само окно: только так браузер прячет адресную строку', async ({ page }) => {
     await page.goto('/app.html');
     await page.locator('.home').waitFor();
-    await page.evaluate(() => scrollTo(0, 600));
-    expect(await page.evaluate(() => Math.round(scrollY))).toBe(600);
+    // Пока страница не дорисована до конца, прокручивать её некуда
+    await expect.poll(() => page.evaluate(() => { scrollTo(0, 600); return Math.round(scrollY); })).toBe(600);
     await page.getByRole('link', { name: 'Библиотека' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Библиотека');
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
