@@ -17,7 +17,14 @@ const electronPath = createRequire(import.meta.url)('electron') as unknown as st
 const { version } = createRequire(import.meta.url)('../../package.json') as { version: string };
 
 interface Said { code: number | null; out: string; err: string; bytes: Buffer; ms: number }
-interface Call { cwd?: string; env?: Record<string, string>; input?: Uint8Array; on?(p: ChildProcess): void }
+interface Call {
+  cwd?: string;
+  env?: Record<string, string>;
+  input?: Uint8Array;
+  /** Файл, который Electron выполнит раньше самой программы */
+  first?: string;
+  on?(p: ChildProcess): void;
+}
 interface Box {
   dir: string;
   env: Record<string, string>;
@@ -41,7 +48,7 @@ const it = test.extend<{ box: Box }, { command: string }>({
       for (const f of [program, script]) await mkdir(path.dirname(f), { recursive: true });
       // В macOS в stderr пишет и сама система, и не всякий раз: пусть здесь она пишет всегда
       const noise = process.platform === 'darwin' ? "echo 'заметка системы' >&2\n" : '';
-      await writeFile(program, `#!/bin/sh\n${noise}exec ${[electronPath, ...sandbox, ROOT].map((x) => `'${x}'`).join(' ')} "$@"\n`);
+      await writeFile(program, `#!/bin/sh\n${noise}exec ${[electronPath, ...sandbox].map((x) => `'${x}'`).join(' ')} \${FIRST:+-r "$FIRST"} '${ROOT}' "$@"\n`);
       await copyFile('desktop/unix/listo', script);
       for (const f of [program, script]) await chmod(f, 0o755);
       await symlink(path.join('app', 'resources', 'bin', 'listo'), path.join(dir, 'listo'));
@@ -68,7 +75,7 @@ const it = test.extend<{ box: Box }, { command: string }>({
       },
       listo: (words, o = {}) => new Promise((ok, no) => {
         const start = Date.now();
-        const p = spawn(exe, words, { cwd: o.cwd ?? dir, env: { ...env, ...o.env }, stdio: 'pipe', windowsHide: true });
+        const p = spawn(exe, words, { cwd: o.cwd ?? dir, env: { ...env, ...(o.first && { FIRST: o.first, LISTO_PROGRAM: `"${electronPath}" -r "${o.first}" "${ROOT}"` }), ...o.env }, stdio: 'pipe', windowsHide: true });
         going.add(p);
         const out: Buffer[] = [], err: Buffer[] = [];
         p.stdout.on('data', (b) => out.push(b));
@@ -213,6 +220,13 @@ it('прервать можно в любой миг, и лишнего кома
   const all = await Promise.all(moments.map((ms) => box.listo(['to-images', 'a.pdf', '-o', 'листы', '--dpi', '300'], { on: (p) => interrupt(p, command, ms) })));
   // Команду, которая ещё не взялась за дело, останавливает сама система, и кода у неё нет
   expect(all.map((r) => [r.code ?? 130, r.err])).toEqual(moments.map(() => [130, '']));
+});
+
+it('Electron сам поймал обрыв и закрывает программу: команда так же молчит и отвечает, что её прервали', async ({ box }) => {
+  await paper(path.join(box.dir, 'a.pdf'), 'A', 400);
+  const moments = [0, 5, 20, 60, 150, 400];
+  const all = await Promise.all(moments.map((ms) => box.listo(['to-images', 'a.pdf', '-o', 'листы', '--dpi', '300'], { first: path.resolve('tests/setup/quit.cjs'), env: { QUIT_AT: String(ms) } })));
+  expect(all.map((r) => [r.code, r.err])).toEqual(moments.map(() => [130, '']));
 });
 
 it('слова доходят такими, как их написали', async ({ box }) => {

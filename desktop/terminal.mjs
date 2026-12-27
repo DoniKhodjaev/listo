@@ -59,6 +59,11 @@ export function terminal(words, data) {
     void leave(130);
   }
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, cut);
+  // В macOS и Linux эти сигналы вскоре после запуска забирает себе Electron и просит программу закрыться
+  app.on('before-quit', (e) => {
+    e.preventDefault();
+    cut();
+  });
   const fail = async (text) => {
     // Команду прервали, и страница закрылась на полуслове: это не ошибка
     if (over) return;
