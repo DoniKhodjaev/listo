@@ -85,11 +85,18 @@ try {
 
   Write-Step 'Удаление'
   # Где лежал пакет, после удаления уже не спросить
-  $left = $app.InstallLocation, "$env:LOCALAPPDATA\Packages\$($app.PackageFamilyName)", "$env:LOCALAPPDATA\Microsoft\WindowsApps\listo.exe"
+  $folder = $app.InstallLocation
+  # Новую программу просматривает и служба самого GitHub (provjobd). Пока её файлы открыты, Windows не может убрать папку
+  $null = Wait-Until { -not (Get-Holder $folder) } 90 'файлы пакета никто не держит'
   Remove-AppxPackage $app.PackageFullName
-  # Папку пакета Windows убирает уже после того, как команда ответила
-  for ($i = 0; $i -lt 60 -and ($left | Where-Object { Test-Path $_ }); $i++) { Start-Sleep -Milliseconds 500 }
-  Assert-Gone 'от программы из магазина ничего не осталось' $left
+  Assert-That (-not (Get-AppxPackage $identity.Name)) 'пакет удалён'
+  # Папку Windows убирает уже после того, как команда ответила
+  for ($i = 0; $i -lt 60 -and (Test-Path $folder); $i++) { Start-Sleep -Milliseconds 500 }
+  if (Test-Path $folder) {
+    $who = @(Get-Holder $folder) -join '; '
+    Assert-That ($who -notmatch ' Listo') "папку пакета держит не Listo, Windows уберёт её сама. Держит: $who"
+  }
+  Assert-Gone 'от программы из магазина ничего не осталось' "$env:LOCALAPPDATA\Packages\$($app.PackageFamilyName)", "$env:LOCALAPPDATA\Microsoft\WindowsApps\listo.exe"
   Invoke-App check $listo en
   Write-Step 'Listo с сайта и всё, что в нём было, на месте'
 

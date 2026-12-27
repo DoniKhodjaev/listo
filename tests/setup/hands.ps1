@@ -82,3 +82,48 @@ function Get-Part([string] $Exe) {
   $bar = $w.FindFirst($script:Tree::Descendants, $kind)
   if ($bar) { $bar.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).Current.Value }
 }
+
+# Кто держит файлы папки открытыми. Отвечает диспетчер перезапуска Windows, его же спрашивают установщики
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class Holders {
+  [StructLayout(LayoutKind.Sequential)] struct Id { public int Process; public uint Low, High; }
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Info {
+    public Id Who;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string App;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string Service;
+    public int Kind; public uint Status, Session; public int Restartable;
+  }
+  [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmStartSession(out uint session, int flags, StringBuilder key);
+  [DllImport("rstrtmgr.dll")] static extern int RmEndSession(uint session);
+  [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmRegisterResources(uint session, uint files, string[] names, uint apps, IntPtr app, uint services, string[] service);
+  [DllImport("rstrtmgr.dll")] static extern int RmGetList(uint session, out uint needed, ref uint count, [In, Out] Info[] list, out uint reasons);
+  public static string[] Of(string[] files) {
+    uint session, needed, reasons, count = 0;
+    int code = RmStartSession(out session, 0, new StringBuilder(33));
+    if (code != 0) return new[] { "RmStartSession " + code };
+    try {
+      code = RmRegisterResources(session, (uint)files.Length, files, 0, IntPtr.Zero, 0, null);
+      if (code != 0) return new[] { "RmRegisterResources " + code };
+      code = RmGetList(session, out needed, ref count, null, out reasons);
+      if (code == 0) return new string[0];
+      if (code != 234) return new[] { "RmGetList " + code };
+      var list = new Info[count = needed];
+      code = RmGetList(session, out needed, ref count, list, out reasons);
+      if (code != 0) return new[] { "RmGetList " + code };
+      var names = new string[count];
+      for (var i = 0; i < count; i++) names[i] = list[i].Who.Process + " " + list[i].App + (list[i].Service == "" ? "" : " (" + list[i].Service + ")");
+      return names;
+    } finally { RmEndSession(session); }
+  }
+}
+'@
+function Get-Holder([string] $Folder) {
+  $files = @(Get-ChildItem -LiteralPath $Folder -Recurse -File -Force -ErrorAction SilentlyContinue)
+  if (-not $files) { return }
+  # Сначала спрашиваем про всю папку разом, потом выясняем, какой именно файл
+  if (-not [Holders]::Of([string[]] $files.FullName)) { return }
+  foreach ($file in $files) { foreach ($who in [Holders]::Of([string[]] @($file.FullName))) { "$($file.Name): $who" } }
+}
