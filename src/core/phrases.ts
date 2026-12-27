@@ -27,13 +27,24 @@ for (const [ru, en] of Object.entries(EXTRA_RU_EN)) RU_EN.set(tidy(ru), en);
 
 /* ---------- Знак номера ---------- */
 
-/** Как в языке пишут номер документа. «No.» переводчик принимает за слово «нет», поэтому получает от нас «№», а ответ мы приводим к этой записи */
+/**
+ * Как в языке пишут номер документа. «No.» переводчик принимает за слово «нет», поэтому получает от нас «№», а ответ мы приводим к этой записи.
+ * С решёткой — языки, где номер стоит впереди: «18. számú szerződés». Туда его ставит сам переводчик, а нам запись нужна для одинокого номера.
+ */
 const SIGN: Record<string, string> = {
-  en: 'No.', ru: '№', uk: '№', de: 'Nr.', fr: 'n°', es: 'n.º', it: 'n.', pt: 'n.º', pl: 'nr', nl: 'nr.', ro: 'nr.', tr: 'No.', vi: 'số', id: 'No.',
+  en: 'No.', ru: '№', uk: '№', be: '№', bg: '№', az: '№', de: 'Nr.', lt: 'Nr.', lv: 'Nr.', fr: 'n°', es: 'n.º', pt: 'n.º', gl: 'n.º', ca: 'núm.', it: 'n.', pl: 'nr', sv: 'nr', et: 'nr',
+  nl: 'nr.', ro: 'nr.', da: 'nr.', nb: 'nr.', is: 'nr.', sq: 'nr.', af: 'nr.', fi: 'nro', cs: 'č.', sk: 'č.', sl: 'št.', hr: 'br.', bs: 'br.', sr: 'бр.', el: 'αριθ.', tr: 'No.', id: 'No.', ms: 'No.', tl: 'Blg.', vi: 'số', hu: '#. sz.', eu: '#. zk.',
 };
 /** Во что переводчик всё же превращает знак: в слово «нет» или «номер» */
 const SLIPS: Record<string, string> = {
-  ru: '[Нн]ет|[Нн]омер', uk: '[Нн]і|[Нн]омер', de: '[Nn]ein', fr: '[Nn]on', it: '[Nn]on', pt: '[Nn]ão', pl: '[Nn]ie', nl: '[Nn]ee|[Gg]een', ro: '[Nn]u', tr: '[Hh]ayır', vi: '[Kk]hông', id: '[Tt]idak(?: ada)?',
+  ru: '[Нн]ет|[Нн]омер', uk: '[Нн]і|[Нн]омер', be: '[Нн]е|[Нн]умар', bg: '[Нн]е|[Нн]омер', sr: '[Нн]е|[Бб]ез|[Бб]рој|[Бб]р', hr: '[Nn]e|[Bb]ez|[Bb]roj|[Bb]r', bs: '[Nn]e|[Bb]ez|[Bb]roj|[Bb]r', sl: '[Nn]e|[Šš]tevilka|[Šš]t',
+  cs: '[Nn]e|[Čč]íslo|[Čč]', sk: '[Nn]ie|[Čč]íslo|[Čč]', pl: '[Nn]ie', lt: '[Nn]e|[Nn]umeris', lv: '[Nn]ē|[Nn]umurs', de: '[Nn]ein', nl: '[Nn]ee|[Gg]een', af: '[Nn]ee|[Gg]een|[Nn]ommer', da: '[Nn]ej|[Nn]ummer', nb: '[Nn]ei|[Nn]ummer', sv: '[Nn]ej|[Nn]ummer', is: '[Nn]ei|[Nn]úmer',
+  fi: '[Ee]i|[Nn]umero|[Nn]ro', et: '[Ee]i|[Nn]umber', fr: '[Nn]on', it: '[Nn]on', pt: '[Nn]ão', gl: '[Nn]on|[Nn]úmero', ca: '[Nn]úm|[Nn]úmero', ro: '[Nn]u', sq: '[Jj]o|[Nn]umri|[Nn]umër', el: '[Όό]χι|[Αα]ριθμό[ςν]?|[Αα]ριθμ?|[Αα]ρ', tr: '[Hh]ayır', az: '[Yy]ox|[Nn]ömrə',
+  vi: '[Kk]hông', id: '[Tt]idak(?: ada)?', ms: '[Tt]iada|[Tt]idak|[Nn]ombor', tl: '[Ww]alang|[Hh]indi|[Nn]umero',
+};
+/** «Page 5» и «Page 5 of 12» там, где переводчик оставляет английский порядок слов: «Oldal 5 a 12» */
+const PAGE: Record<string, [one: string, of: string]> = {
+  hu: ['#. oldal', '#. oldal, összesen %'], eu: ['#. orrialdea', '#. orrialdea, guztira %'], et: ['Lehekülg #', 'Lehekülg # / %'], az: ['Səhifə #', 'Səhifə # / %'], sq: ['Faqja #', 'Faqja # nga %'],
 };
 /** Между знаком и самим номером бывает разметка: «<b>No.</b> 18» */
 const TO_DIGIT = '(?=(?:<[^>]*>|\\s)*(?:\\p{Lu}{1,4}[-–/]?)?\\d)';
@@ -52,8 +63,7 @@ const HEAD = /^(?:№|N(?:\.?[º°]|\.|úm\.?))\s?(?=\p{Ll}{2})/u;
 const upFirst = (s: string) => s[0].toUpperCase() + s.slice(1);
 const putSign = (sign: string) => (m: string, ...rest: unknown[]) => {
   const all = rest.at(-1) as string;
-  const next = all[(rest.at(-2) as number) + m.length];
-  return next === '<' ? sign : `${sign} `;
+  return all.startsWith('</', (rest.at(-2) as number) + m.length) ? sign : `${sign} `;
 };
 
 /** «Invoice No.» и «No. of pages»: знак стоит вместо слова */
@@ -64,10 +74,13 @@ const enLabel = (s: string) => s
     return `${gap}${name.replace(/^Tel\.?\s/, 'Telephone ')}${name === name.toUpperCase() && /[A-Z]{3}/.test(name) ? 'NUMBER' : 'number'}`;
   });
 
+/** «Annex № 1 to Contract № 18»: без артикля переводчик читает «to contract» как глагол */
+const TO_NOUN = /(?:(?<=\d\s|\b(?:annex|appendix|amendment|addendum|supplement|according|pursuant|attached|subject)\s)to (?!(?:the|an?|this|that|our|your|his|her|its|their|my|any|each)\s)(?=(?:\p{Ll}+\s){1,3}№)|\bto (?=(?:\p{Lu}\p{L}+\s){1,3}№))/gu;
+
 const fromEnglish = (html: string) => {
   const s = html.replace(EN_SIGN, putSign('№')).replace(EN_LATER, (m, ...rest) => (NOT_A_NAME.test((rest.at(-1) as string).slice(0, rest.at(-2) as number)) ? m : putSign('№')(m, ...rest)));
   // В начале фразы «№ 5» переводчик всё равно путает с «нет»
-  return inText(s, enLabel).replace(/^((?:<[^>]*>|\s)*)№ ?(?=(?:<[^>]*>|\s)*\d.*\p{L}{2})/u, (_, a: string) => `${a}Number `);
+  return inText(s, (x) => enLabel(x).replace(TO_NOUN, 'to the ')).replace(/^((?:<[^>]*>|\s)*)№ ?(?=(?:<[^>]*>|\s)*\d.*\p{L}{2})/u, (_, a: string) => `${a}Number `);
 };
 
 const LATIN: Record<string, string> = {
@@ -98,7 +111,10 @@ const RU_SHORT: Rule[] = [
   [/(^|[\s(])рис\.\s?(?=\d)/gi, '$1рисунок '], [/(^|[\s(])табл\.\s?(?=\d)/gi, '$1таблица '], [/(^|[\s(])с\.\s?(?=\d)/g, '$1страница '],
   [/(^|[\s(,])ИП\s+(?=[А-ЯЁ])/g, (_, a, at) => `${a}${at || a ? 'и' : 'И'}ндивидуальный предприниматель `],
 ];
+const EN_MONTHS = 'January February March April May June July August September October November December'.split(' ');
 const EN_SHORT: Rule[] = [
+  // «May 5, 2026» почти везде пишут наоборот, а переводчик оставляет английский порядок
+  [new RegExp(`\\b(${EN_MONTHS.map((m) => `${m.slice(0, 3)}(?:${m.slice(3) || '(?=\\s)'}|t?\\.)`).join('|')})\\s(\\d{1,2})(?:st|nd|rd|th)?,?\\s(?=\\d{4}\\b)`, 'g'), (_, month, day) => `${day} ${EN_MONTHS.find((m) => m.startsWith(month.slice(0, 3)))} `],
   [/\be\.\s?g\.,?/gi, 'for example'], [/\bi\.\s?e\.,?/gi, 'that is'], [/\bapprox\./gi, 'approximately'], [/\bArts?\.\s?(?=\d)/g, 'Article '], [/\bSec\.\s?(?=\d)/g, 'Section '], [/\bFigs?\.\s?(?=\d)/g, 'Figure '], [/\bpp?\.\s?(?=\d)/g, 'page '], [/\bCh\.\s?(?=\d)/g, 'Chapter '],
 ];
 const DE_SHORT: Rule[] = [[/\bz\.\s?B\./g, 'zum Beispiel'], [/\bd\.\s?h\./g, 'das heißt'], [/\bu\.\s?a\./g, 'unter anderem'], [/\busw\./g, 'und so weiter'], [/\bbzw\./g, 'beziehungsweise'], [/\bca\./g, 'circa'], [/\bAbs\.\s?(?=\d)/g, 'Absatz '], [/\bArt\.\s?(?=\d)/g, 'Artikel ']];
@@ -152,7 +168,11 @@ function distance(a: string, b: string): number {
 
 /** Эти слова по-английски пишут с большой буквы и посреди фразы */
 const CAPITAL = /^(?:I|No|Ltd|Inc|Mr|Mrs|Ms|Dr|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|January|February|March|April|May|June|July|August|September|October|November|December|Christmas|Easter|English|British|American|European|Russian|Ukrainian|Polish|German|French|Spanish|Italian|Portuguese|Dutch|Turkish|Romanian|Greek|Latin|Arabic|Chinese|Japanese|Korean|Vietnamese|Indonesian)s?$/;
-const MONTHS = /^(?:январ|феврал|март|апрел|ма[яй]$|июн|июл|август|сентябр|октябр|ноябр|декабр|січ|лют|берез|квіт|трав|черв|лип|серп|верес|жовт|листоп|груд)/i;
+/** Где точка после числа обязательна: «5. svibnja 2026.», «2026. május 5.», «gegužės 5 d.» */
+const DOTTED: Record<string, RegExp> = { hr: /\d{4}\.$/, bs: /\d{4}\.$/, sr: /\d{4}\.$/, hu: /\d\.$/, lt: /\d\s?(?:d|m|pav|p)\.$/, is: /\d\.\sgr\.$/ };
+const EN_DATE = new RegExp(`\\d (?:${EN_MONTHS.join('|')}) \\d{4}`);
+/** Языки, где месяц пишут с маленькой буквы */
+const LOW_MONTHS = new Set('ru uk be bg sr hr bs sl cs sk pl lt lv et fi sv da nb is fr es it pt gl ca ro sq nl hu az eu'.split(' '));
 
 export class Phrases {
   private lower = new Set<string>();
@@ -166,8 +186,14 @@ export class Phrases {
   known(html: string): string | null {
     if (html.length > 48 || html.includes('<')) return null;
     const lone = LONE.exec(bare(html).trim());
-    if (lone && SIGN[this.to]) return `${upFirst(SIGN[this.to])} ${lone[1]}`;
+    const sign = SIGN[this.to];
+    if (lone && sign) return sign.includes('#') ? sign.replace('#', lone[1]) : `${upFirst(sign)} ${lone[1]}`;
     if (LONE_FIRM.test(html.trim())) return html;
+    const page = this.from === 'en' && PAGE[this.to] ? /^(page) (\d+)(?: of (\d+))?$/i.exec(html.trim()) : null;
+    if (page) {
+      const text = PAGE[this.to][page[3] ? 1 : 0].replace('#', page[2]).replace('%', page[3]);
+      return page[1] === 'PAGE' ? text.toLocaleUpperCase(this.to) : text;
+    }
     const map = this.from === 'en' ? FROM_EN[this.to] : this.from === 'ru' && this.to === 'en' ? RU_EN : null;
     if (!map) return null;
     const [, head, body, tail] = /^([("«]?)(.*?)([)"»]?\s*:?)$/.exec(bare(html).trim())!;
@@ -184,9 +210,7 @@ export class Phrases {
     let out = inText(this.from === 'en' && isLoud(bare(html)) ? this.quiet(html) : html, (s) => rules.reduce((x, [r, to]) => x.replace(r, to as string), s));
     if (this.from === 'ru' && this.to !== 'uk') out = inText(out, initials);
     if (this.from === 'en') out = fromEnglish(out);
-    // «Invoice № 18 is paid» по-турецки теряет само слово «счёт». С «numbered» всё на месте: «18 sayılı fatura»
-    if (this.to === 'tr') out = out.replace(/№(?= ?(?:\p{Lu}{1,4}[-–/]?)?\d[\d/–-]*\s(?:is|was|are|were|has|have|shall|will|must|may|can)\b)/gu, 'numbered');
-    else if (this.from === 'ru') out = out.replace(RU_SIGN, putSign('№'));
+    if (this.from === 'ru') out = out.replace(RU_SIGN, putSign('№'));
     if (WORD[this.from]) out = out.replace(HEAD, `${WORD[this.from]} `);
     if (this.from === 'zh' || this.from === 'ja') out = inText(out, (s) => s.replace(CJK_GAP, ''));
     if (this.from === 'en' && this.isTitle(bare(out))) {
@@ -202,14 +226,21 @@ export class Phrases {
         });
       });
     }
-    return out;
+    return this.to === 'tr' || this.to === 'az' ? this.numbered(out) : out;
+  }
+
+  /** «Invoice № 18 is paid» по-турецки теряет само слово «счёт». С «numbered» всё на месте: «18 sayılı fatura» */
+  private numbered(html: string): string {
+    return html
+      .replace(/№(?= ?\d+ to the \p{L}+ №)/gu, 'numbered').replace(/(?<=numbered \d+ to the )(\p{L}+) №/gu, (_, noun: string) => `${upFirst(noun)} numbered`)
+      .replace(this.to === 'az' ? /№(?= ?\p{Lu}{1,4}[-–/]\d)/gu : /№(?= ?(?:\p{Lu}{1,4}[-–/]?)?\d[\d/–-]*\s(?:is|was|are|were|has|have|shall|will|must|may|can|dated)\b)/gu, 'numbered');
   }
 
   /** «SUPPLY AGREEMENT» → «Supply agreement»: большие буквы переводчик читает хуже. Сокращения остаются как были */
   private quiet(html: string): string {
     const long = (bare(html).match(/[A-Z]{2,}/g)?.length ?? 0) > 15;
     let fresh = true;
-    return inText(html, (s) => s.replace(/(?<![\dA-Z]|\d-)[A-Z][A-Z’']*(?!-?\d)|[.!?:]\s/g, (w) => {
+    return inText(html, (s) => s.replace(/(?<![\dA-Z]|\d-)[A-Z][A-Z’']*(?!-?\d)|(?<!\bN(?:[Oo][Ss]?|[Rr]))[.!?:]\s/g, (w) => {
       if (/^[.!?:]/.test(w)) {
         fresh = true;
         return w;
@@ -257,14 +288,15 @@ export class Phrases {
       }));
     }
     // По-английски месяц пишут с большой буквы, и переводчик иногда так её и оставляет
-    if (this.to === 'ru' || this.to === 'uk') s = inText(s, (x) => x.replace(/(\d\s)(\p{Lu}\p{Ll}+)(?=\s\d{4}(?!\d))/gu, (all, d: string, m: string) => (MONTHS.test(m) ? d + m.toLowerCase() : all)));
+    if (LOW_MONTHS.has(this.to) && EN_DATE.test(src)) s = inText(s, (x) => x.replace(/(\d\.?\s)(\p{Lu}\p{Ll}+)(?=\s\d{4}(?!\d))/gu, (_, d: string, m: string) => d + m.toLocaleLowerCase(this.to)).replace(/(?<=\d{4}\.\s)Godine/g, 'godine'));
     // Регистр первой буквы и знак в конце — как в исходном тексте
     const first = /\p{L}/u.exec(src)?.[0];
     if (first && /^\p{Lu}/u.test(src) && first !== first.toLowerCase()) s = s.replace(/^((?:<[^>]*>|[\s"“«„'(])*)(\p{Ll})/u, (_, a: string, c: string) => a + c.toLocaleUpperCase(this.to));
     else if (first && first !== first.toUpperCase() && this.to !== 'de' && /^\p{Ll}/u.test(src)) s = s.replace(/^((?:<[^>]*>|\s)*)(\p{Lu})(?=\p{Ll})/u, (_, a: string, c: string) => a + c.toLocaleLowerCase(this.to));
     const end = bare(s).trimEnd();
-    if (/[.。]$/.test(end) && !/[.。…]$/.test(src) && !/(?:\.\p{L}{0,2}|\d{4}\s?[rг]|\bNo)\.$/u.test(end)) s = s.replace(/[.。]((?:<\/[^>]*>|\s)*)$/, '$1');
+    if (/[.。]$/.test(end) && !/[.。…]$/.test(src) && !/(?:\.\p{L}{0,2}|\d{4}\s?[rг]|\bNo)\.$/u.test(end) && !DOTTED[this.to]?.test(end)) s = s.replace(/[.。]((?:<\/[^>]*>|\s)*)$/, '$1');
     if (/:$/.test(src) && !/:$/.test(end)) s = `${s.trimEnd()}:`;
+    if (!src.includes('..')) s = s.replace(/(?<!\.)\.\.(?!\.)/g, '.');
     const was = bare(source);
     const loud = this.from === 'en' ? isLoud(was) : was !== src && was === was.toUpperCase() && src !== src.toUpperCase() && /\p{L}{3}/u.test(was);
     return loud ? shout(s, this.to) : s;
@@ -274,7 +306,7 @@ export class Phrases {
   private signs(src: string, out: string): string {
     const sign = SIGN[this.to];
     const count = src.match(ANY_SIGN)?.length ?? 0;
-    if (!sign) return out;
+    if (!sign || sign.includes('#')) return out;
     let s = out;
     if (count) {
       const caps = src === src.toUpperCase() && /\p{L}{3}/u.test(src);

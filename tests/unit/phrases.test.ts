@@ -90,6 +90,16 @@ describe('знак номера', () => {
       ['uk', 'Договір поставки No 18', 'Договір поставки № 18'], ['nl', 'Leveringsovereenkomst nr 18', 'Leveringsovereenkomst nr. 18'],
       ['ro', 'Acord de furnizare nr 18', 'Acord de furnizare nr. 18'], ['tr', 'Tedarik sözleşmesi Hayır. 18', 'Tedarik sözleşmesi No. 18'],
       ['vi', 'Thỏa thuận cung cấp Không. 18', 'Thỏa thuận cung cấp số 18'], ['id', 'Perjanjian pasokan No 18', 'Perjanjian pasokan No. 18'], ['ru', 'Соглашение о поставках No 18', 'Соглашение о поставках № 18'],
+      ['be', 'Дагавор пастаўкі No 18', 'Дагавор пастаўкі № 18'], ['bg', 'Договор за доставка номер 18', 'Договор за доставка № 18'], ['sr', 'Уговор о снабдевању број 18', 'Уговор о снабдевању бр. 18'],
+      ['bs', 'Ugovor o snabdijevanju broj 18', 'Ugovor o snabdijevanju br. 18'], ['hr', 'Ugovor o opskrbi br 18', 'Ugovor o opskrbi br. 18'], ['sl', 'Pogodba o dobavi številka 18', 'Pogodba o dobavi št. 18'],
+      ['cs', 'Smlouva o dodávkách číslo 18', 'Smlouva o dodávkách č. 18'], ['sk', 'Zmluva o dodávkach číslo 18', 'Zmluva o dodávkach č. 18'], ['lt', 'Tiekimo sutartis Nr 18', 'Tiekimo sutartis Nr. 18'],
+      ['lv', 'Piegādes līgums Nr 18', 'Piegādes līgums Nr. 18'], ['da', 'Leveringsaftale Nr 18', 'Leveringsaftale nr. 18'], ['nb', 'Leveringsavtale nummer 18', 'Leveringsavtale nr. 18'],
+      ['sv', 'Leveransavtal nr. 18', 'Leveransavtal nr 18'], ['is', 'Samningur um afhendingu nr 18', 'Samningur um afhendingu nr. 18'], ['fi', 'Toimitussopimus No 18', 'Toimitussopimus nro 18'],
+      ['et', 'Tarneleping Nr. 18', 'Tarneleping nr 18'], ['ca', 'Acord de subministrament No 18', 'Acord de subministrament núm. 18'], ['gl', 'Acordo de subministración no 18', 'Acordo de subministración n.º 18'],
+      ['sq', 'Marrëveshja e furnizimit Nr 18', 'Marrëveshja e furnizimit nr. 18'], ['el', 'Συμφωνία προμήθειας αριθμός 18', 'Συμφωνία προμήθειας αριθ. 18'], ['az', 'Təchizat müqaviləsi No 18', 'Təchizat müqaviləsi № 18'],
+      ['af', 'Verskaffingsooreenkoms No 18', 'Verskaffingsooreenkoms nr. 18'], ['ms', 'Perjanjian Bekalan Tiada 18', 'Perjanjian Bekalan No. 18'], ['tl', 'Kasunduan sa Suplay Walang 18', 'Kasunduan sa Suplay Blg. 18'],
+      // Здесь номер стоит перед словом, и переводчик ставит его сам
+      ['hu', '18. számú szállítási szerződés', '18. számú szállítási szerződés'], ['eu', '18 zenbakiko hornidura-hitzarmena', '18 zenbakiko hornidura-hitzarmena'],
     ] as const) expect(says('en', to, src, out), to).toBe(want);
   });
   it('переводчик видит «№», а не «No.», которое он читает как «нет»', () => {
@@ -103,6 +113,28 @@ describe('знак номера', () => {
     expect(pl.before('Passport No.:')).toBe('Passport number:');
     expect(pl.before('No. of pages')).toBe('Number of pages');
   });
+  it('«to Contract» переводчик принимает за глагол «заключить договор», поэтому получает его с артиклем', () => {
+    const af = new Phrases('en', 'af', []);
+    expect(af.before('Annex No. 1 to Contract No. 18')).toBe('Annex № 1 to the contract № 18');
+    expect(af.before('This is Annex No. 1 to Contract No. 18.')).toBe('This is Annex № 1 to the Contract № 18.');
+    expect(af.before('ANNEX No. 1 TO CONTRACT No. 18')).toBe('Annex № 1 to the contract № 18');
+    expect(af.before('Payment according to supply agreement No. 7')).toBe('Payment according to the supply agreement № 7');
+    for (const s of ['We want to order № 5', 'Annex № 1 to the contract № 18', 'From page № 5 to № 8']) expect(af.before(s)).toBe(s);
+  });
+  it('по-турецки и по-азербайджански номер теряет своё слово, пока вместо знака не стоит «numbered»', () => {
+    const [tr, az] = ['tr', 'az'].map((l) => new Phrases('en', l, []));
+    expect(tr.before('Contract No. 18 dated May 5, 2026')).toBe('Contract numbered 18 dated 5 May 2026');
+    expect(tr.before('Invoice No. 18 is paid')).toBe('Invoice numbered 18 is paid');
+    for (const x of [tr, az]) expect(x.before('Annex No. 1 to Contract No. 18')).toBe('Annex numbered 1 to the Contract numbered 18');
+    expect(az.before('See clause 4 of Contract No. AB-118.')).toBe('See clause 4 of Contract numbered AB-118.');
+    for (const x of [tr, az]) expect(x.before('Order No. 12')).toBe('Order № 12');
+  });
+  it('перед кодом, который переводчику велено не трогать, остаётся пробел', () => {
+    const uk = new Phrases('en', 'uk', []);
+    expect(uk.after('Contract № <code>AB-118</code>', 'Договір No <code>AB-118</code>')).toBe('Договір № <code>AB-118</code>');
+    expect(uk.after('<b>Contract №</b> 18', '<b>Договір No</b> 18')).toBe('<b>Договір №</b> 18');
+    expect(uk.after('See <code>AB-118</code>.', 'Див. <code>AB-118</code>..')).toBe('Див. <code>AB-118</code>.');
+  });
   it('настоящее «нет» остаётся на месте', () => {
     const pl = new Phrases('en', 'pl', []);
     for (const s of ['No, thank you.', 'The answer is no. 18 people came.', 'There are no 18th century books.', 'No one came.']) expect(pl.before(s)).toBe(s);
@@ -113,6 +145,8 @@ describe('знак номера', () => {
     expect(new Phrases('en', 'de', []).known('No. 18/2026')).toBe('Nr. 18/2026');
     expect(new Phrases('en', 'ru', []).known('No. 18')).toBe('№ 18');
     expect(new Phrases('ru', 'en', []).known('№ 18')).toBe('No. 18');
+    expect(new Phrases('en', 'fi', []).known('No. 18')).toBe('Nro 18');
+    expect(new Phrases('en', 'hu', []).known('No. 18')).toBe('18. sz.');
     expect(says('en', 'pl', 'SUPPLY AGREEMENT No. 18', 'Umowa dostawy nr 18')).toBe('UMOWA DOSTAWY NR 18');
   });
   it('в русском документе', () => {
@@ -125,6 +159,37 @@ describe('знак номера', () => {
   });
 });
 
+describe('даты', () => {
+  it('переводчик получает их в порядке «число месяц год», иначе «May 5, 2026» так и остаётся по-английски: «maj 5, 2026»', () => {
+    const sv = new Phrases('en', 'sv', []);
+    expect(sv.before('Signed on May 5, 2026 in London')).toBe('Signed on 5 May 2026 in London');
+    expect(sv.before('September 21st, 2026')).toBe('21 September 2026');
+    expect(sv.before('Dec. 3, 2025')).toBe('3 December 2025');
+    for (const s of ['On May 5 we met', 'March 2026', 'May 2026, 5 people']) expect(sv.before(s)).toBe(s);
+  });
+  it('месяц пишется с маленькой буквы там, где так принято', () => {
+    const says = (to: string, out: string) => new Phrases('en', to, []).after('7 May 2026', out);
+    expect(says('sq', '7 Maj 2026')).toBe('7 maj 2026');
+    expect(says('az', '7 May 2026')).toBe('7 may 2026');
+    expect(says('bs', '7. Maj 2026. Godine')).toBe('7. maj 2026. godine');
+    expect(says('bg', '12 Октомври 2026')).toBe('12 октомври 2026');
+    expect(says('af', '7 Mei 2026')).toBe('7 Mei 2026');
+    expect(says('el', '7 Μαΐου 2026')).toBe('7 Μαΐου 2026');
+  });
+  it('точка в конце даты остаётся там, где без неё не пишут', () => {
+    const ends = (to: string, out: string) => new Phrases('en', to, []).after('5 May 2026', out);
+    expect(ends('hr', '5. svibnja 2026.')).toBe('5. svibnja 2026.');
+    expect(ends('sr', '5. маја 2026.')).toBe('5. маја 2026.');
+    expect(ends('hu', '2026. május 5.')).toBe('2026. május 5.');
+    expect(ends('lt', '2026 m. gegužės 5 d.')).toBe('2026 m. gegužės 5 d.');
+    expect(ends('bg', '5 май 2026 г.')).toBe('5 май 2026 г.');
+    expect(ends('cs', '5. května 2026.')).toBe('5. května 2026');
+    // «Рисунок 3» — не дата
+    expect(new Phrases('en', 'hr', []).after('Figure 3', 'Slika 3.')).toBe('Slika 3');
+    expect(new Phrases('en', 'lt', []).after('Figure 3', '3 pav.')).toBe('3 pav.');
+  });
+});
+
 describe('подписи в документах', () => {
   it('есть на всех языках, на которые программа переводит', () => {
     const said = (to: string, s: string) => new Phrases('en', to, []).known(s);
@@ -134,6 +199,26 @@ describe('подписи в документах', () => {
     expect(said('es', 'BILL TO')).toBe('FACTURAR A');
     // Заглавная «i» по-турецки с точкой
     expect(said('tr', 'DATE OF ISSUE')).toBe('VERİLİŞ TARİHİ');
+    expect(said('az', 'SIGNATURE')).toBe('İMZA');
+    // А в греческом у заглавных букв нет ударений
+    expect(said('el', 'INVOICE')).toBe('ΤΙΜΟΛΟΓΙΟ');
+    expect(['be', 'bg', 'sr', 'bs', 'hr', 'sl', 'cs', 'sk', 'lt', 'lv', 'da', 'nb', 'sv', 'is', 'fi', 'et', 'ca', 'gl', 'eu', 'sq', 'el', 'hu', 'az', 'af', 'ms', 'tl'].map((l) => said(l, 'Bill to'))).toEqual([
+      'Плацельшчык', 'Платец', 'Платилац', 'Platilac', 'Platitelj', 'Plačnik', 'Fakturační adresa', 'Fakturačná adresa', 'Mokėtojas', 'Maksātājs', 'Faktureres til', 'Faktureres til', 'Faktureras till', 'Greiðandi', 'Laskutusosoite', 'Maksja',
+      'Facturar a', 'Facturar a', 'Ordaintzailea', 'Paguesi', 'Χρέωση σε', 'Számlázási cím', 'Ödəyici', 'Faktureer aan', 'Bil kepada', 'Sisingilin',
+    ]);
+  });
+  it('у каждой надписи есть перевод на каждый язык, с которым переводчик ошибается', () => {
+    const more = LABELS[0].to;
+    expect(Object.keys(more)).toHaveLength(39);
+    for (const { en, to } of LABELS) for (const l of ['be', 'lt', 'da', 'ca', 'tl']) expect(to[l], `${en[0]} ${l}`).toBeTruthy();
+  });
+  it('номер страницы, который переводчик оставляет в английском порядке', () => {
+    const said = (to: string, s: string) => new Phrases('en', to, []).known(s);
+    expect(said('hu', 'Page 5')).toBe('5. oldal');
+    expect(said('hu', 'Page 5 of 12')).toBe('5. oldal, összesen 12');
+    expect(said('et', 'Page 5 of 12')).toBe('Lehekülg 5 / 12');
+    expect(said('az', 'PAGE 5 OF 12')).toBe('SƏHİFƏ 5 / 12');
+    expect(said('de', 'Page 5 of 12')).toBe(null);
   });
   it('в таблице нет пустых и лишних строк', () => {
     const seen = new Set<string>();
