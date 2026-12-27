@@ -77,6 +77,29 @@ export async function quietly<T>(fn: (d: IDBPDatabase<Schema>) => Promise<T>): P
   }
 }
 
+/* ---------- Когда хранилище молчит ---------- */
+
+/**
+ * В Safari до версии 27 хранилище держит вкладка, которая уснула посреди записи: остальным не отвечает ничего, даже чтение,
+ * и так до получаса (bugs.webkit.org/315804). Столько человек ждать не должен. Где без сохранённого можно обойтись,
+ * ждём недолго и работаем дальше, а прочитанное с опозданием ложится на своё место.
+ */
+const PATIENCE = 4000;
+let silent = false;
+/** Последний вопрос к хранилищу остался без ответа */
+export const isSilent = () => silent;
+
+/** Ответ хранилища, если он придёт вовремя */
+export const soon = <T>(answer: Promise<T>): Promise<T | undefined> => new Promise((ok) => {
+  // Уже ясно, что оно молчит: ждать ещё раз незачем
+  const timer = setTimeout(() => { silent = true; ok(undefined); }, silent ? 0 : PATIENCE);
+  void answer.then((x) => { clearTimeout(timer); silent = false; ok(x); });
+});
+
+let asking: Promise<boolean> | null = null;
+/** Отвечает ли оно сейчас. Спрашиваем о пустяке: если хранилище никто не держит, это миллисекунды. */
+export const awake = (): Promise<boolean> => (asking ??= soon(quietly((d) => d.getKey('kv', 'order')).then(() => true)).then((x) => !!x).finally(() => { asking = null; }));
+
 let asked = false;
 /** Просим браузер не стирать стол и библиотеку, когда на диске станет тесно. Firefox спросил бы об этом самого человека, поэтому его не трогаем. */
 export function stay(): void {

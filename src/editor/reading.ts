@@ -1,4 +1,4 @@
-import { quietly } from '@/app/db';
+import { quietly, soon } from '@/app/db';
 import { markOf } from '@/app/disk';
 import { useSettings } from '@/app/settings';
 import { places, type Place } from './Stage';
@@ -20,7 +20,7 @@ const stops = () => (known ??= quietly((d) => d.get('kv', KEY)).then((x) => (x ?
 /** Встать туда, где читали в прошлый раз */
 export async function resume(id: string, bytes: Uint8Array): Promise<void> {
   if (places.has(id) || !useSettings.getState().remember) return;
-  const stop = (await stops())[markOf(bytes)];
+  const stop = (await soon(stops()))?.[markOf(bytes)];
   if (stop && !places.has(id)) places.set(id, { page: stop.page, dy: stop.dy });
 }
 

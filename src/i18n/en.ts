@@ -38,6 +38,7 @@ export const EN: Record<string, string> = {
   '{0}, часть.pdf': '{0}, part.pdf',
   // app/db.ts
   'Хранилище недоступно': 'Storage is unavailable',
+  'Хранилище браузера не отвечает. Скорее всего, его держит другая вкладка с Listo. Закройте её, и всё, что вы сохранили раньше, появится.': 'The browser storage is not responding. Another Listo tab is probably holding it. Close that tab, and everything you saved earlier will appear.',
   // app/desk.ts
   'В файле нет страниц': 'The file has no pages',
   'повреждений нет, файл переписан начисто': 'no damage found, the file was rewritten cleanly',
@@ -652,6 +653,7 @@ export const EN: Record<string, string> = {
   'Автор Listo': 'The author of Listo',
   'Полный список и тексты лицензий': 'Full list and license texts',
   'Стереть всё?': 'Erase everything?',
+  'Стереть не получилось: хранилище браузера не отвечает. Закройте другие вкладки с Listo и попробуйте ещё раз.': 'Nothing was erased: the browser storage is not responding. Close the other Listo tabs and try again.',
   'Без интернета': 'Offline',
   'Загружено {0} из {1}. {2}': '{0} of {1} downloaded. {2}',
   'Работать можно уже сейчас, остальное загрузится само.': 'You can already work, the rest will download by itself.',

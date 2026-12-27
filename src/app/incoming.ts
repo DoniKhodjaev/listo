@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { quietly, uid } from './db';
+import { awake, quietly, uid } from './db';
 import type { DeskFile } from './desk';
 import type { Brought } from './drop';
 
@@ -10,7 +10,7 @@ const LEFT = 'incoming:';
 
 export async function leave(files: Brought[]): Promise<boolean> {
   const list = await Promise.all(files.map(async ({ file, handle }) => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), handle })));
-  return !!(await quietly(async (d) => {
+  return (await awake()) && !!(await quietly(async (d) => {
     const tx = d.transaction('kv', 'readwrite');
     // Ключи идут по порядку, и файлы лягут на стол так же, как их выбрали
     await Promise.all([...list.map((x, i) => tx.store.put(x, `${LEFT}${Date.now()}-${String(i).padStart(4, '0')}-${uid()}`)), tx.done]);
@@ -35,14 +35,19 @@ async function shared(): Promise<Parcel[]> {
   return list.flat();
 }
 
-/** Присланное уходит из хранилища, только когда оно уже лежит на столе и сохранено: страницу в эту минуту могут перезагрузить. Возвращает то, чем поделились. */
-export async function takeIncoming(): Promise<DeskFile[]> {
-  const sent = await shared().catch(() => []);
-  const list = [...((await left()) ?? []), ...sent];
+/** Положить посылки на стол. Из хранилища они уходят, только когда лежат на столе и сохранены: страницу в эту минуту могут перезагрузить. */
+async function unpack(list: Parcel[]): Promise<DeskFile[]> {
   if (!list.length) return [];
   const { addBytes, fileById, whenStored } = await import('./desk');
   addBytes(list.filter((x) => !fileById(x.id)));
-  await whenStored();
-  await Promise.all(list.map((x) => x.drop().catch(() => {})));
-  return sent.flatMap((x) => fileById(x.id) ?? []);
+  void whenStored().then(() => list.forEach((x) => void x.drop().catch(() => {})));
+  return list.flatMap((x) => fileById(x.id) ?? []);
+}
+
+/** Возвращает то, чем поделились: это сразу открываем */
+export async function takeIncoming(): Promise<DeskFile[]> {
+  const site = left().then((list) => unpack(list ?? []));
+  // Хранилище молчит или едва поворачивается: оставленное на сайте ляжет на стол, когда придёт
+  if (await awake()) await site;
+  return unpack(await shared().catch(() => []));
 }

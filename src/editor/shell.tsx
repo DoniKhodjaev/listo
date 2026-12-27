@@ -121,9 +121,11 @@ export function useShell(place: 'view' | 'editor', name: string, fileId?: string
     had.current = !!now;
   }, [place]);
   useEffect(() => {
-    if (!fileId || !ready) return;
+    if (!fileId) return;
     const f = useDesk.getState().files.find((x) => x.id === fileId);
     if (!f) {
+      // Файлы с прошлого раза ещё не вернулись на стол: этот может быть среди них
+      if (!ready) return;
       had.current = true;
       return tell();
     }

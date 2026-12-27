@@ -1,21 +1,31 @@
 import { create } from 'zustand';
 import { t } from '@/i18n';
 import { bitmapUrl } from '@/ui/bitmap';
-import { quietly, stay, uid, type Asset } from './db';
+import { awake, quietly, stay, uid, type Asset } from './db';
 import { hear, tell } from './tabs';
 
 /** Библиотека: подписи, печати, вырезки, свои шрифты и сертификаты. Живёт только на этом компьютере. */
 export const useLibrary = create<{ list: Asset[]; ready: boolean }>()(() => ({ list: [], ready: false }));
 
+/** Записывается прямо сейчас: в прочитанном раньше этого ещё нет */
+const writing = new Set<string>();
+function write(a: Asset): void {
+  writing.add(a.id);
+  void quietly((d) => d.put('assets', a)).then(() => { writing.delete(a.id); tell('assets'); });
+}
+
 export async function restoreLibrary(): Promise<void> {
-  const list = (await quietly((d) => d.getAll('assets'))) ?? [];
-  useLibrary.setState({ list: list.sort((a, b) => b.added - a.added), ready: true });
+  const saved = quietly((d) => d.getAll('assets'));
+  // Хранилище молчит: раздел открывается пустым, сохранённое добавится, когда придёт
+  if (!(await awake())) useLibrary.setState({ ready: true });
+  const list = ((await saved) ?? []).filter((a) => !writing.has(a.id));
+  useLibrary.setState((s) => ({ list: [...s.list.filter((a) => writing.has(a.id)), ...list].sort((a, b) => b.added - a.added), ready: true }));
 }
 
 export function saveAsset(a: Omit<Asset, 'id' | 'added'> & { id?: string }): Asset {
   const full: Asset = { ...a, id: a.id ?? uid(), added: Date.now() };
   useLibrary.setState((s) => ({ list: [full, ...s.list.filter((x) => x.id !== full.id)] }));
-  void quietly((d) => d.put('assets', full)).then(() => tell('assets'));
+  write(full);
   stay();
   urls.delete(full.id);
   return full;
@@ -24,7 +34,7 @@ export function saveAsset(a: Omit<Asset, 'id' | 'added'> & { id?: string }): Ass
 export function renameAsset(id: string, name: string): void {
   useLibrary.setState((s) => ({ list: s.list.map((x) => (x.id === id ? { ...x, name } : x)) }));
   const a = useLibrary.getState().list.find((x) => x.id === id);
-  if (a) void quietly((d) => d.put('assets', a)).then(() => tell('assets'));
+  if (a) write(a);
 }
 
 export function removeAsset(id: string): Asset | undefined {

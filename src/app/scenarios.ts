@@ -6,7 +6,7 @@ import { inline, lang, num, perLang, quoted, t, texts } from '@/i18n';
 import { OCR_LANGS } from '@/services/langs';
 import { TOOLS, toolById } from '@/tools/registry';
 import type { FieldDef, Opts, Tool, ToolCtx } from '@/tools/types';
-import { quietly, uid } from './db';
+import { awake, quietly, uid } from './db';
 import { REDACT_LABELS } from './labels';
 import { runTool, type RunResult } from './run';
 import { uniqueNames } from './names';
@@ -173,7 +173,8 @@ function withoutSecrets(s: Scenario): Scenario {
 let timer = 0;
 const persist = () => {
   clearTimeout(timer);
-  timer = setTimeout(() => void quietly((d) => d.put('kv', useScenarios.getState().list.filter((s) => s.steps.length).map(withoutSecrets), 'scenarios')).then(() => tell('scenarios')), 300) as unknown as number;
+  // Записывается весь список, поэтому сначала в нём должны оказаться сохранённые раньше
+  timer = setTimeout(() => void restoreScenarios().then(() => quietly((d) => d.put('kv', useScenarios.getState().list.filter((s) => s.steps.length).map(withoutSecrets), 'scenarios'))).then(() => tell('scenarios')), 300) as unknown as number;
 };
 
 const stored = async () => ((await quietly((d) => d.get('kv', 'scenarios'))) as Scenario[] | undefined) ?? [];
@@ -184,11 +185,14 @@ hear('scenarios', async () => {
   useScenarios.setState((s) => ({ list: [...s.list.filter((x) => !x.steps.length), ...list.map((x) => s.list.find((y) => y.id === x.id && y.steps.length && y.changed >= x.changed) ?? x)] }));
 });
 
-export async function restoreScenarios(): Promise<void> {
-  if (useScenarios.getState().ready) return;
-  const list = await stored();
+let restoring: Promise<void> | undefined;
+export const restoreScenarios = (): Promise<void> => (restoring ??= (async () => {
+  const saved = stored();
+  // Хранилище молчит: раздел работает и так, сохранённое добавится, когда придёт
+  if (!(await awake())) useScenarios.setState({ ready: true });
+  const list = await saved;
   useScenarios.setState((s) => ({ list: [...s.list, ...list.filter((x) => !s.list.some((y) => y.id === x.id))], ready: true }));
-}
+})());
 
 export function putScenario(s: Scenario): void {
   const next = { ...s, changed: Date.now() };

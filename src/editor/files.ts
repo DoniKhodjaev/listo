@@ -3,8 +3,8 @@ import type { FieldValue } from '@/core/ops/forms';
 import type { Erase } from '@/core/pdfium';
 import { baseName } from '@/core/pages';
 import type { OutFile } from '@/core/env';
-import { quietly, uid } from '@/app/db';
-import { addBytes, addOutputs, dropView, editing, fileById, settling, toPdfFile, updateFile, useDesk, viewOf, whenSettled, type DeskFile } from '@/app/desk';
+import { isSilent, quietly, soon, uid } from '@/app/db';
+import { addBytes, addOutputs, dropView, editing, fileById, insist, isFresh, settling, toPdfFile, updateFile, useDesk, viewOf, whenSettled, type DeskFile } from '@/app/desk';
 import { desktop } from '@/app/desktop';
 import { askPlace, canSaveAs, isUnsaved, markOf, writePlace, type Spot } from '@/app/disk';
 import { runJob } from '@/app/jobs';
@@ -76,9 +76,9 @@ useEditor.subscribe((s, old) => {
   for (const id of Object.keys(s.docs)) if (s.docs[id] !== old.docs[id] && old.docs[id]) keepDraft(id);
 });
 
-/** Вкладку закрывают, а черновики хранить запрещено: предупредим */
+/** Вкладку закрывают, а черновики хранить запрещено или негде: предупредим */
 addEventListener('beforeunload', (e) => {
-  if (!useSettings.getState().remember && Object.values(useEditor.getState().docs).some(isDirty)) e.preventDefault();
+  if ((!useSettings.getState().remember || isSilent()) && Object.values(useEditor.getState().docs).some(isDirty)) e.preventDefault();
 });
 
 /* ---------- Открыть и закрыть ---------- */
@@ -90,7 +90,9 @@ export async function openDoc(id: string, anew = false): Promise<Doc | undefined
   if (!f || f.kind !== 'pdf') return undefined;
   const now = docOf(id);
   if (now?.shown === f.bytes) return now;
-  const kept = now && !anew ? undefined : ((await quietly((b) => b.get('kv', KEEP + id))) as Kept | undefined);
+  // У файла, который положили только что, черновика нет, и ждать ради него замолчавшее хранилище незачем
+  const draft = () => quietly((b) => b.get('kv', KEEP + id) as Promise<Kept | undefined>);
+  const kept = now && !anew ? undefined : await (isFresh(id) ? soon : insist)(draft());
   let doc: Doc;
   if (kept?.mark === markOf(f.bytes)) {
     kept.pictures.forEach(keep);

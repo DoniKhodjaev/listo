@@ -1,5 +1,5 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
-import { within } from './bench';
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { allow, within } from './bench';
 
 /** То, чем сайт в браузере похож на программу: установка, несколько вкладок, «Поделиться», шрифты компьютера */
 
@@ -26,6 +26,21 @@ const offer = (page: Page) => page.evaluate(() => {
   dispatchEvent(e);
   return e.defaultPrevented;
 });
+
+/** Соседняя вкладка уснула посреди записи и держит хранилище: остальным оно не отвечает. Возвращает, как её разбудить. */
+async function asleep(context: BrowserContext): Promise<() => Promise<void>> {
+  const near = await context.newPage();
+  await near.goto('/favicon.svg');
+  await near.evaluate(() => new Promise<void>((ok) => {
+    const db = indexedDB.open('listo');
+    db.onsuccess = () => {
+      const tx = db.result.transaction(['files', 'assets', 'kv'], 'readwrite');
+      const hold = () => { if (!(window as { up?: boolean }).up) tx.objectStore('kv').get('order').onsuccess = hold; };
+      tx.objectStore('kv').get('order').onsuccess = () => { hold(); ok(); };
+    };
+  }));
+  return () => near.evaluate(() => { (window as { up?: boolean }).up = true; });
+}
 
 /** Вкладку спрятали или снова открыли */
 const away = (page: Page, hidden: boolean) => page.evaluate((hidden) => {
@@ -164,6 +179,61 @@ test('стёртое в одной вкладке исчезает и из сп�
   // Окно закрылось, а сообщение, которое вышло в тот же миг, осталось
   await expect(page.locator('.toast')).toHaveText('Всё стёрто');
   await expect(second.getByText('Перетащите файлы сюда')).toBeVisible();
+});
+
+test('программа работает, даже если хранилище браузера не отвечает, а когда оно очнётся, всё возвращается', async ({ page, context }) => {
+  allow(60);
+  const things = () => page.evaluate(async () => {
+    const h = await import('/tests/e2e/harness.ts' as string);
+    const [{ useLibrary }, { useScenarios }] = [await h.library(), await h.scenarios()];
+    return { library: useLibrary.getState().list.map((a: { name: string }) => a.name).sort(), scenarios: useScenarios.getState().list.map((s: { name: string }) => s.name).sort() };
+  });
+  const make = (name: string) => page.evaluate(async (name) => {
+    const h = await import('/tests/e2e/harness.ts' as string);
+    const [{ saveAsset }, { blankScenario, makeStep, putScenario }] = [await h.library(), await h.scenarios()];
+    saveAsset({ type: 'image', name, bytes: await h.picture(60, 40), mime: 'image/png', width: 60, height: 40 });
+    putScenario({ ...blankScenario(), name, steps: [makeStep('flatten')] });
+  }, name);
+  await page.goto('/app.html');
+  await lay(page, [['Вчерашний.txt', 'раз']]);
+  await make('Вчера');
+  await page.waitForTimeout(600);
+  await page.evaluate(async () => (await (await import('/tests/e2e/harness.ts' as string)).incoming()).leave([{ file: new File(['раз'], 'С сайта.txt') }]));
+  const wake = await asleep(context);
+
+  // Ссылка «Открыть пример» и сам просмотр хранилища не ждут
+  await page.goto('/favicon.svg');
+  await page.goto('/app.html#/sample');
+  await expect(page.locator('.fsheet')).toHaveCount(1, within(15));
+  await page.getByRole('button', { name: 'Открыть', exact: true }).first().click();
+  await expect(page.locator('.page canvas[data-ready]').first()).toBeVisible(within(10));
+  await expect(page.locator('.toast')).toContainText('Хранилище браузера не отвечает', within(10));
+  // Библиотека и сценарии тоже открываются, и новое в них можно сделать
+  await page.goto('/app.html#/library');
+  await expect(page.getByRole('heading', { name: 'Подписи' })).toBeVisible();
+  await page.goto('/app.html#/scenarios');
+  await expect(page.getByText('Привести скан в порядок')).toBeVisible();
+  await make('Сегодня');
+  // Стереть сейчас нельзя, и программа не делает вид, что стёрла
+  await page.goto('/app.html#/settings');
+  await page.getByRole('button', { name: 'Стереть всё' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Стереть всё' }).click();
+  await expect(page.locator('.toast', { hasText: 'Стереть не получилось' })).toBeVisible();
+  // Сайт тоже не застывает на «Открываю»
+  const site = await context.newPage();
+  await site.goto('/ru/');
+  const [chooser] = await Promise.all([site.waitForEvent('filechooser'), site.locator('#pick').click()]);
+  await chooser.setFiles({ name: 'Письмо.txt', mimeType: 'text/plain', buffer: Buffer.from('раз') });
+  await expect(site.locator('#drop-state')).toContainText('Откройте Listo и положите файл там', within(10));
+
+  await wake();
+  await page.goto('/app.html#/');
+  await expect.poll(() => names(page), within(10)).toEqual(['Вчерашний.txt', 'Договор поставки № 18.pdf', 'С сайта.txt']);
+  await expect.poll(things).toEqual({ library: ['Вчера', 'Сегодня'], scenarios: ['Вчера', 'Сегодня'] });
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect.poll(() => names(page), within(10)).toEqual(['Вчерашний.txt', 'Договор поставки № 18.pdf', 'С сайта.txt']);
+  await expect.poll(things).toEqual({ library: ['Вчера', 'Сегодня'], scenarios: ['Вчера', 'Сегодня'] });
 });
 
 test('порядок файлов на столе переживает перезагрузку', async ({ page }) => {

@@ -7,7 +7,7 @@ import { Button, Check, Field, Input, Modal, Segmented, Slider } from '@/ui/kit'
 import { Icon } from '@/ui/icons';
 import { system, systemName } from '@/ui/system';
 import { AsApp } from '../AsApp';
-import { database, quietly } from '../db';
+import { awake, database, quietly } from '../db';
 import { forgetFiles, useDesk } from '../desk';
 import { desktop } from '../desktop';
 import { ENGINES } from '../engines';
@@ -51,6 +51,10 @@ export default function Settings() {
     void refresh();
   }, []);
   const wipe = async () => {
+    if (!(await awake())) {
+      setAsk(false);
+      return toast(t('Стереть не получилось: хранилище браузера не отвечает. Закройте другие вкладки с Listo и попробуйте ещё раз.'), { kind: 'bad', ms: 12_000 });
+    }
     await quietly(async () => {
       const d = await database();
       for (const store of ['files', 'assets', 'kv'] as const) await d.clear(store);

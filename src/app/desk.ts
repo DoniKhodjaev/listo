@@ -9,7 +9,7 @@ import { lang, quoted, t } from '@/i18n';
 import { bitmapUrl } from '@/ui/bitmap';
 import { View, type Haste } from '@/worker/views';
 import { call, rasterizeSvg } from '@/worker/client';
-import { quietly, stay, uid } from './db';
+import { awake, quietly, stay, uid } from './db';
 import { desktop, type DiskFile } from './desktop';
 import { hasPlace, markOf, pickFiles, type Spot } from './disk';
 import { brought, type Brought } from './drop';
@@ -221,10 +221,15 @@ export const whenStored = () => storing;
 
 type Given = Spot & { id?: string; name: string; bytes: Uint8Array; password?: string };
 
+/** Положено на стол при этой странице: в хранилище о таком файле нет ничего, чего не было бы здесь */
+const fresh = new Set<string>();
+export const isFresh = (id: string) => fresh.has(id);
+
 /** Положить на стол. Возвращает новые файлы в том же порядке. */
 export function addBytes(list: Given[], pick = true): DeskFile[] {
   const now = Date.now();
   const added = list.map((x, i): DeskFile => ({ id: x.id ?? uid(), name: x.name, bytes: x.bytes, kind: kindOf(x.name, x.bytes), added: now + i, path: x.path, handle: x.handle, password: x.password, disk: hasPlace(x) ? markOf(x.bytes) : undefined }));
+  for (const f of added) fresh.add(f.id);
   useDesk.setState((s) => ({ files: [...s.files, ...added], picked: pick && s.picked.length ? [...s.picked, ...added.map((f) => f.id)] : s.picked }));
   added.forEach((f, i) => void examine(f, i));
   storing = Promise.all([storing, ...added.map(store)]).then(() => {});
@@ -383,11 +388,25 @@ export function moveFile(id: string, before: string | null): void {
 
 /** Порядок, который навёл человек, тоже переживает перезагрузку */
 function keepOrder(): void {
-  if (useSettings.getState().remember) void quietly((d) => d.put('kv', useDesk.getState().files.map((f) => f.id), 'order'));
+  // Пока прежние файлы не вернулись, порядок без них записывать рано
+  if (useSettings.getState().remember) void back.then(() => quietly((d) => d.put('kv', useDesk.getState().files.map((f) => f.id), 'order')));
 }
 
 export const togglePick = (id: string) => useDesk.setState((s) => ({ picked: s.picked.includes(id) ? s.picked.filter((x) => x !== id) : [...s.picked, id] }));
 export const pickOnly = (ids: string[]) => useDesk.setState({ picked: ids });
+
+/** Без этого ответа хранилища не обойтись, поэтому ждём сколько нужно. Если оно замолчало, говорим, что делать. */
+export async function insist<T>(answer: Promise<T>): Promise<T> {
+  const late = setTimeout(async () => {
+    if (!desktop && !(await awake())) toast(t('Хранилище браузера не отвечает. Скорее всего, его держит другая вкладка с Listo. Закройте её, и всё, что вы сохранили раньше, появится.'), { kind: 'bad', ms: 20_000 });
+  }, 7000);
+  return answer.finally(() => clearTimeout(late));
+}
+
+/** Исполнится, когда на столе снова будет всё, что лежало в прошлый раз */
+const back = new Promise<void>((ok) => { useDesk.subscribe((s) => { if (s.ready) ok(); }); });
+/** Дождаться файлов с прошлого раза. Хранилище молчит — не ждать: они лягут на стол, когда оно ответит. */
+export const whenBack = async (): Promise<void> => { if (!useDesk.getState().ready && (await awake())) await back; };
 
 /** Вернуть на стол то, что лежало в прошлый раз */
 export async function restoreDesk(): Promise<void> {

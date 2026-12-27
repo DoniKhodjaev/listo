@@ -518,7 +518,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.service
     state.textContent = files.length === 1 ? say(`Opening “${files[0].file.name}”`, `Открываю «${files[0].file.name}»`) : say(`Opening ${files.length} files`, `Открываю файлов: ${files.length}`);
     const { leave } = await import('@/app/incoming');
     if (await leave(files)) location.href = `${root}app.html`;
-    else state.textContent = say('The browser does not allow storing files, most likely because this is a private window. Open Listo and drop the file there.', 'Браузер запретил хранить файлы, скорее всего это личный режим. Откройте Listo и положите файл там.');
+    else state.textContent = say('The browser did not let this page hand the file over. That happens in private windows. Open Listo and drop the file there.', 'Браузер не дал передать файл в программу. Так бывает в личном режиме. Откройте Listo и положите файл там.');
   };
   $('pick').addEventListener('click', () => {
     const i = document.createElement('input');

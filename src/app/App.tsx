@@ -6,7 +6,7 @@ import { Button, IconButton, Modal, Progress, Tips, Toasts, useMenu } from '@/ui
 import { Picto } from '@/ui/pictograms';
 import { system } from '@/ui/system';
 import { dayStamp, type Lang, lang, t, texts, timeStamp } from '@/i18n';
-import { addDropped, addFiles, useDesk } from './desk';
+import { addDropped, addFiles, whenBack } from './desk';
 import { Guard } from './Guard';
 import { findEntries, Home } from './Home';
 import { clearJobs, stopJob, useJobs } from './jobs';
@@ -90,8 +90,7 @@ export function App() {
 
   useEffect(scrollTop, [place, arg]);
   // Ссылка «Открыть пример» с сайта. Сначала на стол вернутся файлы с прошлого раза: образец может быть уже там
-  const ready = useDesk((s) => s.ready);
-  useEffect(() => { if (place === 'sample' && ready) void addSample().then(() => go('/')); }, [place, ready]);
+  useEffect(() => { if (place === 'sample') void addSample(whenBack()).then(() => { if (/^#\/?sample/.test(location.hash)) go('/'); }); }, [place]);
 
   let screen;
   if (place === 't' && tool) screen = <ToolPage tool={tool} />;

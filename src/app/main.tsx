@@ -6,7 +6,7 @@ import { watchTaps } from '@/ui/taps';
 import './app.css';
 import { App } from './App';
 import { closeDb } from './db';
-import { addFiles, restoreDesk } from './desk';
+import { addFiles, insist, restoreDesk, whenBack, whenStored } from './desk';
 import { desktop } from './desktop';
 import { freshenMenu, fromExplorer, look } from './explorer';
 import { takeIncoming } from './incoming';
@@ -25,7 +25,9 @@ startSettings();
 watchKeyboard();
 watchTaps();
 void moveCaches().catch(console.warn);
-const onDesk = restoreDesk().then(takeIncoming).then(look);
+const restored = insist(restoreDesk());
+// Хранилище молчит — присланное открываем и без вчерашних файлов
+const onDesk = whenBack().then(takeIncoming).then(look);
 void restoreLibrary();
 void restoreScenarios().then(restoreWatch);
 // В другой вкладке всё стёрли: здесь тоже ничего не должно остаться
@@ -41,7 +43,7 @@ type Launch = { files: FileSystemFileHandle[] };
   void onDesk.then(async () => look(await addFiles(await Promise.all(p.files.map(async (handle) => ({ file: await handle.getFile(), handle }))), { once: true })));
 });
 
-void startOffline(onDesk);
+void startOffline(Promise.all([restored, onDesk]).then(whenStored));
 
 /** При смене языка экран собирается заново: всё, что на столе и в редакторе, живёт не в нём */
 function Root() {
