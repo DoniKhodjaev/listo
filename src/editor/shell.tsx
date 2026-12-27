@@ -219,7 +219,7 @@ export function Saving({ id, off, quiet, more = [] }: { id: string | null; off: 
         ...(canSaveAs() && (own || !desktop) ? [{ label: t('Сохранить как'), icon: 'floppy' as const, keys: 'Ctrl Shift S', run: () => void save(id!, 'as') }] : []),
         ...(canShare([{ name: 'a.pdf', mime: 'application/pdf' }]) ? [{ label: t('Поделиться'), icon: 'share' as const, run: () => void save(id!, 'share') }] : []),
         ...(own && !desktop ? [{ label: t('Скачать PDF'), icon: 'download' as const, run: () => void save(id!, 'download') }] : []),
-        { label: t('Скачать, впечатав пометки и поля'), icon: 'stamp', run: () => void save(id!, 'flat') },
+        { label: desktop ? t('Сохранить, впечатав пометки и поля') : t('Скачать, впечатав пометки и поля'), icon: 'stamp', run: () => void save(id!, 'flat') },
         { label: t('Положить копию на стол'), icon: 'copy', run: () => void save(id!, 'copy') },
         { label: t('Напечатать'), icon: 'printer', keys: 'Ctrl P', run: () => void print(id!).catch(toastError) },
         null,

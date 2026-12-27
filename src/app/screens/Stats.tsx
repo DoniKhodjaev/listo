@@ -8,6 +8,7 @@ import { call } from '@/worker/client';
 import { Icon } from '@/ui/icons';
 import { Button } from '@/ui/kit';
 import { toPdfFile } from '../desk';
+import { desktop } from '../desktop';
 import { DropZone, Invite } from '../DeskView';
 import { saveFile } from '../save';
 import { explain, toastError } from '../toast';
@@ -46,7 +47,7 @@ export default function Stats({ tool }: { tool: Tool }) {
       <div className="page-screen">
         <header className="screen-head">
           <div><h1>{tool.title}</h1><p>{file ? file.name : tool.lead}</p></div>
-          {open.length > 0 && <Button icon="download" onClick={() => void table().catch(toastError)}>{open.length > 1 ? t('Все файлы таблицей') : t('Скачать таблицей')}</Button>}
+          {open.length > 0 && <Button icon="download" onClick={() => void table().catch(toastError)}>{open.length > 1 ? t('Все файлы таблицей') : desktop ? t('Сохранить таблицей') : t('Скачать таблицей')}</Button>}
         </header>
         {error && <p className="note bad">{error}</p>}
         {file && !s && !error && <p role="status"><Icon name="spinner" className="spin" />{' '}{t('Считаю')}</p>}

@@ -8,6 +8,7 @@ import { systemName } from '@/ui/system';
 import { AssetImage, importAsset } from '../AssetField';
 import type { Asset } from '../db';
 import { chooseFiles, extOf } from '../desk';
+import { desktop } from '../desktop';
 import { NameDialog } from '../DeskView';
 import { customCss, fontName, useCustomFonts } from '../custom-fonts';
 import { hasSystemFonts, systemFonts, type SystemFont } from '../fonts';
@@ -100,7 +101,7 @@ function Card({ asset: a, onEdit }: { asset: Asset; onEdit?: () => void }) {
   const items: (MenuItem | null)[] = [
     ...(onEdit ? [{ label: t('Изменить'), icon: 'pencil' as const, run: onEdit }] : []),
     { label: t('Переименовать'), icon: 'textT', run: () => setName(true) },
-    { label: t('Скачать'), icon: 'download', run: () => void saveFile({ name: extOf(a.name) === ext ? a.name : `${a.name}.${ext}`, bytes: a.bytes, mime: a.mime }).catch(toastError) },
+    { label: desktop ? t('Сохранить как') : t('Скачать'), icon: 'download', run: () => void saveFile({ name: extOf(a.name) === ext ? a.name : `${a.name}.${ext}`, bytes: a.bytes, mime: a.mime }).catch(toastError) },
     null,
     { label: t('Удалить'), icon: 'trash', bad: true, run: () => {
       removeAsset(a.id);

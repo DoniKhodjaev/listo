@@ -10,6 +10,7 @@ import { PageCanvas, useView } from '@/ui/PageCanvas';
 import { bringBack, buildStack, closeStack, copyLeaves, dropLeaves, editStack, isChanged, joinStacks, moveLeaves, moveStack, pasteLeaves, redoBoard, restBoard, stackToDesk, syncBoard, turnLeaves, undoBoard, useBoard, type Leaf, type Stack } from '../board';
 import { uid } from '../db';
 import { fileById, openDialog, useDesk, type DeskFile } from '../desk';
+import { desktop } from '../desktop';
 import { DropZone, Invite, NameDialog } from '../DeskView';
 import { runJob } from '../jobs';
 import { go, scrollPage } from '../router';
@@ -28,6 +29,12 @@ let size = 132;
 
 /** Пока есть чем поступиться, кнопки стоят в один ряд */
 const barRoom = (bar: HTMLElement, step: number) => (step < 4 ? inLine(bar) : inCompany(bar));
+
+/** @param some сколько документов изменено, если изменены не все */
+const saveLabel = (some: number) => {
+  if (desktop) return some ? t`Сохранить изменённые: ${some}` : t('Сохранить');
+  return some ? t`Скачать изменённые: ${some}` : t('Скачать');
+};
 
 export default function Pages({ fileId }: { fileId?: string }) {
   const files = useDesk((s) => s.files);
@@ -286,7 +293,7 @@ export default function Pages({ fileId }: { fileId?: string }) {
           <MoreSources><Button size="small" icon="plus" aria-label={t('Добавить файлы')} onClick={() => void openDialog('.pdf')}><span className="long">{t('Добавить файлы')}</span></Button></MoreSources>
           <span className="last-two">
             {changed.length > 0 && <Button size="small" icon="check" onClick={() => void toDesk(changed)}>{t('Обновить на столе')}</Button>}
-            <Button main size="small" icon="download" onClick={() => void save(changed.length ? changed : stacks, t('Страницы.zip'))}>{changed.length && changed.length < stacks.length ? t`Скачать изменённые: ${changed.length}` : t('Скачать')}</Button>
+            <Button main size="small" icon="download" onClick={() => void save(changed.length ? changed : stacks, t('Страницы.zip'))}>{saveLabel(changed.length < stacks.length ? changed.length : 0)}</Button>
           </span>
         </div>
         {stacks.map((s, k) => (
@@ -367,7 +374,7 @@ function StackRow({ stack: s, first, final, sources, width, picked, dragged, ove
   const m = useMenu();
   const [name, setName] = useState(false);
   const items: (MenuItem | null)[] = [
-    { label: t('Скачать'), icon: 'download', off: !s.leaves.length, run: onSave },
+    { label: desktop ? t('Сохранить как') : t('Скачать'), icon: 'download', off: !s.leaves.length, run: onSave },
     { label: s.file && fileById(s.file) ? t('Обновить файл на столе') : t('Положить на стол'), icon: 'check', off: !s.leaves.length || !isChanged(s), run: () => onDesk() },
     { label: t('Открыть в редакторе'), icon: 'pencil', off: !s.leaves.length, run: () => (isChanged(s) ? onDesk((f) => go(`/editor/${f.id}`)) : go(`/editor/${s.file}`)) }, null,
     { label: t('Переименовать'), icon: 'textT', run: () => setName(true) },

@@ -457,6 +457,57 @@ async function sizes(app: ElectronApplication, page: Page, file: string, click: 
   return (await PDFDocument.load(await readFile(file))).getPages().map((p) => [Math.round(p.getWidth()), Math.round(p.getHeight())]);
 }
 
+it('файлы с диска программа сохраняет, а не скачивает: на столе, в страницах, в библиотеке и в меню', async ({ box }) => {
+  const { app, page, errors } = await box.start(await paper(path.join(box.dir, 'Первый.pdf'), 'One', 2), await paper(path.join(box.dir, 'Второй.pdf'), 'Two'));
+  const show = (hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  /** Меню открылось, в нём есть это действие и нет слова «Скачать» */
+  const menu = async (open: () => Promise<void>, item: string) => {
+    await open();
+    await expect(page.getByRole('menuitem', { name: item, exact: true })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: /скачать/i })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menuitem')).toHaveCount(0);
+  };
+  const clean = () => expect(page.getByRole('button', { name: /скачать/i })).toHaveCount(0);
+
+  // Файлы из командной строки открываются в просмотре, и только потом можно уйти на стол
+  await expect(page.getByRole('tab', { name: '.pdf' })).toHaveCount(2);
+  await show('#/');
+  await expect(page.getByRole('heading', { name: 'На столе 2 файла' })).toBeVisible();
+  await clean();
+  const out = path.join(box.dir, 'Со стола');
+  await mkdir(out);
+  await answer(app, { open: [[out]] });
+  await button('Сохранить').click();
+  await expect.poll(async () => (await readdir(out)).sort()).toEqual(['Второй.pdf', 'Первый.pdf']);
+  await menu(() => page.locator('.fsheet').first().click({ button: 'right' }), 'Сохранить как');
+
+  await show('#/pages');
+  await expect(page.locator('.stackrow')).toHaveCount(2);
+  await expect(button('Сохранить')).toBeVisible();
+  await clean();
+  await page.locator('.leaf').first().click();
+  await page.keyboard.press(']');
+  await expect(button('Сохранить изменённые: 1')).toBeVisible();
+  await clean();
+  await menu(() => button('Действия с документом Первый.pdf').click(), 'Сохранить как');
+
+  await show('#/t/stats');
+  await expect(button('Все файлы таблицей')).toBeVisible();
+  await clean();
+
+  await show('#/editor');
+  await menu(() => button('Другие способы сохранить').click(), 'Сохранить, впечатав пометки и поля');
+  await clean();
+
+  await show('#/library');
+  await button('Создать печать').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Сохранить печать' }).click();
+  await menu(() => page.locator('.lib-card').getByRole('button', { name: /^Действия/ }).click(), 'Сохранить как');
+  expect(errors).toEqual([]);
+});
+
 it('листы приходят прямо со сканера: из лотка на стол, а со стекла туда, где их собирают', async ({ box }) => {
   const scanner = await makeScanner({ name: 'Проба МФУ 7', tray: [], duplex: true });
   const crowd = await makeCrowd([{ label: 'Проба', port: scanner.port, txt: { ty: 'Проба МФУ 7', uuid: 'u1', note: 'Бухгалтерия' } }]);
@@ -487,7 +538,7 @@ it('листы приходят прямо со сканера: из лотка 
     await expect(page.locator('.fmeta')).toContainText('2 страницы');
     expect(await sizes(app, page, path.join(box.dir, 'Со сканера.pdf'), async () => {
       await page.locator('.fsheet').click({ button: 'right' });
-      await page.getByRole('menuitem', { name: 'Скачать' }).click();
+      await page.getByRole('menuitem', { name: 'Сохранить как' }).click();
     })).toEqual([[595, 842], [595, 842]]);
 
     // На экране «Скан с камеры» лист уже ровный, края искать не нужно. Прошлый выбор запомнен
@@ -572,7 +623,7 @@ it('сканер с драйвером Windows виден рядом с сете
   await dialog.getByRole('button', { name: 'Готово' }).click();
   expect(await sizes(app, page, path.join(box.dir, 'С драйвером.pdf'), async () => {
     await page.locator('.fsheet').click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Скачать' }).click();
+    await page.getByRole('menuitem', { name: 'Сохранить как' }).click();
   })).toEqual(new Array(4).fill([595, 842]));
   // Чёрно-белые листы записаны одним битом на точку, а не картинкой в миллионы цветов
   expect((await readFile(path.join(box.dir, 'С драйвером.pdf'))).toString('latin1').match(/CCITTFaxDecode/g)).toHaveLength(4);
