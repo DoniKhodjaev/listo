@@ -1,5 +1,5 @@
 // Что происходит в кадре. Каждая сцена играется настоящей мышью в настоящей программе.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { ease, openStage, Take } from './stage.mjs';
 
 const ready = (page, n = 1) => page.waitForFunction((k) => document.querySelectorAll('.page canvas[data-ready]').length >= k, n);
@@ -215,6 +215,33 @@ export const TAKES = {
     writeFileSync(`${dir}/seal.png`, Buffer.from(seal, 'base64'));
     writeFileSync(`${dir}/words.json`, JSON.stringify(rest));
     console.log(`${dir}: слов ${rest.words.length}`);
+    await page.context().close();
+  },
+
+  /** Реквизит длинного ролика */
+  async paper(stage, lang, dir) {
+    const page = await stage.app({ lang });
+    const { page: deed, photo, leaves, ...rest } = await page.evaluate(() => S.paper());
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(`${dir}/page.png`, Buffer.from(deed, 'base64'));
+    writeFileSync(`${dir}/photo.jpg`, Buffer.from(photo, 'base64'));
+    writeFileSync(`${dir}/leaves.webp`, Buffer.from(leaves, 'base64'));
+    writeFileSync(`${dir}/words.json`, JSON.stringify(rest));
+    console.log(`${dir}: слов ${rest.words.length}`);
+    await page.context().close();
+  },
+
+  /** Договор длинного ролика на другом языке. Словари лежат в node_modules, из сети ничего не скачивается */
+  async tongue(stage, lang, dir) {
+    const page = await stage.app({ lang });
+    await page.route('https://cdn.jsdelivr.net/npm/@langle/**', (route) => {
+      const [, name, file] = /@langle\/(mt-[a-z]+-[a-z]+)@[\d.]+\/(.+)$/.exec(route.request().url());
+      return route.fulfill({ body: readFileSync(`node_modules/@langle/${name}/${file}`), headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } });
+    });
+    const png = await page.evaluate(() => S.tongue());
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(`${dir}/page.png`, Buffer.from(png, 'base64'));
+    console.log(`${dir}: готово`);
     await page.context().close();
   },
 

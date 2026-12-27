@@ -4,6 +4,7 @@ import { strokeOutline } from '@/core/shapes';
 import { SIGNATURES } from '../shots/signature';
 import { both, clamp, Clip, el, into, line, logo, mix, out, pop, pose, Screen, seg, svg, track, Words, type Camera, type Cue, type Film, type Scene } from './kit';
 import { ADDRESS } from './pc';
+import { phone as tune } from './sound';
 
 type Lang = 'ru' | 'en';
 const W = 1080;
@@ -279,5 +280,5 @@ export async function phone(lang: Lang): Promise<Film> {
     },
   };
 
-  return { size: SIZE, long: 26, scenes: [ask, mark, ink, seal, back, finale], cues, music: 'phone' };
+  return { size: SIZE, long: 26, scenes: [ask, mark, ink, seal, back, finale], cues, music: tune };
 }

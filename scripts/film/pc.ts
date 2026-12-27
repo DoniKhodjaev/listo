@@ -2,6 +2,7 @@
 import { strokeOutline } from '@/core/shapes';
 import { SIGNATURES } from '../shots/signature';
 import { arrow, both, clamp, Clip, dice, el, into, line, logo, mix, out, pop, pose, Screen, seg, svg, track, Words, type Camera, type Cue, type Film, type Scene } from './kit';
+import { pc as tune } from './sound';
 
 type Lang = 'ru' | 'en';
 const W = 1920;
@@ -582,5 +583,5 @@ export async function pc(lang: Lang): Promise<Film> {
     },
   };
 
-  return { size: SIZE, long: 44, scenes: [hook, name, reading, signing, fixing, reader, joining, listing, offline, finale], cues, music: 'pc' };
+  return { size: SIZE, long: 44, scenes: [hook, name, reading, signing, fixing, reader, joining, listing, offline, finale], cues, music: tune };
 }

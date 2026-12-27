@@ -20,7 +20,7 @@ You need [Node.js](https://nodejs.org/) 22 or newer. After `npm install`:
 | `npm run i18n -- --check` | finds interface texts without an English translation |
 | `npm run features` | updates the lists of features in `docs` |
 | `npm run shots` | takes new pictures for the site and the README. `npm run shots chain` measures the sample scans again |
-| `npm run film` | cuts the promo videos, their covers and the pictures for social media into `media`. First `node scripts/film/takes.mjs` films the app frame by frame. Needs Chrome and ffmpeg |
+| `npm run film` | makes the promo films, their covers and the pictures for social media in `media`. `npm run film story en` makes just the long film in English. First `node scripts/film/takes.mjs` films the app frame by frame. Needs Chrome and ffmpeg, and a graphics card for the long film |
 
 ## Before you send a change
 

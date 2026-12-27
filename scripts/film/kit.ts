@@ -1,5 +1,6 @@
 // Из чего собран ролик: время, движение, надписи и окно программы, снятое по кадрам.
 // Кадр зависит только от времени, поэтому ролик можно рисовать кусками в любом порядке.
+import type { Desk } from './synth';
 
 export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 /** Какая доля отрезка от a до b уже прошла */
@@ -191,5 +192,5 @@ export interface Scene {
   /** Собрать сцену и вернуть, что она показывает в свою секунду t */
   make(root: HTMLElement): Promise<(t: number) => unknown> | ((t: number) => unknown);
 }
-export interface Film { size: [number, number]; long: number; scenes: Scene[]; cues: Cue[]; music: (typeof MUSIC)[number] }
-export const MUSIC = ['pc', 'phone'] as const;
+/** cover — секунда, кадр которой станет обложкой. У коротких роликов обложку рисует stills.ts */
+export interface Film { size: [number, number]; long: number; cover?: number; scenes: Scene[]; cues: Cue[]; music: (d: Desk) => void }
