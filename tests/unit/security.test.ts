@@ -93,6 +93,41 @@ describe('электронная подпись', () => {
     expect((await sec.verifySignatures({ name: 'x', bytes: bad }))[0].integrity).toBe('broken');
   });
 
+  it('подпись, внутри которой лежит другой текст, за целую не выдаётся', async () => {
+    const forge = (await import('node-forge')).default;
+    const plain = (await sec.createCertificate({ name: 'Anna', years: 3, password: 'pfx1' }))[0].bytes;
+    const [r] = await sec.sign(await makePdf({ pages: 1 }), { ...base, password: 'pfx1', pfx: plain, visible: 'none' });
+    const raw = Buffer.from(r.bytes).toString('latin1');
+    const [, b, c, d] = /\/ByteRange \[(\d+) +(\d+) +(\d+) +(\d+) *\]/.exec(raw)!.slice(1).map(Number);
+    const bag = forge.pkcs12.pkcs12FromAsn1(forge.asn1.fromDer(Buffer.from(plain).toString('latin1')), false, 'pfx1');
+    const key = bag.getBags({ bagType: forge.pki.oids.pkcs8ShroudedKeyBag })[forge.pki.oids.pkcs8ShroudedKeyBag]![0].key!;
+    const cert = bag.getBags({ bagType: forge.pki.oids.certBag })[forge.pki.oids.certBag]![0].cert!;
+    /** Подпись с текстом внутри вместо подписи на самом документе */
+    const around = (inside: string) => {
+      const p7 = forge.pkcs7.createSignedData();
+      p7.content = forge.util.createBuffer(inside);
+      p7.addCertificate(cert);
+      p7.addSigner({ key, certificate: cert, digestAlgorithm: forge.pki.oids.sha256 });
+      p7.sign();
+      const bytes = r.bytes.slice().fill(48, b + 1, c - 1);
+      bytes.set(new TextEncoder().encode(forge.asn1.toDer(p7.toAsn1()).toHex()), b + 1);
+      return sec.verifySignatures({ name: 'x', bytes });
+    };
+    const signed = raw.slice(0, b) + raw.slice(c, c + d);
+    expect((await around('something else'))[0]).toMatchObject({ integrity: 'broken', note: '' });
+    expect((await around(signed))[0].integrity).toBe('ok');
+    // Старый вид подписи adbe.pkcs7.sha1: внутри отпечаток документа
+    expect((await around(forge.md.sha1.create().update(signed).digest().getBytes()))[0].integrity).toBe('ok');
+  });
+
+  it('в созданном сертификате нет страны, которую человек не называл', async () => {
+    const forge = (await import('node-forge')).default;
+    const bag = forge.pkcs12.pkcs12FromAsn1(forge.asn1.fromDer(Buffer.from(pfx).toString('latin1')), false, base.password);
+    const cert = bag.getBags({ bagType: forge.pki.oids.certBag })[forge.pki.oids.certBag]![0].cert!;
+    expect(cert.subject.getField('C')).toBeNull();
+    expect(cert.issuer.getField('C')).toBeNull();
+  });
+
   it('вторая подпись не ломает первую', async () => {
     const [one] = await sec.sign(await makePdf({ pages: 1 }), { ...base, pfx, visible: 'image', image: samplePng(200, 80), corner: 'bl' });
     const [two] = await sec.sign({ name: 'x.pdf', bytes: one.bytes }, { ...base, pfx });

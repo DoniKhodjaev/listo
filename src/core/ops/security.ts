@@ -191,7 +191,6 @@ export async function createCertificate(o: { name: string; organization?: string
   const attrs = [utf('commonName', o.name.trim())];
   if (o.organization?.trim()) attrs.push(utf('organizationName', o.organization.trim()));
   if (o.email?.trim()) attrs.push({ name: 'emailAddress', value: o.email.trim() } as never);
-  attrs.push({ name: 'countryName', value: 'RU' } as never);
   cert.setSubject(attrs);
   cert.setIssuer(attrs);
   cert.setExtensions([
@@ -525,6 +524,10 @@ async function checkCms(der: Uint8Array, signed: Uint8Array, date?: string): Pro
   try {
     const r = await sd.verify({ signer: 0, data: signed.slice().buffer, checkChain: false, extendedMode: true });
     ok = !!r.signatureVerified;
+    // Подпись может нести свой текст внутри себя: тогда она верна для него, и его ещё надо сверить с документом.
+    // У метки времени внутри лежит время, а с документом её уже сверила библиотека
+    const inside = sd.encapContentInfo.eContentType === '1.2.840.113549.1.9.16.1.4' ? undefined : sd.encapContentInfo.eContent?.getValue();
+    if (ok && inside) ok = [signed, new Uint8Array(await crypto.subtle.digest('SHA-1', signed as BufferSource))].some((x) => same(x, new Uint8Array(inside)));
   } catch (e) {
     why = (e as { message?: string }).message ?? '';
     ok = false;
