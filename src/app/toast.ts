@@ -24,12 +24,12 @@ export const isAbort = (e: unknown) => (e as Error)?.name === 'AbortError';
 
 /** Что сказать человеку. У своих ошибок есть код и понятный текст, остальные приходят от движков и браузера по-английски. */
 export function explain(e: unknown): string {
-  const x = e as Error & { code?: unknown };
+  const x = e as Error & { code?: unknown; told?: boolean };
   // У ошибок браузера код бывает числом
   if (typeof x?.code === 'string') return x.message;
   console.error(e);
   const text = x?.message || String(e);
-  if (/[а-яё]/i.test(text)) return t`Не получилось: ${text}`;
+  if (x?.told || /[а-яё]/i.test(text)) return t`Не получилось: ${text}`;
   if (saysNotLoaded(text)) return notLoaded().message;
   if (x?.name === 'QuotaExceededError') return t('На диске не хватает места. Освободите его и повторите.');
   if (x?.name === 'NotAllowedError') return t('Браузер не дал доступ. Разрешите его в настройках сайта и повторите.');

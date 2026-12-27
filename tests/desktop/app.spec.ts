@@ -446,6 +446,17 @@ it('файл по ссылке скачивает сама программа, �
   }
 });
 
+it('ошибку программы человек видит на своём языке, без советов починить файл', async ({ box }) => {
+  box.lang = 'de';
+  const { page } = await box.start();
+  await page.evaluate(() => { location.hash = '#/t/url-to-pdf'; });
+  await page.getByLabel('Adressen').fill('http://takogo-sayta.invalid/');
+  await page.locator('.btn.main').last().click();
+  await expect(page.getByText('takogo-sayta.invalid').last()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('main')).not.toContainText('reparier');
+  await expect(page.locator('.toast')).not.toContainText('reparier');
+});
+
 it('меню Проводника включается в настройках и открывает выбранные файлы нужным инструментом', async ({ box }) => {
   it.skip(!windows, 'Проводник есть только в Windows');
   const { page, errors } = await box.start();

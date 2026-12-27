@@ -84,4 +84,10 @@ declare global {
   }
 }
 
-export const desktop: DesktopApi | undefined = typeof window === 'undefined' ? undefined : window.listo;
+/** Свои ошибки программа пишет человеку сама и на его языке. Мост переносит только текст, поэтому помечаем их уже здесь */
+const told = (api: DesktopApi) => Object.fromEntries(Object.entries(api).map(([name, f]) => [name, typeof f !== 'function' ? f : (...a: unknown[]) => {
+  const r = (f as (...a: unknown[]) => unknown)(...a) as Promise<unknown> | undefined;
+  return typeof r?.catch === 'function' ? r.catch((e: Error) => { throw Object.assign(new Error(e.message), { told: true }); }) : r;
+}])) as unknown as DesktopApi;
+
+export const desktop: DesktopApi | undefined = typeof window === 'undefined' || !window.listo ? undefined : told(window.listo);
