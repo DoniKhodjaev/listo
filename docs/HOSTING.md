@@ -8,11 +8,13 @@
 
 In the repository open Settings, Pages and choose Source: GitHub Actions. The site then updates after every change in the `main` branch.
 
-Connecting your own domain takes three steps:
+Connecting your own domain takes five steps:
 
-1. Add the records at your domain registrar. The domain itself needs four `A` records: `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`. For `www`, add one `CNAME` record that points to `name.github.io`.
-2. On the same Pages screen, type the domain into Custom domain. Once GitHub has checked the records, turn on Enforce HTTPS.
-3. On the Actions tab, run the workflow named «Сайт» again: it rebuilds the pages with the new address for search engines.
+1. Prove that the domain is yours. In the settings of your GitHub profile open Pages, click Add a domain and add the `TXT` record GitHub shows you at your domain registrar. After that nobody else can open their site on your domain.
+2. At the registrar, remove the records it has set up by itself and add your own. The domain itself needs four `A` records: `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`. Four more `AAAA` records are for IPv6: `2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153`, `2606:50c0:8003::153`. For `www`, add one `CNAME` record that points to `name.github.io`.
+3. In the repository open Settings, Pages and type the domain into Custom domain.
+4. Once GitHub has checked the records and issued a certificate, turn on Enforce HTTPS on the same screen. It can take up to a day.
+5. On the Actions tab, run the workflow named «Сайт» again: it rebuilds the pages with the new address for search engines.
 
 The old address then leads to the new one. A browser keeps the files on the desk and the settings separately for each address, so the desk at the new one starts empty.
 
