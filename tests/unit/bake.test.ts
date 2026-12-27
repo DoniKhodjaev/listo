@@ -53,6 +53,21 @@ describe('объекты редактора', () => {
     expect(wrapText('а\n\nб', 100, (s) => s.length * 6)).toEqual(['а', '', 'б']);
   });
 
+  it('текст по ширине: строки доходят до края, а пробелы между словами настоящие', async () => {
+    const f = await makePdf({ pages: 1, text: () => [''] });
+    const text = 'Товар  передаётся на складе №\u00a05 в течение десяти рабочих дней после оплаты счёта.';
+    const b = await run(f, [{ kind: 'text', text, font: 'times', size: 12, color: '#000000', align: 'justify', leading: 1.3, x: 50, y: 50, w: 170, h: 100 } as never]);
+    const letters = (await withPdfium({ name: 'x', bytes: b }, (d) => d.glyphs(0))).filter((g) => !g.gen);
+    const rows = [...new Set(letters.map((g) => Math.round(g.by)))].map((y) => letters.filter((g) => Math.round(g.by) === y));
+    // Два пробела подряд движок отдаёт одним
+    expect(rows.map((r) => r.map((g) => g.c).join('').trim()).join(' ')).toBe(text.replace(/ +/g, ' '));
+    const ends = rows.map((r) => r.at(-1)!.bx + r.at(-1)!.adv!);
+    expect(rows.length).toBeGreaterThan(2);
+    for (const x of ends.slice(0, -1)) expect(x).toBeCloseTo(220, 0);
+    // Последняя строка остаётся как есть
+    expect(ends.at(-1)).toBeLessThan(200);
+  });
+
   it('картинка: обрезка, отражение, поворот', async () => {
     const f = await makePdf({ pages: 1, text: () => [''] });
     // Слева красное, справа синее

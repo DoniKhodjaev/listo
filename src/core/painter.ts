@@ -1,5 +1,6 @@
 import { PDFName, type PDFDocument, type PDFFont, type PDFImage, type PDFRef } from '@cantoo/pdf-lib';
 import { BLEND_MODES, num, runs, type Blend, type Face, type PageForm } from './doc';
+import { spacesIn } from './fonts';
 
 /**
  * Рисует на прозрачном «листе» и отдаёт его как форму PDF.
@@ -124,20 +125,23 @@ export class Painter {
     return this.restore();
   }
 
-  /** Строка текста. y — базовая линия. */
-  text(face: Face, text: string, x: number, y: number, size: number, opts: { color?: string; charSpace?: number; hscale?: number; invisible?: boolean; skew?: number } = {}): this {
+  /** Строка текста. y — базовая линия, wordSpace — на сколько раздвинуть каждый пробел. */
+  text(face: Face, text: string, x: number, y: number, size: number, opts: { color?: string; charSpace?: number; wordSpace?: number; hscale?: number; invisible?: boolean; skew?: number } = {}): this {
     if (!text) return this;
     this.raw('BT');
     if (opts.invisible) this.raw('3 Tr');
     else this.fill(opts.color ?? '#000000');
     if (opts.charSpace) this.raw(`${num(opts.charSpace)} Tc`);
     const hs = opts.hscale ?? 1;
+    const gap = opts.wordSpace ?? 0;
     let cx = x;
     for (const run of runs(face, text)) {
+      // Оператор Tw для двухбайтных шрифтов не действует, поэтому пробел раздвигаем сами
+      const words = gap ? run.text.match(/[^ \u00a0]*[ \u00a0]|[^ \u00a0]+$/g)! : [run.text];
       this.raw(`/${this.fontName(run.font)} ${num(size)} Tf`);
       this.raw(`${num(hs)} 0 ${num(opts.skew ?? 0)} -1 ${num(cx)} ${num(y)} Tm`);
-      this.raw(`${run.font.encodeText(run.text)} Tj`);
-      cx += (run.font.widthOfTextAtSize(run.text, size) + (opts.charSpace ?? 0) * [...run.text].length) * hs;
+      this.raw(words.length > 1 ? `[${words.map((w) => run.font.encodeText(w)).join(` ${num((-gap / size) * 1000)} `)}] TJ` : `${run.font.encodeText(run.text)} Tj`);
+      cx += (run.font.widthOfTextAtSize(run.text, size) + (opts.charSpace ?? 0) * [...run.text].length + gap * spacesIn(run.text)) * hs;
     }
     this.raw('ET');
     return this;

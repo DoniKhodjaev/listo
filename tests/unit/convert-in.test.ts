@@ -117,6 +117,26 @@ describe('готовая вёрстка', () => {
     expect(doc.getAttachments()[0].name).toBe('счёт.txt');
     expect(await withPdfium({ name: 'x', bytes }, (d) => d.annotCount(0))).toBe(1);
   });
+
+  it('строку, выровненную по ширине, раздвигает пробелами, а не буквами', async () => {
+    const text = 'Reed Bindery №18 has agreed as follows.';
+    const letters = async (w: number, spread: boolean) => {
+      const bytes = await inp.renderDisplay({ images: {}, pages: [{ width: 500, height: 100, items: [{ t: 'text', x: 20, y: 50, w, size: 12, text, font: 'times', color: '#000000', spread }] }] }, ctx);
+      return (await withPdfium({ name: 'x', bytes }, (d) => d.glyphs(0))).filter((g) => g.c > ' ' || !g.gen);
+    };
+    const [plain, wide] = [await letters(0, false), await letters(260, true)];
+    // Пробелы настоящие и по одному: движок ничего не додумывает
+    expect(wide.map((g) => g.c).join('')).toBe(text);
+    // Строка доходит до края, каждому пробелу досталось поровну
+    expect(wide.at(-1)!.bx + wide.at(-1)!.adv!).toBeCloseTo(280, 0);
+    const extra = (wide.at(-1)!.bx - plain.at(-1)!.bx) / 6;
+    let words = 0;
+    plain.forEach((g, i) => {
+      expect(wide[i].w, `ширина «${g.c}»`).toBeCloseTo(g.w, 1);
+      expect(wide[i].bx - g.bx, `место «${g.c}»`).toBeCloseTo(extra * words, 1);
+      if (g.c === ' ') words++;
+    });
+  });
 });
 
 describe('бумага', () => {

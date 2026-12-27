@@ -262,13 +262,7 @@ class Baker {
       const w = gap ? inner : natural;
       const x = o.align === 'right' ? o.w - pad - w : o.align === 'center' ? (o.w - w) / 2 : from;
       const y = pad + baseline(i, o.size, o.leading);
-      if (gap) {
-        let at = x;
-        for (const word of line.trim().split(/ +/)) {
-          p.text(face, word, at, y, o.size, { color: o.color });
-          at += textWidth(face, word + ' ', o.size) + gap;
-        }
-      } else p.text(face, line, x, y, o.size, { color: o.color });
+      p.text(face, line, x, y, o.size, { color: o.color, wordSpace: gap });
       const rule = Math.max(0.5, o.size * 0.06);
       if (o.underline && w) p.line(x, y + o.size * 0.12, x + w, y + o.size * 0.12, { stroke: o.color, lineWidth: rule, cap: 'butt' });
       if (o.strike && w) p.line(x, y - o.size * 0.28, x + w, y - o.size * 0.28, { stroke: o.color, lineWidth: rule, cap: 'butt' });

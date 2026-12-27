@@ -27,6 +27,22 @@ for (let part = 0; part < PARTS; part++) {
   });
 }
 
+test('слова в готовом PDF не слипаются и стоят там же, где в вёрстке', async ({ page }) => {
+  allow(30);
+  await page.goto('/app.html');
+  const typeset = (round: boolean): Promise<{ name: string; set: string[]; read: string[]; at: number[] }[]> => page.evaluate(async ([h, r]) => (await import(h as string)).typeset(r), [HARNESS, round] as const);
+  const [exact, rounded] = [await typeset(false), await typeset(true)];
+  // Ячейки таблиц читаются рядами, а в вёрстке идут одна за другой: сравниваем без порядка
+  const bag = (words: string[]) => [...words].sort();
+  for (const [i, x] of exact.entries()) {
+    const y = rounded[i];
+    expect.soft(bag(x.read), x.name).toEqual(bag(x.set));
+    expect.soft(bag(y.read), `${x.name}: рамки слов округлены, как в Safari`).toEqual(bag(y.set));
+    // Округлённая рамка слова ничего не сдвигает: полпункта на глаз не видно
+    expect.soft(Math.max(...x.at.map((v, k) => Math.abs(v - (y.at[k] ?? Infinity)))), `${x.name}: сдвиг слов`).toBeLessThan(0.5);
+  }
+});
+
 test('распознавание возвращает настоящий текст', async ({ page }) => {
   allow(60);
   await page.goto('/app.html');

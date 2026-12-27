@@ -27,6 +27,8 @@ export interface PageOptions {
 }
 
 const PX = 72 / 96;
+/** На сколько округлённая рамка слова может отстоять от настоящей: точка и чуть-чуть */
+const ROUND = 1.01;
 /** Письменности, которых нет в наших шрифтах: такие слова кладём картинкой, рисует их система */
 const ALIEN = /\p{Extended_Pictographic}|[\u0590-\u08ff\u0900-\u0dff\u0e00-\u0fff\u1100-\u11ff\u2e80-\u9fff\ua960-\ua97f\uac00-\ud7ff\uf900-\ufaff\ufb1d-\ufdff\ufe70-\ufeff]/u;
 
@@ -110,6 +112,43 @@ interface Mark {
   item: DisplayItem;
   /** Фон и рамки можно резать между страницами */
   cut?: boolean;
+}
+
+/** Кусок строки, который пойдёт в PDF одной надписью */
+interface Piece {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  text: string;
+  /** Откуда и докуда он взят из текста узла */
+  start: number;
+  end: number;
+  alien: boolean;
+}
+
+/**
+ * Поставить куски по краям строк. Safari растягивает рамку отдельного слова до целых точек, и пробелы
+ * в готовом PDF сжимались бы до слипшихся слов. Рамка всего куска строки точна в любом браузере.
+ */
+function toEdges(pieces: Piece[], rows: DOMRect[], raw: string, size: number, keep: boolean): void {
+  let n = 0;
+  const own = pieces.map((p) => {
+    for (let k = n; k < rows.length; k++) {
+      const r = rows[k];
+      if (Math.abs(r.top - p.top) < size * 0.3 && p.left > r.left - ROUND && p.right < r.right + ROUND) return rows[(n = k)];
+    }
+  });
+  pieces.forEach((p, i) => {
+    const row = own[i];
+    if (!row) return;
+    // Пробел у края тоже занял место: «слово <b>жирное</b>». Берём его в надпись, тогда и край точный
+    const spare = (at: number) => !keep && !p.alien && /\s/.test(raw[at] ?? '');
+    if (p.left < row.left + ROUND) p.left = row.left;
+    else if (own[i - 1] !== row && spare(p.start - 1)) [p.left, p.text] = [row.left, ` ${p.text}`];
+    if (p.right > row.right - ROUND) p.right = row.right;
+    else if (own[i + 1] !== row && spare(p.end)) [p.right, p.text] = [row.right, `${p.text} `];
+  });
 }
 
 const alpha = (c: string) => {
@@ -271,36 +310,20 @@ class Snapshot {
     };
     const change = cs.textTransform === 'uppercase' ? (s: string) => s.toUpperCase() : cs.textTransform === 'lowercase' ? (s: string) => s.toLowerCase() : (s: string) => s;
     const range = this.doc.createRange();
+    range.selectNodeContents(node);
+    const rows = [...range.getClientRects()].filter((r) => r.width > 0.01);
     const spread = cs.textAlign === 'justify';
     const keep = cs.whiteSpace.startsWith('pre') || cs.whiteSpace === 'break-spaces';
-    type Piece = { left: number; right: number; top: number; bottom: number; text: string; end: number };
-    let cur: Piece | null = null;
-    const flush = () => {
-      if (!cur) return;
-      const c = cur;
-      cur = null;
-      const text = change(c.text);
-      this.solid.push({ top: c.top, bottom: c.bottom });
-      // Наша высота символа — 1.16 кегля; остальное браузер делит поровну сверху и снизу
-      const y = c.top + (c.bottom - c.top - size * 1.16) / 2 + size * ASCENT;
-      if (ALIEN.test(text)) {
-        const id = `t${Object.keys(this.images).length}:${text}`;
-        this.alien.push({ id, text, font: `${cs.fontStyle} ${cs.fontWeight} ${size}px ${cs.fontFamily}`, color: cs.color, w: c.right - c.left, size });
-        this.images[id] = new Uint8Array();
-        this.add(c.top, c.bottom, { t: 'image', x: c.left, y: y - size, w: c.right - c.left, h: size * 1.3, id });
-      } else this.add(c.top, c.bottom, { t: 'text', x: c.left, y, w: c.right - c.left, text, ...base });
-    };
+    const pieces: Piece[] = [];
     const put = (r: DOMRect, text: string, at: number, end: number) => {
-      const gap = cur ? raw.slice(cur.end, at) : '';
-      const same = cur && Math.abs(cur.top - r.top) < size * 0.3 && r.left >= cur.right - 1;
-      if (same && !spread && ALIEN.test(text) === ALIEN.test(cur!.text)) {
-        cur!.text += (keep ? gap.replace(/\t/g, '    ') : gap ? ' ' : '') + text;
-        cur!.right = r.right;
-        cur!.end = end;
-      } else {
-        flush();
-        cur = { left: r.left, right: r.right, top: r.top, bottom: r.bottom, text, end };
-      }
+      const cur = pieces.at(-1);
+      const alien = ALIEN.test(text);
+      if (cur && Math.abs(cur.top - r.top) < size * 0.3 && r.left >= cur.right - 1 && alien === cur.alien && !(alien && spread)) {
+        const gap = raw.slice(cur.end, at);
+        cur.text += (keep ? gap.replace(/\t/g, '    ') : gap ? ' ' : '') + text;
+        cur.right = r.right;
+        cur.end = end;
+      } else pieces.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, text, start: at, end, alien });
     };
     for (const m of raw.matchAll(/\S+/g)) {
       const at = m.index;
@@ -323,7 +346,20 @@ class Snapshot {
         i += step;
       }
     }
-    flush();
+    toEdges(pieces, rows, raw, size, keep);
+    for (const p of pieces) {
+      const text = change(p.text);
+      const [x, w] = [p.left, p.right - p.left];
+      this.solid.push({ top: p.top, bottom: p.bottom });
+      // Наша высота символа — 1.16 кегля; остальное браузер делит поровну сверху и снизу
+      const y = p.top + (p.bottom - p.top - size * 1.16) / 2 + size * ASCENT;
+      if (p.alien) {
+        const id = `t${Object.keys(this.images).length}:${text}`;
+        this.alien.push({ id, text, font: `${cs.fontStyle} ${cs.fontWeight} ${size}px ${cs.fontFamily}`, color: cs.color, w, size });
+        this.images[id] = new Uint8Array();
+        this.add(p.top, p.bottom, { t: 'image', x, y: y - size, w, h: size * 1.3, id });
+      } else this.add(p.top, p.bottom, { t: 'text', x, y, w, text, ...base, ...(spread ? { spread } : {}) });
+    }
   }
 
   alien: { id: string; text: string; font: string; color: string; w: number; size: number }[] = [];

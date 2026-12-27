@@ -2,6 +2,7 @@ import { PDFDocument, type PDFImage } from '@cantoo/pdf-lib';
 import { lang, t, texts } from '@/i18n';
 import { env, UserError, type OpCtx, type OutFile, type PdfFile, type Raster } from '../env';
 import { embedImage, FontBook, newPdf, placeForm, savePdf, sniffImage, textWidth, type PageForm } from '../doc';
+import { spacesIn } from '../fonts';
 import { Painter } from '../painter';
 import { baseName, mm, paperSize } from '../pages';
 import { writeOutline, type OutlineNode } from '../outline';
@@ -197,7 +198,8 @@ const EXIF: Record<number, { turn: number; flip: boolean }> = {
 
 /** Страница, измеренная браузером: сюда приходят HTML, Markdown, книги и письма */
 export type DisplayItem =
-  | { t: 'text'; x: number; y: number; w: number; size: number; text: string; font: string; bold?: boolean; italic?: boolean; color: string; under?: boolean; strike?: boolean }
+  /** w — ширина на экране. spread — строка выровнена по ширине: лишнее место уходит в пробелы. */
+  | { t: 'text'; x: number; y: number; w: number; size: number; text: string; font: string; bold?: boolean; italic?: boolean; color: string; under?: boolean; strike?: boolean; spread?: boolean }
   | { t: 'rect'; x: number; y: number; w: number; h: number; fill?: string; stroke?: string; line?: number; radius?: number; opacity?: number }
   | { t: 'image'; x: number; y: number; w: number; h: number; id: string }
   | { t: 'link'; x: number; y: number; w: number; h: number; url?: string; to?: { page: number } };
@@ -233,8 +235,12 @@ export async function renderDisplay(d: DisplayDoc, ctx: OpCtx): Promise<Uint8Arr
       } else if (it.t === 'text') {
         const face = await book.cover(await book.face(it.font, { bold: it.bold, italic: it.italic }), it.text);
         const real = textWidth(face, it.text, it.size);
-        const hscale = real > 0 && it.w > 0 && Math.abs(real - it.w) > 0.4 ? Math.min(1.4, Math.max(0.6, it.w / real)) : 1;
-        pen.text(face, it.text, it.x, it.y, it.size, { color: it.color, hscale });
+        const off = real > 0 && it.w > 0 && Math.abs(real - it.w) > 0.4 ? it.w - real : 0;
+        const spaces = it.spread ? spacesIn(it.text) : 0;
+        // Пробелы раздвигаем сколько нужно, а сжимаем чуть-чуть: дальше слова слипнутся
+        const wordSpace = spaces && off / spaces > -it.size * 0.05 ? off / spaces : 0;
+        const hscale = off && !wordSpace ? Math.min(1.4, Math.max(0.6, it.w / real)) : 1;
+        pen.text(face, it.text, it.x, it.y, it.size, { color: it.color, hscale, wordSpace });
         if (it.under) pen.rect(it.x, it.y + it.size * 0.1, it.w, it.size * 0.055, { fill: it.color });
         if (it.strike) pen.rect(it.x, it.y - it.size * 0.3, it.w, it.size * 0.055, { fill: it.color });
       } else linkTo(doc, pages[i], it, it.to ? pages[Math.min(it.to.page, pages.length - 1)] : it.url ?? '');

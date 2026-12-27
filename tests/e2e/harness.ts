@@ -600,6 +600,57 @@ export async function warnings(): Promise<Record<string, string | undefined>> {
   };
 }
 
+/**
+ * Safari растягивает рамку отдельного слова до целых точек, а рамку строки отдаёт точной.
+ * Повторяем это в остальных браузерах: сама раскладка у них та же.
+ */
+function roundWords(): () => void {
+  const patch = (e: Event) => {
+    const w = (e.target as HTMLIFrameElement).contentWindow as (Window & typeof globalThis) | null;
+    if (!w?.Range) return;
+    const own = w.Range.prototype.getClientRects;
+    w.Range.prototype.getClientRects = function () {
+      const list = [...own.call(this)];
+      const node = this.startContainer;
+      if (node.nodeType !== 3 || node !== this.endContainer) return list as unknown as DOMRectList;
+      const all = w.document.createRange();
+      all.selectNodeContents(node);
+      const rows = [...own.call(all)];
+      return list.map((r) => {
+        const row = rows.find((x) => Math.abs(x.top - r.top) < 1 && r.left > x.left - 0.1 && r.right < x.right + 0.1);
+        if (!row || r.width > row.width - 0.02) return r;
+        const left = Math.floor(r.left);
+        return new DOMRect(left, r.top, Math.min(Math.ceil(r.right), row.right) - left, r.height);
+      }) as unknown as DOMRectList;
+    };
+  };
+  document.addEventListener('load', patch, true);
+  return () => document.removeEventListener('load', patch, true);
+}
+
+/** Что стояло в вёрстке, что прочиталось из готового PDF и где стоят слова */
+export async function typeset(round: boolean): Promise<{ name: string; set: string[]; read: string[]; at: number[] }[]> {
+  const mixed = `<p>He was <b>as</b> flexible, and <i>his</i> first list of <a href="https://example.com">sites</a> for us is <u>less</u> formal.</p>
+    <p style="text-align:justify">${'The <b>less</b> formal list is <i>as</i> follows, and it <a href="https://example.com">is set</a> just as firmly as this first list is. '.repeat(3)}</p>
+    <p style="font-size:7pt;text-align:justify">${'It is just as small as it is, still it fits. '.repeat(5)}</p>
+    <pre>if (small)\n    return  first + list;</pre><table><tr><td>as follows</td><td style="text-align:right">its first</td></tr></table>`;
+  const undo = round ? roundWords() : () => {};
+  try {
+    const out = [];
+    for (const [name, html] of [['English', SAMPLES.en.html], ['Русский', SAMPLES.ru.html], ['Вперемешку', mixed]]) {
+      const bytes = await htmlToPdf(html, { paper: 'A4', landscape: false, margin: 20, font: 'times', size: 12, numbers: false }, quiet);
+      const view = await (await import('@/worker/views')).View.open({ name: 'a.pdf', bytes });
+      const words = (await Promise.all(view.pages.map((_, i) => view.lines(i)))).flat().flatMap((l) => l.words);
+      view.close();
+      const plain = new DOMParser().parseFromString(html.replace(/<(br|\/(td|th|p|h\d|tr|pre))>/g, ' $&'), 'text/html').body.textContent;
+      out.push({ name, set: plain.trim().split(/\s+/), read: words.map((w) => w.text), at: words.map((w) => w.x) });
+    }
+    return out;
+  } finally {
+    undo();
+  }
+}
+
 /** Картинки для проверки рамок и миниатюр: левая половина синяя, правая оранжевая, внизу зелёная полоса */
 export async function deskPictures(): Promise<void> {
   const draw = async (w: number, h: number, type = 'image/png', turned = false) => {

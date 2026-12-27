@@ -99,10 +99,12 @@ export function layLines(text: string, width: number, measure: (s: string) => nu
 /** Начинается ли со строки i новый абзац */
 export const startsPara = (lines: string[], i: number) => i === 0 || lines[i - 1].endsWith('\n');
 
+/** Пробелы, которые раздвигает выравнивание. Неразрывный среди них: браузер раздвигает и его. */
+export const spacesIn = (text: string): number => text.match(/[ \u00a0]/g)?.length ?? 0;
+
 /** Сколько добавить к каждому пробелу, чтобы строка заняла всю ширину */
 export function stretchGap(line: string, width: number, natural: number): number {
-  const gaps = line.trim().split(/ +/).length - 1;
-  return line.endsWith('\n') || gaps < 1 || natural >= width ? 0 : (width - natural) / gaps;
+  return line.endsWith('\n') || !spacesIn(line.trim()) || natural >= width ? 0 : (width - natural) / spacesIn(line);
 }
 
 const cache = new Map<string, Promise<Uint8Array>>();
