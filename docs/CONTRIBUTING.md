@@ -41,7 +41,9 @@ GitHub runs all these checks on every pull request. A few rules save time:
    git push origin v1.2.0
    ```
 
-3. GitHub builds the app on Windows, macOS and Linux. On each system it installs the app from the finished file, starts it, opens a document with it and removes it, and on Windows it also updates the previous version. The six files get into Releases only if all of this worked.
+3. GitHub builds the app on Windows, macOS and Linux. On each system it installs the app from the finished file, starts it, opens a document with it and removes it, and on Windows and Linux it also updates it. The six files get into Releases only if all of this worked.
+
+   To go through the same steps in advance, push a branch with a name like `next-1.4`: the files stay in the run itself, and nothing is released.
 
    On macOS, `npm run test:desktop` runs here too, not on every pull request: GitHub often has no Mac to spare. If the build stopped because there was no Mac, open it in Actions and click Re-run failed jobs.
 

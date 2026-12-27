@@ -170,6 +170,8 @@ Download [Listo-Setup.exe](../../releases/latest/download/Listo-Setup.exe) and r
 
 The app has no paid publisher signature, so Windows shows “Windows protected your PC”. Choose “More info”, then “Run anyway”.
 
+Listo tells you when a new version is out. Click “Update”: it downloads the new version, closes, updates and opens again, and your files and settings stay. If you use the archive without installation, replace it yourself.
+
 To open PDFs in Listo with a double click, go to Settings in the app and press “Open PDFs in Listo” under “PDF files”. Windows shows its own list: choose Listo there for `.pdf`. If you run Listo from the archive, without installation, right-click any PDF, choose “Open with”, “Choose another app” and select Listo.
 
 ### Install on a Mac
@@ -192,6 +194,8 @@ For other systems there is [Listo-Linux.AppImage](../../releases/latest/download
 chmod +x Listo-Linux.AppImage
 ./Listo-Linux.AppImage
 ```
+
+The AppImage updates with a button in Listo itself. A new deb package installs over the previous one.
 
 ### Quick start
 
@@ -243,6 +247,7 @@ You can host your own copy of the site for free, on GitHub Pages or anywhere els
 | You open a file from a link | the file, straight from its site |
 | You turn a web page into PDF by its address | that page |
 | Once a day in the desktop app | the number of the latest version, from GitHub. You can turn this off in Settings |
+| You click “Update” | the new version, from GitHub, about 200 MB |
 
 Files between a phone and the app on your computer travel over your Wi-Fi, encrypted and with no server in between. A language model, if you want one, runs in [Ollama](https://ollama.com/) on the same computer.
 

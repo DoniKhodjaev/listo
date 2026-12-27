@@ -203,13 +203,22 @@ Almost all of the code is shared by the three systems. This is what differs:
 | **When the window is closed** | the app quits | it stays in the Dock | the app quits |
 | **Signature** | none | its own, without a certificate from Apple: the app would not start on an Apple chip without one | not needed |
 
-Once a day `desktop/latest.mjs` asks GitHub for the number of the latest version. It says nothing about the user or the files. A link to the file is only shown if it leads to the Releases of this repository, and the user downloads it themselves.
+Once a day `desktop/latest.mjs` asks GitHub for the number of the latest version. It says nothing about the user or the files. A link to the file is only shown if it leads to the Releases of this repository.
+
+When the user clicks “Update”, `desktop/update.mjs` downloads this file and compares its size and SHA-256 checksum with the ones GitHub gave, then compares them once more right before the start. A broken download continues from the same place. What happens next depends on how the app was installed:
+
+| Installed | What happens |
+| --- | --- |
+| **With the installer on Windows** | Listo closes and starts the installer with the `--update` key. It asks nothing, installs the new version and opens it. If the app is installed for all users, Windows asks for administrator permission |
+| **As an AppImage** | the app closes, the new file takes the place of the old one and starts |
+| **From the archive, the deb package or on macOS** | Listo shows “Download” instead of “Update”: the browser downloads the file, and the user installs it |
 
 | Variable | What for |
 | --- | --- |
 | `LISTO_DATA` | your own folder for data |
 | `LISTO_HIDDEN=1` | do not show the window, for tests |
 | `LISTO_TEST=1` | do not open the print dialog, do not write to recent files or the registry |
+| `LISTO_LATEST`, `LISTO_UPDATE` | what GitHub would answer and where to take the file of the new version, for tests |
 | `LISTO_URL` | open the program from this address instead of `dist`: this is how `npm run desktop:dev` works |
 | `SITE_REPO`, `SITE_URL` | at build time: the addresses of the repository and the site, if the hosting did not report them |
 
