@@ -203,30 +203,46 @@ it('рядом с открытым окном и одновременно дру
   expect(app.windows()).toHaveLength(1);
 });
 
-/** Нажать Ctrl+C в терминале. В Windows это делает отдельная программа: сигналов там нет */
-const interrupt = (p: ChildProcess, command: string, ms: number) => setTimeout(() => (windows ? execFile(path.join(command, 'Break.exe'), [String(p.pid)]) : p.kill('SIGINT')), ms);
-
-it('прерванная команда заканчивается сразу и половины файла не оставляет', async ({ box, command }) => {
-  await paper(path.join(box.dir, 'a.pdf'), 'A', 400);
-  const r = await box.listo(['to-images', 'a.pdf', '-o', 'листы', '--dpi', '300'], { on: (p) => interrupt(p, command, 1500) });
-  expect(r.code).toBe(130);
-  expect(r.ms).toBeLessThan(6000);
-  expect(r.err).toBe('');
+/** Нажать Ctrl+C в терминале и запомнить, когда. В Windows это делает отдельная программа: сигналов там нет */
+const interrupt = (p: ChildProcess, command: string, ms: number) => new Promise<number>((ok) => {
+  const pressed = () => ok(Date.now());
+  setTimeout(() => {
+    if (windows) return void execFile(path.join(command, 'Break.exe'), [String(p.pid)], pressed);
+    p.kill('SIGINT');
+    pressed();
+  }, ms);
 });
 
-it('прервать можно в любой миг, и лишнего команда не скажет', async ({ box, command }) => {
-  await paper(path.join(box.dir, 'a.pdf'), 'A', 400);
-  const moments = [300, 400, 500, 600, 800, 1000, 1300, 1700];
-  const all = await Promise.all(moments.map((ms) => box.listo(['to-images', 'a.pdf', '-o', 'листы', '--dpi', '300'], { on: (p) => interrupt(p, command, ms) })));
-  // Команду, которая ещё не взялась за дело, останавливает сама система, и кода у неё нет
-  expect(all.map((r) => [r.code ?? 130, r.err])).toEqual(moments.map(() => [130, '']));
-});
+// Эти проверки занимают весь компьютер, и вместе одна мешала бы другой вовремя нажать
+it.describe('прервать', () => {
+  it.describe.configure({ mode: 'default' });
+  const long = ['to-images', 'a.pdf', '-o', 'листы', '--dpi', '300'];
 
-it('Electron сам поймал обрыв и закрывает программу: команда так же молчит и отвечает, что её прервали', async ({ box }) => {
-  await paper(path.join(box.dir, 'a.pdf'), 'A', 400);
-  const moments = [0, 5, 20, 60, 150, 400];
-  const all = await Promise.all(moments.map((ms) => box.listo(['to-images', 'a.pdf', '-o', 'листы', '--dpi', '300'], { first: path.resolve('tests/setup/quit.cjs'), env: { QUIT_AT: String(ms) } })));
-  expect(all.map((r) => [r.code, r.err])).toEqual(moments.map(() => [130, '']));
+  it('команда заканчивается сразу', async ({ box, command }) => {
+    await paper(path.join(box.dir, 'a.pdf'), 'A', 400);
+    let pressed!: Promise<number>;
+    const r = await box.listo(long, { on: (p) => { pressed = interrupt(p, command, 1500); } });
+    const end = Date.now();
+    expect([r.code, r.err]).toEqual([130, '']);
+    expect(end - await pressed).toBeLessThan(5000);
+  });
+
+  it('можно в любой миг, и лишнего команда не скажет', async ({ box, command }) => {
+    await paper(path.join(box.dir, 'a.pdf'), 'A', 400);
+    // Команд сразу восемь, поэтому каждой хватит одного потока
+    await writeFile(path.join(box.env.LISTO_DATA, 'window.json'), '{"lang":"ru","workers":1}');
+    const moments = [300, 400, 500, 600, 800, 1000, 1300, 1700];
+    const all = await Promise.all(moments.map((ms) => box.listo(long, { on: (p) => void interrupt(p, command, ms) })));
+    // Команду, которая ещё не взялась за дело, останавливает сама система, и кода у неё нет
+    expect(all.map((r) => [r.code ?? 130, r.err])).toEqual(moments.map(() => [130, '']));
+  });
+
+  it('Electron сам поймал обрыв и закрывает программу: команда так же молчит и отвечает, что её прервали', async ({ box }) => {
+    await paper(path.join(box.dir, 'a.pdf'), 'A', 400);
+    const moments = [0, 5, 20, 60, 150, 400];
+    const all = await Promise.all(moments.map((ms) => box.listo(long, { first: path.resolve('tests/setup/quit.cjs'), env: { QUIT_AT: String(ms) } })));
+    expect(all.map((r) => [r.code, r.err])).toEqual(moments.map(() => [130, '']));
+  });
 });
 
 it('слова доходят такими, как их написали', async ({ box }) => {
