@@ -120,7 +120,8 @@ test('«Сохранить как» спрашивает место, и даль
   await expect(page.getByRole('tab')).toHaveText('Готово.pdf');
   await mark(page, 1);
   await page.keyboard.press('Control+s');
-  await expect.poll(() => notes(page, 'Готово.pdf'), within(10)).toEqual(['highlight', 'highlight']);
+  // Чтение может попасть на миг, когда программа заменяет файл: тогда спросим ещё раз
+  await expect.poll(() => notes(page, 'Готово.pdf').catch(() => null), within(10)).toEqual(['highlight', 'highlight']);
   expect(await notes(page, 'Черновик.pdf')).toEqual([]);
 });
 
