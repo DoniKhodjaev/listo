@@ -612,6 +612,8 @@ it('подпись получает метку от сервера времен�
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const { app, page, errors } = await box.start(await paper(path.join(box.dir, 'Договор.pdf'), 'Contract'));
+  // На медленном компьютере файл открывается не сразу, и просмотр закрыл бы собой экран подписи
+  await page.waitForSelector('.rd .page canvas[data-ready]');
   await page.evaluate(() => { location.hash = '#/t/sign'; });
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: /Выбрать файл .pfx/ }).click()]);
   await chooser.setFiles(await pfx(path.join(box.dir, 'anna.pfx'), 'Anna Petrova', 'pfx1'));

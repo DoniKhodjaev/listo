@@ -69,7 +69,8 @@ describe('обновление из самой программы', () => {
 
   it('сервер замолчал: спрашивает снова, а не ждёт вечно', async () => {
     const { release, asked } = await host({ hold: 1_300_000 });
-    await make({ silence: 60 }).load(release, () => {});
+    // Меньше полусекунды нельзя: медленный компьютер GitHub не успевает ответить и на обычный запрос
+    await make({ silence: 500 }).load(release, () => {});
     expect(asked).toHaveLength(3);
     expect((await readFile(file())).equals(BODY)).toBe(true);
   });

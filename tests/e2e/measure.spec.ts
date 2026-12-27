@@ -23,7 +23,8 @@ test('длину меряют одним движением: концы прил
   // Два щелчка дают то же самое, и до второго линия идёт за рукой
   await e.click(0, ...spot(5, 0));
   await page.mouse.move(...(await e.spot(0, ...spot(5, 3))));
-  await expect(page.locator('.laying text')).toHaveText('3,00 м');
+  // Вдоль стены прилипать не к чему, а координаты мыши в Firefox и Safari целые: до ровных трёх метров не хватает доли пикселя
+  await expect(page.locator('.laying text')).toHaveText(/^(2,9|3,0)\d м$/);
   await e.click(0, ...spot(5, 5.6));
   await expect(labels(page)).toHaveText(['8,40 м', '5,60 м']);
   await expect(page.locator('.laying')).toHaveCount(0);
@@ -72,6 +73,9 @@ test('площадь обходят по углам: последний угол
 
 test('масштаб меняют для листа и для одного измерения, а незнакомый узнают по известному размеру', async ({ page }) => {
   const e = await read(page, 'book');
+  // Дюйм на экране должен занять целое число точек: доли пикселя Firefox и Safari у мыши отбрасывают
+  await page.evaluate(() => window.E.setZoom(0, 2));
+  await expect(page.locator('.canvas')).toHaveAttribute('data-z', '2');
   await page.keyboard.press('m');
   await expect(palette(page).locator('.scale-btn')).toHaveText('1:1, мм');
   await e.pull(0, [100, 400], [100 + 72, 400]);
