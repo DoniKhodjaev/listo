@@ -70,6 +70,11 @@ export class UserError extends Error {
   }
 }
 
+/** Часть самой программы не загрузилась: пропала связь или на сайте уже другая версия. Файл человека тут ни при чём */
+export const notLoaded = () => new UserError(t('Часть программы не загрузилась. Проверьте интернет и попробуйте ещё раз. Если не поможет, обновите страницу.'), 'load');
+/** Так о том же самом говорят Chrome, Firefox и Safari */
+export const saysNotLoaded = (text: string) => /dynamically imported module|importing a module|failed to fetch|load failed|networkerror when/i.test(text);
+
 export class PasswordError extends UserError {
   file: string;
   constructor(file: string, wrong: boolean) {

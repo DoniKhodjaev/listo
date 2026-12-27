@@ -1,6 +1,6 @@
 import createQpdf from '@neslinesli93/qpdf-wasm';
 import { t } from '@/i18n';
-import { env, PasswordError, UserError, type PdfFile } from './env';
+import { env, notLoaded, PasswordError, UserError, type PdfFile } from './env';
 
 /** qpdf: пароли, шифрование, восстановление, сборка страниц из нескольких файлов */
 
@@ -40,7 +40,8 @@ function start(): Promise<Qpdf> {
 function qpdf(): Promise<Qpdf> {
   instance ??= start().catch((e: unknown) => {
     instance = null;
-    throw e;
+    // Файла движок ещё не видел. Если дело не в памяти, значит, не загрузился он сам
+    throw /memory|allocation/i.test(String(e)) ? e : notLoaded();
   });
   return instance;
 }

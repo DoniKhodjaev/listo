@@ -5,12 +5,16 @@ import path from 'node:path';
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.gz': 'application/gzip', '.woff2': 'font/woff2' };
 
-/** Хостинг вроде GitHub Pages: сайт в подпапке, своих заголовков нет. slow задерживает файлы на столько миллисекунд */
-export async function host(slow: Record<string, number> = {}): Promise<{ url: string; stop(): Promise<void>; hits: string[]; missed: string[] }> {
+/**
+ * Хостинг вроде GitHub Pages: сайт в подпапке, своих заголовков нет. slow задерживает файлы на столько миллисекунд,
+ * а blink столько миллисекунд после первой просьбы обрывает связь: один обрыв браузер мог бы скрыть и сам
+ */
+export async function host(slow: Record<string, number> = {}, blink: Record<string, number> = {}): Promise<{ url: string; stop(): Promise<void>; hits: string[]; missed: string[] }> {
   const base = '/listo/';
   const root = path.resolve('dist');
   const hits: string[] = [];
   const missed: string[] = [];
+  const asked: Record<string, number> = {};
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url!, 'http://x');
     if (!url.pathname.startsWith(base)) return void res.writeHead(404).end();
@@ -20,6 +24,7 @@ export async function host(slow: Record<string, number> = {}): Promise<{ url: st
     file = path.normalize(file);
     const name = url.pathname.slice(base.length);
     hits.push(name);
+    if (Date.now() - (asked[name] ??= Date.now()) < (blink[name] ?? 0)) return void req.socket.destroy();
     const send = () => {
       res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Content-Length': statSync(file).size, 'Cache-Control': 'max-age=600' });
       createReadStream(file).pipe(res);

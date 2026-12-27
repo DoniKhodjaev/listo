@@ -127,6 +127,7 @@ export const EN: Record<string, string> = {
   'Раздел не открылся': 'This section didn\'t open',
   'Файлы на столе целы, остальные разделы работают. Обновите страницу, чтобы открыть этот.': 'The files on your desk are safe and the other sections work. Reload the page to open this one.',
   'Обновить страницу': 'Reload page',
+  'Попробовать ещё раз': 'Try again',
   'Вернуться к столу': 'Back to the desk',
   // app/Home.tsx
   'Listo — все инструменты для PDF': 'Listo: every tool for PDF',
@@ -732,7 +733,7 @@ export const EN: Record<string, string> = {
   'Алгоритм': 'Algorithm',
   // app/toast.ts
   'Не получилось: {0}': 'Didn\'t work: {0}',
-  'Часть программы не загрузилась. Проверьте интернет и обновите страницу.': 'Part of the app didn\'t load. Check your connection and reload the page.',
+  'Часть программы не загрузилась. Проверьте интернет и попробуйте ещё раз. Если не поможет, обновите страницу.': 'Part of the app didn\'t load. Check your connection and try again. If that doesn\'t help, reload the page.',
   'На диске не хватает места. Освободите его и повторите.': 'Not enough disk space. Free some up and try again.',
   'Браузер не дал доступ. Разрешите его в настройках сайта и повторите.': 'The browser denied access. Allow it in the site settings and try again.',
   'Не получилось. Если файл повреждён, сначала почините его инструментом «Починить». Подробность: {0}': 'Didn\'t work. If the file is damaged, repair it first with the “Repair” tool. Details: {0}',
@@ -2287,15 +2288,12 @@ export const EN: Record<string, string> = {
   'Закрыть': 'Close',
   'Закрыть сообщение': 'Close message',
   // worker/browser-env.ts
-  'Не загрузился файл приложения: {0}': 'An app file didn\'t load: {0}',
   'Картинка повреждена или записана непривычным способом. Откройте её в просмотрщике, сохраните копию и возьмите её.': 'The picture is damaged or saved in an unusual way. Open it in an image viewer, save a copy and use that.',
   // worker/client.ts
   'Отменено': 'Canceled',
-  'Движок остановился. Попробуйте ещё раз.': 'The engine stopped. Try again.',
   'Не хватило памяти. Закройте лишние файлы или уменьшите качество.': 'There wasn\'t enough memory. Close files you don\'t need or lower the quality.',
   'SVG повреждён и не открывается': 'The SVG is damaged and can\'t be opened',
   // worker/views.ts
-  'Просмотрщик остановился': 'The viewer stopped',
 
   /* Перевод документов */
   'переводит на другие языки, словари сделала Mozilla': 'translates between languages, with language packs by Mozilla',

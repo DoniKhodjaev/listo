@@ -180,7 +180,10 @@ const styleOf = (font: PDFDict) => {
 const kits = new Map<string, Promise<Kit>>();
 const kit = (file: string) => {
   let k = kits.get(file);
-  if (!k) kits.set(file, (k = fontBytes(file).then((b) => fontkit.create(b as never) as unknown as Kit)));
+  if (!k) {
+    kits.set(file, (k = fontBytes(file).then((b) => fontkit.create(b as never) as unknown as Kit)));
+    k.catch(() => kits.delete(file));
+  }
   return k;
 };
 

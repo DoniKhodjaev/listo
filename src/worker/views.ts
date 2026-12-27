@@ -2,7 +2,7 @@ import type { PdfFile } from '@/core/env';
 import type { Box, ImageRef, PageInfo } from '@/core/pdfium';
 import type { Block, Line } from '@/core/layout';
 import { t } from '@/i18n';
-import { answer, createWorker, noMemory, send, toError } from './client';
+import { answer, createWorker, noMemory, send, stopped, toError } from './client';
 import type { FromWorker, OpArgs, OpName, OpResult } from './ops';
 import type { RenderOptions } from './session';
 
@@ -104,7 +104,7 @@ class Lane {
       w.terminate();
       this.worker = null;
       this.held = 0;
-      finish((j) => j.no(new Error(e.message || t('Просмотрщик остановился'))));
+      finish((j) => j.no(stopped(e)));
     };
     return w;
   }
@@ -163,23 +163,19 @@ export class View {
     return (await this.picture(() => this.ask('viewRender', [this.key, page, scale, o], rank, signal), (r) => !!r?.width))!;
   }
 
-  lines(page: number): Promise<Line[]> {
-    let p = this.text.get(page);
-    if (!p) this.text.set(page, (p = this.ask('viewText', [this.key, page], 2)));
+  /** Прочитанное помним по страницам, а неудачу нет: в следующий раз может получиться */
+  private kept<T>(map: Map<number, Promise<T>>, page: number, ask: () => Promise<T>): Promise<T> {
+    let p = map.get(page);
+    if (!p) {
+      map.set(page, (p = ask()));
+      p.catch(() => map.delete(page));
+    }
     return p;
   }
 
-  blocks(page: number): Promise<Block[]> {
-    let p = this.parts.get(page);
-    if (!p) this.parts.set(page, (p = this.ask('viewBlocks', [this.key, page], 2)));
-    return p;
-  }
-
-  images(page: number): Promise<ImageRef[]> {
-    let p = this.pics.get(page);
-    if (!p) this.pics.set(page, (p = this.ask('viewImages', [this.key, page], 2)));
-    return p;
-  }
+  lines = (page: number): Promise<Line[]> => this.kept(this.text, page, () => this.ask('viewText', [this.key, page], 2));
+  blocks = (page: number): Promise<Block[]> => this.kept(this.parts, page, () => this.ask('viewBlocks', [this.key, page], 2));
+  images = (page: number): Promise<ImageRef[]> => this.kept(this.pics, page, () => this.ask('viewImages', [this.key, page], 2));
 
   scan(page: number, dpi: number, clean: boolean, signal?: AbortSignal, o: { read?: Box[]; region?: Box } = {}): Promise<OpResult<'viewScan'>> {
     // Кусок вырезали ножницами: его ждут, а целые листы читаются впрок

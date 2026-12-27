@@ -69,6 +69,20 @@ test('испорченный словарь не принимается', async 
   await expect(page.getByText('Словарь переводчика скачался с ошибкой')).toBeVisible();
 });
 
+test('связь пропала, пока загружался движок переводчика: второй запуск работает без перезагрузки страницы', async ({ page }) => {
+  allow(60);
+  await packs(page);
+  let cut = true;
+  await page.route(/\/bergamot[^/]*\.wasm$/, (r) => (cut ? r.abort() : r.continue()));
+  await open(page, 'pdf');
+  await page.getByLabel('На какой язык').selectOption('en');
+  await run(page);
+  await expect(page.locator('.toast')).toContainText('Проверьте интернет', within(20));
+  cut = false;
+  await run(page);
+  await expect(page.locator('.results')).toContainText('Готово', within(40));
+});
+
 test('без интернета программа говорит, что делать, а перевод на тот же язык не начинает', async ({ page }) => {
   await page.route('https://cdn.jsdelivr.net/**', (r) => r.abort());
   await open(page, 'pdf');

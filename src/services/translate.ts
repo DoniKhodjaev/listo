@@ -1,9 +1,9 @@
-import { UserError, type OutFile, type PdfFile } from '@/core/env';
+import { notLoaded, saysNotLoaded, UserError, type OutFile, type PdfFile } from '@/core/env';
 import { Phrases } from '@/core/phrases';
 import { baseName, pageList } from '@/core/pages';
 import { tongue } from '@/core/tongue';
 import type { ModelFiles } from '@/core/bergamot';
-import { call } from '@/worker/client';
+import { call, stopped } from '@/worker/client';
 import type { MtAsk, MtReply } from '@/worker/mt';
 import { ocrLangs, useSettings } from '@/app/settings';
 import { t } from '@/i18n';
@@ -123,9 +123,9 @@ class Hand {
       const x = this.wait.get(m.id);
       this.wait.delete(m.id);
       if ('ok' in m) x?.ok(m.ok);
-      else x?.no(/memory|allocation|out of bounds/i.test(m.error) ? new UserError(t('Не хватило памяти для перевода. Закройте лишние вкладки и попробуйте ещё раз.'), 'memory') : new Error(m.error));
+      else x?.no(/memory|allocation|out of bounds/i.test(m.error) ? new UserError(t('Не хватило памяти для перевода. Закройте лишние вкладки и попробуйте ещё раз.'), 'memory') : saysNotLoaded(m.error) ? notLoaded() : new Error(m.error));
     };
-    this.w.onerror = (e) => this.close(new Error(e.message || t('Движок остановился. Попробуйте ещё раз.')));
+    this.w.onerror = (e) => this.close(stopped(e));
   }
 
   private ask(m: MtAsk): Promise<string[] | null> {

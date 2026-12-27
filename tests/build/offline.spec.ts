@@ -85,6 +85,15 @@ test('работник без сети включился, пока програ
   await site.stop();
 });
 
+test('связь моргнула: файл программы приходит со второго раза, и страница ничего не замечает', async ({ page }) => {
+  const rare = 'vendor/libreoffice/soffice.data.gz';
+  const site = await host({}, { [rare]: 300 });
+  await page.goto(`${site.url}app.html`);
+  await isolated(page);
+  expect(await page.evaluate((f) => fetch(f).then((r) => r.status, String), rare)).toBe(200);
+  await site.stop();
+});
+
 test('LibreOffice загружается один раз и дальше переводит Word без сервера', async ({ page }) => {
   await plainPicker(page);
   const site = await host();

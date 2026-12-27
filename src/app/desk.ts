@@ -1,6 +1,6 @@
 import { uniqueNames } from './names';
 import { create } from 'zustand';
-import { PasswordError, type OutFile, type PdfFile } from '@/core/env';
+import { PasswordError, type OutFile, type PdfFile, type UserError } from '@/core/env';
 import { extOf, kindOf, type FileKind } from '@/core/kinds';
 import { sniffImage } from '@/core/light';
 import { hasRequest } from '@/core/marks';
@@ -107,6 +107,7 @@ const THUMB = 360;
 /** Осмотреть файл: сколько страниц, нужен ли пароль, как выглядит. Из пачки первыми идут верхние. */
 async function examine(f: DeskFile, place = 0): Promise<void> {
   const rank = -1 - place / 1e6;
+  let cut = false;
   try {
     if (f.kind === 'pdf') {
       const view = await viewOf(f, rank).catch((e) => heal(f, e));
@@ -122,9 +123,37 @@ async function examine(f: DeskFile, place = 0): Promise<void> {
       patch(f.id, { locked: false });
     }
   } catch (e) {
-    if (e instanceof PasswordError) patch(f.id, { locked: true });
+    cut = isCut(e);
+    if (cut) lookLater(f.id, e);
+    else if (e instanceof PasswordError) patch(f.id, { locked: true });
     else patch(f.id, { broken: explain(e) });
+  } finally {
+    if (!cut) unseen.delete(f.id);
   }
+}
+
+/** Не загрузился сам Listo: см. notLoaded */
+const isCut = (e: unknown) => (e as UserError).code === 'load';
+
+/** Файлы, которые осмотреть не вышло: пропала связь, и программа не догрузила свой движок. Сами файлы ни при чём. */
+const unseen = new Set<string>();
+let clock = 0;
+
+function lookLater(id: string, why: unknown): void {
+  if (!unseen.size) toastError(why);
+  unseen.add(id);
+  // О том, что связь вернулась, браузер говорит не всегда
+  clearTimeout(clock);
+  clock = window.setTimeout(lookAgain, 30_000);
+  addEventListener('online', lookAgain, { once: true });
+}
+
+function lookAgain(): void {
+  [...unseen].forEach((id, i) => {
+    const f = fileById(id);
+    if (f) void examine(f, i);
+    else unseen.delete(id);
+  });
 }
 
 /** Повреждённый файл чиним сразу: дальше всё работает с исправной копией, а на диске ничего не меняется */
@@ -159,7 +188,7 @@ async function imageThumb(f: DeskFile): Promise<void> {
   } catch {
     // TIFF и HEIC браузер сам не покажет: просим движок. Архив с картинками останется листом с названием формата.
     if (extOf(f.name) === 'cbz') return;
-    const v = await call('viewImage', [toPdfFile(f), { side: THUMB }]).catch(() => null);
+    const v = await call('viewImage', [toPdfFile(f), { side: THUMB }]).catch((e) => { if (isCut(e)) throw e; });
     if (!v) return;
     patch(f.id, { ratio: v.width / v.height });
     setThumb(f.id, URL.createObjectURL(new Blob([v.bytes as BlobPart], { type: v.mime })));

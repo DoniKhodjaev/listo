@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { notLoaded, saysNotLoaded } from '@/core/env';
 import { t } from '@/i18n';
 
 export interface Toast {
@@ -29,7 +30,7 @@ export function explain(e: unknown): string {
   console.error(e);
   const text = x?.message || String(e);
   if (/[а-яё]/i.test(text)) return t`Не получилось: ${text}`;
-  if (/dynamically imported module|importing a module/i.test(text)) return t('Часть программы не загрузилась. Проверьте интернет и обновите страницу.');
+  if (saysNotLoaded(text)) return notLoaded().message;
   if (x?.name === 'QuotaExceededError') return t('На диске не хватает места. Освободите его и повторите.');
   if (x?.name === 'NotAllowedError') return t('Браузер не дал доступ. Разрешите его в настройках сайта и повторите.');
   return t`Не получилось. Если файл повреждён, сначала почините его инструментом «Починить». Подробность: ${text}`;

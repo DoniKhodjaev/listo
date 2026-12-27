@@ -106,6 +106,12 @@ async function shared(request) {
   return Response.redirect(`${scope}app.html`, 303);
 }
 
+/** Связь моргает, и вместо файла приходит ошибка. Прежде чем отдать её странице, просим ещё раз. */
+const twice = (request) => fetch(request).catch(async () => {
+  await new Promise((ok) => setTimeout(ok, 700));
+  return fetch(request);
+});
+
 async function answer(e, url) {
   const box = await caches.open(BOX);
   const info = known.get(url);
@@ -119,7 +125,7 @@ async function answer(e, url) {
   }
   const hit = info ? await box.match(key(url, info.rev)) : await box.match(url, { ignoreSearch: true });
   if (hit) return isolate(hit);
-  const r = await fetch(e.request);
+  const r = await twice(e.request);
   if (info && r.status === 200) e.waitUntil(box.put(key(url, info.rev), r.clone()).catch(() => {}));
   return isolate(r);
 }

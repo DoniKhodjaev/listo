@@ -1,4 +1,4 @@
-import { PasswordError, UserError, type Raster } from '@/core/env';
+import { notLoaded, PasswordError, saysNotLoaded, UserError, type Raster } from '@/core/env';
 import { lang, t } from '@/i18n';
 import type { FromWorker, OpArgs, OpName, OpResult, ToWorker } from './ops';
 import { weight } from './weight';
@@ -95,7 +95,7 @@ export class Pool {
       const task = this.busy.get(w);
       this.busy.delete(w);
       w.terminate();
-      task?.no(new Error(e.message || t('Движок остановился. Попробуйте ещё раз.')));
+      task?.no(stopped(e));
       this.pump();
     };
     return w;
@@ -111,11 +111,15 @@ export function createWorker(): Worker {
 /** Вместе с заданием уходит язык: сообщения об ошибках и подписи внутри файлов пишет сам движок */
 export const send = (w: Worker, m: ToWorker) => w.postMessage(m.t === 'call' ? { ...m, lang: lang() } : m);
 
+/** Без сообщения приходит одно: сам поток или что-то из того, с чего он начинается, не загрузилось */
+export const stopped = (e: ErrorEvent) => (e.message ? new Error(e.message) : notLoaded());
+
 export const noMemory = () => new UserError(t('Не хватило памяти. Закройте лишние файлы или уменьшите качество.'), 'memory');
 
 export function toError(m: Extract<FromWorker, { t: 'fail' }>): Error {
   if (m.name === 'PasswordError') return new PasswordError(m.file ?? '', m.code === 'password-wrong');
   if (m.code) return new UserError(m.message, m.code);
+  if (saysNotLoaded(m.message)) return notLoaded();
   if (/memory|allocation|out of bounds/i.test(m.message)) return noMemory();
   return new Error(m.message);
 }

@@ -3,6 +3,7 @@ import { t } from '@/i18n';
 import { env, PasswordError, UserError, type PdfFile, type Raster } from './env';
 import { fontBytes } from './fonts';
 import { apply, IDENTITY, mul, type Mat } from './matrix';
+import { once } from './once';
 
 /**
  * Обёртка над PDFium (движок PDF из Chrome).
@@ -23,16 +24,9 @@ const FALLBACK = {
   mono: ['LiberationMono-Regular.ttf', 'LiberationMono-Bold.ttf', 'LiberationMono-Italic.ttf', 'LiberationMono-BoldItalic.ttf'],
 };
 
-let boot: Promise<M> | null = null;
 let live: M | null = null;
 
-export function pdfium(): Promise<M> {
-  boot ??= start().catch((e) => {
-    boot = null;
-    throw e;
-  });
-  return boot;
-}
+export const pdfium = once(start);
 
 const wasmOf = (m: M) => (m.pdfium as unknown as { wasmExports: Wasm }).wasmExports;
 

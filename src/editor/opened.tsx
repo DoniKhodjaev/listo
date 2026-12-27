@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { PasswordError } from '@/core/env';
+import { useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { PasswordError, type UserError } from '@/core/env';
 import type { FieldInfo } from '@/core/ops/forms';
 import type { Box } from '@/core/pdfium';
 import { toPdfFile, useDesk, type DeskFile } from '@/app/desk';
@@ -19,6 +19,7 @@ export function Opened({ id, children }: { id: string; children: (view: View, so
   const file = useDesk((s) => s.files.find((f) => f.id === id));
   const [error, setError] = useState<Error | null>(null);
   const [ask, setAsk] = useState(false);
+  const [tries, retry] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     if (!file) return;
     let live = true;
@@ -29,7 +30,14 @@ export function Opened({ id, children }: { id: string; children: (view: View, so
       setAsk(e instanceof PasswordError);
     });
     return () => { live = false; };
-  }, [id, file?.bytes, file?.password]); // eslint-disable-line
+  }, [id, file?.bytes, file?.password, tries]); // eslint-disable-line
+  // Программа не догрузила свой движок: связь вернётся, и документ откроется сам
+  const cut = (error as UserError | null)?.code === 'load';
+  useEffect(() => {
+    if (!cut) return;
+    addEventListener('online', retry);
+    return () => removeEventListener('online', retry);
+  }, [cut]);
   const view = viewNow(source);
   if (view && source && !error) return children(view, source);
   if (!error) return <div className="pane-pick mat"><Icon name="spinner" size={30} className="spin" /></div>;
@@ -39,6 +47,7 @@ export function Opened({ id, children }: { id: string; children: (view: View, so
       <h2>{locked ? t('Файл защищён паролем') : t('Файл не открылся')}</h2>
       <p>{explain(error)}</p>
       {locked && <Button main onClick={() => setAsk(true)}>{t('Ввести пароль')}</Button>}
+      {cut && <Button main onClick={retry}>{t('Попробовать ещё раз')}</Button>}
       {ask && file && <PasswordDialog file={file} onClose={() => setAsk(false)} />}
     </div>
   );

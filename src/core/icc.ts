@@ -1,4 +1,5 @@
 import { PDFDocument, PDFName } from '@cantoo/pdf-lib';
+import { once } from './once';
 import { withPdfium } from './pdfium';
 
 /**
@@ -52,40 +53,36 @@ function build(tags: [string, Bytes][]): Uint8Array {
   return all;
 }
 
-let made: Promise<Uint8Array> | null = null;
+export const cmykProfile = once(async (): Promise<Uint8Array> => {
+  // Лист, где по клетке на каждое сочетание четырёх красок
+  const step = Array.from({ length: GRID }, (_, i) => i / (GRID - 1));
+  const side = GRID * GRID;
+  const doc = await PDFDocument.create({ updateMetadata: false });
+  const page = doc.addPage([side * 2, side * 2]);
+  const ops: string[] = [];
+  let n = 0;
+  for (const c of step) for (const m of step) for (const y of step) for (const k of step) ops.push(`${c} ${m} ${y} ${k} k ${(n % side) * 2} ${Math.floor(n++ / side) * 2} 2 2 re f`);
+  page.node.set(PDFName.of('Contents'), doc.context.register(doc.context.stream(ops.join('\n'))));
+  const r = await withPdfium({ name: 'cmyk', bytes: await doc.save({ addDefaultPage: false }) }, (d) => d.render(0, 1));
 
-export function cmykProfile(): Promise<Uint8Array> {
-  return (made ??= (async () => {
-    // Лист, где по клетке на каждое сочетание четырёх красок
-    const step = Array.from({ length: GRID }, (_, i) => i / (GRID - 1));
-    const side = GRID * GRID;
-    const doc = await PDFDocument.create({ updateMetadata: false });
-    const page = doc.addPage([side * 2, side * 2]);
-    const ops: string[] = [];
-    let n = 0;
-    for (const c of step) for (const m of step) for (const y of step) for (const k of step) ops.push(`${c} ${m} ${y} ${k} k ${(n % side) * 2} ${Math.floor(n++ / side) * 2} 2 2 re f`);
-    page.node.set(PDFName.of('Contents'), doc.context.register(doc.context.stream(ops.join('\n'))));
-    const r = await withPdfium({ name: 'cmyk', bytes: await doc.save({ addDefaultPage: false }) }, (d) => d.render(0, 1));
+  const lut = new Bytes().text('mft2').zeros(4).u8(4, 3, GRID, 0);
+  for (const v of [1, 0, 0, 0, 1, 0, 0, 0, 1]) lut.fixed(v);
+  lut.u16(2).u16(2);
+  for (let i = 0; i < 4; i++) lut.u16(0).u16(65535);
+  for (let i = 0; i < n; i++) {
+    const p = ((r.height - 1 - (Math.floor(i / side) * 2 + 1)) * r.width + (i % side) * 2 + 1) * 4;
+    const [l, a, b] = lab(r.data[p], r.data[p + 1], r.data[p + 2]);
+    for (const v of [l * 652.8, (a + 128) * 256, (b + 128) * 256]) lut.u16(Math.max(0, Math.min(65535, Math.round(v))));
+  }
+  for (let i = 0; i < 3; i++) lut.u16(0).u16(65535);
 
-    const lut = new Bytes().text('mft2').zeros(4).u8(4, 3, GRID, 0);
-    for (const v of [1, 0, 0, 0, 1, 0, 0, 0, 1]) lut.fixed(v);
-    lut.u16(2).u16(2);
-    for (let i = 0; i < 4; i++) lut.u16(0).u16(65535);
-    for (let i = 0; i < n; i++) {
-      const p = ((r.height - 1 - (Math.floor(i / side) * 2 + 1)) * r.width + (i % side) * 2 + 1) * 4;
-      const [l, a, b] = lab(r.data[p], r.data[p + 1], r.data[p + 2]);
-      for (const v of [l * 652.8, (a + 128) * 256, (b + 128) * 256]) lut.u16(Math.max(0, Math.min(65535, Math.round(v))));
-    }
-    for (let i = 0; i < 3; i++) lut.u16(0).u16(65535);
-
-    const title = 'Listo CMYK as on screen';
-    const white = new Bytes().text('XYZ ').zeros(4);
-    for (const v of D50) white.fixed(v);
-    return build([
-      ['desc', new Bytes().text('desc').zeros(4).u32(title.length + 1).text(title).zeros(1 + 4 + 4 + 2 + 1 + 67)],
-      ['cprt', new Bytes().text('text').zeros(4).text('No copyright, use freely').zeros(1)],
-      ['wtpt', white],
-      ['A2B0', lut],
-    ]);
-  })());
-}
+  const title = 'Listo CMYK as on screen';
+  const white = new Bytes().text('XYZ ').zeros(4);
+  for (const v of D50) white.fixed(v);
+  return build([
+    ['desc', new Bytes().text('desc').zeros(4).u32(title.length + 1).text(title).zeros(1 + 4 + 4 + 2 + 1 + 67)],
+    ['cprt', new Bytes().text('text').zeros(4).text('No copyright, use freely').zeros(1)],
+    ['wtpt', white],
+    ['A2B0', lut],
+  ]);
+});

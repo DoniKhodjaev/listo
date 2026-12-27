@@ -1,4 +1,5 @@
 import { rmSync, writeFileSync } from 'node:fs';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
 import { allow, plainPicker, read, within } from './bench';
@@ -118,6 +119,59 @@ test('раздел, который не загрузился, не гасит о
   await page.getByRole('button', { name: 'Обновить страницу' }).click();
   await expect(page.getByRole('heading', { name: 'Настройки' })).toBeVisible();
 });
+
+async function twoPages() {
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  doc.addPage();
+  return Buffer.from(await doc.save());
+}
+
+/** Выбрать файл в окне, как это сделает человек */
+async function choose(page: Page, name: string, mimeType: string, buffer: Buffer) {
+  const [box] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Выбрать файлы' }).first().click()]);
+  await box.setFiles({ name, mimeType, buffer });
+}
+
+test('связь пропала, пока загружался движок: файл не назван испорченным и открывается сам, когда она вернулась', async ({ page }) => {
+  allow(40);
+  let cut = true;
+  await page.route(/\/pdfium[^/]*\.wasm$/, (r) => (cut ? r.abort() : r.continue()));
+  await open(page);
+  await choose(page, 'Договор.pdf', 'application/pdf', await twoPages());
+  await expect(page.locator('.toast')).toContainText('Проверьте интернет', within(10));
+  const sheet = page.locator('.fsheet');
+  await expect(sheet).not.toContainText('Не открывается');
+  await page.evaluate(() => { location.hash = '/view'; });
+  await expect(page.locator('.pane-pick')).toContainText('Проверьте интернет', within(10));
+  cut = false;
+  await page.evaluate(() => dispatchEvent(new Event('online')));
+  await expect(page.locator('.page canvas[data-ready]').first()).toBeVisible(within(10));
+  await page.evaluate(() => { location.hash = '/'; });
+  await expect(sheet.locator('img')).toBeVisible(within(10));
+  await expect(sheet).toContainText('2 страницы');
+});
+
+for (const [what, wasm, tool, picture, setup] of [
+  ['кодировщик снимков', /\/mozjpeg_enc[^/]*\.wasm$/, 'image-compress', true, (page: Page) => page.getByLabel('Формат').selectOption({ label: 'JPG' })],
+  ['движок паролей', /\/qpdf[^/]*\.wasm$/, 'protect', false, (page: Page) => page.locator('input[type=password]').first().fill('123')],
+] as const) {
+  test(`связь пропала, пока загружался ${what}: второй запуск работает без перезагрузки страницы`, async ({ page }) => {
+    allow(40);
+    let cut = true;
+    await page.route(wasm, (r) => (cut ? r.abort() : r.continue()));
+    await open(page);
+    const shot = await page.screenshot();
+    await page.evaluate((tool) => { location.hash = `/t/${tool}`; }, tool);
+    await choose(page, picture ? 'Снимок.png' : 'Договор.pdf', picture ? 'image/png' : 'application/pdf', picture ? shot : await twoPages());
+    await setup(page);
+    await page.locator('.bench-do .btn').click();
+    await expect(page.locator('.toast')).toContainText('Проверьте интернет', within(10));
+    cut = false;
+    await page.locator('.bench-do .btn').click();
+    await expect(page.locator('.results h2')).toContainText('Готово', within(15));
+  });
+}
 
 test('один файл из пачки не читается: остальные ложатся на стол, а о нём сказано', async ({ page }, info) => {
   await open(page);
