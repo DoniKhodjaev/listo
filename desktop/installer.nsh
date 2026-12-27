@@ -9,8 +9,8 @@
 ; Цел ли архив с программой, проверяет само окно, а без окна это видно по размеру: customInstall
 CRCCheck off
 
-; После распаковки electron-builder копирует установщик в папку обновления через интернет. Listo так не обновляется,
-; поэтому 200 МБ лишние. В имени файла не бывает черты, и копирование сразу прекращается
+; После распаковки electron-builder копирует установщик в папку своего обновления. Listo обновляется иначе, desktop/update.mjs,
+; поэтому эти 200 МБ лишние. В имени файла не бывает черты, и копирование сразу прекращается
 !undef APP_INSTALLER_STORE_FILE
 !define APP_INSTALLER_STORE_FILE "|"
 
@@ -31,7 +31,13 @@ Var pid
         File "/oname=$PLUGINSDIR\ListoSetup.exe" "${WINDOW}"
         SetOutPath $TEMP
         System::Call 'user32::AllowSetForegroundWindow(i -1)'
-        ExecWait '"$PLUGINSDIR\ListoSetup.exe" install --setup "$EXEPATH" --guid "${APP_GUID}" --name "${PRODUCT_FILENAME}" --version "${VERSION}" --size ${APP_64_UNPACKED_SIZE} --hash "${APP_64_HASH}" --site "${UNINSTALL_URL_HELP}" --folder "$INSTDIR"' $0
+        ; Обновление начали в самой программе (desktop/update.mjs): окно ни о чём не спрашивает и потом открывает её снова
+        StrCpy $1 ""
+        ${StdUtils.TestParameter} $0 "update"
+        ${If} $0 == "true"
+          StrCpy $1 "--update"
+        ${EndIf}
+        ExecWait '"$PLUGINSDIR\ListoSetup.exe" install --setup "$EXEPATH" --guid "${APP_GUID}" --name "${PRODUCT_FILENAME}" --version "${VERSION}" --size ${APP_64_UNPACKED_SIZE} --hash "${APP_64_HASH}" --site "${UNINSTALL_URL_HELP}" --folder "$INSTDIR" $1' $0
         ${If} $0 == 0
           !insertmacro quitSuccess
         ${EndIf}

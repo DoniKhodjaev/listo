@@ -27,6 +27,7 @@ namespace Listo.Setup
 
         // Шапка
         public string SetupTitle(string version) { return version == "" ? Say("Установка Listo", "Listo Setup") : Put(Say("Установка Listo {0}", "Listo {0} Setup"), version); }
+        public string UpdateTitle(string version) { return Put(Say("Обновление до Listo {0}", "Update to Listo {0}"), version); }
         public string RemoveTitle { get { return Say("Удаление Listo", "Uninstall Listo"); } }
         public string OtherLanguage { get { return Say("English", "Русский"); } }
         public string Minimize { get { return Say("Свернуть", "Minimize"); } }
@@ -64,6 +65,7 @@ namespace Listo.Setup
 
         // Идёт работа
         public string Percent(string stage, double part) { return Put(Say("{0}, {1}\u00a0%", "{0}, {1}%"), stage, Math.Floor(part * 100)); }
+        public string StageClose { get { return Say("Жду, пока Listo закроется", "Waiting for Listo to close"); } }
         public string StageOld { get { return Say("Убираю прежнюю версию", "Removing the previous version"); } }
         public string StageUnpack { get { return Say("Распаковываю файлы", "Unpacking files"); } }
         public string StageCopy { get { return Say("Копирую файлы", "Copying files"); } }
@@ -77,11 +79,16 @@ namespace Listo.Setup
         public string Open { get { return Say("Открыть Listo", "Open Listo"); } }
         public string Opening { get { return Say("Открываю…", "Opening…"); } }
 
+        public string Updated { get { return Say("Listo обновлён", "Listo is updated"); } }
+        public string UpdatedNote { get { return Say("Сейчас он откроется снова.", "It will open again in a moment."); } }
+
         // Не вышло
         public string NotInstalled { get { return Say("Listo не установился", "Listo wasn’t installed"); } }
+        public string NotUpdated { get { return Say("Listo не обновился", "Listo wasn’t updated"); } }
         public string NoSpace(string drive, string free, string need) { return Put(Say("На диске {0} свободно {1}, а нужно {2}.\nОсвободите место и повторите.", "Listo needs {2} on drive {0}, and only {1} is free.\nFree up some space and try again."), drive, free, need); }
         public string NoWriting(string folder) { return Put(Say("В папку {0} нельзя записывать.\nВыберите в параметрах другую.", "Listo can’t write to {0}.\nChoose another folder in the options."), folder); }
         public string NoPermission { get { return Say("Windows не получил разрешения администратора.\nПовторите или установите Listo только для себя.", "Windows didn’t get administrator permission.\nTry again or install Listo just for yourself."); } }
+        public string NoPermissionForAll { get { return Say("Windows не получил разрешения администратора.\nListo установлен для всех, и без разрешения его не обновить.", "Windows didn’t get administrator permission.\nListo is installed for everyone and can’t be updated without it."); } }
         public string Broken { get { return Say("Файл установщика повреждён.\nСкачайте его ещё раз.", "The installer file is damaged.\nDownload it again."); } }
         public string Stopped(int code) { return Put(Say("Установщик остановился, код {0}. Попробуйте ещё раз.\nНе поможет, скачайте Listo-Portable: ему установка не нужна.", "The installer stopped with code {0}. Try again.\nIf that doesn’t help, download Listo-Portable: it needs no installation."), code); }
         public string Again { get { return Say("Повторить", "Try again"); } }

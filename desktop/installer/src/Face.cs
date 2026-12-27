@@ -84,7 +84,9 @@ namespace Listo.Setup
             Bar();
         }
 
-        public string Title { get { return given.Remove ? words.RemoveTitle : words.SetupTitle(given.Version); } }
+        public string Title { get { return given.Remove ? words.RemoveTitle : Renewing ? words.UpdateTitle(given.Version) : words.SetupTitle(given.Version); } }
+        /// <summary>Обновление одной кнопкой. Прежний Ottisk сам себя обновлять не умел</summary>
+        public bool Renewing { get { return given.Update && Before != null && !Before.Former; } }
 
         string Home(bool all)
         {
@@ -322,15 +324,25 @@ namespace Listo.Setup
             var c = Column(TextTop);
             c.Children.Add(Lead(stuck ? words.StillRunning(Former) : words.Running(Former)));
             Pill go = null;
-            go = Main(stuck ? words.Continue : words.CloseAndGo(Former), () => CloseApp(go));
+            go = Main(stuck ? words.Continue : words.CloseAndGo(Former), () =>
+            {
+                go.IsEnabled = false;
+                go.Turn(words.Closing, Pill.Kind.Main);
+                CloseApp();
+            });
             c.Children.Add(Row(26, go));
             return c;
         }
 
-        void CloseApp(Pill button)
+        /// <summary>Обновление одной кнопкой. Программа уже закрывается сама, осталось её дождаться.</summary>
+        public void Renew()
         {
-            button.IsEnabled = false;
-            button.Turn(words.Closing, Pill.Kind.Main);
+            Show(Page.Work, true);
+            CloseApp();
+        }
+
+        void CloseApp()
+        {
             Machine.AskToClose(RunningFolder);
             var since = Stopwatch.StartNew();
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -375,7 +387,7 @@ namespace Listo.Setup
             if (!given.Remove)
             {
                 string bad = Shortage() ?? (!forAll && !Machine.CanWrite(folder) ? words.NoWriting(folder) : null);
-                if (bad != null) { Fail(words.NotInstalled, bad); return; }
+                if (bad != null) { Fail(NotDone, bad); return; }
             }
             Action<Outcome> ended = o => Dispatcher.BeginInvoke(new Action(() => Ended(o)));
             job = given.Remove ? Job.Remove(given, folder, forAll, data, ended) : Job.Install(given, folder, forAll, shortcut, langPicked ? words.Lang : Before == null ? null : Before.Lang, ended);
@@ -409,6 +421,7 @@ namespace Listo.Setup
                 mark.Progress = 1;
                 Motion.To(mark, Wordmark.FoldProperty, 1, 520, Motion.Spring);
                 Show(Page.Done);
+                if (Renewing) OpenApp(null);
             }
             if (Finished != null) Finished();
         }
@@ -418,12 +431,14 @@ namespace Listo.Setup
             if (outcome == Outcome.Done) { finished = true; return; }
             CompositionTarget.Rendering -= Frame;
             broken = outcome == Outcome.Broken;
-            string why = outcome == Outcome.NoPermission ? words.NoPermission : broken ? words.Broken : outcome == Outcome.Busy ? given.Remove ? words.Left(folder) : words.Busy : words.Stopped(job.Code);
+            string why = outcome == Outcome.NoPermission ? Before != null && Before.ForAll ? words.NoPermissionForAll : words.NoPermission : broken ? words.Broken : outcome == Outcome.Busy ? given.Remove ? words.Left(folder) : words.Busy : words.Stopped(job.Code);
             if (given.Remove) { mark.Progress = 1; Motion.To(mark, Wordmark.FoldProperty, 1, 300); }
             else mark.Progress = 0;
-            Fail(given.Remove ? words.NotRemoved : words.NotInstalled, why);
+            Fail(NotDone, why);
             if (Finished != null) Finished();
         }
+
+        string NotDone { get { return given.Remove ? words.NotRemoved : Renewing ? words.NotUpdated : words.NotInstalled; } }
 
         void Fail(string title, string why)
         {
@@ -445,7 +460,8 @@ namespace Listo.Setup
 
         void Say()
         {
-            if (status == null || job == null) return;
+            if (status == null) return;
+            if (job == null) { status.Text = words.StageClose; return; }
             string stage = given.Remove ? words.StageRemove
                 : forAll && shown < 0.005 && !Machine.Elevated() ? words.AskingWindows
                 : shown < Job.Cleaned && Before != null ? words.StageOld
@@ -468,10 +484,11 @@ namespace Listo.Setup
         FrameworkElement Done()
         {
             var c = Column(TextTop - 4);
-            c.Children.Add(Head(words.Ready));
-            var note = Lead(words.ReadyNote);
+            c.Children.Add(Head(Renewing ? words.Updated : words.Ready));
+            var note = Lead(Renewing ? words.UpdatedNote : words.ReadyNote);
             note.Margin = new Thickness(0, 6, 0, 0);
             c.Children.Add(note);
+            if (Renewing) return c;
             Pill open = null;
             open = Main(words.Open, () => OpenApp(open));
             c.Children.Add(Row(26, open, Second(words.Close, Leave)));
@@ -481,8 +498,11 @@ namespace Listo.Setup
         /// <summary>Окно установщика уходит, когда программа уже на экране: пустой паузы между ними нет.</summary>
         void OpenApp(Pill button)
         {
-            button.IsEnabled = false;
-            button.Turn(words.Opening, Pill.Kind.Main);
+            if (button != null)
+            {
+                button.IsEnabled = false;
+                button.Turn(words.Opening, Pill.Kind.Main);
+            }
             try { Machine.Open(System.IO.Path.Combine(folder, given.Name + ".exe")); }
             catch (Exception) { Leave(); return; }
             var since = Stopwatch.StartNew();
@@ -505,7 +525,10 @@ namespace Listo.Setup
             c.Children.Add(note);
             var go = broken && given.Site != "" ? Main(words.DownloadAgain, () => { try { Process.Start(given.Site); } catch (Exception) { } Leave(); })
                 : Main(words.Again, Begin);
-            var all = new List<UIElement> { go, Second(words.Close, Leave) };
+            // Прежняя версия обычно цела: из неё сюда пришли, в неё и вернуться
+            Pill back = null;
+            back = Renewing && System.IO.File.Exists(System.IO.Path.Combine(folder, given.Name + ".exe")) ? Second(words.Open, () => OpenApp(back)) : Second(words.Close, Leave);
+            var all = new List<UIElement> { go, back };
             c.Children.Add(Row(26, all.ToArray()));
             if (!given.Remove && !broken)
             {
@@ -564,7 +587,7 @@ namespace Listo.Setup
             if (page != Page.Work) return;
             mark.Fold = 0;
             mark.Progress = given.Remove ? 1 - part : part;
-            status.Text = words.Percent(given.Remove ? words.StageRemove : words.StageUnpack, part);
+            if (part > 0) status.Text = words.Percent(given.Remove ? words.StageRemove : words.StageUnpack, part);
         }
 
         public Words Words { get { return words; } }

@@ -32,7 +32,8 @@ namespace Listo.Setup
                     var before = given.Remove ? null : Machine.Find(given.Guid);
                     string lang = Machine.Spoken(before != null ? before.Folder : given.Folder) ?? Machine.Lang();
                     var face = new Face(given, new Look(Machine.Dark()), lang, before);
-                    face.Show(given.Remove ? Page.AskRemove : Page.Ask, true);
+                    if (face.Renewing) face.Renew();
+                    else face.Show(given.Remove ? Page.AskRemove : Page.Ask, true);
                     var window = new SetupWindow(face);
                     window.ContentRendered += delegate { started = true; };
                     new Application { ShutdownMode = ShutdownMode.OnMainWindowClose }.Run(window);

@@ -19,7 +19,7 @@ namespace Listo.Setup
         sealed class Shot
         {
             public string Name;
-            public bool Remove;
+            public bool Remove, Update;
             public Page Page;
             public Installed Before;
             public double Part;
@@ -57,6 +57,10 @@ namespace Listo.Setup
                 new Shot { Name = "failed-folder", Page = Page.Failed, Title = w => w.NotInstalled, Why = w => w.NoWriting(@"C:\Program Files\Listo") },
                 new Shot { Name = "failed-broken", Page = Page.Failed, Title = w => w.NotInstalled, Why = w => w.Broken, On = true },
                 new Shot { Name = "failed-busy", Page = Page.Failed, Title = w => w.NotInstalled, Why = w => w.Busy },
+                new Shot { Name = "update-wait", Update = true, Page = Page.Work, Before = was("1.0.9", false) },
+                new Shot { Name = "update-work", Update = true, Page = Page.Work, Before = was("1.0.9", false), Part = 0.62 },
+                new Shot { Name = "update-done", Update = true, Page = Page.Done, Before = was("1.0.9", false) },
+                new Shot { Name = "update-permission", Update = true, Page = Page.Failed, Before = was("1.0.9", false), Title = w => w.NotUpdated, Why = w => w.NoPermissionForAll },
                 new Shot { Name = "remove-ask", Remove = true, Page = Page.AskRemove },
                 new Shot { Name = "remove-ask-data", Remove = true, Page = Page.AskRemove, On = true },
                 new Shot { Name = "remove-work", Remove = true, Page = Page.Work, Part = 0.4 },
@@ -69,7 +73,7 @@ namespace Listo.Setup
                 foreach (bool dark in new[] { false, true })
                     foreach (var s in all)
                     {
-                        var given = new Given(new[] { s.Remove ? "remove" : "install", "--name", "Listo", "--version", version, "--size", "441516", "--site", "https://example.com", "--folder", s.Remove ? was("", false).Folder : "" });
+                        var given = new Given(new[] { s.Remove ? "remove" : "install", "--name", "Listo", "--version", version, "--size", "441516", "--site", "https://example.com", "--folder", s.Remove ? was("", false).Folder : "", s.Update ? "--update" : "" });
                         var face = new Face(given, new Look(dark), lang, s.Before);
                         face.Pose(s.Page, s.Part, s.Title == null ? "" : s.Title(face.Words), s.Why == null ? "" : s.Why(face.Words), s.On);
                         string name = lang + "-" + (dark ? "dark" : "light") + "-" + s.Name;

@@ -148,6 +148,8 @@ namespace Listo.Setup
     sealed class Given
     {
         public readonly bool Remove, Shots, ForAll;
+        /// <summary>Обновление одной кнопкой из самой программы: спрашивать не о чем</summary>
+        public readonly bool Update;
         public readonly string Setup, Guid, Name, Version, Folder, Site;
         /// <summary>Сколько места займут файлы программы</summary>
         public readonly long Size;
@@ -168,6 +170,7 @@ namespace Listo.Setup
             Folder = (After(args, "--folder") ?? "").TrimEnd('\\');
             Site = After(args, "--site") ?? "";
             ForAll = Array.IndexOf(args, "--all") > 0;
+            Update = Array.IndexOf(args, "--update") > 0;
             long kb;
             Size = long.TryParse(After(args, "--size") ?? "", out kb) ? kb * 1024 : 0;
             Packed = File.Exists(Setup) ? new FileInfo(Setup).Length : 0;
