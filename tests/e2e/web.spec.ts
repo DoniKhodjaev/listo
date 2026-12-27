@@ -265,6 +265,49 @@ test('порядок файлов на столе переживает пере�
   await expect.poll(() => names(page)).toEqual(['А.txt', 'Б.txt', 'В.txt', '0.txt']);
 });
 
+test('на столе видно последнее содержимое файла, даже если прежнее дочиталось и нарисовалось позже', async ({ page }) => {
+  await page.goto('/app.html');
+  const id = await sheet(page);
+  const img = page.locator('.fsheet img');
+  const wide = () => img.evaluate((i: HTMLImageElement) => i.naturalWidth > i.naturalHeight);
+  await expect(img).toBeVisible();
+  for (const what of ['open', 'render'] as const) {
+    // Файл поменяли, и пока его читали или рисовали, поменяли ещё раз
+    await page.evaluate(async ({ id, what }) => {
+      const h = await import('/tests/e2e/harness.ts' as string);
+      const desk = await h.desk();
+      const { call } = await import('/src/worker/client.ts' as string);
+      const long = await h.sample('long');
+      const [side] = await call('rotatePages', [await h.sample('plan'), { angle: 90 }]);
+      const View = (await desk.viewOf(desk.fileById(id))).constructor;
+      const owner = (what === 'open' ? View : View.prototype) as Record<string, (...a: unknown[]) => Promise<unknown>>;
+      const real = owner[what];
+      await new Promise<void>((ready) => {
+        owner[what] = async function (...a) {
+          owner[what] = real;
+          const got = await real.apply(this, a);
+          ready();
+          await new Promise<void>((go) => { (window as { go?: () => void }).go = go; });
+          return got;
+        };
+        desk.updateFile(id, { bytes: long.bytes });
+      });
+      desk.updateFile(id, { bytes: side.bytes });
+    }, { id, what });
+    await expect.poll(wide).toBe(true);
+    await expect(page.locator('.fsheet .fmeta')).toContainText('1 страница');
+    await page.evaluate(() => (window as { go?: () => void }).go!());
+    await page.waitForTimeout(400);
+    expect(await wide(), what).toBe(true);
+    await expect(page.locator('.fsheet .fmeta'), what).toContainText('1 страница');
+    await page.evaluate(async (id) => {
+      const h = await import('/tests/e2e/harness.ts' as string);
+      (await h.desk()).updateFile(id, { bytes: (await h.sample('pdf')).bytes });
+    }, id);
+    await expect.poll(wide).toBe(false);
+  }
+});
+
 test('с телефона готовый файл уходит в другую программу, даже если собирали его долго', { tag: '@chrome' }, async ({ browser }) => {
   const page = await other(browser, IPHONE);
   await page.addInitScript(() => {

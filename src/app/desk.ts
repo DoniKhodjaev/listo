@@ -104,6 +104,9 @@ export function dropView(id: string): void {
 
 const THUMB = 360;
 
+/** Записать, что увидели. Пока смотрели, содержимое могли поменять: о новом расскажет его собственный осмотр */
+const note = (f: DeskFile, seen: Partial<DeskFile>): void => { if (fileById(f.id)?.bytes === f.bytes) patch(f.id, seen); };
+
 /** Осмотреть файл: сколько страниц, нужен ли пароль, как выглядит. Из пачки первыми идут верхние. */
 async function examine(f: DeskFile, place = 0): Promise<void> {
   const rank = -1 - place / 1e6;
@@ -113,20 +116,20 @@ async function examine(f: DeskFile, place = 0): Promise<void> {
       const view = await viewOf(f, rank).catch((e) => heal(f, e));
       if (!view) return;
       const p = view.pages[0];
-      if (!p) return patch(f.id, { broken: t('В файле нет страниц') });
-      patch(f.id, { pages: view.pages.length, ratio: p.width / p.height, locked: false, broken: undefined });
-      await view.render(0, Math.min(THUMB / p.width, THUMB / p.height, 4), {}, rank).then(bitmapUrl).then((url) => setThumb(f.id, url), () => patch(f.id, { bare: true }));
+      if (!p) return note(f, { broken: t('В файле нет страниц') });
+      note(f, { pages: view.pages.length, ratio: p.width / p.height, locked: false, broken: undefined });
+      await view.render(0, Math.min(THUMB / p.width, THUMB / p.height, 4), {}, rank).then(bitmapUrl).then((url) => setThumb(f, url), () => note(f, { bare: true }));
     } else if (f.kind === 'image') await imageThumb(f);
     else if (f.kind === 'office') {
       // Под паролем DOCX и XLSX лежат в контейнере старого образца, а без пароля это обычный архив
       if (f.bytes[0] === 0xd0) await call('unlockOffice', [toPdfFile(f)]);
-      patch(f.id, { locked: false });
+      note(f, { locked: false });
     }
   } catch (e) {
     cut = isCut(e);
     if (cut) lookLater(f.id, e);
-    else if (e instanceof PasswordError) patch(f.id, { locked: true });
-    else patch(f.id, { broken: explain(e) });
+    else if (e instanceof PasswordError) note(f, { locked: true });
+    else note(f, { broken: explain(e) });
   } finally {
     if (!cut) unseen.delete(f.id);
   }
@@ -174,32 +177,32 @@ async function imageThumb(f: DeskFile): Promise<void> {
   if (kind === 'svg') {
     const r = await rasterizeSvg(f.bytes, THUMB);
     const bmp = await createImageBitmap(new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, r.width, r.height));
-    patch(f.id, { ratio: r.width / r.height });
-    return bitmapUrl(bmp).then((url) => setThumb(f.id, url), () => {});
+    note(f, { ratio: r.width / r.height });
+    return bitmapUrl(bmp).then((url) => setThumb(f, url), () => {});
   }
   const open = (b: Uint8Array) => createImageBitmap(new Blob([b as BlobPart]));
   try {
     // Оборванный снимок браузер не покажет, пока не допишешь ему конец
     const full = await open(f.bytes).catch(async () => open((await import('@/core/picture')).mendImage(f.bytes)));
     const k = Math.min(1, THUMB / Math.max(full.width, full.height));
-    patch(f.id, { ratio: full.width / full.height });
+    note(f, { ratio: full.width / full.height });
     // Уменьшаем рисованием: у готовой картинки Chrome при уменьшении забывает, что снимок с телефона лежит на боку
-    setThumb(f.id, await bitmapUrl(full, { size: [Math.max(1, Math.round(full.width * k)), Math.max(1, Math.round(full.height * k))] }));
+    setThumb(f, await bitmapUrl(full, { size: [Math.max(1, Math.round(full.width * k)), Math.max(1, Math.round(full.height * k))] }));
   } catch {
     // TIFF и HEIC браузер сам не покажет: просим движок. Архив с картинками останется листом с названием формата.
     if (extOf(f.name) === 'cbz') return;
     const v = await call('viewImage', [toPdfFile(f), { side: THUMB }]).catch((e) => { if (isCut(e)) throw e; });
     if (!v) return;
-    patch(f.id, { ratio: v.width / v.height });
-    setThumb(f.id, URL.createObjectURL(new Blob([v.bytes as BlobPart], { type: v.mime })));
+    note(f, { ratio: v.width / v.height });
+    setThumb(f, URL.createObjectURL(new Blob([v.bytes as BlobPart], { type: v.mime })));
   }
 }
 
-function setThumb(id: string, url: string): void {
-  const old = fileById(id);
-  if (!old) return URL.revokeObjectURL(url);
-  if (old.thumb) URL.revokeObjectURL(old.thumb);
-  patch(id, { thumb: url });
+function setThumb(f: DeskFile, url: string): void {
+  const now = fileById(f.id);
+  if (now?.bytes !== f.bytes) return URL.revokeObjectURL(url);
+  if (now.thumb) URL.revokeObjectURL(now.thumb);
+  patch(f.id, { thumb: url });
 }
 
 const redrawn = new WeakMap<Uint8Array, number>();
