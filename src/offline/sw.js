@@ -58,9 +58,8 @@ self.addEventListener('activate', (e) => {
   })());
 });
 
-/** Что уже лежит и сколько осталось */
-async function state(box) {
-  const have = new Set((await box.keys()).map((r) => r.url));
+/** Сколько уже лежит и сколько всего нужно. have — имена сохранённого */
+function state(have) {
   const s = { done: 0, total: 0, office: true };
   for (const [url, f] of known) {
     const there = have.has(key(url, f.rev));
@@ -73,15 +72,17 @@ async function state(box) {
 let filling = null;
 async function fill(office) {
   const box = await caches.open(BOX);
+  // Спрашиваем один раз, дальше считаем сами: ради этого списка Safari читает с диска всё сохранённое целиком
+  const have = new Set((await box.keys()).map((r) => r.url));
   const tell = async (busy) => {
-    const s = { offline: true, busy, ...(await state(box)) };
+    const s = { offline: true, busy, ...state(have) };
     for (const c of await self.clients.matchAll()) c.postMessage(s);
   };
-  const list = [...known].filter(([url, f]) => needed(url, f.group) || (office && f.group === 'office')).map(([url]) => url);
+  const list = [...known].filter(([url, f]) => (needed(url, f.group) || (office && f.group === 'office')) && !have.has(key(url, f.rev))).map(([url]) => url);
   await tell(true);
   const one = async () => {
     for (let url = list.shift(); url; url = list.shift()) {
-      await store(box, url).catch(() => {});
+      await store(box, url).then(() => have.add(key(url, known.get(url).rev)), () => {});
       await tell(true);
     }
   };

@@ -1,0 +1,88 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { describe, expect, it } from 'vitest';
+
+type File = [path: string, rev: string, size: number, group: string];
+type Said = { offline: boolean; busy: boolean; done: number; total: number; office: boolean };
+
+const SITE = 'https://example.com/listo/';
+const kept = (list: File[]) => list.map(([path, rev]) => `${SITE}${path}?rev=${rev}`);
+const main: File[] = Array.from({ length: 40 }, (_, i) => [`assets/${i}.js`, `r${i}`, 100 + i, '']);
+const office: File[] = [['vendor/libreoffice/soffice.wasm.gz', 'w', 5000, 'office'], ['vendor/libreoffice/soffice.data.gz', 'd', 3000, 'office']];
+const weight = (list: File[]) => list.reduce((n, f) => n + f[2], 0);
+
+/** sw.js без браузера: хранилище в памяти, вместо сети список сломанных адресов */
+function worker(list: File[], have: string[] = []) {
+  const box = new Set(have);
+  const said: Said[] = [];
+  const asked: string[] = [];
+  const broken = new Set<string>();
+  const count = { lists: 0 };
+  const on: Record<string, (e: object) => void> = {};
+  const source = fs.readFileSync('src/offline/sw.js', 'utf8').replace('/*FILES*/ []', JSON.stringify(list));
+  vm.runInNewContext(source, {
+    URL, Headers, Response, WebAssembly, Uint8Array, setTimeout,
+    self: {
+      location: new URL(`${SITE}sw.js`),
+      addEventListener: (name: string, run: (e: object) => void) => { on[name] = run; },
+      clients: { matchAll: async () => [{ postMessage: (s: Said) => said.push(s) }] },
+    },
+    caches: {
+      open: async () => ({
+        keys: async () => { count.lists++; return [...box].map((url) => ({ url })); },
+        match: async (url: string) => (box.has(url) ? {} : undefined),
+        put: async (url: string) => void box.add(url),
+      }),
+    },
+    fetch: async (url: string) => { asked.push(url); return { status: broken.has(url) ? 500 : 200 }; },
+  });
+  const fill = async (what: 'main' | 'office') => {
+    let work: unknown;
+    on.message({ data: { fill: what }, waitUntil: (p: unknown) => { work = p; } });
+    await work;
+    return said.at(-1)!;
+  };
+  return { fill, box, said, asked, broken, count };
+}
+
+describe('копия для работы без интернета', () => {
+  it('докачивается целиком и по дороге говорит, сколько уже есть', async () => {
+    const w = worker([...main, ...office]);
+    expect(await w.fill('main')).toEqual({ offline: true, busy: false, done: weight(main), total: weight(main), office: false });
+    expect([...w.box].sort()).toEqual(kept(main).sort());
+    expect(w.said.map((s) => s.done)).toEqual(w.said.map((s) => s.done).sort((a, b) => a - b));
+    // В начале, после каждого файла и в конце
+    expect(w.said).toHaveLength(main.length + 2);
+  });
+
+  // Ради списка имён Safari читает с диска всё сохранённое целиком. Если просить его после каждого файла, выходят гигабайты
+  it('список сохранённого спрашивает у браузера один раз', async () => {
+    const w = worker(main);
+    await w.fill('main');
+    expect(w.count.lists).toBe(1);
+  });
+
+  it('когда всё уже лежит, ничего не качает и не перечитывает', async () => {
+    const w = worker([...main, ...office], kept(main));
+    expect(await w.fill('main')).toMatchObject({ busy: false, done: weight(main), total: weight(main) });
+    expect(w.asked).toEqual([]);
+    expect(w.count.lists).toBe(1);
+  });
+
+  it('файл, который не скачался, не считает готовым и берёт в следующий раз', async () => {
+    const w = worker(main);
+    w.broken.add(`${SITE}assets/7.js`);
+    expect(await w.fill('main')).toMatchObject({ busy: false, done: weight(main) - 107, total: weight(main) });
+    w.broken.clear();
+    w.asked.length = 0;
+    expect(await w.fill('main')).toMatchObject({ done: weight(main) });
+    expect(w.asked).toEqual([`${SITE}assets/7.js`]);
+  });
+
+  it('LibreOffice качает только по просьбе', async () => {
+    const w = worker([...main, ...office]);
+    expect(await w.fill('main')).toMatchObject({ office: false });
+    expect(await w.fill('office')).toMatchObject({ busy: false, office: true, done: weight(main), total: weight(main) });
+    expect([...w.box].sort()).toEqual(kept([...main, ...office]).sort());
+  });
+});
