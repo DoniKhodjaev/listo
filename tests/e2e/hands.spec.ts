@@ -706,7 +706,8 @@ test('курсор встаёт в поле во время самого кас�
 
     await tool('Править').tap();
     await expect(field).toHaveCount(0);
-    await page.locator('.item:not(.img)').first().tap();
+    // Второй лист иногда дочитывается раньше первого, и просто первый кусок текста на странице был бы уже его
+    await page.locator('[data-page="0"] .item:not(.img)').first().tap();
     expect(await ready(), 'текст страницы').toBe(true);
     await expect(field).toBeFocused();
     expect((await field.inputValue()).length).toBeGreaterThan(3);

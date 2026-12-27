@@ -51,7 +51,7 @@ test('фон у образцов наложения меняется без пу
 test('надпись на странице переписывается, отмена возвращает как было', async ({ page }) => {
   const e = await start(page, 'pdf');
   await e.tool('Править');
-  await page.waitForSelector('.item');
+  await page.waitForSelector('[data-page="0"] .item');
   await e.click(0, 300, 71); // заголовок договора
   await page.waitForSelector('.txt textarea');
   await page.keyboard.press('Control+a');
@@ -137,7 +137,7 @@ test('под мышью кнопка подсвечивается и назыв�
 test('второе нажатие на картинку открывает обрезку', async ({ page }) => {
   const e = await start(page, 'scan');
   await e.tool('Править');
-  await page.waitForSelector('.item.img');
+  await page.waitForSelector('[data-page="0"] .item.img');
   await e.click(0, 300, 400);
   await expect.poll(async () => (await e.objects()).length).toBe(1);
   await page.waitForTimeout(500);
