@@ -51,6 +51,6 @@ describe('страница сайта', () => {
 
   it('адреса автора настоящие', () => {
     expect(AUTHOR.github).toMatch(/^https:\/\/github\.com\/[\w-]+$/);
-    if (AUTHOR.linkedin) expect(AUTHOR.linkedin).toMatch(/^https:\/\/(www\.)?linkedin\.com\/in\/[^/?#\s]+\/?$/);
+    if (AUTHOR.linkedin) expect(AUTHOR.linkedin).toMatch(/^https:\/\/(?:(?:www|[a-z]{2})\.)?linkedin\.com\/in\/[^/?#\s]+\/?$/);
   });
 });
