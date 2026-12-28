@@ -21,7 +21,8 @@ export default function Checksum({ tool }: { tool: Tool }) {
     call('checksum', [files.map((f) => ({ name: f.name, bytes: f.bytes }))]).then((r) => live && setSums(r), toastError);
     return () => { live = false; };
   }, [files.map((f) => f.id + f.name + f.bytes.length).join()]); // eslint-disable-line
-  const clean = want.replace(/[^0-9a-f]/gi, '').toLowerCase();
+  // Кнопка на GitHub копирует сумму с приставкой «sha256:», а в SHA256SUMS.txt за суммой идёт имя файла. Без целой суммы берём все подходящие знаки: её могли разбить пробелами
+  const clean = (/(?<![0-9a-f])(?:[0-9a-f]{64}|[0-9a-f]{40})(?![0-9a-f])/i.exec(want)?.[0] ?? want.replace(/[^0-9a-f]/gi, '')).toLowerCase();
   const same = clean ? sums.filter((s) => s.sha256 === clean || s.sha1 === clean) : [];
   const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast(t('Сумма скопирована'), { kind: 'good' }), toastError);
   return (

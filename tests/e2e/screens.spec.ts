@@ -122,6 +122,11 @@ test('сведения, контрольные суммы и чтение всл
   const sum = (await page.locator('.sum code').first().textContent())!;
   await page.getByLabel('Сумма для сверки').fill(sum.toUpperCase().replace(/(.{8})/g, '$1 '));
   await expect(page.locator('.note.good')).toContainText('Договор.pdf');
+  // Так сумму отдаёт кнопка на странице выпуска в GitHub
+  await page.getByLabel('Сумма для сверки').fill('');
+  await expect(page.locator('.note.good')).toHaveCount(0);
+  await page.getByLabel('Сумма для сверки').fill(`sha256:${sum}`);
+  await expect(page.locator('.note.good')).toContainText('Договор.pdf');
   await page.getByLabel('Сумма для сверки').fill('0'.repeat(64));
   await expect(page.locator('.field, .page-screen')).toContainText(['Ни у одного файла такой суммы нет']);
   await goto(page, '/t/read-aloud');
