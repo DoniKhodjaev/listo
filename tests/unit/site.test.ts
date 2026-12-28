@@ -258,6 +258,10 @@ describe('страница сайта', () => {
     expect(page).toContain(`href="${root}film/listo.mp4" data-upright="${root}film/listo-phone.mp4"`);
   });
 
+  it('iPhone не делает из ИНН и телефонов договора-образца ссылки для звонка', () => {
+    expect(html).toContain('<meta name="format-detection" content="telephone=no" />');
+  });
+
   it('карта сайта знает все страницы, а robots.txt есть только в корне домена', () => {
     const own = forSearch('https://example.com');
     expect([...own['sitemap.xml']!.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1])).toEqual(['', ...PAGES].flatMap((name) => CODES.map((code) => `https://example.com/${folder(code)}${name}`)));
