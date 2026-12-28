@@ -361,7 +361,7 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
 /* ---------- Браузер или программа ---------- */
 .two-ways { display: grid; gap: clamp(28px, 3.4vw, 52px); padding-block: var(--gap) 0; }
 .two-ways .head h2 { max-width: none; }
-.files, .ways { width: min(100%, 1040px); }
+.files, .ways, .next { width: min(100%, 1040px); }
 .files :is(th, td) { padding: 18px 28px 18px 0; border-top: 1px solid var(--line); }
 .files tr:first-child :is(th, td) { border: 0; }
 .files th { width: 28%; font-weight: 650; font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.022em; }
@@ -370,10 +370,13 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
 .files td:last-child { padding-right: 0; color: var(--ink-2); }
 .files p { display: flex; flex-wrap: wrap; gap: 8px; }
 .files :is(.go, .ghost) { min-height: 40px; padding: 8px 18px; font-size: 1rem; }
-.ways th, .ways td { width: 36%; padding: 15px 28px 15px 0; border-top: 1px solid var(--line); vertical-align: top; }
-.ways tr > :first-child { width: 28%; }
+:is(.ways, .next) :is(th, td) { width: 36%; padding: 15px 28px 15px 0; border-top: 1px solid var(--line); vertical-align: top; }
+:is(.ways, .next) tr > :first-child { width: 28%; }
 .ways thead :is(th, td) { border: 0; font-weight: 650; font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.022em; }
 .ways tbody th { color: var(--ink-2); font-weight: 400; }
+:is(.ways, .next) caption { padding-bottom: 15px; font-weight: 650; font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.022em; }
+.next th { font-weight: 650; }
+.next td:last-child { padding-right: 0; color: var(--ink-2); }
 
 /* ---------- Движки ---------- */
 .engines { padding-block: var(--gap) 0; }
@@ -523,15 +526,17 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
   .flow-box th, .flow-box td { padding-left: 10px; }
   .flow-box tr > :first-child { width: auto; }
   .ways thead { display: none; }
-  .files, .ways { display: block; }
-  :is(.files, .ways) :is(tbody, tr, th, td) { display: block; width: auto; }
+  .files, .ways, .next { display: block; }
+  :is(.files, .ways, .next) :is(tbody, tr, th, td), :is(.ways, .next) caption { display: block; width: auto; }
+  /* Столбцы здесь не подписаны, и без заголовка сравнение читалось бы как продолжение того, что готовится */
+  .ways caption { position: static; height: auto; clip-path: none; white-space: normal; }
   .files tr { display: grid; gap: 12px; padding-block: 18px; border-top: 1px solid var(--line); }
   .files tr:first-child { border: 0; }
   .files tr > :is(th, td) { padding: 0; border: 0; }
-  .ways tr > :first-child { width: auto; }
-  .ways tr { padding-block: 14px; border-top: 1px solid var(--line); }
-  .ways th, .ways td { padding: 2px 0; border: 0; }
-  .ways tbody th { font-weight: 650; font-size: 1.125rem; color: var(--ink); margin-bottom: 4px; }
+  :is(.ways, .next) tr > :first-child { width: auto; }
+  :is(.ways, .next) tr { padding-block: 14px; border-top: 1px solid var(--line); }
+  :is(.ways, .next) :is(th, td) { padding: 2px 0; border: 0; }
+  :is(.ways, .next) tbody th { font-weight: 650; font-size: 1.125rem; color: var(--ink); margin-bottom: 4px; }
   .ways tbody td { display: grid; grid-template-columns: 104px 1fr; }
   .ways tbody td::before { content: var(--app); color: var(--ink-3); }
   .ways tbody td:nth-of-type(1)::before { content: var(--web); }

@@ -61,6 +61,17 @@ describe('страница сайта', () => {
     expect(wrong).toEqual([]);
   });
 
+  it.each(CODES)('%s: сказано, что готовится для Windows, Mac и телефонов, а на чужом сервере об этом ни слова', (lang) => {
+    const next = (repo: string) => /<table class="next">([\s\S]*?)<\/table>/.exec(fill(html, { ...site, repo }, lang))?.[1];
+    const rows = [...(next(site.repo) ?? '').matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((m) => m[1]!.replace(/<[^>]*>|&nbsp;/g, ' ').replace(/\s+/g, ' ').trim());
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toMatch(/^Windows .*Microsoft Store/);
+    expect(rows[1]).toMatch(/^Mac .*Apple Developer Program.* 2027.* macOS .*iPhone/);
+    expect(rows[2]).toMatch(/^iPhone \S+ Android .*2027.* 2\.0/);
+    // Без адреса репозитория нет и ссылок на файлы, а в магазины программу отдаёт только её автор
+    expect(next('')).toBeUndefined();
+  });
+
   it.each(CODES)('%s: страница знает себя на всех языках, и меню ведёт на ту же страницу', (lang) => {
     for (const [page, name] of [[html, ''], [data, 'privacy.html']] as const) {
       const out = fill(page, site, lang, name);

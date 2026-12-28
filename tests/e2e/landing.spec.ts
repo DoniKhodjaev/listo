@@ -237,6 +237,19 @@ test('в разделе «Скачать» выделен файл для сво
   await expect(phone.locator('.files .go')).toHaveText('Открыть Listo');
 });
 
+test('на телефоне у сравнения виден заголовок: его строки не читаются как продолжение того, что готовится', async ({ page }) => {
+  await open(page);
+  const title = page.locator('.ways caption');
+  const width = () => title.evaluate((e) => Math.round(e.getBoundingClientRect().width));
+  await expect(page.locator('.next + .ways')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(title).toHaveText('Что добавляет программа');
+  await expect.poll(width).toBeGreaterThan(200);
+  // На широком экране столбцы подписаны, и заголовок остаётся только для чтения с экрана
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect.poll(width).toBe(1);
+});
+
 test('файл с сайта оказывается на столе программы', async ({ page }) => {
   await open(page);
   const chooser = page.waitForEvent('filechooser');
