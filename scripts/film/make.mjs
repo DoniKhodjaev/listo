@@ -154,8 +154,9 @@ async function film(name, lang) {
     writeFileSync(track, wavs[k]);
     // Громкость одинаковая у всех роликов, а самые громкие удары не хрипят
     const loud = Number(spawnSync('ffmpeg', ['-hide_banner', '-i', track, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' }).stderr.match(/I:\s+(-[\d.]+) LUFS(?![\s\S]*I:\s+-)/)[1]);
+    // Длина названа числом: -shortest изредка обрывал картинку на кадр раньше звука
     ff(['-f', 'concat', '-safe', '0', '-i', list, '-i', track, '-c:v', 'copy',
-      '-af', `volume=${(-14.5 - loud).toFixed(2)}dB,alimiter=limit=0.84:attack=2:release=60:level=false`, '-ar', '48000', '-c:a', 'aac', '-b:a', '256k', '-shortest', '-movflags', '+faststart', file]);
+      '-af', `volume=${(-14.5 - loud).toFixed(2)}dB,alimiter=limit=0.84:attack=2:release=60:level=false`, '-ar', '48000', '-c:a', 'aac', '-b:a', '256k', '-t', String(first.long), '-movflags', '+faststart', file]);
     console.log(`${path.relative(process.cwd(), file)}: ${Math.round((Date.now() - began) / 1000)} с`);
   }
 }
