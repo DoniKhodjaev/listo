@@ -589,6 +589,24 @@ test('на любом языке и при любой ширине шапка п
   expect(wrong).toEqual([]);
 });
 
+test('язык, выбранный раньше, чем загрузились скрипты, не теряется', async ({ browser }) => {
+  // Немецкий браузер и медленная сеть: страница уже на экране, а скрипты ещё в пути
+  const context = await browser.newContext({ locale: 'de-DE' });
+  const page = await context.newPage();
+  await page.route('**/*', (r) => { if (r.request().resourceType() !== 'script') void r.continue(); });
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(page).toHaveURL(/\/de\/$/);
+  const visited: string[] = [];
+  page.on('framenavigated', (f) => { if (f === page.mainFrame()) visited.push(new URL(f.url()).pathname); });
+  for (const [code, name] of [['en', 'English'], ['es', 'Español'], ['pt', 'Português']]) {
+    await page.locator('#tongue summary').click();
+    await page.locator('#tongue').getByRole('link', { name }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', code!);
+  }
+  expect(visited).toEqual(['/', '/es/', '/pt/']);
+  await context.close();
+});
+
 test('на телефоне языки лежат в меню, а на странице о данных в шапке', async ({ browser, browserName }) => {
   const context = await browser.newContext({ locale: 'de-DE', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: browserName !== 'firefox' });
   const page = await context.newPage();

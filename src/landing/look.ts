@@ -39,14 +39,10 @@ night.addEventListener('change', paint);
 window.addEventListener('storage', (e) => { if (e.key === KEY) { theme = read().theme ?? 'system'; paint(); } });
 paint();
 
+// Язык из меню запоминает early.html, а здесь программа узнаёт, на каком языке открыт сайт
 document.addEventListener('click', (e) => {
   const a = (e.target as HTMLElement).closest('a');
-  if (!a) return;
-  if (a.dataset.lang) {
-    keep({ lang: a.dataset.lang });
-    // Раздел, который человек читал, остаётся на месте и на другом языке
-    if (location.hash) a.href = a.href.split('#')[0] + location.hash;
-  } else if (a.href.includes('app.html') && !read().lang) keep({ lang });
+  if (a?.href.includes('app.html') && !read().lang) keep({ lang });
 });
 
 /* Список языков закрывается сам: щелчком мимо, клавишей Esc и когда с него ушли клавишей Tab */

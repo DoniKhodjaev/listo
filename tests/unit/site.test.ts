@@ -92,7 +92,7 @@ describe('страница сайта', () => {
       const root = { lang: page as string, classList: { add() {} }, dataset: {} };
       const store = { getItem: (k: string) => (k === 'listo.settings' && chosen ? JSON.stringify({ lang: chosen }) : null), setItem() {}, removeItem() {} };
       let gone = '';
-      new Function('document', 'localStorage', 'navigator', 'location', 'matchMedia', script)({ documentElement: root }, store, { languages }, { hash: '#x', replace: (to: string) => { gone = to; } }, () => ({ matches: false }));
+      new Function('document', 'localStorage', 'navigator', 'location', 'matchMedia', script)({ documentElement: root, addEventListener() {} }, store, { languages }, { hash: '#x', replace: (to: string) => { gone = to; } }, () => ({ matches: false }));
       return gone;
     };
     for (const list of [['en-US'], ['de-AT', 'en'], ['es-MX'], ['fr'], ['pt-PT', 'es'], ['ru-RU'], ['en-US', 'ru'], ['uk', 'en'], ['kk-KZ'], ['ca', 'en'], ['ja', 'de'], ['zh-CN']]) {

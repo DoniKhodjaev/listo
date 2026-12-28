@@ -3,14 +3,14 @@
   // Язык и тема общие с программой. Решаем до первой отрисовки, чтобы экран не мигал
   (function (d) {
     d.classList.add('js');
-    var s = {};
+    function read() { try { return JSON.parse(localStorage.getItem('listo.settings')) || {}; } catch (e) { return {}; } }
     try {
       // До версии 1.1 программа называлась Ottisk: настройки переезжают под новое имя
       var old = localStorage.getItem('ottisk.settings');
       if (old && !localStorage.getItem('listo.settings')) localStorage.setItem('listo.settings', old);
       localStorage.removeItem('ottisk.settings');
-      s = JSON.parse(localStorage.getItem('listo.settings') || '{}');
     } catch (e) {}
+    var s = read();
     var all = '{{codes}}'.split(' '), near = {{near}};
     var known = (navigator.languages || [navigator.language]).map(function (l) { l = l.toLowerCase().split('-')[0]; return near[l] || l; }).filter(function (l) { return all.indexOf(l) >= 0; });
     // Так же выбирает программа, guessLang в src/i18n: английский в списке часто стоит первым просто так
@@ -20,5 +20,15 @@
     if (want !== d.lang) location.replace('{{root}}' + (want === 'en' ? '' : want + '/') + '{{page}}' + location.hash);
     var t = s.theme || 'system';
     d.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
+    // Выбор языка запоминаем здесь: основной скрипт может быть ещё в пути, и без записи новая страница вернула бы на прежний язык
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest('a[data-lang]');
+      if (!a) return;
+      var now = read();
+      now.lang = a.dataset.lang;
+      try { localStorage.setItem('listo.settings', JSON.stringify(now)); } catch (e) {}
+      // Раздел, который человек читал, остаётся на месте и на другом языке
+      if (location.hash) a.href = a.href.split('#')[0] + location.hash;
+    });
   })(document.documentElement);
 </script>
