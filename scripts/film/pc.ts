@@ -3,6 +3,7 @@ import { strokeOutline } from '@/core/shapes';
 import { SIGNATURES } from '../shots/signature';
 import { arrow, both, clamp, Clip, dice, el, into, line, logo, mix, out, pop, pose, Screen, seg, svg, track, Words, type Camera, type Cue, type Film, type Scene } from './kit';
 import { pc as tune } from './sound';
+import { count, READS } from './tongues';
 
 type Lang = 'ru' | 'en';
 const W = 1920;
@@ -43,7 +44,7 @@ const TEXT = {
     one: ['Один PDF.'], five: ['Пять сайтов.'], app: 'Одна программа для PDF',
     marker: ['Читайте', 'с маркером'], sign: ['Подпишите'], stamp: ['и поставьте печать'],
     fix: ['Исправьте', 'опечатку'], wrong: 'опечтаку', swap: [4, 6], fixNote: 'прямо в PDF',
-    scan: ['Превратите скан', 'в текст'], tongues: ['Читает', '50 языков'],
+    scan: ['Превратите скан', 'в текст'], tongues: ['Читает', count(READS, 'ru')],
     pages: ['Соберите', 'страницы', 'из разных', 'файлов'],
     tools: 'инструментов', off: ['Выключите', 'интернет'], on: ['Listo', 'работает дальше'], stay: 'Файлы остаются у вас',
     free: ['Бесплатно.'], open: ['Без регистрации.'], where: 'Браузер, Windows, macOS, Linux',
@@ -52,7 +53,7 @@ const TEXT = {
     one: ['One PDF.'], five: ['Five websites.'], app: 'One app for everything PDF',
     marker: ['Read with a', 'highlighter'], sign: ['Sign it'], stamp: ['and stamp it'],
     fix: ['Fix the', 'typo'], wrong: 'tpyo', swap: [1, 3], fixNote: 'right in the PDF',
-    scan: ['Turn a scan', 'into text'], tongues: ['Reads', '50 languages'],
+    scan: ['Turn a scan', 'into text'], tongues: ['Reads', count(READS, 'en')],
     pages: ['Combine', 'pages', 'from any', 'files'],
     tools: 'tools', off: ['Turn off', 'the internet'], on: ['Listo', 'keeps working'], stay: 'Your files stay with you',
     free: ['Free.'], open: ['No sign-up.'], where: 'Browser, Windows, macOS, Linux',

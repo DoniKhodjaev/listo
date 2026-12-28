@@ -5,7 +5,7 @@ import { fill } from '@/landing/static';
 import { OCR_LANGS } from '@/services/langs';
 import { MT_TO } from '@/services/mt-langs';
 import { vtt } from '../../scripts/film/promo/subtitles';
-import { INTO, READS } from '../../scripts/film/tongues';
+import { INTO, noun, READS, WORDS } from '../../scripts/film/tongues';
 
 const CODES = LANGS.map(([code]) => code);
 const LONG = 74;
@@ -23,6 +23,8 @@ describe('ролик на сайте', () => {
     expect(READS).toHaveLength(OCR_LANGS.length);
     expect(INTO).toHaveLength(MT_TO.length);
     for (const list of [READS, INTO]) expect(new Set(list).size).toBe(list.length);
+    for (const name of INTO) expect(WORDS[name], name).toMatch(/^\p{Lu}[\p{L} ]+$/u);
+    expect([59, 61, 62].map((n) => `${n} ${noun(n, 'ru')}`)).toEqual(['59 языков', '61 язык', '62 языка']);
   });
 
   it('начинает играть, не дождавшись конца загрузки, и длится столько, сколько сказано в заголовке', () => {

@@ -5,11 +5,11 @@ import { TOOLS } from '@/tools/registry';
 import { GROUPS } from '@/tools/types';
 import { Clip } from '../kit';
 import { ADDRESS } from '../pc';
-import { READS } from '../story/scan';
 import { drawn, picture } from '../story/sheet';
-import { Cards, leaf, Panel, tile } from '../story/things';
+import { Cards, leaf, names, Panel, seat, tile } from '../story/things';
 import { picto, TONE } from '../story/tools';
 import { World, type Look, type V3 } from '../story/world';
+import { count, READS } from '../tongues';
 import { CORD, DARK, FLOOR, title, type, WHITE, type G } from './board';
 import { arc, curve, R, swirl, TILE, type Lang, type Name, type P } from './path';
 import { lay, tube } from './tube';
@@ -17,12 +17,12 @@ import { lay, tube } from './tube';
 const SAY = {
   ru: {
     sites: ['Один PDF.', 'Одна программа.'], where: ['В браузере и на компьютере:', 'Windows, macOS, Linux'], mark: ['Выделите строку.', 'Добавьте заметку.'], sign: ['Подпись и печать', 'прямо в договоре.'], finger: ['Или пальцем,', 'на телефоне.'],
-    typo: ['Щёлкните по тексту', 'и печатайте.'], pages: ['Перетащите страницу', 'в другой файл.'], scan: ['Читает 50 языков.'], tongue: ['Вёрстка остаётся', 'на месте.'], offline: ['Файл остаётся', 'у вас.'],
+    typo: ['Щёлкните по тексту', 'и печатайте.'], pages: ['Перетащите страницу', 'в другой файл.'], scan: [`Читает ${count(READS, 'ru')}.`], tongue: ['Вёрстка остаётся', 'на месте.'], offline: ['Файл остаётся', 'у вас.'],
     free: ['Без регистрации.', 'Без рекламы.', 'Без водяных знаков.', 'Без дневных лимитов.'], code: 'Код открыт, лицензия MIT',
   },
   en: {
     sites: ['One PDF.', 'One app.'], where: ['In your browser and on', 'Windows, macOS, Linux'], mark: ['Highlight a line.', 'Add a note.'], sign: ['Signature and seal,', 'right on the page.'], finger: ['Or with a finger,', 'on your phone.'],
-    typo: ['Click the text', 'and type.'], pages: ['Drag a page', 'into another file.'], scan: ['Reads 50 languages.'], tongue: ['The layout', 'stays in place.'], offline: ['Your file', 'stays with you.'],
+    typo: ['Click the text', 'and type.'], pages: ['Drag a page', 'into another file.'], scan: [`Reads ${count(READS, 'en')}.`], tongue: ['The layout', 'stays in place.'], offline: ['Your file', 'stays with you.'],
     free: ['No sign-up.', 'No ads.', 'No watermarks.', 'No daily limits.'], code: 'Open source, MIT license',
   },
 } as const;
@@ -186,25 +186,17 @@ export async function slides(lang: Lang, size: [number, number], samples: number
       of: 'scan',
       print: (g) => head(g, T.scan, DARK, 34),
       async build() {
-        const map = drawn(4000, 1300, (g) => {
-          g.fillStyle = '#fff';
-          g.fillRect(0, 0, 4000, 1300);
-          g.fillStyle = DARK;
-          g.textAlign = 'center';
-          g.textBaseline = 'middle';
-          READS.forEach((name, i) => {
-            let px = 108;
-            do g.font = `600 ${px -= 4}px Inter, 'Segoe UI', 'Nirmala UI', 'Leelawadee UI', 'Yu Gothic UI', 'Microsoft YaHei UI', 'Malgun Gothic', sans-serif`; while (g.measureText(name).width > 356);
-            g.fillText(name, (i % 10) * 400 + 200, Math.floor(i / 10) * 260 + 134);
-          });
-        });
-        const keys = new Cards(w3, READS.length, tile(0.5, 0.262, 0.055, 0.06, 0.012), { map, rough: 0.6, shine: 0.2 });
+        const plates = await names(READS, [400, 172], 104, DARK);
+        const keys = new Cards(w3, READS.length, tile(0.5, 0.215, 0.05, 0.06, 0.012), { map: plates.map, rough: 0.6, shine: 0.2 });
         // Свой язык стоит первым
         const order = ru ? READS : [READS[1], READS[0], ...READS.slice(2)];
-        order.forEach((name, i) => { const k = READS.indexOf(name); keys.put(i, { at: spot(43 + (i % 5) * 53.6, 92 + Math.floor(i / 5) * 30.4, 4), turn: [FLAT, 0, 0], look: [(k % 10) / 10, 1 - (Math.floor(k / 10) + 1) / 5, 0.1, 0.2] }); });
+        order.forEach((name, i) => {
+          const [col, row] = seat(i, order.length, 5);
+          keys.put(i, { at: spot(43 + col * 53.6, 87 + row * 25.3, 4), turn: [FLAT, 0, 0], look: plates.look(READS.indexOf(name)) });
+        });
         keys.flush();
-        const [x, y, rx, ry] = [43, 92, 29.5, 18];
-        return [...curve([0, 113, 14], [14, 111, 14], [30, y + ry, 14], [x, y + ry, 14]), ...swirl(x, y, [rx, ry], [rx, ry], 90, -196, 14, 3), ...curve([x - rx * 0.98, y + ry * 0.5, 14], [11, 112, 14], [7, 130, 14])];
+        const [x, y, rx, ry] = [43, 87, 29.5, 15.8];
+        return [...curve([0, 106, 14], [14, 104, 14], [30, y + ry, 14], [x, y + ry, 14]), ...swirl(x, y, [rx, ry], [rx, ry], 90, -196, 14, 3), ...curve([x - rx * 0.98, y + ry * 0.5, 14], [11, 105, 14], [7, 123, 14])];
       },
     },
     'tongue-2': {

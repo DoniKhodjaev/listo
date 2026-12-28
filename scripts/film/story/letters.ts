@@ -23,12 +23,12 @@ export function face(file: string, weight = 0): Promise<Face> {
   })());
   return f;
 }
-const UI = { latin: '/fonts/ui/inter-latin.woff2', cyrillic: '/fonts/ui/inter-cyrillic.woff2', more: '/fonts/ui/inter-latin-ext.woff2', far: '/fonts/ui/inter-vietnamese.woff2' };
+const UI = { latin: '/fonts/ui/inter-latin.woff2', cyrillic: '/fonts/ui/inter-cyrillic.woff2', greek: '/fonts/ui/inter-greek.woff2', more: '/fonts/ui/inter-latin-ext.woff2', far: '/fonts/ui/inter-vietnamese.woff2' };
 /** Буквы Inter лежат в нескольких файлах: берём каждую из своего */
-const home = (c: string) => (/[\u0400-\u045f\u0490\u0491№]/.test(c) ? UI.cyrillic : /[\u1ea0-\u1ef9\u0102\u0103\u01a0\u01a1\u01af\u01b0]/.test(c) ? UI.far : /[\u0100-\u02ba\u20a0-\u20ab\u20ad-\u20c0]/.test(c) ? UI.more : UI.latin);
+const home = (c: string) => (/[\u0400-\u045f\u0490\u0491№]/.test(c) ? UI.cyrillic : /[\u0370-\u03ff]/.test(c) ? UI.greek : /[\u1ea0-\u1ef9\u0102\u0103\u01a0\u01a1\u01af\u01b0]/.test(c) ? UI.far : /[\u0100-\u02ba\u20a0-\u20ab\u20ad-\u20c0]/.test(c) ? UI.more : UI.latin);
 
 export interface LetterPose { x?: number; y?: number; z?: number; s?: number; rx?: number; ry?: number; rz?: number; d?: number }
-interface Kind { size: number; depth?: number; bevel?: number; track?: number; weight?: number; font?: string; base?: boolean; left?: boolean }
+interface Kind { size: number; depth?: number; bevel?: number; track?: number; weight?: number; font?: string; base?: boolean; left?: boolean; fine?: number }
 
 export class Letters {
   readonly mesh: Mesh;
@@ -49,8 +49,8 @@ export class Letters {
     this.mesh.rotation.order = 'YXZ';
     world.box.add(this.mesh);
   }
-  /** Собрать слово. base — буквы вертятся у строки, а не вокруг середины; left — слово начинается в нуле, а не стоит посередине */
-  static async make(world: World, text: string, { size, depth = 0.2, bevel = 0.012, track = -0.035, weight = 700, font, base = false, left = false }: Kind, paint: Paint = {}): Promise<Letters> {
+  /** Собрать слово. base — буквы вертятся у строки, а не вокруг середины; left — слово начинается в нуле, а не стоит посередине; fine — из скольких отрезков изгиб: мелкому слову хватит четырёх */
+  static async make(world: World, text: string, { size, depth = 0.2, bevel = 0.012, track = -0.035, weight = 700, font, base = false, left = false, fine = 14 }: Kind, paint: Paint = {}): Promise<Letters> {
     const parts: BufferGeometry[] = [];
     const mid: V3[] = [];
     let x = 0;
@@ -72,7 +72,7 @@ export class Letters {
           if (command === 'quadraticCurveTo') p.quadraticCurveTo(v[0], v[1], v[2], v[3]);
           if (command === 'bezierCurveTo') p.bezierCurveTo(v[0], v[1], v[2], v[3], v[4], v[5]);
         }
-        const solid = new ExtrudeGeometry(p.toShapes(), { depth, curveSegments: 14, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 4 });
+        const solid = new ExtrudeGeometry(p.toShapes(), { depth, curveSegments: fine, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: Math.ceil(fine / 4) });
         rows.push({ g: toCreasedNormals(solid, 0.6), from: x, long });
       }
       x += long + track * size;

@@ -212,6 +212,34 @@ export function tile(w: number, h: number, r: number, depth: number, bevel = 0.0
   }
   return g;
 }
+/** Место плитки i в таблице: столбец и ряд. Неполный последний ряд встаёт посередине */
+export function seat(i: number, n: number, cols: number): [col: number, row: number] {
+  const [row, last] = [Math.floor(i / cols), Math.ceil(n / cols) - 1];
+  return [(i % cols) + (row === last ? ((last + 1) * cols - n) / 2 : 0), row];
+}
+/** Одна картинка на все плитки, у каждой своя клетка. look(i) — где в картинке клетка плитки i */
+export function atlas(n: number, [w, h]: [number, number], draw: (g: CanvasRenderingContext2D, i: number) => void): { map: Texture; look(i: number): [number, number, number, number] } {
+  const [cols, rows] = [10, Math.ceil(n / 10)];
+  const map = drawn(cols * w, rows * h, (g) => { for (let i = 0; i < n; i++) { g.save(); g.translate((i % cols) * w, Math.floor(i / cols) * h); draw(g, i); g.restore(); } });
+  return { map, look: (i) => [(i % cols) / cols, 1 - (Math.floor(i / cols) + 1) / rows, 1 / cols, 1 / rows] };
+}
+/** Белые плитки с названиями языков, каждое своими буквами. px — кегль, длинное название мельче */
+export async function names(list: string[], [w, h]: [number, number], px: number, ink: string): Promise<ReturnType<typeof atlas>> {
+  // Каких букв нет в Inter, те возьмутся из системы, но сам он должен успеть загрузиться
+  await document.fonts.load(`620 ${px}px Inter`, list.join(''));
+  return atlas(list.length, [w, h], (g, i) => {
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = ink;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    // Японский шрифт знает не все китайские знаки, и слово вышло бы из двух начертаний
+    const east = /中/.test(list[i]) ? "'Microsoft YaHei UI'" : "'Yu Gothic UI'";
+    let size = px + 4;
+    do g.font = `620 ${size -= 4}px Inter, 'Segoe UI', 'Nirmala UI', 'Leelawadee UI', ${east}, 'Malgun Gothic', sans-serif`; while (g.measureText(list[i]).width > w * 0.86);
+    g.fillText(list[i], w / 2, h * 0.52);
+  });
+}
 /** Осколок стекла: клин с неровными краями */
 export function shard(): BufferGeometry {
   const s = new Shape();

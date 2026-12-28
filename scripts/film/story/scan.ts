@@ -1,34 +1,55 @@
 // «Прочитайте скан» и «Переведите»: свет проходит по фотографии, слова оживают и встают ровно, а потом говорят на чужих языках.
 import { PlaneGeometry } from 'three';
 import { both, line, mix, out, pop, seg, track } from '../kit';
-import { READS as ALL } from '../tongues';
+import { count, INTO, noun, READS, WORDS } from '../tongues';
 import { Letters, turnOver } from './letters';
 import { drawn, Page, picture } from './sheet';
-import { between, type Part, type Props, type Say } from './stage';
-import { Cards, leaf, tile } from './things';
+import { between, mixed, type Part, type Props, type Say } from './stage';
+import { atlas, Cards, leaf, names, seat, tile } from './things';
 import { framed, type Look, type V3 } from './world';
 
 const NAVY = '#0c1836';
 export const VIOLET = '#5a3df0';
-/** Читает программа 50 языков, а переводит на 14. У каждого числа рядом свой глагол, иначе они спорят друг с другом */
+/** У каждого числа языков рядом свой глагол, читает или переводит: без него числа спорят друг с другом */
 const SAY = {
-  ru: { read: ['Прочитайте', 'скан.'], reads: 'Читает', langs: 'языков', turn: ['И переведите', 'на 14 языков.'], here: ['Прямо на вашем', 'компьютере.'] },
-  en: { read: ['Read a scan.'], reads: 'Reads', langs: 'languages', turn: ['And translate it', 'into 14 languages.'], here: ['Right on your', 'computer.'] },
+  ru: { read: ['Прочитайте', 'скан.'], reads: 'Читает', turn: ['И переведите', `на ${count(INTO, 'ru')}.`], here: ['Прямо на вашем', 'компьютере.'] },
+  en: { read: ['Read a scan.'], reads: 'Reads', turn: ['And translate it', `into ${count(INTO, 'en')}.`], here: ['Right on your', 'computer.'] },
 };
-/** Когда снимали длинный ролик, программа читала первые пятьдесят */
-export const READS = ALL.slice(0, 50);
-/** Одно слово на всех языках, на которые программа переводит */
-const WORDS: Record<string, [word: string, tongue: string]> = {
-  ru: ['Договор', 'Русский'], en: ['Contract', 'English'], de: ['Vertrag', 'Deutsch'], fr: ['Contrat', 'Français'], es: ['Contrato', 'Español'], it: ['Contratto', 'Italiano'], pl: ['Umowa', 'Polski'], uk: ['Договір', 'Українська'],
-  tr: ['Sözleşme', 'Türkçe'], vi: ['Hợp đồng', 'Tiếng Việt'], id: ['Perjanjian', 'Bahasa Indonesia'], nl: ['Overeenkomst', 'Nederlands'], pt: ['Contrato', 'Português'], ro: ['Contract', 'Română'],
-};
-const ORDER = { ru: 'ru en de fr es it pl uk tr vi id nl pt ro', en: 'en ru de fr es it pl uk tr vi id nl pt ro' };
-const BACKS = [VIOLET, '#0a6cf0', '#f2542d', '#0f9f6e', '#e0307a', '#f08c00', '#7a2ff0', '#0b8fb3', '#d6304a', '#2f9e44', '#3b5bfd', '#e8590c', '#ae3ec9', '#1098ad'];
+/** На этих языках слово стоит во весь кадр. С последнего камера отъезжает, и видно, что это одна карточка из многих */
+const FIRST = { ru: ['Русский', 'English', 'Deutsch', 'Français', 'Español'], en: ['English', 'Русский', 'Deutsch', 'Français', 'Español'] };
+const BACKS = [VIOLET, '#0a6cf0', '#f2542d', '#0f9f6e', '#e0307a', '#d47a00', '#7a2ff0', '#0b8fb3', '#d6304a', '#2f9e44', '#3b5bfd', '#e8590c', '#ae3ec9', '#1098ad'];
 /** Границы: стена языков, слово, страница */
 const [WALL, WORD, PAGE] = [4, 8, 12];
-/** Когда перевернётся каждая плитка: волна идёт слева направо и сверху вниз */
-const moments = (by: Props['by']) => READS.map((_, i) => 0.12 + (i % by(10, 5)) * by(0.085, 0.07) + Math.floor(i / by(10, 5)) * by(0.1, 0.085));
-const FLIPS = [0.5, 1, 1.5, 2, 2.25, 2.5, 2.75, 3, 3.125, 3.25, 3.375, 3.5, 3.625].map((v) => v + WORD);
+/** Слово меняется на каждый удар. Цвет и подпись меняются посреди переворота и между кадрами, иначе в одном кадре видны и прежние, и новые */
+const FLIPS = [0.5, 1, 1.5, 2].map((v) => v + WORD);
+const MID = 0.045;
+/** Последний переворот: пол за словом становится карточкой */
+const MANY = FLIPS.at(-1)! + MID;
+/** Обе стены складываются к удару */
+const LAND = { reads: WALL + 1.5, tells: WORD + 3 };
+const [TW, TH] = [1, 0.56];
+
+/** Плитки рядами: нижний ряд стоит на полу. Волна идёт от ближних к дальним, и последняя плитка показывает лицо в удар */
+function rows(n: number, cols: number, far: (col: number, row: number) => number, from: number, hit: number): { at: V3; when: number; pan: number; pitch: number }[] {
+  const all = Array.from({ length: n }, (_, i) => {
+    const [col, row] = seat(i, n, cols);
+    return { at: [(col - (cols - 1) / 2) * 1.09, 0.32 + (Math.ceil(n / cols) - 1 - row) * 0.65, 0] as V3, when: far(col, row), pan: (col / (cols - 1)) * 1.2 - 0.6, pitch: col + row };
+  });
+  const most = Math.max(...all.map((x) => x.when));
+  return all.map((x) => ({ ...x, when: mix(from, hit - 0.2, x.when / most) }));
+}
+const reads = (by: Props['by']) => rows(READS.length, by(10, 6), (col, row) => col * 0.85 + row, WALL + 0.12, LAND.reads);
+/** Карточки со словом «договор»: та, с которой отъезжает камера, стоит посередине, и волна расходится от неё */
+function tells({ by, lang }: Props) {
+  const cols = by(8, 5);
+  const [c, r] = [cols, Math.ceil(INTO.length / cols)].map((n) => Math.floor((n - 1) / 2));
+  const mid = r * cols + c;
+  const star = FIRST[lang].at(-1)!;
+  const list = INTO.filter((x) => x !== star);
+  list.splice(mid, 0, star);
+  return rows(INTO.length, cols, (col, row) => Math.hypot((col - c) * 1.09, (row - r) * 0.65), WORD + 2.2, LAND.tells)
+    .map((x, i) => ({ ...x, name: list[i], color: BACKS[(i - mid + 4 + BACKS.length * 9) % BACKS.length], star: i === mid }));
+}
 /** Скан лежит криво: на столько повёрнут */
 const SKEW = -0.038;
 const SCAN = [1, 3];
@@ -52,28 +73,34 @@ export const scan: Part = {
     [spill, veil, thread].forEach((m, i) => { m.renderOrder = 10 + i; old.mesh.add(m); });
 
     /* Стена языков */
-    const [cols, rows] = by<[number, number]>([10, 5], [5, 10]);
-    const [tw, th] = [1, 0.56];
-    const atlas = drawn(5120, 1440, (g) => {
-      g.fillStyle = '#fff';
-      g.fillRect(0, 0, 5120, 1440);
-      g.fillStyle = '#141a33';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      READS.forEach((name, i) => {
-        let px = 118;
-        do g.font = `620 ${px -= 4}px Inter, 'Segoe UI', 'Nirmala UI', 'Leelawadee UI', 'Yu Gothic UI', 'Microsoft YaHei UI', 'Malgun Gothic', sans-serif`; while (g.measureText(name).width > 420);
-        g.fillText(name, (i % 10) * 512 + 256, Math.floor(i / 10) * 288 + 150);
-      });
-    });
-    const wall = new Cards(world, 50, tile(tw, th, 0.1, 0.07), { map: atlas, rough: 0.55, shine: 0.2 });
-    const waves = moments(by);
-    const spots = READS.map((_, i) => { const [c, r] = [i % cols, Math.floor(i / cols)]; return { at: [(c - (cols - 1) / 2) * 1.09, by(1.62, 3.05) + ((rows - 1) / 2 - r) * 0.65, 0] as V3, when: waves[i] }; });
+    const plates = await names(READS, [512, 288], 114, '#141a33');
+    const wall = new Cards(world, READS.length, tile(TW, TH, 0.1, 0.07), { map: plates.map, rough: 0.55, shine: 0.2 });
+    const spots = reads(by);
 
-    /* Слово на четырнадцати языках */
-    const tongues = ORDER[lang].split(' ').map((c) => WORDS[c]);
-    const giant: Letters[] = [];
-    for (const [w] of tongues) giant.push(await Letters.make(world, w, { size: by(1.75, 0.98), depth: by(0.34, 0.2), bevel: 0.018 }, { color: '#ffffff', rough: 0.35, shine: 0.35 }));
+    /* Слово на всех языках: сначала огромное, потом на своей карточке */
+    const cards = tells(p);
+    const hero = cards.find((x) => x.star)!;
+    const board = atlas(cards.length, [900, 504], (g, i) => {
+      g.fillStyle = cards[i].color;
+      g.fillRect(0, 0, 900, 504);
+      g.fillStyle = '#fff';
+      g.textAlign = 'center';
+      g.font = '600 76px Inter';
+      g.fillText(cards[i].name, 450, 420);
+    });
+    const many = new Cards(world, cards.length, tile(TW, TH, 0.07, 0.07), { map: board.map, rough: 0.5, shine: 0.2 });
+    const giant = new Map<string, Letters>();
+    const EM = by(1.75, 0.98);
+    for (const n of INTO) giant.set(n, await Letters.make(world, WORDS[n], { size: EM, depth: by(0.34, 0.2), bevel: 0.018, fine: FIRST[lang].includes(n) ? 14 : 4 }, { color: '#ffffff', rough: 0.35, shine: 0.35 }));
+    const fit = (g: Letters) => Math.min(1, by(6.7, 2.95) / g.width);
+    /** Где стоит огромное слово и во сколько раз оно меньше на карточке */
+    const [HOME, SMALL] = [[0, by(0.5, 0.29), 0] as V3, by(0.12, 0.28)];
+    /** Слово держится на лице карточки и поворачивается вместе с ней: at — середина карточки, a — поворот. Короткое слово не крупнее остальных */
+    const onCard = (g: Letters, at: V3, a = 0): { at: V3; turn: V3; s: number } => {
+      const s = Math.min(fit(g) * SMALL, 0.22 / EM);
+      const [y, z] = [0.045 - g.mid[0][1] * s, 0.035];
+      return { at: [at[0], at[1] + y * Math.cos(a) - z * Math.sin(a), at[2] + y * Math.sin(a) + z * Math.cos(a)], turn: [a, 0, 0], s };
+    };
 
     /* Страница, у которой каждая строка переворачивается */
     const other = await picture(`/media/takes/tongue-${lang}/page.png`);
@@ -89,6 +116,7 @@ export const scan: Part = {
         done.mesh.visible = false;
         words.mesh.visible = scanning && t < 3.86;
         wall.mesh.visible = walls;
+        many.mesh.visible = wording && t >= MANY;
         front.mesh.visible = back.mesh.visible = false;
         giant.forEach((g) => { g.mesh.visible = false; });
 
@@ -137,35 +165,53 @@ export const scan: Part = {
         if (walls) {
           const d = t - WALL;
           spots.forEach(({ at, when }, i) => {
-            const k = both(seg(d, when, when + 0.42));
+            const k = both(seg(t, when, when + 0.42));
             const nod = 0.03 * Math.sin(d * 1.7 + i * 0.9);
-            wall.put(i, { at: [at[0], at[1], at[2] + Math.sin(k * Math.PI) * 0.35], turn: [0, Math.PI * (1 - k) + nod * k, 0], look: [(i % 10) / 10, 1 - (Math.floor(i / 10) + 1) / 5, 0.1, 0.2], ink: k > 0.5 ? [1, 1, 1, 1] : [0.28, 0.42, 0.95, 1] });
+            wall.put(i, { at: [at[0], at[1], at[2] + Math.sin(k * Math.PI) * 0.35], turn: [0, Math.PI * (1 - k) + nod * k, 0], look: plates.look(i), ink: k > 0.5 ? [1, 1, 1, 1] : [0.28, 0.42, 0.95, 1] });
           });
           wall.flush();
           const k = seg(d, 0, 4);
-          const near = framed(size, by<V3>([-3.4, 2.1, 0], [-0.8, 4.4, 0]), by([4, 2.3], [2.6, 4.6]), [-34, 6], { fov: 30, lens: 0.03 });
-          const far = framed(size, by<V3>([-0.3, 2.3, 0], [0, 4.3, 0]), by([12.4 - 0.5 * k, 6.7], [5.8 - 0.2 * k, 10.6]), [by(mix(-20, -7, k), mix(-22, -13, k)), 3], { fov: 30, lens: 0.02 });
+          const near = framed(size, by<V3>([-3.4, 2.4, 0], [-1.3, 4.1, 0]), by([4, 2.3], [2.6, 4.6]), [-34, 6], { fov: 30, lens: 0.03 });
+          const far = framed(size, by<V3>([mix(-0.55, -0.3, k), 2.45, 0], [-0.13, 4.2, 0]), by([12.4 - 0.5 * k, 6.7], [7.15 - 0.2 * k, 10.6]), [by(mix(-20, -7, k), mix(-22, -13, k)), 3], { fov: 30, lens: 0.02 });
           return { shot: between(near, far, both(seg(d, 0.05, 1.15))), light: { power: 0.72, sky: 0.44, key: [-4.5, 8.5, 8] }, air: { back: NAVY, mirror: 0.16, tint: 0.7 }, reach: 8 };
         }
         if (wording) {
           const n = FLIPS.filter((f) => t >= f).length;
-          let color = BACKS[0];
-          const limit = by(6.7, 2.95);
-          giant.forEach((g, i) => {
-            const [came, left] = [i ? FLIPS[i - 1] : -1, FLIPS[i] ?? 99];
-            const long = (a: number, b: number) => Math.min(0.24, (b - a) * 0.95);
-            const [inn, off] = [long(came, left), long(left, FLIPS[i + 1] ?? left + 0.3)];
-            const on = t >= came && t < left + off;
-            g.pose({ at: [0, by(0.5, 0.29), 0], s: Math.min(1, limit / g.width), hide: !on });
-            if (!on) return;
-            turnOver(g, i ? seg(t, came, came + inn) : 1, seg(t, left, left + off));
-          });
-          for (let i = 0; i < FLIPS.length; i++) if (t >= FLIPS[i] + 0.05) color = BACKS[(i + 1) % BACKS.length];
           const k = seg(t, WORD, PAGE);
           const kick = Math.exp(-(t - (n ? FLIPS[n - 1] : WORD)) * 9) * 0.12;
+          const lone = framed(size, [0, by(0.98, 0.5), 0], by([7.7 - 0.7 * k - kick, 4.2], [3.4 - 0.25 * k - kick, 6]), [mix(-15, 13, k), 9], { fov: 26, lens: 0.02 });
+          const lamp: V3 = [-3.6, 6.5, 5.5];
+          const words = FIRST[lang].map((x) => giant.get(x)!);
+          const small = t >= MANY;
+          const to = small ? onCard(words.at(-1)!, hero.at).at : HOME;
+          if (small) {
+            cards.forEach(({ at: [x, y], when, name, star }, i) => {
+              const k = star ? 1 : both(seg(t, when, when + 0.42));
+              const at: V3 = [x, y, Math.sin(k * Math.PI) * 0.35];
+              const a = Math.PI * (k - 1);
+              many.put(i, { at, turn: [a, 0, 0], look: board.look(i), ink: k > 0.5 ? [1, 1, 1, 1] : [0.5, 0.5, 0.5, 1] });
+              const g = giant.get(name)!;
+              g.pose({ ...onCard(g, at, a), hide: k < 0.5 });
+              turnOver(g, 1);
+            });
+            many.flush();
+          }
+          words.forEach((g, i) => {
+            const [came, left] = [i ? FLIPS[i - 1] : -1, FLIPS[i] ?? 99];
+            if (t < came || t >= left + 0.24) return;
+            g.pose({ at: to, s: fit(g) * (small ? SMALL : 1) });
+            turnOver(g, i ? seg(t, came, came + 0.24) : 1, seg(t, left, left + 0.24));
+          });
+          const light = { power: 0.8, sky: 0.44, key: lamp };
+          if (!small) return { shot: lone, light, air: { back: BACKS[FLIPS.filter((f) => t >= f + MID).length], mirror: 0.06, tint: 0.4 }, reach: 5 };
+          // Тот же кадр в мире карточек: всё вокруг слова во столько же раз меньше
+          const here = (v: V3): V3 => [0, 1, 2].map((j) => to[j] + (v[j] - HOME[j]) * SMALL) as V3;
+          const near = { ...lone, eye: here(lone.eye), at: here(lone.at), lens: 0.02 * SMALL };
+          const far = framed(size, by<V3>([0.3, 1.9, 0], [0.04, 3.05, 0]), by([10.4 - 0.6 * k, 5.6], [6.3 - 0.4 * k, 9.9]), [mix(-15, 13, k), 4], { fov: 30, lens: 0.02 });
+          const go = both(seg(t, MANY, LAND.tells + 0.1));
           return {
-            shot: framed(size, [0, by(0.98, 0.5), 0], by([7.7 - 0.7 * k - kick, 4.2], [3.4 - 0.25 * k - kick, 6]), [mix(-15, 13, k), 9], { fov: 26, lens: 0.02 }),
-            light: { power: 0.8, sky: 0.44, key: [-3.6, 6.5, 5.5] }, air: { back: color, mirror: 0.14, tint: 0.4 }, reach: 5,
+            shot: between(near, far, go), light: { power: mix(0.8, 0.74, go), sky: 0.44, key: mixed(here(lamp), [-4.5, 8.5, 8], go), size: mix(1.5 * SMALL, 1.5, go) },
+            air: { back: NAVY, mirror: 0.16, tint: 0.5 }, reach: mix(5 * SMALL, 8, go),
           };
         }
         /* Страница переворачивается построчно */
@@ -201,34 +247,37 @@ export const scan: Part = {
       },
     };
   },
-  cues({ by }) {
-    const when = moments(by);
-    const [cols] = by([10], [5]);
+  cues(p) {
     return [
       { at: 0.95, what: 'scan', long: 2.05, gain: 1.3 }, { at: 1.35, what: 'print', long: 2, gain: 0.8 },
-      ...when.map((w, i) => ({ at: WALL + w + 0.05, what: 'flap', gain: 0.42, pan: ((i % cols) / (cols - 1)) * 1.2 - 0.6, pitch: (i % cols) + Math.floor(i / cols) })),
-      { at: WALL + when[49] + 0.2, what: 'hit', gain: 0.7 },
+      ...reads(p.by).map(({ when, pan, pitch }) => ({ at: when + 0.05, what: 'flap', gain: 0.42, pan, pitch })),
+      { at: LAND.reads, what: 'hit', gain: 0.7 },
       ...FLIPS.flatMap((at, i) => [{ at: at - 0.03, what: 'flaps', long: 0.2, pitch: 7, gain: 0.6 }, { at, what: 'hit', gain: 0.35 + i * 0.02 }]),
+      { at: MANY + 0.1, what: 'whoosh', long: 0.7, gain: 0.7 },
+      ...tells(p).filter((x) => !x.star).map(({ when, pan, pitch }) => ({ at: when + 0.05, what: 'flap', gain: 0.38, pan, pitch })),
+      { at: LAND.tells, what: 'hit', gain: 0.7 },
       { at: PAGE + 0.6, what: 'flaps', long: 1.5, pitch: 34, gain: 0.5 },
     ];
   },
   say({ lang, by }) {
     const s = SAY[lang];
     const side = by({ x: 0.06, align: 'left' as const }, { x: 0.08, align: 'left' as const });
-    const when = moments(by).map((w) => w + 0.16);
-    const tongues = ORDER[lang].split(' ').map((c) => WORDS[c][1]);
+    const when = reads(by).map((x) => x.when);
+    const last = Math.max(...when);
+    const live = (from: number) => (t: number) => String(when.filter((w) => from + t >= w + 0.16).length);
+    const [n, langs] = [String(READS.length), noun(READS.length, lang)];
     return [
       { from: 0.15, to: 3.6, text: s.read, size: by(lang === 'ru' ? 136 : 128, 150), y: by(0.5, 0.13), ...side },
       ...by<Say[]>(
-        [{ from: WALL + 0.9, to: WORD, end: 'cut', text: [`${s.reads} 50 ${s.langs}`], live: (t) => String(when.filter((w) => t + 0.9 >= w).length), nth: 1, late: [0, 0.07, when[49] - 0.85], size: lang === 'ru' ? 184 : 176, y: 0.17, weight: 700 }],
+        [{ from: WALL + 0.9, to: WORD, end: 'cut', text: [`${s.reads} ${n} ${langs}`], live: live(WALL + 0.9), nth: 1, late: [0, 0.07, last - WALL - 0.85], size: lang === 'ru' ? 184 : 176, y: 0.152, weight: 700 }],
         [
           { from: WALL + 0.45, to: WORD, end: 'cut', text: [s.reads], size: 124, y: 0.066, ...side },
-          { from: WALL + 0.8, to: WORD, end: 'cut', text: ['50'], live: (t) => String(when.filter((w) => t + 0.8 >= w).length), size: 300, y: 0.163, weight: 720, ...side },
-          { from: WALL + when[49], to: WORD, end: 'cut', text: [s.langs], size: 124, y: 0.252, ...side },
+          { from: WALL + 0.8, to: WORD, end: 'cut', text: [n], live: live(WALL + 0.8), size: 300, y: 0.163, weight: 720, ...side },
+          { from: last, to: WORD, end: 'cut', text: [langs], size: 124, y: 0.252, ...side },
         ],
       ),
       { from: WORD, to: PAGE, start: 'cut', end: 'cut', text: by<string[]>([s.turn.join(' ')], s.turn), size: by(lang === 'ru' ? 110 : 104, lang === 'ru' ? 124 : 112), y: by(0.13, 0.17), color: '#fff' },
-      { from: WORD, to: PAGE, start: 'cut', end: 'cut', text: ['Русский'], live: (t) => tongues[FLIPS.filter((f) => t + WORD >= f + 0.06).length], size: by(56, 60), y: by(0.86, 0.72), color: 'rgb(255 255 255 / 0.85)', weight: 560 },
+      { from: WORD, to: MANY, start: 'cut', end: 'cut', text: [FIRST[lang][0]], live: (t) => FIRST[lang][FLIPS.filter((f) => t + WORD >= f + MID).length], size: by(160, 90), y: by(0.837, 0.602), color: 'rgb(255 255 255 / 0.9)', weight: 600 },
       { from: PAGE + 0.2, to: 16, end: 'cut', text: s.here, size: by(108, 124), y: by(0.5, 0.13), ...side },
     ];
   },
