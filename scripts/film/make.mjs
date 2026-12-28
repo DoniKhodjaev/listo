@@ -81,7 +81,7 @@ async function forSite() {
   // Небо в ролике почти ровное, и при обычном сжатии на нём видны квадраты: aq отдаёт ему больше байтов, чем буквам
   const light = (from, to, crf) => new Promise((ok, no) => spawn('ffmpeg', ['-v', 'error', '-y', '-i', path.join(OUT, `listo-${from}-voice-en.mp4`),
     '-c:v', 'libx264', '-preset', 'slow', '-crf', crf, '-aq-mode', '1', '-aq-strength', '1.5', '-psy-rd', '0.6:0', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-level', '4.2', '-refs', '4', '-g', '240',
-    '-c:a', 'aac', '-b:a', '128k', '-map_metadata', '-1', '-movflags', '+faststart', path.join(folder, `${to}.mp4`)], { stdio: 'inherit' })
+    '-c:a', 'aac', '-b:a', '128k', '-map_metadata', '-1', '-metadata:s:a:0', 'language=eng', '-movflags', '+faststart', path.join(folder, `${to}.mp4`)], { stdio: 'inherit' })
     .on('close', (c) => (c ? no(new Error(`ffmpeg: ${c}`)) : ok(console.log(`${to}.mp4: ${(statSync(path.join(folder, `${to}.mp4`)).size / 2 ** 20).toFixed(1)} МБ`)))));
   await Promise.all([light('promo', 'listo', '30'), light('promo-phone', 'listo-phone', '31')]);
 }

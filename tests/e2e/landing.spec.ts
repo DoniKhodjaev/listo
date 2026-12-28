@@ -539,6 +539,28 @@ test('субтитры на языке страницы включаются и 
   await expect.poll(() => reel(page)).toMatchObject({ on: ['de'] });
 });
 
+test('браузер переключил субтитры, пока открывал ролик: страница возвращает свои, а выбор человека не трогает', async ({ page }) => {
+  // Так делает Safari на iPhone, где язык не тот, что у страницы: решает ещё раз, когда узнаёт язык звука
+  await page.addInitScript(() => {
+    document.addEventListener('loadeddata', (e) => { for (const t of (e.target as HTMLVideoElement).textTracks) t.mode = t.language === 'fr' ? 'showing' : 'disabled'; }, true);
+    document.addEventListener('playing', () => { document.documentElement.dataset.film = 'playing'; }, true);
+  });
+  await open(page, '/de/');
+  test.skip(!(await plays(page)), 'Включаются они, когда ролик открылся, а H.264 здесь нет');
+  await page.getByRole('link', { name: 'Film ansehen' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-film', 'playing');
+  expect(await reel(page)).toMatchObject({ on: ['de'] });
+  // Человек выбрал другие субтитры, остановил ролик и пустил дальше
+  await page.locator('#film video').evaluate(async (v: HTMLVideoElement) => {
+    for (const t of v.textTracks) t.mode = t.language === 'es' ? 'showing' : 'disabled';
+    v.pause();
+    delete document.documentElement.dataset.film;
+    await v.play();
+  });
+  await expect(page.locator('html')).toHaveAttribute('data-film', 'playing');
+  expect(await reel(page)).toMatchObject({ on: ['es'] });
+});
+
 test('на телефоне ролик вертикальный, помещается на экран и начинается с касания', async ({ browser, browserName }) => {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: browserName !== 'firefox' })).newPage();
   await open(page);

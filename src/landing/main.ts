@@ -152,8 +152,9 @@ let ink = all<HTMLImageElement>('.imprint.first')[0].src;
     film.append(...LANGS.map(([code, title]) => Object.assign(document.createElement('track'), {
       kind: code === 'en' ? 'captions' : 'subtitles', srclang: code, label: title, src: `${root}film/${code}.vtt`, default: code === lang && lang !== 'en',
     })));
-    // Safari сначала смотрит в настройки телефона или компьютера и может субтитры не включить. К этому времени он уже решил, поэтому включаем следом
-    if (lang !== 'en') film.addEventListener('loadedmetadata', () => { for (const t of film.textTracks) t.mode = t.language === lang ? 'showing' : 'disabled'; });
+    // Safari решает по настройкам телефона или компьютера: может не включить субтитры или взять другой язык, и решает ещё раз, узнав язык звука.
+    // Когда ролик пошёл, он уже решил, поэтому включаем свои. Один раз: дальше выбирает человек
+    if (lang !== 'en') film.addEventListener('playing', () => { for (const t of film.textTracks) t.mode = t.language === lang ? 'showing' : 'disabled'; }, { once: true });
     // Обложка видна под плеером, пока не придёт первый кадр. Потом она мешает: просвечивает на углах и по бокам
     film.addEventListener('loadeddata', () => cover(false));
     film.addEventListener('error', () => {

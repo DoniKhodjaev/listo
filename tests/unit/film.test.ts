@@ -38,6 +38,15 @@ describe('ролик на сайте', () => {
     for (const lang of CODES) expect(/<h2 id="film-title">([^<]*)</.exec(fill(page, { version: '9.8.7' }, lang))![1], lang).toContain(`${LONG}&nbsp;`);
   });
 
+  it('говорит браузеру, что звук английский: не зная этого, Safari вместо субтитров страницы включает субтитры на языке телефона', () => {
+    for (const name of ['listo', 'listo-phone']) {
+      const bytes = readFileSync(`public/film/${name}.mp4`);
+      // Язык дорожки записан перед её видом: три буквы по пять бит
+      const code = bytes.readUInt16BE(bytes.lastIndexOf('mdhd', bytes.indexOf('soun')) + 24);
+      expect(String.fromCharCode(...[10, 5, 0].map((shift) => 0x60 + ((code >> shift) & 31))), name).toBe('eng');
+    }
+  });
+
   it('весит немного: его смотрят и с телефона', () => {
     for (const [name, most] of [['listo', 13], ['listo-phone', 12]] as const) expect(statSync(`public/film/${name}.mp4`).size / 2 ** 20, name).toBeLessThan(most);
     for (const look of ['light', 'dark', 'phone-light', 'phone-dark']) expect(existsSync(`src/landing/img/film-${look}.webp`), look).toBe(true);
