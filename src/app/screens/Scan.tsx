@@ -231,6 +231,7 @@ function Camera({ onShot, onClose, count }: { onShot: (b: Uint8Array) => void; o
   useEffect(() => {
     let stream: MediaStream | null = null;
     let live = true;
+    const view = video.current!;
     setError('');
     setReady(false);
     if (!navigator.mediaDevices) {
@@ -241,7 +242,7 @@ function Camera({ onShot, onClose, count }: { onShot: (b: Uint8Array) => void; o
       async (s) => {
         if (!live) return s.getTracks().forEach((t) => t.stop());
         stream = s;
-        if (video.current) video.current.srcObject = s;
+        view.srcObject = s;
         if (!device) setFirst(s.getVideoTracks()[0].getSettings().deviceId ?? '');
         setList((await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'));
       },
@@ -250,6 +251,8 @@ function Camera({ onShot, onClose, count }: { onShot: (b: Uint8Array) => void; o
     return () => {
       live = false;
       stream?.getTracks().forEach((t) => t.stop());
+      // Иначе в окне остаётся прежняя картинка, и её можно снять, пока новой ещё нет
+      view.srcObject = null;
     };
   }, [device]);
   const shoot = async () => {

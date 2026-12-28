@@ -71,3 +71,33 @@ test('одна камера занята: об этом сказано, а др�
   await page.getByRole('button', { name: 'Снять', exact: true }).click();
   await expect(page.locator('.bench-bar')).toContainText('Снято: 1');
 });
+
+test('пока другая камера включается, снимать нечего: прежняя картинка не попадёт в снимок', { tag: '@chrome' }, async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    let asked = 0;
+    // Вторая камера занята, а третий раз камера включается долго
+    navigator.mediaDevices.getUserMedia = async (c) => {
+      asked++;
+      if (asked === 2) throw new DOMException('Could not start video source', 'NotReadableError');
+      if (asked === 3) await new Promise((ok) => setTimeout(ok, 2500));
+      return real(c);
+    };
+  });
+  await page.goto('/app.html#/t/scan');
+  await page.getByRole('button', { name: 'Включить камеру' }).click();
+  const shutter = page.getByRole('button', { name: 'Снять', exact: true });
+  await expect(shutter).toBeEnabled();
+  await page.getByRole('button', { name: 'Другая камера' }).click();
+  await expect(page.locator('.cam .note')).toBeVisible();
+  await page.getByRole('button', { name: 'Другая камера' }).click();
+  await expect(shutter).toBeVisible();
+  // Полторы секунды кнопка не оживает: новой картинки ещё нет
+  const early = await shutter.evaluate(async (b: HTMLButtonElement) => {
+    for (const end = performance.now() + 1500; performance.now() < end; await new Promise((ok) => setTimeout(ok, 20))) if (!b.disabled) return true;
+    return false;
+  });
+  expect(early).toBe(false);
+  await shutter.click();
+  await expect(page.locator('.bench-bar')).toContainText('Снято: 1');
+});
