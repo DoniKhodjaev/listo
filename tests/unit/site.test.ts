@@ -193,6 +193,18 @@ describe('страница сайта', () => {
     expect(page('security.html')).toContain('SHA-256');
   });
 
+  // Сюда посылает описание в Microsoft Store. Правило 11.16 требует, чтобы на неуместный ответ ИИ можно было пожаловаться автору
+  it.each(CODES)('%s: помощь говорит, куда написать о неуместном ответе ИИ', (lang) => {
+    const page = fill(text('help.html'), site, lang, 'help.html').replace(/&nbsp;|\u00a0/g, ' ');
+    const report = {
+      ru: /ИИ[\s\S]*неуместн[\s\S]*напишите автору/, en: /AI[\s\S]*inappropriate[\s\S]*write to the author/, es: /IA[\s\S]*inapropiada[\s\S]*escribe al autor/,
+      de: /KI[\s\S]*unangemessen[\s\S]*schreiben Sie dem Autor/, fr: /IA[\s\S]*inappropriée[\s\S]*écrivez à l’auteur/, pt: /IA[\s\S]*inadequada[\s\S]*escreva ao autor/,
+    }[lang];
+    const [, ...questions] = page.split('<dt>').map((x) => x.split('</dd>')[0]!);
+    expect(questions.filter((x) => report.test(x))).toHaveLength(1);
+    expect(/<h2>[\s\S]*<\/main>/.exec(page)![0]).toContain(`href="https://github.com/${site.repo}/issues"`);
+  });
+
   it('без репозитория страницы не зовут ни за файлами, ни в Issues, которых нет', () => {
     for (const name of PAGES) expect(fill(text(name), { version: '9.8.7' }, 'ru', name), name).not.toMatch(/\/releases|\/issues|\/actions|\/blob\/|\/security\//);
   });

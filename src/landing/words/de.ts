@@ -284,6 +284,8 @@ export const DE: Record<string, string> = {
   'When something doesn’t work': 'Wenn etwas nicht klappt',
   'A PDF doesn’t open': 'Ein PDF öffnet sich nicht',
   'Try “Repair”: this tool restores a damaged file as far as possible.': 'Versuchen Sie es mit „Reparieren“: Dieses Werkzeug stellt eine beschädigte Datei so weit wie möglich wieder her.',
+  'The AI gave a wrong or inappropriate answer': 'Die KI hat falsch oder unangemessen geantwortet',
+  'Summaries and answers about a document are written by a language model on your own computer. It can make mistakes, so check its answers on the page. If an answer is inappropriate, write to the author: the links are below. Send your question, the answer and the name of the model, and leave out personal data.': 'Zusammenfassungen und Antworten zu einem Dokument schreibt ein Sprachmodell auf Ihrem eigenen Computer. Es kann sich irren, prüfen Sie seine Antworten deshalb auf der Seite. Ist eine Antwort unangemessen, schreiben Sie dem Autor, die Links stehen weiter unten. Schicken Sie Ihre Frage, die Antwort und den Namen des Modells, aber keine persönlichen Daten.',
   'I found a bug': 'Ich habe einen Fehler gefunden',
   'Write what you did and what came out of it. Add the version of Listo, which is in Settings under “About”, and the name of your system or browser.': 'Schreiben Sie, was Sie getan haben und was dabei herausgekommen ist. Nennen Sie auch die Version von Listo, sie steht in den Einstellungen unter „Über Listo“, und Ihr System oder Ihren Browser.',
   'Didn’t find the answer?': 'Keine Antwort gefunden?',
