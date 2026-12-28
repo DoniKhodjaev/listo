@@ -147,7 +147,7 @@ export const ES: Record<string, string> = {
   'Computer': 'Ordenador',
   'Builds the app for the system you run this on: Windows, macOS or Linux.': 'Prepara la aplicación para el sistema en el que ejecutes esto: Windows, macOS o Linux.',
   'What’s coming': 'Lo que viene',
-  'Getting ready for Microsoft Store': 'En preparación para Microsoft Store',
+  'In review at Microsoft Store': 'En revisión en Microsoft Store',
   'Listo will be called OpenListo there. It will install without the Windows warning and update by itself.': 'Allí Listo se llamará OpenListo. Se instalará sin el aviso de Windows y se actualizará solo.',
   'Joining the Apple Developer Program in&nbsp;2027': 'Inscripción en el Apple Developer Program en&nbsp;2027',
   'macOS will stop blocking the first launch. The iPhone app depends on this step too.': 'macOS dejará de bloquear el primer inicio. La aplicación para iPhone también depende de este paso.',

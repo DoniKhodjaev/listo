@@ -8,7 +8,7 @@ Missing a tool, or would you change the order? [Open an issue](../../../issues).
 
 ## Microsoft Store
 
-Installation without the Windows warning about an unknown publisher, and updates straight from the store. The package is ready and passes Microsoft’s own check. In the store the app will be called OpenListo, because the name Listo is taken there. The next step is to submit it for review.
+Installation without the Windows warning about an unknown publisher, and updates straight from the store. The app was sent to Microsoft for review on 28 December 2026 and will appear in the store once it passes. There it will be called OpenListo, because the name Listo is taken.
 
 ## 2027: Apple Developer Program
 

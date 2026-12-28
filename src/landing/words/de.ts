@@ -147,7 +147,7 @@ export const DE: Record<string, string> = {
   'Computer': 'Computer',
   'Builds the app for the system you run this on: Windows, macOS or Linux.': 'Baut das Programm für das System, auf dem Sie den Befehl ausführen: Windows, macOS oder Linux.',
   'What’s coming': 'Was noch kommt',
-  'Getting ready for Microsoft Store': 'In Vorbereitung für den Microsoft Store',
+  'In review at Microsoft Store': 'Wird vom Microsoft Store geprüft',
   'Listo will be called OpenListo there. It will install without the Windows warning and update by itself.': 'Dort erscheint Listo unter dem Namen OpenListo. Es lässt sich ohne die Warnung von Windows installieren, und Updates kommen automatisch.',
   'Joining the Apple Developer Program in&nbsp;2027': 'Beitritt zum Apple Developer Program im&nbsp;Jahr&nbsp;2027',
   'macOS will stop blocking the first launch. The iPhone app depends on this step too.': 'macOS blockiert den ersten Start dann nicht mehr. Auch die App für das iPhone hängt davon ab.',
