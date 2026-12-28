@@ -57,7 +57,7 @@ The name Listo is taken in the Store, so there and in the lists of Windows itsel
 The texts of the Store page are in `desktop/store/listing.json`, in all six languages. To send them together with the pictures:
 
 1. Run `npm run shots store`. The pictures go to `media/store`.
-2. In Partner Center, click Export listing and pass the file to `node scripts/listing.mjs`. The filled table goes to the same folder.
+2. In Partner Center, click Export listings and pass the file to `node scripts/listing.mjs`. The filled table goes to the same folder.
 3. Click Import listings, then Import folder, and choose `media/store`.
 
 ### File names

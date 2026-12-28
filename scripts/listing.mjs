@@ -1,5 +1,5 @@
 // Страница программы в Microsoft Store: node scripts/listing.mjs <таблица.csv>
-// Partner Center отдаёт таблицу со всеми полями страницы (Export listing). Сюда она приходит пустой, а уходит с текстами
+// Partner Center отдаёт таблицу со всеми полями страницы (Export listings). Сюда она приходит пустой, а уходит с текстами
 // из desktop/store/listing.json и путями к кадрам, которые снимает npm run shots -- store. Папку media/store загружают
 // обратно целиком: Import listings, Import folder. Столбцы Field, ID и Type магазин менять запрещает.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -34,11 +34,12 @@ export function table(csv) {
 
 /** Что стоит в поле на этом языке. undefined: поле не наше, в нём остаётся то, что было */
 function valueOf(field, lang, page) {
-  const [, name, n] = /^(.+?)(\d*)$/.exec(field);
+  const [, name, n] = /^(.*?)(\d*)$/.exec(field);
   const nth = (list) => list[n - 1] ?? '';
   if (field === 'Description') return page.text.join('\r\n');
   if (field === 'ShortDescription') return page.short;
   if (field === 'CopyrightTrademarkInformation') return '© 2026 Doniyor Khodjaev';
+  if (field === 'AdditionalLicenseTerms') return 'https://openlisto.com/terms.html';
   if (field === 'StoreLogo300x300') return 'store/icon.png';
   if (name === 'Feature') return nth(page.features);
   if (name === 'SearchTerm') return nth(page.terms);

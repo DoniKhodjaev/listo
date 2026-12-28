@@ -65,6 +65,15 @@ describe('страница в Microsoft Store', () => {
     expect(terms.join(' ').split(' ').length).toBeLessThanOrEqual(21);
   });
 
+  // Правило 11.16 магазина: если отвечает генеративный ИИ, это говорят в описании и дают адрес, куда пожаловаться на ответ
+  const AI: Record<string, RegExp> = { en: /generative AI/, ru: /генеративный ИИ/, es: /IA generativa/, de: /generative KI/, fr: /IA générative/, pt: /IA generativa/ };
+  it.each(Object.keys(pages))('%s: сказано, что на вопросы о документе отвечает ИИ и куда писать о плохом ответе', (lang) => {
+    const about = pages[lang]!.text.filter((x) => AI[lang]!.test(x));
+    expect(about).toHaveLength(1);
+    expect(about[0]).toContain('Ollama');
+    expect(about[0]).toMatch(/https:\/\/openlisto\.com\/help\.html$/);
+  });
+
   it('на разных языках рассказано об одном и том же', () => {
     const shape = ({ text, features, captions, terms }: StorePage) => [text.length, features.length, captions.length, terms.length];
     for (const p of Object.values(pages)) expect(shape(p)).toEqual(shape(pages.ru!));
@@ -75,6 +84,7 @@ describe('таблица Partner Center', () => {
   const blank = '\ufeffField,ID,Type (Тип),default,en-us\r\n'
     + 'Description,2,Text,,"Old, ""quoted""\r\ntext"\r\n'
     + 'Title,4,Text,,Listo PDF\r\n'
+    + 'AdditionalLicenseTerms,13,Text,,\r\n'
     + 'DesktopScreenshot1,100,Relative path,,\r\n'
     + 'DesktopScreenshot9,108,Relative path,,\r\n'
     + 'Feature1,700,Text,,\r\n'
@@ -94,6 +104,8 @@ describe('таблица Partner Center', () => {
     expect(row('Description').slice(0, 4)).toEqual(['Description', '2', 'Text', '']);
     expect(row('Description')[5]).toBe(pages.ru!.text.join('\r\n'));
     expect(row('Title')).toEqual(['Title', '4', 'Text', '', 'Listo PDF', '']);
+    // Одну ссылку магазин показывает ссылкой. Без неё он обещал бы людям свои условия, а Listo выпущен по лицензии MIT
+    expect(row('AdditionalLicenseTerms').slice(4)).toEqual(['https://openlisto.com/terms.html', 'https://openlisto.com/terms.html']);
     expect(row('DesktopScreenshot1').slice(4)).toEqual([`store/en/${PICTURES[0]}.png`, `store/ru/${PICTURES[0]}.png`]);
     // Лишние строки остаются пустыми, а прежнее из них уходит
     expect(row('DesktopScreenshot9').slice(4)).toEqual(['', '']);
@@ -103,5 +115,12 @@ describe('таблица Partner Center', () => {
     expect(missing).toContain('ShortDescription');
     expect(missing).toContain('Feature2');
     expect(missing).not.toContain('Feature1');
+  });
+
+  // Настоящая таблица кончается двумя десятками строк из одних запятых
+  it('пустые строки в конце таблицы оставляет пустыми', () => {
+    const { csv } = fill(`${blank}${',,,,\r\n'.repeat(3)}`, { en: pages.en! });
+    expect(table(csv).slice(-3)).toEqual(Array(3).fill(['', '', '', '', '']));
+    expect(table(csv).find(([x]) => x === 'Feature1')?.[4]).toBe(pages.en!.features[0]);
   });
 });

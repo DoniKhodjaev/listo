@@ -57,7 +57,7 @@ GitHub запускает все эти проверки на каждый pull 
 Тексты страницы в магазине лежат в `desktop/store/listing.json`, на всех шести языках. Чтобы отправить их вместе с кадрами:
 
 1. Запустите `npm run shots store`. Кадры лягут в `media/store`.
-2. В Partner Center нажмите Export listing и передайте полученный файл команде `node scripts/listing.mjs`. Заполненная таблица ляжет в ту же папку.
+2. В Partner Center нажмите Export listings и передайте полученный файл команде `node scripts/listing.mjs`. Заполненная таблица ляжет в ту же папку.
 3. Нажмите Import listings, затем Import folder и выберите `media/store`.
 
 ### Имена файлов
