@@ -1,8 +1,9 @@
 import { readXlsx } from '@/core/table';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { PDFDict, PDFName, rgb } from '@cantoo/pdf-lib';
+import { degrees, PDFDict, PDFName, rgb } from '@cantoo/pdf-lib';
 import { silentCtx as ctx } from '@/core/env';
 import { embedImage, loadPdf } from '@/core/doc';
+import { pageWords } from '@/core/layout';
 import { withPdfium } from '@/core/pdfium';
 import { readOutline } from '@/core/outline';
 import * as deco from '@/core/ops/decorate';
@@ -255,6 +256,24 @@ describe('замена и удаление текста', () => {
     expect(i.text[0].replace(/\s+/g, ' ')).toContain('трёх');
     expect(i.text[0]).not.toContain('двух');
     expect(i.text[0]).toContain('экземплярах');
+  });
+
+  it.each([90, 270, 30])('слово, повёрнутое на %i, меняется на своём месте', async (angle) => {
+    const f = await makePdf({
+      pages: 1,
+      text: () => [],
+      draw: async (doc, book) => doc.getPage(0).drawText('Приложение к договору', { x: 300, y: 400, size: 12, font: await book.file('LiberationSerif-Regular.ttf'), rotate: degrees(-angle) }),
+    });
+    const words = (bytes: Uint8Array) => withPdfium({ name: 'x', bytes }, (d) => pageWords(d.glyphs(0)));
+    const [r] = await deco.findReplace(f, { find: 'Приложение', replace: 'Дополнение', matchCase: true, wholeWord: true });
+    const [was, now] = [await words(f.bytes), await words(r.bytes)];
+    expect(now.map((w) => w.text).sort()).toEqual(['Дополнение', 'договору', 'к']);
+    const fresh = now.find((w) => w.text === 'Дополнение')!;
+    expect(fresh.angle).toBeCloseTo(angle, 0);
+    expect(Math.hypot(fresh.bx! - was[0].bx!, fresh.by - was[0].by)).toBeLessThan(0.5);
+    // Места столько же, сжимать новое слово почти не нужно
+    const long = (w: (typeof now)[number]) => Math.hypot(w.w, w.h);
+    expect(long(fresh) / long(was[0])).toBeGreaterThan(0.9);
   });
 
   it('не портит картинку под текстом', async () => {

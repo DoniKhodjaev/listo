@@ -10,6 +10,7 @@ import { pageSet } from '../pages';
 import { Painter } from '../painter';
 import { withPdfium, type Box, type Glyph } from '../pdfium';
 import { rework } from '../rework';
+import { familyOf, inked, tonesOf, weigh, type Ink, type Sample, type Tones } from '../scanned';
 import { linkTo } from './decorate';
 import { listFields } from './forms';
 import { openFlat, pdfOut, plain } from './organize';
@@ -30,21 +31,14 @@ export interface Style {
   href?: string;
 }
 
-/** Строка исходного текста: её сотрём */
-interface Old extends Box {
-  by: number;
-  size: number;
-  /** Точки или прочерк, а не слова */
-  run?: true;
-}
-
 export interface Unit {
   page: number;
   /** Текст для переводчика. Слова другого начертания завёрнуты в <span i="номер стиля">. У продолжения абзаца пусто. */
   html: string;
   /** Где абзац продолжается: номер куска в соседней колонке или на следующей странице */
   next?: number;
-  old: Old[];
+  /** Строки исходного текста: их сотрём */
+  old: Ink[];
   /** Подчёркивания, которые уходят вместе со словами */
   rules: Box[];
   styles: Style[];
@@ -63,7 +57,7 @@ export interface Unit {
   /** Отточие до номера страницы или прочерк бланка сразу после текста */
   dots?: { char: string; from?: number; to: number; step: number };
   /** Текст нарисован на снимке: его надо закрыть цветом бумаги. Внутри слова и их ширина: по ним видно, каким шрифтом они набраны. */
-  cover?: [text: string, w: number, size: number][];
+  cover?: Sample[];
 }
 
 export interface TranslatePlan {
@@ -191,9 +185,6 @@ function markup(lines: Line[], size: number, rules: Box[]): { html: string; styl
 /* ------------------------------ Что вокруг текста ------------------------------ */
 
 /** Страница без букв: по ней видно, где линии таблицы, рамки и картинки */
-/** Место, занятое буквами: от верха заглавных до хвостов под строкой. Рамки распознанных слов бывают уже самих букв. */
-const inked = (b: { x: number; w: number; by: number; size: number }): Box => ({ x: b.x - b.size * 0.12, y: b.by - b.size * 0.92, w: b.w + b.size * 0.24, h: b.size * 1.2 });
-
 class Ground {
   constructor(private r: Raster, private k: number) {}
 
@@ -318,7 +309,7 @@ const boxOf = (words: Word[]): Box => {
   return { x: s.x0, y: s.y0, w: s.x1 - s.x0, h: s.y1 - s.y0 };
 };
 /** Соседние слова на одной линии стираем одной полосой. На снимке каждое отдельно: лист лежит с перекосом. */
-function strips(words: Word[], apart: boolean): Old[] {
+function strips(words: Word[], apart: boolean): Ink[] {
   const out: Word[][] = [];
   for (const w of words) {
     const p = out.at(-1)?.at(-1);
@@ -786,7 +777,7 @@ export async function applyTranslation(file: PdfFile, o: { units: Unit[]; texts:
 }
 
 /** Полоса, которую буквы пересекают всегда, а соседние строки — никогда: от запятой до середины строчных. Прочерк лежит ниже. */
-const core = (b: Old): Box => {
+const core = (b: Ink): Box => {
   const low = b.h < b.size * 0.2 && b.y > b.by - b.size * 0.2;
   return { x: b.x + Math.min(0.4, b.w * 0.05), y: b.by - b.size * (low ? 0.15 : 0.55), w: b.w - Math.min(0.8, b.w * 0.1), h: b.size * (low ? 0.4 : 0.6) };
 };
@@ -859,122 +850,17 @@ function moveLinks(doc: PDFDocument, page: PDFPage, units: Unit[], fresh: { box:
   for (const f of fresh) linkTo(doc, page, f.box, f.href);
 }
 
-interface Tones {
-  paper: string;
-  ink: string;
-  /** Толщина штриха в пунктах: по ней узнаём жирный шрифт */
-  stem: number;
-  /** Чем закрыть старые строки */
-  boxes: Box[];
-}
-function tonesOf(r: Raster, k: number, lines: Old[]): Tones {
-  const full = lines.map(inked);
-  const spot = (x: number, y: number) => (Math.min(r.height - 1, Math.max(0, y)) * r.width + Math.min(r.width - 1, Math.max(0, x))) * 4;
-  const each = (b: Box, fn: (i: number) => void) => {
-    for (let y = Math.round(b.y * k); y < (b.y + b.h) * k; y++) for (let x = Math.round(b.x * k); x < (b.x + b.w) * k; x++) fn(spot(x, y));
-  };
-  const bins = new Map<number, [number, number, number, number]>();
-  let total = 0;
-  for (const [n, b] of full.entries()) if (!lines[n].run) each(b, (i) => {
-    const [x, y, z] = [r.data[i], r.data[i + 1], r.data[i + 2]];
-    const key = ((x >> 4) << 8) | ((y >> 4) << 4) | (z >> 4);
-    const bin = bins.get(key);
-    if (bin) { bin[0] += x; bin[1] += y; bin[2] += z; bin[3]++; } else bins.set(key, [x, y, z, 1]);
-    total++;
-  });
-  if (!total) return { paper: '#ffffff', ink: '#000000', stem: 0, boxes: [] };
-  const mean = ([x, y, z, n]: number[]) => [x / n, y / n, z / n];
-  const paper = mean([...bins.values()].sort((a, b) => b[3] - a[3])[0]);
-  const off = (x: number, y: number, z: number) => Math.abs(x - paper[0]) + Math.abs(y - paper[1]) + Math.abs(z - paper[2]);
-  // Краска — самая далёкая от бумаги сороковая часть: у краёв букв цвет уже смешан с бумагой
-  const dark = [0, 0, 0, 0];
-  for (const [, bin] of [...bins.values()].map((c) => [off(...(mean(c) as [number, number, number])), c] as const).sort((a, b) => b[0] - a[0])) {
-    if (dark[3] > total / 40) break;
-    bin.forEach((v, i) => { dark[i] += v; });
-  }
-  const ink = mean(dark);
-  const most = off(ink[0], ink[1], ink[2]) || 1;
-  /** Насколько точка закрашена, от 0 до 1 */
-  const tint = (i: number) => Math.min(1, off(r.data[i], r.data[i + 1], r.data[i + 2]) / most);
-  // Линейку таблицы под строкой не закрашиваем: она темна почти по всей ширине, а хвосты букв редки.
-  // Подчёркивание тоже линия, но за пределы строки оно не выходит.
-  const ruled = (i: number, y: number) => {
-    const b = full[i];
-    let n = 0;
-    const [from, to] = [Math.round(b.x * k), Math.round((b.x + b.w) * k)];
-    for (let x = from; x < to; x++) if (tint(spot(x, y)) > 0.5) n++;
-    if (n <= (to - from) * 0.6) return false;
-    const row = full.filter((_, j) => Math.abs(lines[j].by - lines[i].by) < lines[i].size * 0.5);
-    const reach = (x: number, step: number) => {
-      const end = step < 0 ? Math.min(...row.map((a) => a.x)) * k - 4 : Math.max(...row.map((a) => a.x + a.w)) * k + 4;
-      let at = y;
-      for (; step < 0 ? x > end : x < end; x += step) {
-        const next = [at, at - 1, at + 1].find((v) => tint(spot(x, v)) > 0.5);
-        if (next === undefined) return false;
-        at = next;
-      }
-      return true;
-    };
-    return reach(from, -1) || reach(to, 1);
-  };
-  const strokes: number[] = [];
-  const boxes = full.map((b, i) => {
-    const { by, size } = lines[i];
-    let [top, bottom] = [Math.round(b.y * k), Math.round((b.y + b.h) * k)];
-    for (let y = Math.round((by + size * 0.05) * k); y <= bottom; y++) if (ruled(i, y)) bottom = y - 2;
-    for (let y = Math.round((by - size * 0.75) * k); y >= top; y--) if (ruled(i, y)) top = y + 2;
-    // Посередине строчных букв почти все штрихи прямые, поэтому середина их ширин и есть толщина. Края штриха серые, их считаем долями.
-    if (!lines[i].run) for (let y = Math.round((by - size * 0.4) * k); y < (by - size * 0.1) * k; y++) {
-      let [run, peak] = [0, 0];
-      for (let x = Math.round(b.x * k); x <= (b.x + b.w) * k; x++) {
-        const v = tint(spot(x, y));
-        if (v > 0.2) [run, peak] = [run + v, Math.max(peak, v)];
-        else {
-          if (peak > 0.6) strokes.push(run);
-          [run, peak] = [0, 0];
-        }
-      }
-    }
-    // Промежуток до следующего слова тоже: по нему идёт подчёркивание
-    const next = full[i + 1];
-    const w = next && Math.abs(lines[i + 1].by - by) < size * 0.3 && next.x > b.x && next.x - b.x - b.w < size * 3 ? Math.max(b.w, next.x - b.x) : b.w;
-    return { x: b.x, y: top / k, w, h: (bottom - top) / k };
-  });
-  const hex = (c: number[]) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
-  return { paper: hex(paper), ink: hex(ink), stem: middle(strokes) / k, boxes };
-}
-
-const middle = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1] ?? 0;
-
-/**
- * На снимке шрифт не подписан, но его выдают сами слова. Семейство: у своего шрифта ширина слов расходится меньше всего.
- * Размер — по той же ширине, жирность — по толщине штрихов.
- */
+/** На снимке начертания не подписаны: узнаём их по самим словам */
 async function dress(units: Unit[], tones: Map<Unit, Tones>): Promise<void> {
   const book = new FontBook(await newPdf());
-  let best = { id: 'arial', off: Infinity };
-  const long = (u: Unit) => u.cover!.filter(([text]) => [...text].length > 2);
-  for (const id of ['arial', 'times', 'courier']) {
-    const face = await book.face(id);
-    let [off, count] = [0, 0];
-    for (const u of units) {
-      const list = long(u).map(([text, w, size]) => [w / textWidth(face, text, size), text.length] as const);
-      const total = list.reduce((s, [, n]) => s + n, 0);
-      const mean = list.reduce((s, [r, n]) => s + r * n, 0) / total;
-      if (list.length > 1) for (const [r, n] of list) [off, count] = [off + Math.abs(r / mean - 1) * n, count + n];
-    }
-    if (count && off / count < best.off) best = { id, off: off / count };
-  }
-  const light = await book.face(best.id);
-  const heavy = await book.face(best.id, { bold: true });
-  // Рамка слова кончается вместе с краской, а ширина в шрифте включает поля крайних букв
-  const size = (u: Unit, face: Face) => middle((long(u).length ? long(u) : u.cover!).map(([text, w]) => w / Math.max(0.1, textWidth(face, text, 1) - 0.07)));
-  const thick = new Map(units.map((u) => [u, tones.get(u)!.stem / (size(u, light) || u.size)]));
-  const usual = middle(units.flatMap((u) => u.cover!.map(() => thick.get(u)!)));
-  for (const u of units) {
-    const bold = thick.get(u)! > usual * 1.18;
-    u.size = size(u, bold ? heavy : light) || u.size;
-    for (const s of u.styles) Object.assign(s, { font: best.id, bold, italic: false });
+  const font = await familyOf(book, units.map((u) => u.cover!));
+  const light = await book.face(font);
+  const heavy = await book.face(font, { bold: true });
+  const { looks } = weigh(units.map((u) => ({ cover: u.cover!, stem: tones.get(u)!.stem })), light, heavy);
+  for (const [i, u] of units.entries()) {
+    const { size, bold } = looks[i];
+    u.size = size || u.size;
+    for (const s of u.styles) Object.assign(s, { font, bold, italic: false });
   }
 }
 

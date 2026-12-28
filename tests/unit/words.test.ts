@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toLine, type Line, type Word } from '@/core/layout';
+import type { Erase } from '@/core/pdfium';
 import { findRule, itemsOf, pickAll, pickRange, spotAt, wordAround } from '@/editor/words';
 
 const word = (text: string, x: number, y: number): Word => ({ text, x, y, w: text.length * 6, h: 12, by: y + 10, size: 12, font: 'Arial', bold: false, italic: false, serif: false, mono: false, color: '#000000', angle: 0 });
@@ -42,6 +43,15 @@ describe('что можно взять со страницы', () => {
     expect(all.map((i) => i.key[0])).toEqual(['i', 't', 't']);
     expect(itemsOf([], lines, [image], { images: [0], text: [lines[0]] }, 'line')).toHaveLength(1);
     expect(itemsOf([], lines, [], undefined, 'word')).toHaveLength(5);
+  });
+
+  it('взятое слово в строку не возвращается, а строка делится на куски вокруг него', () => {
+    const texts = (erase: Erase, by: 'line' | 'word' | 'block') => itemsOf([], lines, [], erase, by).map((i) => i.lines!.map((l) => l.text).join(' ')).sort();
+    const middle = lines[0].words[1];
+    expect(texts({ text: [middle] }, 'line')).toEqual(['Вторая строка', 'Первая', 'текста']);
+    // Слово скана закрывает полоска бумаги, а его место в слое записано отдельно
+    expect(texts({ scan: [{ x: middle.x - 2, y: 90, w: middle.w + 4, h: 30, color: '#ffffff', word: middle }] }, 'word')).toEqual(['Вторая', 'Первая', 'строка', 'текста']);
+    expect(texts({ text: [lines[0].words[2]] }, 'block')).toEqual(['Вторая строка', 'Первая строка']);
   });
 });
 

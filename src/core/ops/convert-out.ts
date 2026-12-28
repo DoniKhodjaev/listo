@@ -1,13 +1,14 @@
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import { lang, t } from '@/i18n';
 import { env, UserError, type OpCtx, type OutFile, type PdfFile, type Raster } from '../env';
-import { withPdfium, type PdfiumDoc } from '../pdfium';
+import { withPdfium, type Patch, type PdfiumDoc } from '../pdfium';
 import { officeFont, readFlow, type FlowBlock, type FlowPage } from '../flow';
 import { mainSize, pageLines, paragraphSpans, paragraphText, type Line, type Paragraph, type Span, type TableBlock } from '../layout';
 import { baseName, pageSet, plural } from '../pages';
 import { fromGray, toGray, threshold } from '../pixels';
 import { toCsv, writeXlsx, type Sheet } from '../table';
 import { family, matchFamily } from '../fonts';
+import { seenGlyphs } from '../scanned';
 import { tongue } from '../tongue';
 import { flattened, plain, safeName } from './organize';
 
@@ -216,9 +217,10 @@ export async function toHtml(file: PdfFile, o: { mode: 'exact' | 'flow'; picture
   let words = '';
   const pages = await withPdfium(src, async (d) => {
     const list = [...pageSet(o.pages, d.pageCount)];
-    const lines = list.map((i) => pageLines(d.glyphs(i)));
+    const seen = await eachPage(list, (i) => seenGlyphs(d, i));
+    const lines = seen.map((s) => pageLines(s.glyphs));
     words = lines.flat().map((l) => l.text).join('\n');
-    const backs = await backgrounds(d, list, 144, ctx);
+    const backs = await backgrounds(d, list, 144, ctx, seen.map((s) => s.patches));
     return list.map((i, k) => {
       const { width, height } = d.page(i);
       const spans = lines[k].flatMap((l) => l.words.length && (l.angle < 1 || l.angle > 359) ? [exactLine(l)] : l.words.map((w) => exactLine({ ...l, words: [w], text: w.text, x: w.x, w: w.w, by: w.by, y: w.y, spans: [{ ...l.spans[0], text: w.text }] })));
@@ -241,12 +243,19 @@ function exactLine(l: Line): string {
   return `<span data-w="${(turn ? Math.max(l.w, l.h) : l.w).toFixed(1)}" style="left:${l.x.toFixed(1)}pt;top:${(l.by - l.size * 0.86).toFixed(1)}pt;font:${l.italic ? 'italic ' : ''}${l.bold ? '700 ' : ''}${l.size.toFixed(1)}pt/1 ${xml(font).replace(/&quot;/g, "'")};color:${l.color}${turn}">${inner}</span>`;
 }
 
-/** Страницы без текста: фон для HTML и презентаций */
-async function backgrounds(d: PdfiumDoc, list: number[], dpi: number, ctx: OpCtx): Promise<({ bytes: Uint8Array; mime: 'image/png' | 'image/jpeg' } | null)[]> {
+/** Страницы по очереди: движок один, и снимок каждой занимает много памяти */
+async function eachPage<T>(list: number[], fn: (i: number) => Promise<T>): Promise<T[]> {
+  const out: T[] = [];
+  for (const i of list) out.push(await fn(i));
+  return out;
+}
+
+/** Страницы без текста: фон для HTML и презентаций. Буквы скана нарисованы, их закрывают полоски бумаги. */
+async function backgrounds(d: PdfiumDoc, list: number[], dpi: number, ctx: OpCtx, patches: Patch[][]): Promise<({ bytes: Uint8Array; mime: 'image/png' | 'image/jpeg' } | null)[]> {
   const out: ({ bytes: Uint8Array; mime: 'image/png' | 'image/jpeg' } | null)[] = [];
   for (const [k, i] of list.entries()) {
     ctx.progress((0.8 * k) / list.length, t`Страница ${i + 1}`);
-    const r = d.render(i, dpi / 72, { without: [1] });
+    const r = d.render(i, dpi / 72, { without: [1], erase: { scan: patches[k] } });
     const tones = palette(r);
     if (!tones) out.push(null);
     else {
@@ -508,14 +517,15 @@ export async function toPptx(file: PdfFile, o: { editable: boolean; dpi: number;
   deck.title = baseName(file.name);
   await withPdfium(src, async (d) => {
     const list = [...pageSet(o.pages, d.pageCount)];
-    const lines = o.editable ? list.map((i) => pageLines(d.glyphs(i))) : [];
+    const seen = o.editable ? await eachPage(list, (i) => seenGlyphs(d, i)) : [];
+    const lines = seen.map((s) => pageLines(s.glyphs));
     const size = d.page(list[0]);
     // PowerPoint не принимает слайды больше 56 дюймов
     const unit = 1 / 72 / Math.max(1, Math.max(size.width, size.height) / 72 / 50);
     const [W, H] = [size.width * unit, size.height * unit];
     deck.defineLayout({ name: 'pdf', width: W, height: H });
     deck.layout = 'pdf';
-    const backs = o.editable ? await backgrounds(d, list, o.dpi, ctx) : [];
+    const backs = o.editable ? await backgrounds(d, list, o.dpi, ctx, seen.map((s) => s.patches)) : [];
     for (const [k, i] of list.entries()) {
       ctx.progress(0.8 + (0.2 * k) / list.length, t`Слайд ${k + 1}`);
       const p = d.page(i);

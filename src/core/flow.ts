@@ -6,6 +6,7 @@ import { pageSet } from './pages';
 import { loadPdf } from './doc';
 import { readLinks, type PageLink } from './outline';
 import { plain } from './ops/organize';
+import { seenGlyphs } from './scanned';
 
 /** Содержимое PDF в порядке чтения: абзацы, таблицы, картинки. Основа для Word, HTML, Markdown и EPUB. */
 
@@ -59,7 +60,7 @@ export async function readFlow(file: PdfFile, o: FlowOptions, ctx: OpCtx): Promi
     const lines = new Map<number, Line[]>();
     for (const i of list) {
       ctx.progress((0.4 * i) / d.pageCount, t`Читаю страницу ${i + 1}`);
-      const g = markLinks(d.glyphs(i), links.filter((l) => l.page === i));
+      const g = markLinks((await seenGlyphs(d, i)).glyphs, links.filter((l) => l.page === i));
       glyphs.set(i, g);
       lines.set(i, pageLines(g));
     }

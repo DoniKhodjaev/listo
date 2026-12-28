@@ -9,6 +9,8 @@ export interface Word extends Box {
   text: string;
   /** Базовая линия */
   by: number;
+  /** У слова, стоящего боком: где по ширине листа начинается его первая буква */
+  bx?: number;
   size: number;
   font: string;
   bold: boolean;
@@ -18,6 +20,8 @@ export interface Word extends Box {
   color: string;
   angle: number;
   href?: string;
+  /** Слово из слоя распознавания: сами буквы нарисованы на снимке под ним */
+  hidden?: boolean;
 }
 
 export interface Span {
@@ -82,10 +86,10 @@ export function pageWords(glyphs: Glyph[]): Word[] {
       const advance = Math.max(prev.adv ?? 0, prev.w, prev.size * 0.2);
       const gap = along - advance;
       const styleChange = Math.abs(g.size - prev.size) > 0.6 || g.angle !== prev.angle;
-      if (across > g.size * 0.35 || gap > g.size * 0.28 || along < -g.size * 0.3 || (styleChange && gap > g.size * 0.05)) flush();
+      if (across > g.size * 0.35 || gap > g.size * 0.28 || along < -g.size * 0.3 || g.hidden !== prev.hidden || (styleChange && gap > g.size * 0.05)) flush();
     }
     if (!cur) {
-      cur = { text: g.c, x: g.x, y: g.y, w: g.w, h: g.h, by: g.by, size: g.size, font: g.font, bold: g.bold, italic: g.italic, serif: g.serif, mono: g.mono, color: g.color, angle: g.angle, href: g.href };
+      cur = { text: g.c, x: g.x, y: g.y, w: g.w, h: g.h, by: g.by, size: g.size, font: g.font, bold: g.bold, italic: g.italic, serif: g.serif, mono: g.mono, color: g.color, angle: g.angle, href: g.href, hidden: g.hidden, ...(g.angle && { bx: g.bx }) };
     } else {
       const c: Word = cur;
       const x1 = Math.max(c.x + c.w, g.x + g.w);
@@ -101,6 +105,17 @@ export function pageWords(glyphs: Glyph[]): Word[] {
   }
   flush();
   return words;
+}
+
+/** Буквы каждого слова: слова собраны из них подряд */
+export function lettersOf(words: Word[], glyphs: Glyph[]): Glyph[][] {
+  const ink = glyphs.filter((g) => g.c.trim());
+  let at = 0;
+  return words.map((w) => {
+    const from = at;
+    for (let n = 0; n < w.text.length; at++) n += ink[at].c.length;
+    return ink.slice(from, at);
+  });
 }
 
 /** Собрать слова в строки. gap — разрыв, после которого начинается новая колонка, в долях кегля. */

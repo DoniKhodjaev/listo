@@ -10,7 +10,7 @@ import { baseName, pageSet, plural } from '../pages';
 import { tongue } from '../tongue';
 import { withPdfium, type Box } from '../pdfium';
 import { decodeText, readTable, toCsv, writeXlsx } from '../table';
-import { applyTextEdits, replaceHits, type TextEdit } from './decorate';
+import { applyTextEdits, replacer } from './decorate';
 import { DAY, findBlanks, findOnScan, MONTH_NAME, NAME, sealMarks, SIGN, YEAR, type BlankOptions } from '../blanks';
 import { press } from '../press';
 import { bake, type FieldObj } from './bake';
@@ -189,10 +189,14 @@ export async function mailMerge(file: PdfFile, o: MailMergeOptions, ctx: OpCtx):
 
   // Место каждой метки ищем один раз
   const found = holes.length
-    ? await withPdfium(base, (d) => Array.from({ length: d.pageCount }, (_, i) => {
-        const hits = d.findRegex(i, HOLE);
-        return hits.length ? { i, hits, glyphs: d.glyphs(i) } : null;
-      }).filter((x) => x !== null))
+    ? await withPdfium(base, async (d) => {
+        const pages = [];
+        for (let i = 0; i < d.pageCount; i++) {
+          const hits = d.findRegex(i, HOLE);
+          if (hits.length) pages.push(await replacer(d, i, hits));
+        }
+        return pages;
+      })
     : [];
 
   const out: OutFile[] = [];
@@ -203,7 +207,7 @@ export async function mailMerge(file: PdfFile, o: MailMergeOptions, ctx: OpCtx):
     const lookup = new Map(cols.map((c, i) => [low(c), String(row[i] ?? '')]));
     let { bytes } = base;
     if (found.length) {
-      const edits: TextEdit[] = found.flatMap(({ i, hits, glyphs }) => replaceHits(i, glyphs, hits, (h) => lookup.get(low(holeName(h.text))) ?? ''));
+      const edits = found.flatMap((put) => put((h) => lookup.get(low(holeName(h.text))) ?? ''));
       bytes = await applyTextEdits({ name: file.name, bytes }, edits);
     }
     if (names.length) bytes = (await fillForm({ name: file.name, bytes }, { values, flatten: o.flatten || o.output === 'single' }))[0].bytes;

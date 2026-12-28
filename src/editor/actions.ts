@@ -1,5 +1,5 @@
 import { matchFamily } from '@/core/fonts';
-import { paragraphText, type Line } from '@/core/layout';
+import { paragraphText, toLine, type Line } from '@/core/layout';
 import type { FieldObj, ImageObj, Obj, PdfObj, TextObj } from '@/core/ops/bake';
 import type { PlanPage } from '@/core/ops/compose';
 import { baseline } from '@/core/fonts';
@@ -21,7 +21,7 @@ import { around, inside, outer, shift, spin, turnWith, type Point } from './geom
 import { fit, measurer, readyFont } from './measure';
 import { keep, pictureOf, placingOf } from './pictures';
 import { add, change, clone, docOf, edit, fresh, isEdited, useEditor, type Doc } from './state';
-import type { Item } from './words';
+import { frameOf, type Item } from './words';
 
 /** Самое частое значение, взвешенное длиной текста */
 function most<T>(lines: Line[], get: (l: Line) => T): T {
@@ -35,7 +35,8 @@ const middle = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length
 /** Строки со страницы превращаются в живой текст на том же месте */
 export async function textFrom(page: number, item: Item): Promise<TextObj> {
   const lines = item.lines!;
-  let align: TextObj['align'] = item.align ?? 'left';
+  const alone = lines.length === 1;
+  let align: TextObj['align'] = (!alone || item.align !== 'justify' ? item.align : undefined) ?? 'left';
   const size = Math.round(middle(lines.map((l) => l.size)) * 10) / 10 || 12;
   const steps = lines.slice(1).map((l, i) => l.by - lines[i].by).filter((d) => d > 0);
   const leading = steps.length ? Math.min(3, Math.max(0.85, Math.round((middle(steps) / size) * 100) / 100)) : 1.2;
@@ -53,7 +54,8 @@ export async function textFrom(page: number, item: Item): Promise<TextObj> {
   const h = lines.length * size * leading;
   const o: TextObj = {
     id: uid(), page, kind: 'text', text: lines.length > 1 ? paragraphText({ lines } as never) : own[0], lines: own.map((l, i) => (i === own.length - 1 ? l + '\n' : l)),
-    ...look, color: most(lines, (l) => l.color), align, leading, indent: indent > 1 ? indent : undefined,
+    // Рамка одной строки растёт вместе с текстом: слово длиннее прежнего не разорвётся
+    ...look, color: most(lines, (l) => l.color), align, leading, indent: indent > 1 ? indent : undefined, ...(alone && { auto: true }),
     x: align === 'center' ? item.box.x + (item.box.w - w) / 2 : align === 'right' ? item.box.x + item.box.w - w : item.box.x, y: lines[0].by - baseline(0, size, leading), w, h,
   };
   const angle = Math.round(lines[0].angle);
@@ -66,8 +68,17 @@ export async function textFrom(page: number, item: Item): Promise<TextObj> {
 
 const erased = (d: Doc, page: number, e: Erase): Doc['erase'] => {
   const old = d.erase[page] ?? {};
-  return { ...d.erase, [page]: { ...old, text: [...(old.text ?? []), ...(e.text ?? [])], images: [...(old.images ?? []), ...(e.images ?? [])] } };
+  return { ...d.erase, [page]: { ...old, text: [...(old.text ?? []), ...(e.text ?? [])], scan: [...(old.scan ?? []), ...(e.scan ?? [])], images: [...(old.images ?? []), ...(e.images ?? [])] } };
 };
+
+/** Слова распознанного скана нарисованы. Их шрифт, размер и место берём со снимка, а старые буквы закрываем бумагой. */
+async function fromScan(d: Doc, page: number, item: Item): Promise<{ item: Item; scan?: Erase['scan'] }> {
+  const drawn = item.lines!.flatMap((l) => l.words).filter((w) => w.hidden);
+  if (!drawn.length) return { item };
+  const seen = await (await viewOf(d.source)).see(page, drawn);
+  const lines = item.lines!.map((l) => toLine(l.words.map((w) => seen.words[drawn.indexOf(w)] ?? w)));
+  return { item: { ...item, lines, box: frameOf(lines) }, scan: seen.patches };
+}
 
 /** Снять надпись или картинку со страницы: дальше это обычный объект */
 export async function takeItem(doc: string, page: number, item: Item): Promise<string | null> {
@@ -76,8 +87,9 @@ export async function takeItem(doc: string, page: number, item: Item): Promise<s
   let o: Obj;
   let gone: Erase;
   if (item.lines) {
-    o = await textFrom(page, item);
-    gone = { text: item.lines.flatMap((l) => l.words.map((w): Box => ({ x: w.x, y: w.y, w: w.w, h: w.h }))) };
+    const { item: real, scan } = await fromScan(d, page, item);
+    o = await textFrom(page, real);
+    gone = { text: item.lines.flatMap((l) => l.words.filter((w) => !w.hidden).map((w): Box => ({ x: w.x, y: w.y, w: w.w, h: w.h }))), scan };
   } else {
     const { index, place } = item.image!;
     const r = await call('pickImage', [toPdfFile(d.source), page, index]);
@@ -244,7 +256,10 @@ export function repeat(doc: string, ids: string[], pages: number[], alive: boole
 
 export type PageOp = 'left' | 'right' | 'remove' | 'copy' | 'blank' | 'up' | 'down';
 
-const turnErase = (e: Erase | undefined, tall: number): Erase | undefined => e && { ...e, text: e.text?.map((b) => ({ x: tall - b.y - b.h, y: b.x, w: b.h, h: b.w })) };
+const turnErase = (e: Erase | undefined, tall: number): Erase | undefined => {
+  const spun = (b: Box): Box => ({ x: tall - b.y - b.h, y: b.x, w: b.h, h: b.w });
+  return e && { ...e, text: e.text?.map(spun), scan: e.scan?.map((p) => ({ ...p, ...spun(p), word: spun(p.word) })) };
+};
 
 /** Действие с листом. Всё, что на нём лежит, переезжает вместе с ним. */
 export async function pageOp(doc: string, op: PageOp, page: number): Promise<void> {

@@ -70,6 +70,82 @@ test('надпись на странице переписывается, отм�
   expect(e.errors).toEqual([]);
 });
 
+test('слово длиннее прежнего остаётся в своей строке', async ({ page }) => {
+  const e = await start(page, 'pdf');
+  await e.tool('Править');
+  await page.getByRole('radio', { name: 'Слово', exact: true }).click();
+  const [word, next] = await page.evaluate(() => window.H.words(window.ids[0], 0, ['Поставщик', 'обязуется']));
+  await e.click(0, word.x + word.w / 2, word.by - 4);
+  await page.waitForSelector('.txt textarea');
+  await page.keyboard.press('Control+a');
+  await page.keyboard.insertText('Поставщик-производитель');
+  await page.keyboard.press('Escape');
+  const [o] = await e.objects();
+  expect(o).toMatchObject({ kind: 'text', text: 'Поставщик-производитель' });
+  expect((o as { lines?: string[] }).lines).toHaveLength(1);
+  expect(o.x + o.w).toBeGreaterThan(next.x);
+  expect((await e.saved()).text).toContain('Поставщик-производитель');
+  expect(e.errors).toEqual([]);
+});
+
+test('слово на скане переписывается шрифтом скана, а старые буквы закрывает бумага', async ({ page }) => {
+  const e = await start(page, 'read-scan');
+  const [was, near] = await page.evaluate(() => window.H.words(window.ids[0], 0, ['Поставщик', 'обязуется']));
+  await e.tool('Править');
+  await page.getByRole('radio', { name: 'Слово', exact: true }).click();
+  await e.click(0, was.x + was.w / 2, was.by - 4);
+  await page.waitForSelector('.txt textarea');
+  await page.keyboard.press('Control+a');
+  await page.keyboard.insertText('Он');
+  await page.keyboard.press('Escape');
+  const [o] = (await e.objects()) as { font: string; size: number; color: string; lines: string[]; x: number; w: number }[];
+  expect(o).toMatchObject({ kind: 'text', text: 'Он', font: 'times' });
+  expect(o.lines).toHaveLength(1);
+  // У слоя распознавания размер на восьмую часть больше настоящего
+  expect(Math.abs(o.size - was.size / 1.12)).toBeLessThan(0.3);
+  const file = await e.saved();
+  expect(file.ok, file.log).toBe(true);
+  expect(file.text).toMatch(/Он\s+обязуется/);
+  // Там, где кончалось старое слово, теперь чистая бумага, а соседнее слово на месте
+  const tone = (x: number, w: number) => page.evaluate(([id, r]) => window.H.tone(id as string, 0, r as never), [e.ids[0], { x, y: was.by - 8, w, h: 10 }] as const);
+  const [clean, word] = [await tone(o.x + o.w + 2, was.x + was.w - o.x - o.w - 2), await tone(near.x, near.w)];
+  expect(clean[0]).toBeGreaterThan(236);
+  expect(word[0]).toBeLessThan(clean[0] - 25);
+  // Отмена возвращает и вид страницы, и невидимое слово
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  expect(await e.objects()).toEqual([]);
+  expect((await e.saved()).text).toMatch(/Поставщик\s+обязуется/);
+  expect(e.errors).toEqual([]);
+});
+
+test('правка на скане поворачивается вместе с листом', async ({ page }) => {
+  const e = await start(page, 'read-scan');
+  const [was] = await page.evaluate(() => window.H.words(window.ids[0], 0, ['Поставщик']));
+  await e.tool('Править');
+  await page.getByRole('radio', { name: 'Слово', exact: true }).click();
+  await e.click(0, was.x + was.w / 2, was.by - 4);
+  await page.waitForSelector('.txt textarea');
+  await page.keyboard.press('Control+a');
+  await page.keyboard.insertText('Он');
+  await page.keyboard.press('Escape');
+  const [flat] = (await e.objects()) as { x: number; w: number }[];
+  await page.locator('.th').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Повернуть вправо' }).click();
+  await expect.poll(async () => (await e.objects())[0]?.angle).toBe(90);
+  // Лист A4 лёг на бок: то, что стояло на высоте y, теперь на таком же расстоянии от правого края
+  const strip = { x: 841.9 - was.by - 1, y: flat.x + flat.w + 2, w: 9, h: was.x + was.w - flat.x - flat.w - 2 };
+  const file = await e.saved();
+  expect(file.ok, file.log).toBe(true);
+  expect(file.pages[0]).toEqual({ width: 842, height: 595 });
+  const tone = await page.evaluate(([id, r]) => window.H.tone(id as string, 0, r as never), [e.ids[0], strip] as const);
+  expect(tone[0], 'под концом старого слова чистая бумага').toBeGreaterThan(236);
+  const [word] = await page.evaluate(() => window.H.words(window.ids[0], 0, ['Он']));
+  expect(Math.abs(word.y - flat.x)).toBeLessThan(1.5);
+  expect(Math.abs(word.x + word.w / 2 - (841.9 - was.by + word.w / 3))).toBeLessThan(3);
+  expect(e.errors).toEqual([]);
+});
+
 test('второе нажатие подряд открывает надпись, выделяет слово и строку, заканчивает ломаную', async ({ page }) => {
   const e = await start(page, 'pdf');
   const press = async (x: number, y: number, clickCount: number) => page.mouse.click(...(await e.spot(0, x, y)), { clickCount });

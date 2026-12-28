@@ -1,4 +1,4 @@
-import { toLine, type Block, type Line } from '@/core/layout';
+import { toLine, type Block, type Line, type Word } from '@/core/layout';
 import type { Box, Erase, ImageRef } from '@/core/pdfium';
 import type { View } from '@/worker/views';
 import { inside, type Point } from './geometry';
@@ -80,30 +80,38 @@ export interface Item {
   image?: ImageRef;
 }
 
-const around = (list: Box[]): Box => {
+export const frameOf = (list: Box[]): Box => {
   const x = Math.min(...list.map((b) => b.x));
   const y = Math.min(...list.map((b) => b.y));
   return { x, y, w: Math.max(...list.map((b) => b.x + b.w)) - x, h: Math.max(...list.map((b) => b.y + b.h)) - y };
 };
 
 export function itemsOf(blocks: Block[], lines: Line[], images: ImageRef[], erase: Erase | undefined, by: 'block' | 'line' | 'word'): Item[] {
-  const gone = (l: Box) => !!erase?.text?.some((b) => inside(b, [l.x + l.w / 2, l.y + l.h / 2]));
+  const taken = [...(erase?.text ?? []), ...(erase?.scan ?? []).map((p) => p.word)];
+  const gone = (w: Box) => taken.some((b) => inside(b, [w.x + w.w / 2, w.y + w.h / 2]));
+  /** Строка без слов, которые уже взяли: куски до и после каждого из них */
+  const parts = (l: Line): Line[] => {
+    if (!l.words.some(gone)) return [l];
+    const runs: Word[][] = [[]];
+    for (const w of l.words) if (gone(w)) runs.push([]); else runs.at(-1)!.push(w);
+    return runs.filter((r) => r.length).map(toLine);
+  };
   const out: Item[] = images.filter((m) => !erase?.images?.includes(m.index)).map((image) => ({ key: `i${image.index}`, box: image.box, image }));
   const put = (list: Line[], align: Item['align'] = 'left') => {
-    const left = list.filter((l) => !gone(l));
-    if (left.length) out.push({ key: `t${left[0].x.toFixed(1)}:${left[0].y.toFixed(1)}`, box: around(left), lines: left, align });
+    if (list.length) out.push({ key: `t${list[0].x.toFixed(1)}:${list[0].y.toFixed(1)}`, box: frameOf(list), lines: list, align });
   };
-  if (by === 'word') lines.forEach((l) => l.words.forEach((w) => put([toLine([w])])));
-  else if (by === 'line') lines.forEach((l) => put([l]));
+  const single = (l: Line) => parts(l).forEach((p) => put([p]));
+  if (by === 'word') lines.forEach((l) => l.words.forEach((w) => single(toLine([w]))));
+  else if (by === 'line') lines.forEach(single);
   else {
-    const taken: Box[] = [];
+    const used: Box[] = [];
     for (const b of blocks) {
       if (b.kind !== 'paragraph') continue;
-      put(b.lines, b.align);
-      taken.push(...b.lines);
+      put(b.lines.flatMap(parts), b.align);
+      used.push(...b.lines);
     }
     // Строки таблиц в абзацы не входят: их правят по ячейкам
-    lines.filter((l) => !taken.some((t) => inside(t, [l.x + l.w / 2, l.y + l.h / 2], 0.5))).forEach((l) => put([l]));
+    lines.filter((l) => !used.some((t) => inside(t, [l.x + l.w / 2, l.y + l.h / 2], 0.5))).forEach(single);
   }
   // Мелкое поверх крупного: абзац на фоне картинки должен ловиться первым
   return out.sort((a, b) => b.box.w * b.box.h - a.box.w * a.box.h);

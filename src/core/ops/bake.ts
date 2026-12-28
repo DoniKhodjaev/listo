@@ -179,7 +179,7 @@ const N = (k: string) => PDFName.of(k);
 
 export async function bake(file: PdfFile, o: BakeInput, ctx: OpCtx): Promise<Uint8Array> {
   const src = await plain(file);
-  const erase = Object.entries(o.erase).filter(([, e]) => e.text?.length || e.images?.length);
+  const erase = Object.entries(o.erase).filter(([, e]) => e.text?.length || e.scan?.length || e.images?.length);
   const notes = Object.entries(o.erase).filter(([, e]) => e.notes?.length);
   const objects = o.objects.filter((x) => !x.hidden);
   const areas = objects.filter((x): x is RedactObj => x.kind === 'redact');

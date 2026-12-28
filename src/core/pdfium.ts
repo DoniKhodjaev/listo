@@ -144,6 +144,8 @@ export interface Glyph {
   href?: string;
   /** На сколько буква сдвигает следующую. Узкая «1» занимает столько же места, сколько широкая «0». */
   adv?: number;
+  /** Буква невидимая: так поверх скана лежит распознанный текст */
+  hidden?: boolean;
 }
 
 export interface Box {
@@ -153,9 +155,17 @@ export interface Box {
   h: number;
 }
 
-/** Что убрать со страницы: надписи под рамками, картинки по номерам и пометки по их местам в списке страницы */
+/** Слово, нарисованное на снимке. Буквы закрывает полоска цвета бумаги, а из слоя распознавания слово уходит. Сам снимок не меняется. */
+export interface Patch extends Box {
+  /** Где слово лежит в невидимом слое */
+  word: Box;
+  color: string;
+}
+
+/** Что убрать со страницы: надписи под рамками, слова снимка, картинки по номерам и пометки по их местам в списке страницы */
 export interface Erase {
   text?: Box[];
+  scan?: Patch[];
   images?: number[];
   notes?: number[];
 }
@@ -429,7 +439,7 @@ export class PdfiumDoc {
       const f32 = p + 40; // matrix: 6 float
       const ints = p + 72; // 4 uint
       const name = p + 96; // 128 байт
-      type Style = Pick<Glyph, 'font' | 'bold' | 'italic' | 'serif' | 'mono' | 'color' | 'size' | 'angle'>;
+      type Style = Pick<Glyph, 'font' | 'bold' | 'italic' | 'serif' | 'mono' | 'color' | 'size' | 'angle' | 'hidden'>;
       const styles = new Map<number, Style>();
       const pageAngle = g.rot * 90;
       for (let i = 0; i < n; i++) {
@@ -468,6 +478,7 @@ export class PdfiumDoc {
             color,
             size: m.FPDFText_GetFontSize(tp, i) * scaleY,
             angle,
+            ...(obj && m.FPDFTextObj_GetTextRenderMode(obj) === 3 && { hidden: true }),
           };
           if (!gen) styles.set(obj, st);
         }
@@ -615,27 +626,53 @@ export class PdfiumDoc {
         if (it && (it.parent ? this.m.FPDFFormObj_RemoveObject(it.parent, it.obj) : this.m.FPDFPage_RemoveObject(page, it.obj))) this.m.FPDFPageObj_Destroy(it.obj);
       }
     }
-    if (e.text?.length) this.eraseText(page, g, e.text);
+    // Картинку на время снимаем со страницы, чтобы стирание её не задело
+    if (e.text?.length) this.aside(page, (obj) => this.m.FPDFPageObj_GetType(obj) === 3 && e.text!.some((r) => overlaps(this.objBox(obj, g), r)), () => this.eraseRects(page, g, e.text!, false));
+    if (e.scan?.length) this.cover(page, g, e.scan);
   }
 
-  private eraseText(page: number, g: Geom, boxes: Box[]): void {
+  private objects(page: number): number[] {
+    return Array.from({ length: this.m.FPDFPage_CountObjects(page) }, (_, i) => this.m.FPDFPage_GetObject(page, i));
+  }
+
+  /** Сделать дело, пока часть объектов снята со страницы, и вернуть их на прежние места */
+  private aside(page: number, which: (obj: number) => boolean, work: () => void): void {
     const { m } = this;
-    {
-      const objects = Array.from({ length: m.FPDFPage_CountObjects(page) }, (_, i) => m.FPDFPage_GetObject(page, i));
-      const parked: { obj: number; after: number[]; at: number }[] = [];
-      objects.forEach((obj, i) => {
-        if (m.FPDFPageObj_GetType(obj) !== 3) return;
-        const b = this.objBox(obj, g);
-        if (boxes.some((r) => overlaps(b, r))) parked.push({ obj, after: objects.slice(i + 1), at: i });
-      });
-      // Картинку на время снимаем со страницы, чтобы стирание её не задело
-      for (const p of parked) m.FPDFPage_RemoveObject(page, p.obj);
-      this.eraseRects(page, g, boxes, false);
-      for (const p of parked.reverse()) {
-        const now = Array.from({ length: m.FPDFPage_CountObjects(page) }, (_, i) => m.FPDFPage_GetObject(page, i));
-        const next = p.after.map((o) => now.indexOf(o)).find((i) => i >= 0);
-        m.FPDFPage_InsertObjectAtIndex(page, p.obj, next ?? Math.min(p.at, now.length));
-      }
+    const all = this.objects(page);
+    const parked = new Set(all.filter(which));
+    for (const obj of parked) m.FPDFPage_RemoveObject(page, obj);
+    work();
+    const places = new Map(this.objects(page).map((obj, i) => [obj, i]));
+    // Сверху вниз: каждый встаёт сразу под ближайшего соседа, который остался на листе
+    let at = places.size;
+    for (const obj of all.reverse()) {
+      if (parked.has(obj)) m.FPDFPage_InsertObjectAtIndex(page, obj, at);
+      else at = places.get(obj) ?? at;
+    }
+  }
+
+  /** Есть ли в объекте такое содержимое. Форму смотрим насквозь */
+  private holds(obj: number, test: (obj: number, type: number) => boolean, depth = 0): boolean {
+    const { m } = this;
+    const type = m.FPDFPageObj_GetType(obj);
+    if (type !== 5) return test(obj, type);
+    if (depth < 8) for (let i = 0, n = m.FPDFFormObj_CountObjects(obj); i < n; i++) if (this.holds(m.FPDFFormObj_GetObject(obj, i), test, depth + 1)) return true;
+    return false;
+  }
+
+  /** Закрыть слова снимка бумагой. Она ложится сразу на рисунок, поэтому надписи, которые уже стоят поверх него, остаются видны. */
+  private cover(page: number, g: Geom, patches: Patch[]): void {
+    const { m } = this;
+    // Слово уходит и из невидимого слоя. На листе в это время лежит только он: стирание не тронет ни снимка, ни видимых надписей
+    this.aside(page, (obj) => !this.holds(obj, (x, type) => type === 1 && m.FPDFTextObj_GetTextRenderMode(x) === 3), () => this.eraseRects(page, g, patches.map((p) => p.word), false));
+    const drawn = this.objects(page).flatMap((obj, i) => (this.holds(obj, (_, type) => type !== 1) ? [{ box: this.objBox(obj, g), at: i + 1 }] : []));
+    const put = patches.map((p) => ({ p, at: drawn.findLast((o) => overlaps(o.box, p))?.at ?? 0 })).sort((a, b) => b.at - a.at);
+    for (const { p, at } of put) {
+      const u = this.boxUser(g, p);
+      const rect = m.FPDFPageObj_CreateNewRect(u.l, u.b, u.r - u.l, u.t - u.b);
+      m.FPDFPath_SetDrawMode(rect, 1, false);
+      m.FPDFPageObj_SetFillColor(rect, ...([1, 3, 5].map((k) => parseInt(p.color.slice(k, k + 2), 16)) as [number, number, number]), 255);
+      m.FPDFPage_InsertObjectAtIndex(page, rect, at);
     }
   }
 

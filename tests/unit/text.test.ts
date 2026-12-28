@@ -1,4 +1,6 @@
+import { degrees } from '@cantoo/pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { newPdf, savePdf } from '@/core/doc';
 import { silentCtx as ctx } from '@/core/env';
 import { withPdfium } from '@/core/pdfium';
 import { joint, pageBlocks, paragraphText, toLine, type Word } from '@/core/layout';
@@ -11,6 +13,21 @@ import { inspect, makePdf } from './fixtures';
 beforeAll(installNodeEnv);
 
 describe('слой распознавания', () => {
+  it.each([90, 180, 270])('невидимое слово лежит на видимом, даже если оно повёрнуто на %i', async (angle) => {
+    const src = await makePdf({
+      pages: 1,
+      text: () => [],
+      draw: async (doc, book) => doc.getPage(0).drawText('Схема', { x: 300, y: 400, size: 12, font: await book.file('LiberationSerif-Regular.ttf'), rotate: degrees(-angle) }),
+    });
+    const { was, words } = await withPdfium(src, (d) => ({ was: d.find(0, 'Схема')[0].boxes[0], words: text.wordsFromGlyphs(d.glyphs(0)) }));
+    expect(words).toHaveLength(1);
+    const doc = await newPdf();
+    await text.addWordsLayer(doc, doc.addPage([595.28, 841.89]), words);
+    const now = await withPdfium({ name: 'x', bytes: await savePdf(doc) }, (d) => d.find(0, 'Схема')[0].boxes[0]);
+    const both = (x: 'x' | 'y', w: 'w' | 'h') => Math.max(0, Math.min(was[x] + was[w], now[x] + now[w]) - Math.max(was[x], now[x]));
+    expect((both('x', 'w') * both('y', 'h')) / (was.w * was.h)).toBeGreaterThan(0.95);
+  });
+
   it.each([0, 90, 180, 270])('кладёт слова точно на место при повороте %i', async (rotate) => {
     const src = await makePdf({ pages: 1, rotate, text: () => [''] });
     const plan = await text.ocrPlan(src, { force: false });

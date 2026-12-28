@@ -28,6 +28,8 @@ export interface LayerWord {
   by?: number;
   size?: number;
   angle?: number;
+  /** Где начинается первая буква, если слово стоит боком: рамка тогда начинается не там */
+  bx?: number;
 }
 
 const glyphless = new WeakMap<PDFDocument, Promise<PDFRef>>();
@@ -93,7 +95,7 @@ export async function addWordsLayer(doc: PDFDocument, page: PDFPage, words: Laye
     const tz = (length / (0.5 * size * w.text.length)) * 100;
     const base = w.by ?? w.y + w.h * 0.8;
     const rad = -((w.angle ?? 0) * Math.PI) / 180;
-    const local: Mat = [Math.cos(rad), Math.sin(rad), -Math.sin(rad), Math.cos(rad), w.x, g.vh - base];
+    const local: Mat = [Math.cos(rad), Math.sin(rad), -Math.sin(rad), Math.cos(rad), w.bx ?? w.x, g.vh - base];
     out.push(`${key} ${num(size)} Tf ${num(tz)} Tz ${chain(local, user).map(num).join(' ')} Tm <${utf16(w.text + ' ')}> Tj`);
   }
   out.push('ET Q');
@@ -101,7 +103,7 @@ export async function addWordsLayer(doc: PDFDocument, page: PDFPage, words: Laye
 }
 
 export function wordsFromGlyphs(glyphs: Glyph[]): LayerWord[] {
-  return pageWords(glyphs).map(({ text, x, y, w, h, by, size, angle }) => ({ text, x, y, w, h, by, size, angle }));
+  return pageWords(glyphs).map(({ text, x, y, w, h, by, bx, size, angle }) => ({ text, x, y, w, h, by, bx, size, angle }));
 }
 
 /**
@@ -115,7 +117,8 @@ export function turnWords(words: LayerWord[], angle: number, width: number, heig
     const cx = w.x + w.w / 2 - width / 2;
     const cy = w.y + w.h / 2 - height / 2;
     const dy = cx * sin + cy * cos;
-    return { ...w, x: w.x + cx * cos - cy * sin, y: w.y + dy, ...(w.by === undefined ? {} : { by: w.by + dy }) };
+    const dx = cx * cos - cy * sin;
+    return { ...w, x: w.x + dx, y: w.y + dy, ...(w.by === undefined ? {} : { by: w.by + dy }), ...(w.bx === undefined ? {} : { bx: w.bx + dx }) };
   });
 }
 

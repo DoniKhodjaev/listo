@@ -1,6 +1,7 @@
 import type { PdfFile } from '@/core/env';
 import type { Box, ImageRef, PageInfo } from '@/core/pdfium';
-import type { Block, Line } from '@/core/layout';
+import type { Block, Line, Word } from '@/core/layout';
+import type { Seen } from '@/core/scanned';
 import { t } from '@/i18n';
 import { answer, createWorker, noMemory, send, stopped, toError } from './client';
 import type { FromWorker, OpArgs, OpName, OpResult } from './ops';
@@ -177,6 +178,8 @@ export class View {
   lines = (page: number): Promise<Line[]> => this.kept(this.text, page, () => this.ask('viewText', [this.key, page], 2));
   blocks = (page: number): Promise<Block[]> => this.kept(this.parts, page, () => this.ask('viewBlocks', [this.key, page], 2));
   images = (page: number): Promise<ImageRef[]> => this.kept(this.pics, page, () => this.ask('viewImages', [this.key, page], 2));
+  /** Слова распознанного скана такими, как они видны на снимке */
+  see = (page: number, words: Word[], rank = 5): Promise<Seen> => this.ask('viewSeen', [this.key, page, words], rank);
   /** Линии чертежа. Копию не держим: из них сразу строят сетку. */
   strokes = (page: number): Promise<Float32Array> => this.ask('viewStrokes', [this.key, page], 2);
 

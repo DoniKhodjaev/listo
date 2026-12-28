@@ -515,6 +515,11 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
     });
   };
 
+  /** Скан рассматриваем, как только мышь зашла на лист: к щелчку вид его слов уже известен */
+  const peek = () => {
+    if (items.some((m) => m.lines?.some((l) => l.words.some((w) => w.hidden)))) void view.see(index, [], 0).catch(() => {});
+  };
+
   const one = selected.length === 1 ? objects.find((o) => o.id === selected[0]) : undefined;
   const chosen = objects.filter((o) => selected.includes(o.id));
   const below = objects.filter((o) => o.under);
@@ -528,6 +533,7 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
         if (missed() && chosen.length === 1 && !o.locked && !busy && !placing && !(e.target as Element).closest('textarea, input, select, button')) unfold(o);
       }}
       onPointerMove={(e) => { if (placing && e.pointerType === 'mouse' && !e.buttons) setGhost(at(e)); else if (poly) setSketch({ id: 'poly', page: index, kind: 'shape', ...style.shape, shape: 'poly', fill: undefined, ...fromPoints([...poly, e.shiftKey ? straight(poly.at(-1)!, at(e)) : at(e)]) }); }}
+      onPointerEnter={peek}
       onPointerLeave={() => setGhost(null)}
       onContextMenu={(e) => {
         if ((e.target as Element).closest('textarea, input')) return;

@@ -139,6 +139,22 @@ async function make(kind: string): Promise<PdfFile> {
       const [r] = await call('rasterize', [await sample('pdf'), { dpi: 200, look: 'scan', quality: 0.85, keepText: false, tilt: 0.4, noise: 0.2, grayScan: true }]);
       return { name: 'Скан.pdf', bytes: r.bytes };
     }
+    case 'read-scan': {
+      // Лист со сканера, который уже распознан: снимок лежит прямо на странице, поверх него невидимые слова, их размер угадан примерно
+      const src = await sample('pdf');
+      const [r] = await call('rasterize', [src, { dpi: 200, look: 'scan', quality: 0.85, keepText: false, tilt: 0, noise: 0.2, grayScan: true }]);
+      const shot = (await call('pickImage', [{ name: 'x', bytes: r.bytes }, 0, 0]))!;
+      const { View } = await import('@/worker/views');
+      const v = await View.open(src);
+      const words = (await v.lines(0)).flatMap((l) => l.words).map(({ text, x, y, w, h, by, size }) => ({ text, x, y, w, h, by, size: size * 1.12 }));
+      const { width, height } = v.pages[0];
+      v.close();
+      const d = await newPdf();
+      const page = d.addPage([width, height]);
+      page.drawImage(await d.embedJpg(shot.bytes), { x: 0, y: 0, width, height });
+      const { bytes } = await call('applyOcr', [{ name: 'x', bytes: await savePdf(d) }, { pages: [{ index: 0, words, trust: 95 }], replace: false }]);
+      return { name: 'Распознанный скан.pdf', bytes };
+    }
     case 'image': return { name: 'Картинка.png', bytes: await picture() };
     case 'pano': return { name: 'Панорама.jpg', bytes: await pano() };
     case 'logo': return { name: 'Знак.png', bytes: await logo() };
@@ -475,13 +491,28 @@ export async function saved(id: string): Promise<{ name: string; ok: boolean; lo
   const [{ settle }, { fileById, toPdfFile }, { View }] = await Promise.all([editor(), desk(), import('@/worker/views')]);
   await settle([id]);
   const file = toPdfFile(fileById(id)!);
-  const [t] = await call('toText', [file, { layout: 'flow', dropRunning: false, pageMarks: false }]);
+  // На листе, который лежит боком, прямых строк нет, и текста программа не находит
+  const [t] = await call('toText', [file, { layout: 'flow', dropRunning: false, pageMarks: false }]).catch((e) => {
+    if (e.code !== 'no-text') throw e;
+    return [{ bytes: new Uint8Array() }];
+  });
   const check = await call('inspectFile', [file.bytes]);
   const v = await View.open(file);
   const pages = v.pages.map((p) => ({ width: Math.round(p.width), height: Math.round(p.height) }));
   v.close();
   const fields = (await call('listFields', [file])).map((f) => ({ name: f.name, value: f.value }));
   return { name: file.name, ok: check.ok, log: check.log, pages, text: new TextDecoder().decode(t.bytes), fields };
+}
+
+/** Где на странице стоят слова: первое подходящее, а остальные после него */
+export async function words(id: string, page: number, texts: string[]) {
+  const [{ fileById, toPdfFile }, { View }] = await Promise.all([desk(), import('@/worker/views')]);
+  const v = await View.open(toPdfFile(fileById(id)!));
+  const list = (await v.lines(page)).flatMap((l) => l.words);
+  v.close();
+  const from = list.findIndex((_, i) => texts.every((t, k) => list[i + k]?.text.startsWith(t)));
+  if (from < 0) throw new Error(`Нет на странице: ${texts.join(' ')}`);
+  return texts.map((_, k) => (({ text, x, y, w, h, by, size }) => ({ text, x, y, w, h, by, size }))(list[from + k]));
 }
 
 /** Средний цвет прямоугольника страницы в сохранённом файле */

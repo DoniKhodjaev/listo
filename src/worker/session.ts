@@ -1,7 +1,8 @@
 import type { PdfFile, Raster } from '@/core/env';
 import { openPdfium, type Box, type Erase, type ImageRef, type PageInfo, type PdfiumDoc } from '@/core/pdfium';
-import { pageBlocks, pageWords, wordsToLines, type Block, type Line } from '@/core/layout';
+import { pageBlocks, pageWords, wordsToLines, type Block, type Line, type Word } from '@/core/layout';
 import { blankOut, dotLeaders, eraseRules, lettersOnly, whiten, type Leader } from '@/core/pixels';
+import { scanned, type Seen } from '@/core/scanned';
 
 /**
  * Открытые документы для показа на экране. Держим их в памяти движка,
@@ -41,6 +42,7 @@ async function makeRoom(size: number): Promise<void> {
 export async function viewClose(key: string): Promise<void> {
   const d = docs.get(key);
   docs.delete(key);
+  if (read?.key === key) read = null;
   (await d?.doc.catch(() => null))?.close();
 }
 
@@ -82,6 +84,18 @@ export async function viewText(key: string, page: number): Promise<Line[]> {
 export async function viewBlocks(key: string, page: number): Promise<Block[]> {
   const d = await opened(key);
   return pageBlocks(d.glyphs(page), d.page(page).width);
+}
+
+/** Последняя рассмотренная страница скана. На ней обычно правят сразу несколько слов, а больше одной не держим: снимок большой. */
+let read: { key: string; page: number; scan: ReturnType<typeof scanned> } | null = null;
+
+/** Как слова скана выглядят на снимке и чем закрыть их старые буквы */
+export async function viewSeen(key: string, page: number, words: Word[]): Promise<Seen> {
+  const d = await opened(key);
+  if (read?.key !== key || read.page !== page) read = { key, page, scan: scanned(d, page) };
+  const { scan } = read;
+  scan.catch(() => { if (read?.scan === scan) read = null; });
+  return (await scan).see(words);
 }
 
 export async function viewImages(key: string, page: number): Promise<ImageRef[]> {
