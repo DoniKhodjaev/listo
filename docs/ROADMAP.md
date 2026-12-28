@@ -8,7 +8,7 @@ Missing a tool, or would you change the order? [Open an issue](../../../issues).
 
 ## Microsoft Store
 
-Installation without the Windows warning about an unknown publisher, and updates straight from the store. The package is ready and passes Microsoft’s own check. Registration with the store is under way.
+Installation without the Windows warning about an unknown publisher, and updates straight from the store. The package is ready and passes Microsoft’s own check. In the store the app will be called OpenListo, because the name Listo is taken there. The next step is to submit it for review.
 
 ## 2027: Apple Developer Program
 

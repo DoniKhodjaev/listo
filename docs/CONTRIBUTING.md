@@ -52,7 +52,7 @@ GitHub runs all these checks on every pull request. A few rules save time:
 
 The package `Listo-Store.msix` is in the run itself, under Artifacts, named `store`. GitHub has already installed it next to Listo from the site, opened a document with it and removed it. Upload it to [Partner Center](https://partner.microsoft.com/dashboard): the Store signs the package itself, so there will be no warning about an unknown publisher.
 
-Before the first upload, reserve a name for the app there. Partner Center gives you the name and the publisher under Product identity, and until then `desktop/store/AppxManifest.xml` holds test ones.
+The name Listo is taken in the Store, so there and in the lists of Windows itself the app is called OpenListo. The package name, the publisher and this name are in `desktop/store/AppxManifest.xml`. They come from Product identity in Partner Center, and the Store won’t accept a package with any others.
 
 The texts of the Store page are in `desktop/store/listing.json`, in all six languages. To send them together with the pictures:
 

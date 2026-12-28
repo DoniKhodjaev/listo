@@ -8,7 +8,10 @@ param(
 if (-not $env:CI) { throw 'Проверка ставит программы и доверяет одноразовому сертификату, поэтому работает только на GitHub.' }
 . "$PSScriptRoot/hands.ps1"
 
-$identity = ([xml] (Get-Content "$PSScriptRoot/../../desktop/store/AppxManifest.xml" -Raw -Encoding UTF8)).Package.Identity
+$manifest = ([xml] (Get-Content "$PSScriptRoot/../../desktop/store/AppxManifest.xml" -Raw -Encoding UTF8)).Package
+$identity = $manifest.Identity
+# Под этим именем программу видно в Windows. Сама себя в окне она называет Listo
+$shown = $manifest.Applications.Application.VisualElements.DisplayName
 $version = (Get-Content "$PSScriptRoot/../../package.json" -Raw | ConvertFrom-Json).version
 $listo = "$env:LOCALAPPDATA\Programs\Listo\Listo.exe"
 $kits = "${env:ProgramFiles(x86)}\Windows Kits\10"
@@ -60,7 +63,7 @@ try {
   $app = Get-AppxPackage $identity.Name
   $id = "$($app.PackageFamilyName)!Listo"
   Assert-That ($app.Version -eq "$version.0" -and $app.Status -eq 'Ok') "установлен $($app.PackageFullName)"
-  Assert-That (@(Get-StartApps | Where-Object AppID -eq $id).Name -eq 'Listo') 'Listo есть в меню «Пуск»'
+  Assert-That (@(Get-StartApps | Where-Object AppID -eq $id).Name -eq $shown) "$shown есть в меню «Пуск»"
   $named = (Get-Item 'HKCU:\Software\Classes\.pdf\OpenWithProgids').GetValueNames() | Where-Object { $_ -like 'AppX*' -and (Get-ItemProperty "HKCU:\Software\Classes\$_\Application" -ErrorAction SilentlyContinue).AppUserModelID -eq $id }
   Assert-That $named "Listo есть в «Открыть с помощью» под именем $named"
   # Своё имя программа узнаёт по папке, в которой лежит

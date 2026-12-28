@@ -69,7 +69,8 @@ describe('страница сайта', () => {
     const next = (repo: string) => /<table class="next">([\s\S]*?)<\/table>/.exec(fill(html, { ...site, repo }, lang))?.[1];
     const rows = [...(next(site.repo) ?? '').matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((m) => m[1]!.replace(/<[^>]*>|&nbsp;/g, ' ').replace(/\s+/g, ' ').trim());
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toMatch(/^Windows .*Microsoft Store/);
+    // «Listo» в магазине занято: человек должен знать, под каким именем его там искать
+    expect(rows[0]).toMatch(/^Windows .*Microsoft Store .*Listo .*OpenListo/);
     expect(rows[1]).toMatch(/^Mac .*Apple Developer Program.* 2027.* macOS .*iPhone/);
     expect(rows[2]).toMatch(/^iPhone \S+ Android .*2027.* 2\.0/);
     // Без адреса репозитория нет и ссылок на файлы, а в магазины программу отдаёт только её автор

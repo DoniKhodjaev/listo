@@ -2714,7 +2714,7 @@ export const FR: Record<string, string> = {
   'Двойной щелчок по PDF открывает Listo': 'Un double-clic sur un PDF l’ouvre dans Listo',
   'Двойной щелчок по PDF может сразу открывать Listo': 'Listo peut ouvrir les PDF d’un double-clic',
   'Открывать PDF в Listo': 'Ouvrir les PDF dans Listo',
-  'Откроются настройки Windows. Нажмите там на «.pdf» и выберите Listo.': 'Les Paramètres de Windows vont s’ouvrir. Cliquez-y sur « .pdf » et choisissez Listo.',
+  'Откроются настройки Windows. Нажмите там на «.pdf» и выберите {0}.': 'Les Paramètres de Windows vont s’ouvrir. Cliquez-y sur « .pdf » et choisissez {0}.',
   'Чтобы двойной щелчок по PDF открывал Listo, выделите любой PDF в Finder и нажмите ⌘I. Там, где указано, чем открывать файл, выберите Listo и примените это ко всем таким файлам.': 'Pour ouvrir les PDF dans Listo d’un double-clic, sélectionnez un PDF dans le Finder et appuyez sur ⌘I. Sous « Ouvrir avec », choisissez Listo et cliquez sur « Tout modifier ».',
 
   /* Меню Проводника */

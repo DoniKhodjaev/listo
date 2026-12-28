@@ -890,7 +890,8 @@ it('программу из Microsoft Store обновляет магазин: �
   await part.getByRole('button', { name: 'Что нового' }).click();
   await expect.poll(() => visited(app)).toEqual([`https://github.com/DoniKhodjaev/listo/releases/tag/v${version}`]);
   // В реестр, который видит Проводник, такая программа писать не может
-  await expect(page.getByRole('heading', { name: 'Файлы PDF' })).toBeVisible();
+  // Имя «Listo» в магазине занято, поэтому в списках Windows эта программа стоит под другим
+  await expect(page.locator('.settings section').filter({ has: page.getByRole('heading', { name: 'Файлы PDF' }) })).toContainText('Нажмите там на «.pdf» и выберите OpenListo.');
   await expect(page.getByRole('heading', { name: 'Проводник' })).toHaveCount(0);
   await page.waitForTimeout(6000);
   await expect(page.locator('.toast')).toHaveCount(0);

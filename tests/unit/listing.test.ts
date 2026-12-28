@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LANGS } from '@/i18n';
@@ -10,6 +11,31 @@ import { fill, PICTURES, table, type StorePage } from '../../scripts/listing.mjs
 const pages = JSON.parse(readFileSync('desktop/store/listing.json', 'utf8')) as Record<string, StorePage>;
 const blends = BLENDS.flatMap((g) => g.options).length;
 const digits = (s: string) => [...s.matchAll(/\d+/g)].map((m) => +m[0]);
+const manifest = readFileSync('desktop/store/AppxManifest.xml', 'utf8');
+/** Имя, которое закреплено за программой в Partner Center. «Listo» в магазине занято другими */
+const NAME = 'OpenListo';
+
+describe('пакет для Microsoft Store', () => {
+  it('в магазине, в меню «Пуск» и в подсказке настроек программу зовут одинаково', () => {
+    expect(/<DisplayName>([^<]*)</.exec(manifest)?.[1]).toBe(NAME);
+    expect(/<uap:VisualElements DisplayName="([^"]*)"/.exec(manifest)?.[1]).toBe(NAME);
+    expect(/nameInWindows = desktop\?\.store \? '([^']*)'/.exec(readFileSync('src/app/desktop.ts', 'utf8'))?.[1]).toBe(NAME);
+  });
+
+  /** Имя семейства пакетов. Windows выводит его из имени пакета и отпечатка издателя, и Partner Center показывает его рядом с ними */
+  const family = (name: string, publisher: string) => {
+    const bits = [...createHash('sha256').update(Buffer.from(publisher, 'utf16le')).digest().subarray(0, 8)].map((x) => x.toString(2).padStart(8, '0')).join('');
+    return `${name}_${`${bits}0`.match(/.{5}/g)!.map((x) => '0123456789abcdefghjkmnpqrstvwxyz'[parseInt(x, 2)]).join('')}`;
+  };
+
+  // Пакет с другими значениями магазин не примет, а ошибка в любом знаке меняет имя семейства
+  it('имя и издатель те самые, что выдал магазин', () => {
+    expect(family('Microsoft.WindowsStore', 'CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US')).toBe('Microsoft.WindowsStore_8wekyb3d8bbwe');
+    const [, name, publisher] = /<Identity Name="([^"]*)" Publisher="([^"]*)"/.exec(manifest)!;
+    expect(family(name!, publisher!)).toBe('DoniyorKhodjaev.OpenListo_dz8388bd0a3gt');
+    expect(/<PublisherDisplayName>([^<]*)</.exec(manifest)?.[1]).toBe('Doniyor Khodjaev');
+  });
+});
 
 describe('страница в Microsoft Store', () => {
   it('есть на всех языках программы', () => expect(Object.keys(pages).sort()).toEqual(LANGS.map(([x]) => x).sort()));
@@ -20,6 +46,10 @@ describe('страница в Microsoft Store', () => {
     for (const n of [OCR_LANGS.length, MT_FROM.length, MT_TO.length]) expect(digits(all), `${n}`).toContain(n);
     expect(digits(features.join('\n'))).toEqual([blends, OCR_LANGS.length, MT_FROM.length, MT_TO.length]);
     expect(digits(captions.at(-1)!)).toEqual([TOOLS.length]);
+  });
+
+  it.each(Object.keys(pages))('%s: первая же строка говорит, что это и есть Listo', (lang) => {
+    expect(pages[lang]!.text[0]).toMatch(new RegExp(`\\bListo\\b.*\\b${NAME}\\b`));
   });
 
   // Поля магазина длиннее не бывают: https://learn.microsoft.com/windows/apps/publish/publish-your-app/msix/add-and-edit-store-listing-info

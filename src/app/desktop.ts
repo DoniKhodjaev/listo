@@ -131,3 +131,6 @@ const told = (api: DesktopApi) => Object.fromEntries(Object.entries(api).map(([n
 }])) as unknown as DesktopApi;
 
 export const desktop: DesktopApi | undefined = typeof window === 'undefined' || !window.listo ? undefined : told(window.listo);
+
+/** Имя программы в списках самой Windows. Пакету из магазина его даёт desktop/store/AppxManifest.xml: «Listo» там занято */
+export const nameInWindows = desktop?.store ? 'OpenListo' : 'Listo';

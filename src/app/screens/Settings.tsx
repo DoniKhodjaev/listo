@@ -9,7 +9,7 @@ import { system, systemName } from '@/ui/system';
 import { AsApp } from '../AsApp';
 import { awake, database, quietly } from '../db';
 import { forgetFiles, useDesk } from '../desk';
-import { desktop, type DesktopApi } from '../desktop';
+import { desktop, nameInWindows, type DesktopApi } from '../desktop';
 import { ENGINES } from '../engines';
 import { setMenu } from '../explorer';
 import { Langs } from '../Fields';
@@ -173,7 +173,7 @@ function Opener() {
           <div className="set">
             <span className="lab">{t('Двойной щелчок по PDF может сразу открывать Listo')}</span>
             <Button onClick={() => void desktop!.setOpener().then(look, toastError)}>{t('Открывать PDF в Listo')}</Button>
-            {system === 'windows' && <p className="hint">{t('Откроются настройки Windows. Нажмите там на «.pdf» и выберите Listo.')}</p>}
+            {system === 'windows' && <p className="hint">{t`Откроются настройки Windows. Нажмите там на «.pdf» и выберите ${nameInWindows}.`}</p>}
           </div>
         ) : <p>{t('Чтобы двойной щелчок по PDF открывал Listo, выделите любой PDF в Finder и нажмите ⌘I. Там, где указано, чем открывать файл, выберите Listo и примените это ко всем таким файлам.')}</p>}
       </div>
