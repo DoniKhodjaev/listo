@@ -466,8 +466,11 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
   .bar-side { gap: 4px; }
   .menu { display: grid; }
   .go.small { margin-left: 6px; }
-  .bar nav { position: fixed; inset: var(--bar) 0 auto; flex-direction: column; gap: 0; width: 100%; padding: 4px var(--side) 20px; background: var(--surface); box-shadow: 0 24px 40px -12px rgb(0 0 0 / 0.24); font-size: 1.25rem; font-weight: 550; letter-spacing: -0.02em; }
-  .bar nav:not(:popover-open) { display: none; }
+  /* Меню закрыто, пока его не открыли. До Chrome 114, Safari 17 и Firefox 125 поповера нет, и открывает его класс из main.ts.
+     Селекторы стоят порознь: незнакомый браузер выбрасывает вместе со всем правилом */
+  .bar nav { display: none; position: fixed; inset: var(--bar) 0 auto; flex-direction: column; gap: 0; width: 100%; max-height: calc(100dvh - var(--bar)); overflow-y: auto; padding: 4px var(--side) 20px; background: var(--surface); box-shadow: 0 24px 40px -12px rgb(0 0 0 / 0.24); font-size: 1.25rem; font-weight: 550; letter-spacing: -0.02em; }
+  .bar nav:popover-open { display: flex; }
+  .bar nav.open { display: flex; }
   .bar nav::backdrop { background: var(--veil); }
   .bar nav a { padding-block: 13px; color: var(--ink); }
   .bar nav a + a { border-top: 1px solid var(--line); }

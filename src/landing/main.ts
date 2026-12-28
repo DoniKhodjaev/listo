@@ -458,10 +458,26 @@ interface Scan { width: number; height: number; words: [string, number, number, 
 
 /* ---------- Меню и поиск инструмента ---------- */
 
-$('menu').addEventListener('click', (e) => {
+{
   const nav = $('menu');
-  if ((e.target as HTMLElement).closest('a') && nav.matches(':popover-open')) nav.hidePopover();
-});
+  const link = (e: Event) => (e.target as HTMLElement).closest('a');
+  if ('popover' in HTMLElement.prototype) {
+    nav.addEventListener('click', (e) => { if (link(e) && nav.matches(':popover-open')) nav.hidePopover(); });
+  } else {
+    // Браузер старше поповера. Меню и здесь закрывают ссылка, касание мимо и клавиша Esc
+    const button = document.querySelector<HTMLElement>('.menu')!;
+    const show = (on: boolean) => { nav.classList.toggle('open', on); button.setAttribute('aria-expanded', `${on}`); };
+    show(false);
+    button.addEventListener('click', () => show(!nav.classList.contains('open')));
+    nav.addEventListener('click', (e) => { if (link(e)) show(false); });
+    document.addEventListener('pointerdown', (e) => { if (![nav, button].some((x) => x.contains(e.target as Node))) show(false); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !nav.classList.contains('open')) return;
+      show(false);
+      button.focus();
+    });
+  }
+}
 
 {
   const phone = matchMedia('(max-width: 620px)');

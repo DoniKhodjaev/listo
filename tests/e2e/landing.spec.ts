@@ -303,6 +303,57 @@ test('на телефоне меню открывается и ведёт к р�
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+/** Браузер, который старше поповера: Chrome до 114, Safari до 17, Firefox до 125. Незнакомый селектор он выбрасывает вместе со всем правилом, а незнакомый атрибут не замечает */
+const beforePopover = async (page: Page) => {
+  await page.addInitScript(() => { for (const k of ['popover', 'showPopover', 'hidePopover', 'togglePopover']) Reflect.deleteProperty(HTMLElement.prototype, k); });
+  await page.route('**/*', async (r) => {
+    const type = r.request().resourceType();
+    if (!['document', 'stylesheet', 'script'].includes(type)) return r.fallback();
+    const response = await r.fetch();
+    const text = (await response.text()).replaceAll(':popover-open', ':unheard-of');
+    await r.fulfill({ response, body: type === 'document' ? text.replace(/ popover(?=target=|[ >])/g, ' data-popover') : text });
+  });
+};
+
+for (const old of [false, true]) test(`на телефоне меню не лежит на ролике, открывается кнопкой и закрывается${old ? ', и в браузере без поповера тоже' : ''}`, async ({ browser, browserName }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 720 }, hasTouch: true, isMobile: browserName !== 'firefox' })).newPage();
+  if (old) await beforePopover(page);
+  const errors = await open(page);
+  const button = page.getByRole('button', { name: 'Меню' });
+  const link = page.locator('#menu').getByRole('link', { name: 'Сканы' });
+  await expect(link).toBeHidden();
+  await plays(page);
+  await page.locator('#film').getByRole('link', { name: 'Смотреть ролик' }).tap();
+  await expect(page.locator('#film video')).toBeVisible();
+  // Кнопка и открывает, и закрывает
+  await button.tap();
+  await expect(link).toBeVisible();
+  await button.tap();
+  await expect(link).toBeHidden();
+  await button.tap();
+  await page.keyboard.press('Escape');
+  await expect(link).toBeHidden();
+  // Касание мимо меню
+  await button.tap();
+  await expect(link).toBeVisible();
+  await page.touchscreen.tap(195, 700);
+  await expect(link).toBeHidden();
+  await button.tap();
+  await link.tap();
+  await expect(link).toBeHidden();
+  await expect(page.locator('#scan')).toBeInViewport();
+  expect(errors).toEqual([]);
+});
+
+test('телефон лежит на боку: меню выше экрана, но до последней строки можно долистать', async ({ browser, browserName }) => {
+  const page = await (await browser.newContext({ viewport: { width: 664, height: 390 }, hasTouch: true, isMobile: browserName !== 'firefox' })).newPage();
+  await open(page);
+  await page.getByRole('button', { name: 'Меню' }).tap();
+  const last = page.locator('#menu a').last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport({ ratio: 1 });
+});
+
 test('язык выбирается по браузеру, меняется в списке и запоминается вместе с программой', async ({ browser }) => {
   const page = await (await browser.newContext({ locale: 'ru-RU' })).newPage();
   // Русского читателя с английской страницы переводит на русскую
