@@ -333,11 +333,18 @@ for (const old of [false, true]) test(`на телефоне меню не ле�
   await button.tap();
   await page.keyboard.press('Escape');
   await expect(link).toBeHidden();
-  // Касание мимо меню
-  await button.tap();
+  // Касание мимо меню, по ролику. Плеер не отдаёт странице щелчок, поэтому при открытом меню касание проходит сквозь него.
+  // По кнопке здесь касание по точке: tap() у кнопки двигает страницу
+  await page.locator('#film video').evaluate((v) => v.scrollIntoView({ block: 'end', behavior: 'instant' }));
+  const under = () => page.evaluate(() => document.elementFromPoint(195, 700)!.tagName);
+  expect(await under()).toBe('VIDEO');
+  const at = (await button.boundingBox())!;
+  await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
   await expect(link).toBeVisible();
+  expect(await under()).not.toBe('VIDEO');
   await page.touchscreen.tap(195, 700);
   await expect(link).toBeHidden();
+  expect(await under()).toBe('VIDEO');
   await button.tap();
   await link.tap();
   await expect(link).toBeHidden();
