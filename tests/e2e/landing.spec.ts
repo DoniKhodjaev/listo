@@ -673,6 +673,38 @@ test('на любом языке и при любой ширине шапка п
   expect(wrong).toEqual([]);
 });
 
+test('переход к разделу не оставляет под шапкой конец прошлого', async ({ browser }) => {
+  const wrong: string[] = [];
+  await Promise.all([[1280, 800], [390, 780]].map(async ([width, height]) => {
+    const page = await (await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' })).newPage();
+    await open(page);
+    wrong.push(...await page.evaluate(async (width) => {
+      const bad: string[] = [];
+      const bar = document.querySelector('header')!.getBoundingClientRect().bottom;
+      const ids = [...new Set([...document.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute('href')!))].filter((id) => document.querySelector(`section${id}`));
+      if (ids.length < 5) bad.push(`ссылок на разделы всего ${ids.length}`);
+      for (const id of ids) {
+        location.hash = id;
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+        const to = document.querySelector(id)!;
+        const top = to.getBoundingClientRect().top;
+        const title = to.querySelector('h2')!.getBoundingClientRect();
+        if (title.top < bar || title.bottom > innerHeight) bad.push(`${id}: заголовка раздела не видно`);
+        const walk = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          if (!n.textContent!.trim() || to.contains(n) || !n.parentElement!.checkVisibility()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          const r = range.getBoundingClientRect();
+          if (r.width && r.bottom > bar + 1 && r.top < top) bad.push(`${id}: под шапкой видно «${n.textContent!.trim().slice(0, 30)}»`);
+        }
+      }
+      return bad.map((x) => `${width} ${x}`);
+    }, width));
+  }));
+  expect(wrong).toEqual([]);
+});
+
 test('язык, выбранный раньше, чем загрузились скрипты, не теряется', async ({ browser }) => {
   // Немецкий браузер и медленная сеть: страница уже на экране, а скрипты ещё в пути
   const context = await browser.newContext({ locale: 'de-DE' });
