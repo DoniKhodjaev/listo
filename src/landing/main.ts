@@ -138,6 +138,8 @@ let ink = all<HTMLImageElement>('.imprint.first')[0].src;
   const cover = (on: boolean) => { for (const p of reel.querySelectorAll('picture')) p.hidden = !on; };
   // Вертикальный ролик играет там, где и обложка вертикальная
   const upright = matchMedia(reel.querySelector('source')!.media);
+  // Ролик чуть больше рамки. Показывая кнопку плеера у самого края, браузер прокрутил бы её и сдвинул ролик
+  reel.addEventListener('scroll', () => reel.scrollTo(0, 0));
   link.addEventListener('click', (e) => {
     // С этими клавишами просят новую вкладку или сам файл, их откроет браузер
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;

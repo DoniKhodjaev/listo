@@ -424,9 +424,19 @@ test('ролик не качается, пока не попросят, и иг�
   await expect(film.getByRole('link')).toBeHidden();
   // Свои субтитры страница включает, когда ролик открылся
   await expect.poll(() => reel(page)).toEqual({ file: '/film/listo.mp4', controls: true, inline: true, going: true, has: LANGS.map(([code]) => code), on: can ? ['ru'] : expect.any(Array) });
-  // Плеер встал ровно на место обложки: страница под ним не дёрнулась
-  const after = (await film.locator('video').boundingBox())!;
-  expect([Math.round(after.width), Math.round(after.height)]).toEqual([Math.round(before.width), Math.round(before.height)]);
+  // Плеер встал на место обложки: рамка та же, и страница под ней не дёрнулась
+  const after = (await film.locator('.reel').boundingBox())!;
+  expect(after.width).toBeCloseTo(before.width, 1);
+  expect(after.height).toBeCloseTo(before.height, 1);
+  // Ролик со всех сторон заходит под край рамки. Встань он с ней вровень, при дробных размерах она просвечивала бы полоской.
+  // Меряем разом: страница в это время плавно едет к ролику
+  expect(await film.locator('.reel').evaluate((e) => {
+    const out = e.getBoundingClientRect(), film = e.querySelector('video')!.getBoundingClientRect();
+    return [out.left - film.left, out.top - film.top, film.right - out.right, film.bottom - out.bottom].map(Math.round);
+  })).toEqual([2, 2, 2, 2]);
+  // Из-за этого рамку есть куда прокрутить, и браузер так и делает, когда с клавиатуры доходят до кнопок у самого края
+  await film.locator('.reel').evaluate((e) => { e.scrollTop = 2; });
+  await expect.poll(() => film.locator('.reel').evaluate((e) => e.scrollTop)).toBe(0);
   if (can) {
     await expect.poll(() => film.locator('video').evaluate((v: HTMLVideoElement) => Math.round(v.duration))).toBe(74);
     // Под плеером не осталось ни обложки, ни чёрной подложки: на скруглённых углах просвечивает и то и другое
