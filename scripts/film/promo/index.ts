@@ -7,7 +7,7 @@ import { ask } from './ask';
 import { need, pile, server } from './trouble';
 import { meet, none, tools } from './meet';
 import { drag, fix, sign } from './demo';
-import { fifty, scan, tongues } from './read';
+import { alphabets, scan, tongues } from './read';
 import { doubt, free, wifi } from './catch';
 import { brand, evening, promise, sums } from './end';
 import type { Set } from './set';
@@ -31,7 +31,7 @@ export async function promo(lang: Lang, tall: boolean): Promise<Film> {
   const typo = voice.start('fix') - 0.4;
   const pages = voice.start('drag') - 0.4;
   const paper = voice.start('scan') - 0.4;
-  const all = voice.at('scan', 'in') - 0.02;
+  const all = voice.end('scan') + 0.23;
   const other = voice.start('tongue') - 0.35;
   const catches = voice.start('catch') - 0.5;
   const price = voice.start('free') - 0.12;
@@ -43,7 +43,7 @@ export async function promo(lang: Lang, tall: boolean): Promise<Film> {
   const last = voice.start('next') - 0.35;
   const scenes = [first, need(set, first.to, got), pile(set, got, there), server(set, there, hello), meet(set, hello, many), tools(set, many, no), none(set, no, demo),
     await sign(set, demo, typo), await fix(set, typo, pages), await drag(set, pages, paper),
-    await scan(set, paper, all), fifty(set, all, other), await tongues(set, other, catches),
+    await scan(set, paper, all), alphabets(set, all, other), await tongues(set, other, catches),
     doubt(set, catches, price), free(set, price, cut), await wifi(set, cut, sum),
     await sums(set, sum, dusk), evening(set, dusk, name), brand(set, name, last), promise(set, last, long)];
   // В серверной и без Wi-Fi музыка глохнет: возвращается она со словом «Listo» и со словом «работает»

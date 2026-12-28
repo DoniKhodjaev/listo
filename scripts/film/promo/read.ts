@@ -1,9 +1,13 @@
 // Скан оживает под лучом света, а потом тот же договор говорит на других языках, и вёрстка остаётся на месте.
-import { READS } from '../story/scan';
 import { both, clamp, el, into, mix, out, pop, seg, tick } from '../kit';
+import { INTO, READS } from '../tongues';
 import { between, glass, group, PAGE, place, space, type Place } from './glass';
 import { say } from './say';
 import { scene, type Set } from './set';
+
+// Сколько языков, голос не говорит: их прибывает, а запись остаётся той же. Числа показывает кадр, пока голос молчит, и встают они на удар.
+const [BEAT, BAR] = [0.5, 2];
+const next = (t: number, step: number) => Math.ceil(t / step) * step;
 
 interface Word { x: number; y: number; w: number; h: number }
 /** Страница нужной ширины сразу точками: рисуется в тот же миг, а не когда браузер её раскодирует */
@@ -15,10 +19,10 @@ function piece(c: HTMLCanvasElement, img: ImageBitmap, a = 0, b = 1): void {
   c.getContext('2d')!.drawImage(img, 0, y, img.width, h, 0, 0, img.width, h);
 }
 
-/** «Got a paper scan? Listo reads it…» */
+/** «Got a paper scan? Listo reads it.» */
 export async function scan({ size: [w], by, voice, cues }: Set, from: number, to: number) {
   const beam = voice.at('scan', 'Listo') - 0.05;
-  const end = voice.at('scan', 'in') + 0.12;
+  const end = voice.end('scan') + 0.37;
   cues.push({ at: from, what: 'paper', gain: 1.3 }, { at: beam, what: 'scan', long: end - beam, gain: 1.5 }, { at: end, what: 'bell', gain: 0.5 });
   const { size: [pw, ph], words } = (await (await fetch('/media/takes/paper-en/words.json')).json()) as { size: [number, number]; words: Word[] };
   return scene(from, to, async (root) => {
@@ -67,9 +71,9 @@ export async function scan({ size: [w], by, voice, cues }: Set, from: number, to
   });
 }
 
-/** «…in fifty languages.»: названия языков бегут рядами, каждый своими буквами */
-export function fifty({ by, voice, cues }: Set, from: number, to: number) {
-  const hit = voice.at('scan', 'fifty');
+/** Названия языков бегут рядами, каждый своими буквами, а поверх встаёт их число */
+export function alphabets({ by, cues }: Set, from: number, to: number) {
+  const hit = next(from, BAR);
   cues.push({ at: from, what: 'whoosh', long: 0.5, gain: 1 }, { at: hit, what: 'swarm', long: 0.7, gain: 0.8 });
   return scene(from, to, (root) => {
     const s = space(root, 1300);
@@ -87,8 +91,8 @@ export function fifty({ by, voice, cues }: Set, from: number, to: number) {
     Object.assign(calm.style, { width: `${by(1560, 1280)}px`, height: `${by(980, 1200)}px` });
     const count = el(s, 'div.big');
     count.style.fontSize = `${by(430, 460)}px`;
-    const name = say(s, { text: ['languages'], at: voice.match('scan', 'languages'), to: to - 0.22, size: by(150, 156), y: by(230, 260), gone: 'near' });
-    const first = say(s, { text: ['Reads scans in'], at: [voice.at('scan', 'in') + 0.02, voice.at('scan', 'in') + 0.08, hit], to: to - 0.22, size: by(96, 104), y: by(-270, -300), weight: 600, gone: 'near' });
+    const name = say(s, { text: ['languages'], at: [hit + 0.2], to: to - 0.22, size: by(150, 156), y: by(230, 260), gone: 'near' });
+    const first = say(s, { text: ['Reads scans in'], at: [from + 0.04, from + 0.1, from + 0.22], to: to - 0.22, size: by(96, 104), y: by(-270, -300), weight: 600, gone: 'near' });
     return (t) => {
       const go = t - from;
       const away = into(seg(t, to - 0.26, to));
@@ -100,7 +104,7 @@ export function fifty({ by, voice, cues }: Set, from: number, to: number) {
         lane.style.transform = `translate(-50%, -50%) translate(${side * (go * speed + into(clamp(1 - go / 0.9)) * -900)}px, ${(r - (rows - 1) / 2) * step}px)`;
       });
       place(calm, { o: clamp(go / 0.25) * (1 - away) });
-      count.textContent = String(Math.round(50 * out(seg(tick(t), hit - 0.12, hit + 0.42))));
+      count.textContent = String(Math.round(READS.length * out(seg(tick(t), hit - 0.12, hit + 0.42))));
       place(count, { y: by(-20, -10), s: mix(0.5, 1, out(seg(t, hit - 0.12, hit + 0.4))) * (1 + 0.04 * seg(t, hit, to)) * (1 + away * 0.4), o: clamp((t - hit + 0.12) / 0.1) * (1 - away), blur: away * 14 });
       name(t);
       first(t);
@@ -108,25 +112,20 @@ export function fifty({ by, voice, cues }: Set, from: number, to: number) {
   });
 }
 
-/** Договор, который программа перевела сама. Порядок — как их пролистывает колесо */
-const TONGUES: [name: string, file: string][] = [
-  ['English', PAGE], ['Français', '/media/takes/tongues-en/fr.png'], ['Español', '/media/takes/tongues-en/es.png'], ['Deutsch', '/media/takes/tongues-en/de.png'],
-  ['Italiano', '/media/takes/tongues-en/it.png'], ['Українська', '/media/takes/tongues-en/uk.png'], ['Русский', '/media/takes/tongue-en/page.png'],
-];
-/** Остальные языки, на которые программа переводит: всего с первыми семью их четырнадцать */
-const REST = ['Português', 'Polski', 'Nederlands', 'Română', 'Türkçe', 'Tiếng Việt', 'Bahasa Indonesia'];
+/** Договор, который программа перевела сама: на первые языки списка, в том же порядке их пролистывает колесо */
+const TONGUES = [PAGE, ...['fr', 'es', 'de', 'it', 'uk'].map((x) => `/media/takes/tongues-en/${x}.png`), '/media/takes/tongue-en/page.png'];
 const STRIPS = 30;
 
-/** «And translates it, into fourteen… with the layout still in place.» */
+/** «And translates it, with the layout still in place.» */
 export async function tongues({ by, voice, cues }: Set, from: number, to: number) {
   const still = voice.at('tongue', 'layout');
-  const starts = [voice.at('tongue', 'translates') + 0.05, voice.at('tongue', 'fourteen') - 0.1];
+  const hit = next(voice.at('tongue', 'it'), BEAT);
+  const starts = [voice.at('tongue', 'translates') + 0.05, hit - 0.1];
   // Дальше язык меняется на каждую долю, пока хватает времени
   while (starts.length < TONGUES.length - 1) starts.push(starts.at(-1)! + Math.max(0.5, (to - 0.75 - starts[1]) / (TONGUES.length - 2)));
   starts.forEach((at, i) => cues.push({ at, what: 'flaps', long: 0.45, gain: 1.1, pan: 0.25 }, { at: at + 0.02, what: 'tap', gain: 0.6, pitch: i }));
-  const wheel = [...TONGUES.map((x) => x[0]), ...REST];
   return scene(from, to, async (root) => {
-    const art = await Promise.all(TONGUES.map((x) => shot(x[1], 1700)));
+    const art = await Promise.all(TONGUES.map((x) => shot(x, 1700)));
     const s = space(root, 2000);
     const world = group(s);
     const W = by(1010, 900);
@@ -145,13 +144,13 @@ export async function tongues({ by, voice, cues }: Set, from: number, to: number
     const rules = [['v', 10.4], ['v', 89.4], ['h', 7.4], ['h', 18.4], ['h', 26.2], ['h', 38], ['h', 47.4]].map(([side, at]) => { const g = el(guides, `i.${side}`); g.style[side === 'v' ? 'left' : 'top'] = `${at}%`; return g; });
     /* Колесо языков */
     const drum = glass(s, by([700, 560], [620, 330]), 'drum', 60);
-    const names = wheel.map((n) => el(drum, 'b', n));
+    const names = INTO.map((n) => el(drum, 'b', n));
     const top = space(root);
     const [x, y] = by<[number, number]>([470, -345], [0, -650]);
-    // У каждого числа рядом своё дело: читает на 50 языках, переводит на 14
-    const head = ['And translates', 'into 14 languages.'];
-    const at = [voice.start('tongue'), voice.at('tongue', 'translates'), voice.at('tongue', 'into'), voice.at('tongue', 'fourteen'), voice.at('tongue', 'fourteen') + 0.3];
-    const one = say(top, { text: head, at, to: still - 0.5, size: by(104, 126), x, y, gone: 'up', leading: 1.05 });
+    // У каждого числа рядом своё дело: столько языков программа читает, на столько переводит
+    const head = ['And translates', `into ${INTO.length} languages.`];
+    const at = [voice.start('tongue'), voice.at('tongue', 'translates'), hit - 0.24, hit - 0.06, hit + 0.12];
+    const one = say(top, { text: head, at, to: still - 0.42, size: by(104, 126), x, y, gone: 'up', leading: 1.05 });
     const kept = by(['Same layout.', 'Every line.'], ['Same layout.', 'Every line.']);
     const two = say(top, { text: kept, at: [still - 0.12, still + 0.04, voice.at('tongue', 'place') - 0.22, voice.at('tongue', 'place')], to: to - 0.2, size: by(140, 142), x, y, gone: 'near', leading: 1.05 });
     return (t) => {
@@ -182,7 +181,7 @@ export async function tongues({ by, voice, cues }: Set, from: number, to: number
       place(drum, { x: by(470, 0), y: by(150, -300), z: 0, ry: by(-14, 0), rx: 4, o: out(seg(t, from + 0.1, from + 0.5)) * (1 - away), s: mix(0.9, 1, out(seg(t, from + 0.1, from + 0.6))) });
       names.forEach((b, i) => {
         // Колесо замкнуто: перед первым словом стоит последнее
-        const d = ((((i - turn) % wheel.length) + wheel.length * 1.5) % wheel.length) - wheel.length / 2;
+        const d = ((((i - turn) % INTO.length) + INTO.length * 1.5) % INTO.length) - INTO.length / 2;
         const a = d * 27;
         const on = Math.abs(a) < 88;
         b.style.visibility = on ? '' : 'hidden';

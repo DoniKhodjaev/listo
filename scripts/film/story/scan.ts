@@ -1,6 +1,7 @@
 // «Прочитайте скан» и «Переведите»: свет проходит по фотографии, слова оживают и встают ровно, а потом говорят на чужих языках.
 import { PlaneGeometry } from 'three';
 import { both, line, mix, out, pop, seg, track } from '../kit';
+import { READS as ALL } from '../tongues';
 import { Letters, turnOver } from './letters';
 import { drawn, Page, picture } from './sheet';
 import { between, type Part, type Props, type Say } from './stage';
@@ -14,9 +15,8 @@ const SAY = {
   ru: { read: ['Прочитайте', 'скан.'], reads: 'Читает', langs: 'языков', turn: ['И переведите', 'на 14 языков.'], here: ['Прямо на вашем', 'компьютере.'] },
   en: { read: ['Read a scan.'], reads: 'Reads', langs: 'languages', turn: ['And translate it', 'into 14 languages.'], here: ['Right on your', 'computer.'] },
 };
-/** Все языки, которые программа читает, каждый своими буквами */
-export const READS = ('Русский|English|Українська|Беларуская|Қазақша|Oʻzbekcha|Ўзбекча|Кыргызча|Тоҷикӣ|Татарча|Azərbaycanca|Հայերեն|ქართული|Deutsch|Français|Español|Italiano|Português|Polski|Čeština|Slovenčina|Nederlands|Svenska|Norsk|Dansk|'
-  + 'Suomi|Eesti|Latviešu|Lietuvių|Magyar|Română|Български|Српски|Srpski|Hrvatski|Slovenščina|Ελληνικά|Türkçe|עברית|العربية|فارسی|हिन्दी|ไทย|Tiếng Việt|Indonesia|简体中文|繁體中文|日本語|한국어|Latina').split('|');
+/** Когда снимали длинный ролик, программа читала первые пятьдесят */
+export const READS = ALL.slice(0, 50);
 /** Одно слово на всех языках, на которые программа переводит */
 const WORDS: Record<string, [word: string, tongue: string]> = {
   ru: ['Договор', 'Русский'], en: ['Contract', 'English'], de: ['Vertrag', 'Deutsch'], fr: ['Contrat', 'Français'], es: ['Contrato', 'Español'], it: ['Contratto', 'Italiano'], pl: ['Umowa', 'Polski'], uk: ['Договір', 'Українська'],
