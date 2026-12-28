@@ -277,6 +277,7 @@ npm run desktop:build
 
 ## Документация
 
+- [Вопросы и ответы](https://openlisto.com/ru/help.html) — установка, обновление, файлы и что делать, если что-то не получается
 - [Что умеет Listo](docs/FEATURES.ru.md) — все инструменты с настройками, клавиши редактора, языки и форматы файлов
 - [Listo в терминале](docs/COMMAND-LINE.ru.md) — команда `listo`: примеры, параметры и ответы для скриптов
 - [Как устроен Listo](docs/ARCHITECTURE.ru.md) — путь файла, движки и как добавить инструмент
@@ -287,7 +288,7 @@ npm run desktop:build
 
 ## Участие в проекте
 
-Нашли ошибку или не хватает инструмента? [Напишите в Issues](../../issues). Если хотите поменять код, начните с [docs/CONTRIBUTING.ru.md](docs/CONTRIBUTING.ru.md).
+Нашли ошибку или не хватает инструмента? [Напишите в Issues](../../issues). Об уязвимости [сначала напишите автору](https://openlisto.com/ru/security.html). Если хотите поменять код, начните с [docs/CONTRIBUTING.ru.md](docs/CONTRIBUTING.ru.md).
 
 ## На чём собран
 

@@ -16,8 +16,11 @@ import eraser from '@phosphor-icons/core/regular/eraser.svg?raw';
 import highlighter from '@phosphor-icons/core/regular/highlighter.svg?raw';
 import strike from '@phosphor-icons/core/regular/text-strikethrough.svg?raw';
 import underline from '@phosphor-icons/core/regular/text-underline.svg?raw';
+import bar from './bar.html?raw';
 import early from './early.html?raw';
 import foot from './foot.html?raw';
+import head from './head.html?raw';
+import { PAGES } from './pages';
 import { READING } from './reading';
 import { SAID } from './said';
 import { DE } from './words/de';
@@ -256,13 +259,15 @@ export function forSearch(url: string): Record<string, string> {
     return LANGS.map(([code]) => `<url><loc>${home}${folder(code)}${page}</loc>${links}</url>`).join('');
   };
   return {
-    'sitemap.xml': `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${all('')}${all('privacy.html')}</urlset>\n`,
+    'sitemap.xml': `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${['', ...PAGES.map((name) => `${name}.html`)].map(all).join('')}</urlset>\n`,
     ...(new URL(home).pathname === '/' && { 'robots.txt': `User-agent: *\nAllow: /\nSitemap: ${home}sitemap.xml\n` }),
   };
 }
 
-/** Куски, общие для всех страниц. Первая строка в них: зачем кусок нужен, читателю сайта она ни к чему */
-const PARTS: Record<string, string> = Object.fromEntries(Object.entries({ early, foot }).map(([k, s]) => [k, s.replace(/^<!--.*?-->\s*/, '').trim()]));
+/** Куски, общие для нескольких страниц. Первая строка в них: зачем кусок нужен, читателю сайта она ни к чему */
+const PARTS: Record<string, string> = Object.fromEntries(Object.entries({ bar, early, foot, head }).map(([k, s]) => [k, s.replace(/^<!--.*?-->\s*/, '').trim()]));
+/** Кусок бывает и внутри другого куска: early лежит в head */
+const whole = (s: string): string => s.replace(/\{\{(bar|early|foot|head)\}\}/g, (_, k: string) => whole(PARTS[k]!));
 
 /** page: имя файла страницы, у главной его нет. asked: сюда тест просит сложить всё, что искали в словаре */
 export function fill(html: string, site: Site, lang: Lang, page = '', asked = new Set(FACTS[lang].asked)): string {
@@ -286,8 +291,7 @@ export function fill(html: string, site: Site, lang: Lang, page = '', asked = ne
   // Кусок бывает и внутри другого куска
   const cut = (s: string): string => s.replace(/<!--(ru|url|repo|no-repo|linkedin)-->([\s\S]*?)<!--\/\1-->/g, (_, k: string, inner: string) => (keep[k] ? cut(inner) : ''));
   // Слова ставим раньше, чем убираем куски: словарь знает фразы целиком
-  return cut(html.replace(/^(<!doctype html>\s*)<!--[\s\S]*?-->\s*/, '$1')
-    .replace(/\{\{(early|foot)\}\}/g, (_, k: string) => PARTS[k]!)
+  return cut(whole(html.replace(/^(<!doctype html>\s*)<!--[\s\S]*?-->\s*/, '$1'))
     .replace(/\[\[([\s\S]*?)\|\|([\s\S]*?)\]\]/g, (_, en: string, ru: string) => w(en, ru)))
     .replace(/\{\{(\w+)\}\}/g, (all, k: string) => values[k] ?? all);
 }

@@ -7,21 +7,41 @@
       <a class="ghost" href="{{github}}" rel="me noopener">GitHub</a>
     </p>
   </div>
+  <nav class="foot-map" aria-label="[[Links at the bottom of the page||Ссылки внизу страницы]]">
+    <div>
+      <h2>Listo</h2>
+      <ul>
+        <li><a href="{{app}}">[[Open Listo||Открыть Listo]]</a></li>
+        <li><a href="./#download">[[Download||Скачать]]</a></li>
+        <!--repo--><li><a href="{{repo}}/releases">[[What’s new||Что нового]]</a></li>
+        <li><a href="{{repo}}">[[Source code||Исходный код]]</a></li><!--/repo-->
+      </ul>
+    </div>
+    <div>
+      <h2>[[Help||Помощь]]</h2>
+      <ul>
+        <li><a href="./help.html">[[Questions and answers||Вопросы и ответы]]</a></li>
+        <li><a href="./security.html">[[Security||Безопасность]]</a></li>
+        <!--repo--><li><a href="{{repo}}/issues">[[Report a problem||Сообщить об ошибке]]</a></li><!--/repo-->
+      </ul>
+    </div>
+    <div>
+      <h2>[[Legal||Правила]]</h2>
+      <ul>
+        <li><a href="./privacy.html">[[Your data||Ваши данные]]</a></li>
+        <li><a href="./terms.html">[[Terms of use||Условия использования]]</a></li>
+        <li><a href="{{root}}licenses.txt">[[Licenses of the projects inside||Лицензии проектов внутри]]</a></li>
+      </ul>
+    </div>
+  </nav>
   <div class="foot-in">
     <p>[[Listo {{version}}, MIT license||Listo {{version}}, лицензия MIT]]</p>
-    <nav aria-label="[[Links at the bottom of the page||Ссылки внизу страницы]]">
-      <a href="{{app}}">[[Open Listo||Открыть Listo]]</a>
-      <a href="./privacy.html">[[Your data||Ваши данные]]</a>
-      <a href="{{root}}licenses.txt">[[Licenses of the projects inside||Лицензии проектов внутри]]</a>
-      <!--repo--><a href="{{repo}}">[[Source code||Исходный код]]</a>
-      <a href="{{repo}}/issues">[[Report a problem||Сообщить об ошибке]]</a><!--/repo-->
-    </nav>
+    <div class="foot-tongues" role="group" aria-label="[[Language||Язык]]">{{tongues}}</div>
     <fieldset class="seg" id="themes">
       <legend class="sr">[[Theme||Тема]]</legend>
       <label><input type="radio" name="theme" value="system" checked /><span>[[System||Как в системе]]</span></label>
       <label><input type="radio" name="theme" value="light" /><span>[[Light||Светлая]]</span></label>
       <label><input type="radio" name="theme" value="dark" /><span>[[Dark||Тёмная]]</span></label>
     </fieldset>
-    <div class="foot-tongues" role="group" aria-label="[[Language||Язык]]">{{tongues}}</div>
   </div>
 </footer>

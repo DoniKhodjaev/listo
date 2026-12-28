@@ -5,6 +5,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { LANGS, type Lang } from './src/i18n/list.ts';
+import { PAGES } from './src/landing/pages.ts';
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
@@ -57,14 +58,10 @@ let ready: ReturnType<typeof describe> | undefined;
 const pages = () => (ready ??= describe());
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
-const NAMES = ['index', 'privacy'];
 const fileOf = (lang: Lang, name: string) => path.join(ROOT, lang === 'en' ? '' : lang, `${name}.html`);
-/** Страница сайта по её адресу: index.html английская, de/index.html немецкая. Папок с языками на диске нет, у каждой страницы один файл на все языки */
-const pageOf = (file: string) => {
-  const at = path.normalize(file);
-  for (const [lang] of LANGS) for (const name of NAMES) if (at === fileOf(lang, name)) return { lang, name };
-  return undefined;
-};
+/** Все страницы сайта: index.html английская, de/index.html немецкая. Папок с языками на диске нет, у каждой страницы один файл на все языки. 404.html и на сайте одна */
+const SITE: { lang: Lang; name: string }[] = [...LANGS.flatMap(([lang]) => ['index', ...PAGES].map((name) => ({ lang, name }))), { lang: 'en', name: '404' }];
+const pageOf = (file: string) => SITE.find((x) => path.normalize(file) === fileOf(x.lang, x.name));
 const source = (name: string) => readFileSync(fileOf('en', name), 'utf8');
 
 /** Сайт на всех языках собирается из одних и тех же страниц, а списки инструментов и лицензий берутся из самой программы */
@@ -126,7 +123,7 @@ const shots: Plugin = {
   },
 };
 
-/** После сборки пишет sw.js со списком файлов программы: по нему она докачивает себя и работает без интернета. Картинки и ролик сайта, страницы для телефона и терминала ей не нужны. */
+/** После сборки пишет sw.js со списком файлов программы: по нему она докачивает себя и работает без интернета. Картинки и ролик сайта, страницы для телефона, терминала и неверных адресов ей не нужны. */
 const offline: Plugin = {
   name: 'offline',
   apply: 'build',
@@ -135,7 +132,7 @@ const offline: Plugin = {
     sequential: true,
     handler({ dir }) {
       const root = dir!;
-      const files = (readdirSync(root, { recursive: true }) as string[]).map((f) => f.replaceAll('\\', '/')).filter((f) => statSync(path.join(root, f)).isFile() && !/^(sw\.js|og\.\w+\.jpg|_headers|(phone|terminal)\.html|sitemap\.xml|assets\/(phone|terminal)-.*|film\/.*)$|\.(txt|map|webp)$/.test(f));
+      const files = (readdirSync(root, { recursive: true }) as string[]).map((f) => f.replaceAll('\\', '/')).filter((f) => statSync(path.join(root, f)).isFile() && !/^(sw\.js|og\.\w+\.jpg|_headers|(404|phone|terminal)\.html|sitemap\.xml|assets\/(phone|terminal)-.*|film\/.*)$|\.(txt|map|webp)$/.test(f));
       const list = files.sort().map((f) => {
         const bytes = readFileSync(path.join(root, f));
         const group = f.startsWith('vendor/libreoffice/') ? 'office' : /tesseract-core-/.test(f) ? 'ocr-core' : '';
@@ -191,7 +188,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 2500,
     rollupOptions: {
       input: {
-        ...Object.fromEntries(LANGS.flatMap(([lang]) => NAMES.map((name) => [lang === 'en' ? name : `${lang}-${name}`, fileOf(lang, name)]))),
+        ...Object.fromEntries(SITE.map(({ lang, name }) => [lang === 'en' ? name : `${lang}-${name}`, fileOf(lang, name)])),
         app: fileOf('en', 'app'),
         phone: fileOf('en', 'phone'),
         terminal: fileOf('en', 'terminal'),

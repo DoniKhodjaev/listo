@@ -547,15 +547,19 @@ test('снимки программы переключаются', async ({ page
 });
 
 test('на любом языке и при любой ширине шапка помещается в строку, а страница не едет вбок', { tag: '@chrome' }, async ({ browser }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
+  const all = [320, 360, 390, 430, 540, 620, 621, 700, 701, 768, 820, 860, 861, 940, 1000, 1001, 1024, 1060, 1080, 1100, 1140, 1180, 1200, 1280, 1366, 1440, 1920];
+  // Шапка у страниц с текстом одна, поэтому все ширины проверяет одна из них, а остальные только те, где текст меняет вид
+  const few = [320, 360, 390, 620, 621, 768, 1024, 1440];
   const wrong: string[] = [];
   await Promise.all(LANGS.map(async ([lang]) => {
     const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     await page.addInitScript((lang) => localStorage.setItem('listo.settings', JSON.stringify({ lang })), lang);
-    for (const at of ['', 'privacy.html']) {
-      await page.goto(`/${lang === 'en' ? '' : `${lang}/`}${at}`);
-      for (const width of [320, 360, 390, 430, 540, 620, 621, 700, 701, 768, 820, 860, 861, 940, 1000, 1001, 1024, 1060, 1080, 1100, 1140, 1180, 1200, 1280, 1366, 1440, 1920]) {
+    for (const [at, widths] of [['', all], ['privacy.html', all], ['help.html', few], ['security.html', few], ['terms.html', few], ['404.html', few]] as const) {
+      await page.goto(`/${lang === 'en' || at === '404.html' ? '' : `${lang}/`}${at}`);
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+      for (const width of widths) {
         await page.setViewportSize({ width, height: 900 });
         wrong.push(...await page.evaluate(async (name) => {
           // Сразу после смены ширины часть размеров ещё от прежнего окна
@@ -573,7 +577,7 @@ test('на любом языке и при любой ширине шапка п
             if (next && next[1].left < r.right + 3) bad.push(`«${text}» заходит на «${next[0]}»`);
           });
           // Кнопки и переключатели не вылезают из своих мест
-          for (const e of document.querySelectorAll('.go, .ghost, .seg, .more, .foot a, .read-kit, .modes b, .modes span:not(.mode), .tries button, td, th, dt, dd')) {
+          for (const e of document.querySelectorAll('.go, .ghost, .seg, .more, .foot a, .read-kit, .modes b, .modes span:not(.mode), .tries button, td, th, dt, dd, .text :is(h1, h2, p, li)')) {
             if (!seen(e)) continue;
             const r = e.getBoundingClientRect();
             const scroller = e.closest('.pair, .contract, .bill, .note, .read-sheet');

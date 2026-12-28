@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- О чём спрашивают чаще всего. На ответы ведут подвал сайта и security.html. Языки и подстановки устроены так же, как в index.html -->
+<html lang="{{lang}}">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>[[Listo: questions and answers||Listo: вопросы и ответы]]</title>
+    <meta name="description" content="[[How to install, update and remove Listo, where your files are kept and what to do when a PDF doesn’t open.||Как установить, обновить и удалить Listo, где хранятся файлы и что делать, если PDF не открывается.]]" />
+    {{head}}
+  </head>
+  <body>
+    {{bar}}
+
+    <main id="main" class="text">
+      <h1>[[Questions and&nbsp;answers||Вопросы и&nbsp;ответы]]</h1>
+      <p class="lead">[[First steps, installation, files, and what to do when something doesn’t work.||Первые шаги, установка, файлы и что делать, если что-то не получается.]]</p>
+
+      <h2 id="start">[[First steps||Первые шаги]]</h2>
+      <dl>
+        <div><dt>[[How do I start?||С чего начать?]]</dt><dd>[[<a href="{{app}}">Open Listo</a> and put files on the desk: drag them in, choose them on the disk or paste them with <span class="nb">Ctrl+V</span>. Then pick a tool or type in the search box what you want to do, for example “merge”. No file at hand? Click “Try a sample”.||<a href="{{app}}">Откройте Listo</a> и положите файлы на стол: перетащите их, выберите на диске или вставьте через <span class="nb">Ctrl+V</span>. Потом возьмите инструмент или напишите в поиске, что нужно сделать, например «склеить». Нет файла под рукой? Нажмите «Взять образец».]]</dd></div>
+        <div><dt>[[Is Listo really free?||Listo правда бесплатный?]]</dt><dd>[[Yes. There are no paid features and no trial period, and Listo never puts its own watermark on your pages. Your device does the work, so there is no server to pay for.||Да. Платных функций и пробного срока в нём нет, и своих водяных знаков на листы он не ставит. Всю работу делает ваше устройство, поэтому платить за сервер не нужно.]]</dd></div>
+        <div><dt>[[The website or the app?||Сайт или программа?]]</dt><dd>[[Start with the website: there is nothing to install. The tools are the same. The app for Windows, macOS and Linux also takes pages from a scanner and files from your phone. <a href="./#download">All the differences</a>.||Начните с сайта: ничего ставить не нужно. Инструменты одни и те же. Программа для Windows, macOS и Linux умеет ещё брать страницы со сканера и файлы с телефона. <a href="./#download">Все отличия</a>.]]</dd></div>
+        <div><dt>[[Does it work without the internet?||Работает ли Listo без интернета?]]</dt><dd>[[The app does, right after you install it. The website does too, once it has loaded completely: “Offline” in Settings shows how much is ready. Download new languages in advance, and on the website LibreOffice for Word and Excel as well.||Программа работает сразу после установки. Сайт тоже, когда загрузится целиком: сколько уже готово, написано в настройках, в разделе «Без интернета». Новые языки скачайте заранее, а на сайте ещё и LibreOffice для Word и Excel.]]</dd></div>
+        <div><dt>[[What about a phone?||А на телефоне?]]</dt><dd>[[Listo works in the phone’s browser at the same address. You can add it to the home screen: the settings explain what to tap. Apps for iPhone and Android will come in&nbsp;2027.||Listo работает в браузере телефона по тому же адресу. Его можно добавить на главный экран: что для этого нажать, написано в настройках. Приложения для iPhone и Android выйдут в&nbsp;2027&nbsp;году.]]</dd></div>
+      </dl>
+
+      <h2 id="install">[[Installation||Установка]]</h2>
+      <dl>
+        <div id="warning">
+          <dt>[[Why does the system stop Listo from opening?||Почему система не даёт открыть Listo?]]</dt>
+          <dd>
+            <p>[[Windows and macOS warn about any app without a paid publisher signature, and Listo doesn’t have one yet. <a href="./security.html#genuine">Check that the file is genuine</a> first, then go on.||Windows и macOS предупреждают о любой программе без платной подписи издателя, а у&nbsp;Listo её пока нет. Сначала <a href="./security.html#genuine">убедитесь, что файл настоящий</a>, потом продолжайте.]]</p>
+            <p>[[On Windows, click “More info”, then “Run anyway”.||В Windows нажмите «Подробнее», потом «Выполнить в любом случае».]]</p>
+            <p>[[macOS blocks the first launch. Click Done, go to System Settings, Privacy &amp; Security, and click Open Anyway.||Первый запуск macOS остановит. Нажмите «Готово», зайдите в «Системные настройки», раздел «Конфиденциальность и&nbsp;безопасность», и нажмите «Все равно открыть».]] [[After an update you will have to do it again.||После обновления это придётся повторить.]]</p>
+          </dd>
+        </div>
+        <div><dt>[[Will it run on my computer?||Подойдёт ли мой компьютер?]]</dt><dd>[[The app needs Windows&nbsp;10 or&nbsp;11 (64-bit), macOS&nbsp;13 or later, Ubuntu&nbsp;22.04, Debian&nbsp;12 or another 64-bit Linux that is no older. The website needs Chrome or Edge&nbsp;111, Firefox&nbsp;121 or Safari&nbsp;16.4, or later versions.||Программе нужны Windows&nbsp;10 или&nbsp;11 (64&nbsp;бита), macOS&nbsp;13 или новее, Ubuntu&nbsp;22.04, Debian&nbsp;12 или другой 64-разрядный Linux не старше их. Сайту нужны Chrome или Edge&nbsp;111, Firefox&nbsp;121 или Safari&nbsp;16.4 либо версии новее.]]</dd></div>
+        <div><dt>[[How do I update Listo?||Как обновить Listo?]]</dt><dd>[[The website updates by itself, and the app tells you about a new version. In the installed Windows app and in the AppImage, click “Update”: Listo closes, updates and opens again, and your files and settings stay. In other cases it gives you a link to the new file.||Сайт обновляется сам, а программа сообщает о новой версии. В установленной программе для Windows и в AppImage нажмите «Обновить»: Listo закроется, обновится и откроется снова, а файлы и настройки останутся. В остальных случаях он даст ссылку на новый файл.]]</dd></div>
+        <div><dt>[[How do I remove Listo?||Как удалить Listo?]]</dt><dd>[[To delete your files and settings too, click “Erase everything” in Settings first. Then remove the app as usual: on Windows in the system settings, on a Mac by dragging it to the Trash, on Ubuntu and Debian with <code>sudo apt remove listo</code>.||Если нужно удалить и свои файлы с настройками, сначала нажмите в настройках «Стереть всё». Потом удалите программу как обычно: в Windows через «Параметры», на Mac перетащите её в Корзину, в Ubuntu и Debian выполните <code>sudo apt remove listo</code>.]]</dd></div>
+      </dl>
+
+      <h2 id="files">[[Files||Файлы]]</h2>
+      <dl>
+        <div><dt>[[Where are my files?||Где мои файлы?]]</dt><dd>[[On your device. The finished file goes to your downloads or to the folder you choose. Files on the desk stay there until next time, except those over 150&nbsp;MB. The website keeps them in your browser: if you clear its data, the desk will be empty.||На вашем устройстве. Готовый файл попадает в загрузки или в папку, которую вы выбрали. Файлы на столе остаются до следующего раза, кроме тех, что тяжелее 150&nbsp;МБ. У сайта они лежат в браузере: если очистить его данные, стол опустеет.]]</dd></div>
+        <div><dt>[[How big can a file be?||Какого размера может быть файл?]]</dt><dd>[[Listo sets no limit, only the memory of your device matters. If many files don’t go through at once, lower “Files processed at once” in Settings.||Listo размер не ограничивает, дело только в памяти устройства. Если много файлов сразу не обрабатывается, уменьшите в настройках «Сколько файлов обрабатывать сразу».]]</dd></div>
+        <div><dt>[[I forgot the password of a PDF||Забыт пароль от PDF]]</dt><dd>[[If the file doesn’t open without it, Listo can’t help: it doesn’t guess passwords. If the file opens but can’t be printed or copied, “Remove password” lifts the restriction.||Если без пароля файл не открывается, Listo не поможет: пароли он не подбирает. Если открывается, но не печатается или не копируется, запреты уберёт «Снять пароль».]]</dd></div>
+        <div><dt>[[The recognized text has mistakes||В распознанном тексте ошибки]]</dt><dd>[[In “Recognize text”, keep only the languages the document has. For tiny letters, choose “For small print”. Listo reads printed text, not handwriting.||В «Распознать текст» оставьте только те языки, которые есть в документе. Для мелких букв выберите «Для мелкого текста». Listo читает печатный текст, почерк он не разбирает.]]</dd></div>
+        <div><dt>[[The Word document doesn’t look like the PDF||Документ Word не похож на PDF]]</dt><dd>[[Text, tables, pictures and links carry over, but complex columns have to be fixed by hand. If the PDF is a scan, open “Recognize text” and choose “Word document” there.||Текст, таблицы, картинки и ссылки переходят, а сложные колонки придётся поправить руками. Если PDF сделан сканером, откройте «Распознать текст» и выберите там «Документ Word».]]</dd></div>
+      </dl>
+
+      <h2 id="trouble">[[When something doesn’t work||Если что-то не получается]]</h2>
+      <dl>
+        <div><dt>[[A PDF doesn’t open||PDF не открывается]]</dt><dd>[[Try “Repair”: this tool restores a damaged file as far as possible.||Попробуйте «Починить»: этот инструмент восстанавливает повреждённый файл, насколько это возможно.]]</dd></div>
+        <div><dt>[[I found a bug||Нашлась ошибка]]</dt><dd>[[Write what you did and what came out of it. Add the version of Listo, which is in Settings under “About”, and the name of your system or browser.||Напишите, что вы делали и что получилось. Добавьте версию Listo, она указана в настройках, в разделе «О программе», и название системы или браузера.]]</dd></div>
+      </dl>
+
+      <h2>[[Didn’t find the answer?||Не нашли ответа?]]</h2>
+      <p>[[The author of Listo is {{author}}. Write<!--linkedin--> on <a href="{{linkedin}}" rel="me noopener">LinkedIn</a><!--/linkedin--><!--repo--> or <a href="{{repo}}/issues">open an issue on GitHub</a>. Issues are public, so please leave personal documents out of them<!--/repo-->.||Автор Listo — {{author}}. Напишите<!--linkedin--> в <a href="{{linkedin}}" rel="me noopener">LinkedIn</a><!--/linkedin--><!--repo--> или <a href="{{repo}}/issues">на GitHub, в раздел Issues</a>. Его видят все, поэтому личные документы туда не прикладывайте<!--/repo-->.]]</p>
+    </main>
+
+    {{foot}}
+    <script type="module" src="/src/landing/page.ts"></script>
+  </body>
+</html>

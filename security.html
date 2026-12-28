@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- Чем защищены документы, как узнать настоящую программу и куда писать об уязвимости. Языки и подстановки устроены так же, как в index.html -->
+<html lang="{{lang}}">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>[[Listo: security||Listo: безопасность]]</title>
+    <meta name="description" content="[[How Listo protects your documents, how to check that the app is genuine and where to report a vulnerability.||Как Listo защищает документы, как проверить, что программа настоящая, и куда сообщить об уязвимости.]]" />
+    {{head}}
+  </head>
+  <body>
+    {{bar}}
+
+    <main id="main" class="text">
+      <h1>[[Security||Безопасность]]</h1>
+      <p class="lead">[[Documents don’t leave your device. You can check it: open the app, turn the internet off and keep working.||Документы не покидают ваше устройство. Это легко проверить: откройте программу, отключите интернет и работайте дальше.]]</p>
+
+      <h2>[[How files are protected||Как защищены файлы]]</h2>
+      <dl>
+        <div><dt>[[A password on a PDF||Пароль на PDF]]</dt><dd>[[“Add password” encrypts the file with AES-256. Keep the password in a safe place: Listo can’t restore it.||«Поставить пароль» шифрует файл по стандарту AES-256. Сохраните пароль в надёжном месте: восстановить его Listo не сможет.]]</dd></div>
+        <div><dt>[[What others shouldn’t see||Что не должны увидеть другие]]</dt><dd>[[“Redact data” and, in the editor, “Redact” remove the text and that part of the picture from the file itself instead of covering them. “Remove hidden data” takes out the author, scripts, attachments and invisible text.||«Скрыть данные», а в редакторе «Закрасить» убирают текст и часть картинки из самого файла, а не прикрывают их сверху. «Очистить от скрытого» удаляет автора, скрипты, вложения и невидимый текст.]]</dd></div>
+        <div><dt>[[Files from your phone||Файлы с телефона]]</dt><dd>[[They travel over your own <span class="nb">Wi-Fi</span>, encrypted with AES-256-GCM. The key is in the QR code on the screen and is not sent over the network.||Они идут по вашему <span class="nb">Wi-Fi</span> и зашифрованы по стандарту AES-256-GCM. Ключ лежит в QR-коде на экране, по сети он не передаётся.]]</dd></div>
+        <div><dt>[[Passwords you type||Пароли, которые вы вводите]]</dt><dd>[[Listo doesn’t save them to the disk.||Listo не записывает их на диск.]]</dd></div>
+      </dl>
+
+      <h2 id="genuine">[[How to check that the app is genuine||Как проверить, что программа настоящая]]</h2>
+      <p>[[Download Listo only from this website<!--repo--> or from <a href="{{repo}}/releases">its releases on GitHub</a><!--/repo-->.||Скачивайте Listo только с этого сайта<!--repo--> или <a href="{{repo}}/releases">со страницы его выпусков на GitHub</a><!--/repo-->.]]</p>
+      <!--repo-->
+      <p>[[There, every file has its SHA-256 sum next to it, a kind of fingerprint. To compare it:||Там рядом с каждым файлом стоит его сумма SHA-256, вроде отпечатка пальца. Чтобы её сверить:]]</p>
+      <ol>
+        <li>[[Open <a href="{{repo}}/releases/latest">the latest release</a> and copy the sum next to your file.||Откройте <a href="{{repo}}/releases/latest">последний выпуск</a> и скопируйте сумму рядом со своим файлом.]]</li>
+        <li>[[Put the downloaded file into <a href="{{app}}#/t/checksum">“Checksum”</a> on this website. It is not uploaded anywhere.||Положите скачанный файл в <a href="{{app}}#/t/checksum">«Контрольная сумма»</a> на этом сайте. Никуда отправлен он не будет.]]</li>
+        <li>[[Paste the sum there. If the file is the right one, Listo says that it matches.||Вставьте туда сумму. Если файл тот самый, Listo ответит, что она совпадает.]]</li>
+      </ol>
+      <p>[[The “Update” button in the app compares the sum by itself and doesn’t install a file with a different one.||Кнопка «Обновить» в программе сверяет сумму сама и файл с другой суммой не ставит.]]</p>
+      <p>[[GitHub builds the releases from the open code, and anyone can see <a href="{{repo}}/actions/workflows/release.yml">how the build went</a>.||Выпуски собирает GitHub из открытого кода, и <a href="{{repo}}/actions/workflows/release.yml">ход сборки</a> видят все.]]</p>
+      <!--/repo-->
+      <p>[[Windows and macOS may still warn you: Listo has no paid publisher signature yet. <a href="./help.html#warning">What to click</a>.||Windows и macOS всё равно могут предупредить: платной подписи издателя у&nbsp;Listo пока нет. <a href="./help.html#warning">Что нажать</a>.]]</p>
+
+      <h2>[[If you find a vulnerability||Если вы нашли уязвимость]]</h2>
+      <p>[[Please don’t describe it in public. Write to {{author}}<!--linkedin--> on <a href="{{linkedin}}" rel="me noopener">LinkedIn</a><!--/linkedin--><!--repo--> or <a href="{{repo}}/issues">open an issue on GitHub</a> without the details: say only that you found a vulnerability and how to reach you<!--/repo-->.||Не описывайте её там, где прочитают все. Напишите автору<!--linkedin--> в <a href="{{linkedin}}" rel="me noopener">LinkedIn</a><!--/linkedin--><!--repo--> или <a href="{{repo}}/issues">на GitHub, в раздел Issues</a>, но без подробностей: только что вы нашли уязвимость и как с вами связаться<!--/repo-->.]]</p>
+      <p>[[Later, tell your version and system, how to repeat the problem and what it can lead to. The fix comes in the next version. Earlier versions are not patched, so keep Listo up to date.||Потом расскажите, какие у вас версия и система, как повторить ошибку и к чему она приводит. Исправление выйдет в следующей версии. Прежние не исправляются, поэтому обновляйте Listo.]]</p>
+    </main>
+
+    {{foot}}
+    <script type="module" src="/src/landing/page.ts"></script>
+  </body>
+</html>

@@ -10,8 +10,7 @@ files:
   - dist/**
   - '!dist/sw.js'
   # Сайт программе не нужен, а его картинки весят больше неё самой
-  - '!dist/index.html'
-  - '!dist/privacy.html'
+  - '!dist/{index,404,help,security,privacy,terms}.html'
   - '!dist/{de,es,fr,pt,ru}/**'
   - '!dist/assets/*.webp'
   - '!dist/_headers'

@@ -6,32 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>[[What Listo knows about you||Что Listo знает о вас]]</title>
     <meta name="description" content="[[Nothing: documents stay on your device. When Listo goes online and what for.||Ничего: документы остаются на вашем устройстве. Когда и зачем Listo выходит в интернет.]]" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
-    <!--url--><link rel="canonical" href="{{url}}{{folder}}privacy.html" />
-    {{alternates}}<!--/url-->
-    <link rel="icon" href="{{root}}favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="{{root}}apple-touch-icon.png" />
-    <link rel="stylesheet" href="/src/landing/landing.css" />
-    {{early}}
+    {{head}}
   </head>
   <body>
-    <a class="skip" href="#main">[[Skip to content||К содержанию]]</a>
-    <header class="bar">
-      <div class="bar-in plain">
-        <a class="logo" href="./" aria-label="[[Listo, home||Listo, главная]]">{{logo}}<span>Listo</span></a>
-        <div class="bar-side">
-          <details class="tongue" id="tongue">
-            <summary aria-label="[[Language||Язык]]: {{tongue}}">{{tongue}}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg></summary>
-            <div>{{tongues}}</div>
-          </details>
-          <button type="button" class="round" id="theme" aria-label="[[Dark theme||Тёмная тема]]" aria-pressed="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.250" /><path d="M12 3.750a8.250 8.250 0 0 1 0 16.500z" /></svg>
-          </button>
-          <a class="go small" href="{{app}}">[[Open<span>&nbsp;Listo</span>||Открыть<span>&nbsp;Listo</span>]]</a>
-        </div>
-      </div>
-    </header>
+    {{bar}}
 
     <main id="main" class="text">
       <h1>[[What Listo knows about&nbsp;you||Что Listo знает о&nbsp;вас]]</h1>
@@ -40,6 +18,9 @@
       <h2>[[Where your documents are||Где лежат документы]]</h2>
       <p>[[Listo opens and changes documents on your device. The files on the desk, your signatures, stamps and workflows, the settings and the downloaded dictionaries are kept there too: for the site, in the storage of your browser; for the app, in its folder on the disk.||Listo открывает и меняет документы на вашем устройстве. Там же хранятся файлы на столе, подписи, печати и сценарии, настройки и скачанные словари: у сайта в памяти браузера, у программы в её папке на диске.]]</p>
       <p>[[To delete all of it, click “Erase everything” in Settings. The documents on your disk stay where they are.||Чтобы удалить всё это, нажмите в настройках «Стереть всё». Документы на диске останутся на месте.]]</p>
+
+      <h2>[[Cookies||Файлы cookie]]</h2>
+      <p>[[The site doesn’t use them, so there is no consent window here. Your own browser remembers the language and the theme you choose.||Сайт ими не пользуется, поэтому и окна с согласием здесь нет. Выбранные язык и тему запоминает ваш же браузер.]]</p>
 
       <h2>[[When Listo goes online||Когда Listo выходит в интернет]]</h2>
       <p>[[Your documents are not in these requests. The other side sees what every website sees: your IP address and what was asked for.||Самих документов в этих запросах нет. Другая сторона видит то же, что и любой сайт: ваш IP-адрес и то, что у неё попросили.]]</p>
@@ -58,7 +39,7 @@
       <p>[[Listo looks for a scanner only when you ask it to: in your local network and among the devices connected to the computer. The pages come straight from the scanner.||Сканер Listo ищет, только когда вы об этом просите: в вашей локальной сети и среди устройств, подключённых к компьютеру. Страницы приходят прямо с него.]]</p>
 
       <h2>[[If something changes||Если что-то изменится]]</h2>
-      <p>[[The new text will appear on this page<!--repo-->, and the old one stays in <a href="{{repo}}/commits/main/privacy.html">its history on GitHub</a><!--/repo-->. This text is from December&nbsp;28, 2026.||Новый текст появится на этой странице<!--repo-->, а прежний останется в <a href="{{repo}}/commits/main/privacy.html">её истории на GitHub</a><!--/repo-->. Этот текст от 28&nbsp;декабря 2026&nbsp;года.]]</p>
+      <p>[[The new text will appear on this page<!--repo-->, and the old one stays in <a href="{{repo}}/commits/main/{{page}}">its history on GitHub</a><!--/repo-->. This text is from December&nbsp;28, 2026.||Новый текст появится на этой странице<!--repo-->, а прежний останется в <a href="{{repo}}/commits/main/{{page}}">её истории на GitHub</a><!--/repo-->. Этот текст от 28&nbsp;декабря 2026&nbsp;года.]]</p>
 
       <h2>[[Questions||Вопросы]]</h2>
       <p>[[The author of Listo is {{author}}. Write<!--linkedin--> on <a href="{{linkedin}}" rel="me noopener">LinkedIn</a><!--/linkedin--><!--repo--> or <a href="{{repo}}/issues">open an issue on GitHub</a>. Issues are public, so please leave personal documents out of them<!--/repo-->.||Автор Listo — {{author}}. Напишите<!--linkedin--> в <a href="{{linkedin}}" rel="me noopener">LinkedIn</a><!--/linkedin--><!--repo--> или <a href="{{repo}}/issues">на GitHub, в раздел Issues</a>. Его видят все, поэтому личные документы туда не прикладывайте<!--/repo-->.]]</p>

@@ -1,0 +1,59 @@
+<!doctype html>
+<!--
+  Эту страницу GitHub Pages показывает вместо любого адреса, которого нет. Она одна на весь сайт, поэтому все языки лежат прямо в ней.
+  Какой показать, решает early.html: по выбору человека, потом по адресу, потом по браузеру. Без скриптов видны все
+-->
+<html lang="{{lang}}" data-one>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- Неверный адрес бывает и глубоким, а файлы лежат в корне -->
+    <!--url--><base href="{{url}}" /><!--/url-->
+    <title>Listo: 404</title>
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/landing/landing.css" />
+    {{early}}
+  </head>
+  <body>
+    <header class="bar">
+      <div class="bar-in plain"><a class="logo" href="./">{{logo}}<span>Listo</span></a></div>
+    </header>
+
+    <main id="main" class="text lost">
+      <div lang="en">
+        <h1>There is no such&nbsp;page</h1>
+        <p class="lead">Check the address or start from here.</p>
+        <p class="do"><a class="go" href="./">Home page</a><a class="ghost" href="./app.html">Open Listo</a><a class="ghost" href="./help.html">Questions and answers</a></p>
+      </div>
+      <div lang="de">
+        <h1>Diese Seite gibt es&nbsp;nicht</h1>
+        <p class="lead">Prüfen Sie die Adresse oder fangen Sie hier an.</p>
+        <p class="do"><a class="go" href="./de/">Startseite</a><a class="ghost" href="./app.html">Listo öffnen</a><a class="ghost" href="./de/help.html">Fragen und Antworten</a></p>
+      </div>
+      <div lang="es">
+        <h1>Esta página no&nbsp;existe</h1>
+        <p class="lead">Revisa la dirección o empieza por aquí.</p>
+        <p class="do"><a class="go" href="./es/">Página principal</a><a class="ghost" href="./app.html">Abrir Listo</a><a class="ghost" href="./es/help.html">Preguntas y respuestas</a></p>
+      </div>
+      <div lang="fr">
+        <h1>Cette page n’existe&nbsp;pas</h1>
+        <p class="lead">Vérifiez l’adresse ou commencez ici.</p>
+        <p class="do"><a class="go" href="./fr/">Accueil</a><a class="ghost" href="./app.html">Ouvrir Listo</a><a class="ghost" href="./fr/help.html">Questions et réponses</a></p>
+      </div>
+      <div lang="pt">
+        <h1>Esta página não&nbsp;existe</h1>
+        <p class="lead">Confira o endereço ou comece por aqui.</p>
+        <p class="do"><a class="go" href="./pt/">Página inicial</a><a class="ghost" href="./app.html">Abrir o Listo</a><a class="ghost" href="./pt/help.html">Perguntas e respostas</a></p>
+      </div>
+      <div lang="ru">
+        <h1>Такой страницы&nbsp;нет</h1>
+        <p class="lead">Проверьте адрес или начните отсюда.</p>
+        <p class="do"><a class="go" href="./ru/">Главная</a><a class="ghost" href="./app.html">Открыть Listo</a><a class="ghost" href="./ru/help.html">Вопросы и ответы</a></p>
+      </div>
+      <script>document.querySelectorAll('.lost > div').forEach(function (x) { x.hidden = x.lang !== document.documentElement.lang; });</script>
+    </main>
+  </body>
+</html>

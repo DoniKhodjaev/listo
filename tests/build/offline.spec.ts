@@ -306,6 +306,66 @@ test('страница о данных: с сайта открывается н�
   await site.stop();
 });
 
+test('по ссылкам внизу открывается каждая страница, а с неё соседние', async ({ page }) => {
+  const site = await host();
+  const wrong: string[] = [];
+  page.on('pageerror', (e) => wrong.push(e.message));
+  await page.goto(`${site.url}ru/`);
+  for (const [link, file, title] of [['Вопросы и ответы', 'help', /Вопросы и\sответы/], ['Безопасность', 'security', 'Безопасность'], ['Ваши данные', 'privacy', /Что Listo знает о\sвас/], ['Условия использования', 'terms', 'Условия использования']] as const) {
+    await page.getByRole('contentinfo').getByRole('link', { name: link }).click();
+    await expect(page).toHaveURL(`${site.url}ru/${file}.html`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+  }
+  // Ответ про предупреждение Windows ведёт сразу к тому месту, где написано, как проверить файл
+  await page.goto(`${site.url}ru/help.html`);
+  await page.getByRole('link', { name: 'убедитесь, что файл настоящий' }).click();
+  await expect(page).toHaveURL(`${site.url}ru/security.html#genuine`);
+  await expect(page.getByRole('heading', { name: 'Как проверить, что программа настоящая' })).toBeInViewport();
+  await page.goto(`${site.url}ru/`);
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Скачать' }).click();
+  await expect(page.locator('#download')).toBeInViewport();
+  expect(wrong).toEqual([]);
+  expect(site.missed).toEqual([]);
+  await site.stop();
+});
+
+test('неверный адрес: страница отвечает на своём языке, выглядит как сайт и ведёт обратно', async ({ browser }) => {
+  const site = await host();
+  const cases = [
+    // Язык браузера, выбранный раньше язык, адрес, язык ответа, заголовок и ссылка с него
+    ['en-US', '', 'nope', 'en', /There is no such\spage/, 'Questions and answers'],
+    ['de-DE', '', 'nope/deep/', 'de', /Diese Seite gibt es\snicht/, 'Fragen und Antworten'],
+    ['en-US', '', 'ru/old/page.html', 'ru', /Такой страницы\sнет/, 'Вопросы и ответы'],
+    ['ru-RU', 'pt', 'es/nada', 'pt', /Esta página não\sexiste/, 'Perguntas e respostas'],
+  ] as const;
+  await Promise.all(cases.map(async ([locale, chosen, at, lang, title, help]) => {
+    const context = await browser.newContext({ locale });
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    if (chosen) await page.addInitScript((lang) => { if (!localStorage.getItem('listo.settings')) localStorage.setItem('listo.settings', JSON.stringify({ lang })); }, chosen);
+    expect((await page.goto(site.url + at))!.status()).toBe(404);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+    // Адрес бывает и глубоким, а оформление всё равно на месте
+    await expect(page.locator('.go:visible')).toHaveCSS('border-radius', '99px');
+    await expect(page).toHaveURL(site.url + at);
+    await page.getByRole('link', { name: help }).click();
+    await expect(page).toHaveURL(`${site.url}${lang === 'en' ? '' : `${lang}/`}help.html`);
+    expect(errors).toEqual([]);
+    await context.close();
+  }));
+  // Без скриптов язык не выбрать, поэтому видны все
+  const plain = await browser.newContext({ javaScriptEnabled: false });
+  const page = await plain.newPage();
+  await page.goto(`${site.url}nope`);
+  await expect(page.locator('h1:visible')).toHaveCount(6);
+  await plain.close();
+  // Ничего, кроме самих неверных адресов, не потерялось
+  expect(site.missed.sort()).toEqual([...cases.map((x) => `/listo/${x[2]}`), '/listo/nope'].sort());
+  await site.stop();
+});
+
 test('русская страница открывается и без сервера', async ({ page }) => {
   const site = await host();
   await page.goto(`${site.url}app.html`);

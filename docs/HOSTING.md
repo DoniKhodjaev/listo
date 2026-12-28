@@ -37,6 +37,8 @@ Cross-Origin-Embedder-Policy: require-corp
 
 Word and Excel files need them. If you can’t change the headers, the app adds them itself, but then the site must be opened over HTTPS.
 
+For a wrong address, answer with `404.html` and the code 404. GitHub Pages, Vercel and Netlify do this themselves. Build the site with its address in `SITE_URL`, otherwise that page loses its styles at addresses such as `/ru/old`.
+
 ## The address of the site in emails
 
 Signature requests sent from the desktop app contain a link to the site. A release build takes the address from GitHub Pages. If the site is hosted elsewhere, add its address as a repository variable named `SITE_URL`: Settings, Secrets and variables, Actions, Variables.

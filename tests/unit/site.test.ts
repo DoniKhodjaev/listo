@@ -9,10 +9,14 @@ import { ES } from '@/i18n/es';
 import { FR } from '@/i18n/fr';
 import { PT } from '@/i18n/pt';
 import { fill, forSearch, spoken, WORDS } from '@/landing/static';
+import { TOOLS } from '@/tools/registry';
 
 const read = (name: string) => readFileSync(name, 'utf8').replace(/\r\n/g, '\n');
-const html = read('index.html');
-const data = read('privacy.html');
+/** Страницы сайта кроме главной */
+const PAGES = ['help.html', 'security.html', 'privacy.html', 'terms.html'];
+const text = (name = '') => read(name || 'index.html');
+const html = text();
+const data = text('privacy.html');
 const site = { version: '9.8.7', repo: 'someone/listo', url: 'https://example.com/listo' };
 const CODES = LANGS.map(([code]) => code);
 const MORE = Object.keys(WORDS) as (keyof typeof WORDS)[];
@@ -38,7 +42,7 @@ describe('страница сайта', () => {
     const lost: string[] = [];
     for (const lang of MORE) {
       const asked = new Set<string>();
-      for (const [page, name] of [[html, ''], [data, 'privacy.html']]) fill(page!, site, lang, name, asked);
+      for (const name of ['', ...PAGES]) fill(text(name), site, lang, name, asked);
       for (const key of asked) if (!WORDS[lang][key]) lost.push(`${lang}: нет перевода «${key}»`);
       for (const key of Object.keys(WORDS[lang])) if (!asked.has(key)) lost.push(`${lang}: лишнее «${key}»`);
     }
@@ -73,8 +77,8 @@ describe('страница сайта', () => {
   });
 
   it.each(CODES)('%s: страница знает себя на всех языках, и меню ведёт на ту же страницу', (lang) => {
-    for (const [page, name] of [[html, ''], [data, 'privacy.html']] as const) {
-      const out = fill(page, site, lang, name);
+    for (const name of ['', ...PAGES]) {
+      const out = fill(text(name), site, lang, name);
       expect(out).toContain(`<link rel="canonical" href="https://example.com/listo/${folder(lang)}${name}" />`);
       const also = [...out.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)" \/>/g)].map((m) => [m[1], m[2]]);
       expect(also).toEqual([...CODES.map((code) => [code, `https://example.com/listo/${folder(code)}${name}`]), ['x-default', `https://example.com/listo/${name}`]]);
@@ -139,9 +143,78 @@ describe('страница сайта', () => {
     expect(page).not.toMatch(/github\.com\/[^"/]+\/listo/i);
   });
 
-  it.each(CODES)('%s: страница о данных заполнена, а сайт ведёт на неё', (lang) => {
-    expect(fill(data, site, lang, 'privacy.html')).not.toMatch(/\{\{|\[\[|\]\]|<!--\/?(ru|url|repo|no-repo|linkedin)-->/);
-    expect(fill(html, site, lang)).toContain('href="./privacy.html"');
+  it.each(CODES)('%s: внизу любой страницы стоят ссылки на все остальные, и ни одна не ведёт в никуда', (lang) => {
+    const filled = Object.fromEntries(['', ...PAGES].map((name) => [name, fill(text(name), site, lang, name)]));
+    const at = `/${folder(lang)}`;
+    for (const [name, page] of Object.entries(filled)) {
+      expect(page, name).not.toMatch(/\{\{|\[\[|\]\]|<!--\/?(ru|url|repo|no-repo|linkedin)-->/);
+      const foot = /<footer[\s\S]*<\/footer>/.exec(page)![0];
+      for (const other of PAGES) expect(foot, name).toContain(`href="./${other}"`);
+      for (const [, href] of page.matchAll(/<a [^>]*href="([^"]+)"/g)) {
+        if (/^https:\/\//.test(href!)) continue;
+        const to = new URL(href!, `http://x${at}${name}`);
+        const [, home, file] = /^(\/(?:\w\w\/)?)(.*)$/.exec(to.pathname)!;
+        expect(['', ...PAGES, 'app.html', 'licenses.txt', 'film/listo.mp4'], `${name}: ${href}`).toContain(file);
+        // Место на странице тоже должно найтись. У программы после решётки её собственный адрес, и инструмент в нём настоящий
+        if (to.hash && home === at && file !== 'app.html') expect(filled[file!], `${name}: ${href}`).toContain(`id="${to.hash.slice(1)}"`);
+        if (to.hash.startsWith('#/t/')) expect(TOOLS.map((x) => x.id), `${name}: ${href}`).toContain(to.hash.slice(4));
+      }
+    }
+  });
+
+  it.each(CODES)('%s: кнопки и инструменты названы на страницах так же, как в программе', (lang) => {
+    const names: Record<string, string[]> = {
+      'help.html': ['Взять образец', 'Обновить', 'Стереть всё', 'О программе', 'Распознать текст', 'Документ Word', 'Для мелкого текста', 'Сколько файлов обрабатывать сразу', 'Снять пароль', 'Починить'],
+      'security.html': ['Поставить пароль', 'Скрыть данные', 'Закрасить', 'Очистить от скрытого', 'Контрольная сумма', 'Обновить'],
+      'privacy.html': ['Стереть всё', 'Сообщать о новых версиях', 'Обновить'],
+    };
+    const [open, close] = { ru: '«»', en: '“”', de: '„“', es: '“”', fr: '«»', pt: '“”' }[lang].split('');
+    for (const [page, list] of Object.entries(names)) {
+      const flat = fill(text(page), site, lang, page).replace(/&nbsp;|\u00a0/g, ' ');
+      for (const name of list) {
+        const word = lang === 'ru' ? name : APP[lang][name]!;
+        expect(flat, page).toContain(lang === 'fr' ? `« ${word} »` : `${open}${word}${close}`);
+      }
+    }
+  });
+
+  it.each(CODES)('%s: помощь не расходится с программой в числах, а безопасность обещает то, что есть в коде', (lang) => {
+    const page = (name: string) => fill(text(name), site, lang, name).replace(/&nbsp;|\u00a0/g, ' ');
+    // Самые старые браузеры называет сама программа, когда не может открыться
+    const old = /подойдут Chrome и Edge с версии (\d+), Firefox с версии (\d+), Safari с версии ([\d.]+)/i.exec(read('app.html'))!.slice(1);
+    for (const version of old) expect(page('help.html')).toMatch(new RegExp(`(?<![\\d.])${version.replace('.', '\\.')}(?![\\d])`));
+    const limit = /f\.bytes\.length < (\d+)e6/.exec(read('src/app/desk.ts'))![1];
+    expect(page('help.html')).toMatch(new RegExp(`${limit} (МБ|MB|Mo)`));
+    expect(read('desktop/phone.mjs')).toContain("createCipheriv('aes-256-gcm'");
+    expect(read('src/tools/registry.ts')).toMatch(/allowAssemble: true, algorithm: 'aes256' \}/);
+    expect(page('security.html').match(/AES-256/g)).toHaveLength(2);
+    expect(read('desktop/update.mjs')).toContain("createHash('sha256')");
+    expect(page('security.html')).toContain('SHA-256');
+  });
+
+  it('без репозитория страницы не зовут ни за файлами, ни в Issues, которых нет', () => {
+    for (const name of PAGES) expect(fill(text(name), { version: '9.8.7' }, 'ru', name), name).not.toMatch(/\/releases|\/issues|\/actions|\/blob\//);
+  });
+
+  it('вместо неверного адреса сайт показывает свою страницу на любом языке, и поисковикам она не нужна', () => {
+    const page = fill(text('404.html'), site, 'en', '404.html');
+    expect(page).not.toMatch(/\{\{|<!--\/?(url|repo)-->/);
+    // Адрес мог быть сколь угодно глубоким, поэтому все ссылки считаются от корня сайта
+    expect(page).toContain('<base href="https://example.com/listo/" />');
+    expect(page).toContain('<meta name="robots" content="noindex" />');
+    const blocks = [...page.matchAll(/<div lang="(\w\w)">([\s\S]*?)<\/div>/g)].map((m) => [m[1]!, m[2]!] as const);
+    expect(blocks.map(([lang]) => lang)).toEqual(CODES);
+    for (const [lang, block] of blocks) {
+      expect(block).toMatch(/<h1>[^<]{8,}<\/h1>/);
+      const home = `./${folder(lang as Lang)}`;
+      expect([...block.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual([home, './app.html', `${home}help.html`]);
+    }
+    expect(forSearch('https://example.com')['sitemap.xml']).not.toContain('404');
+  });
+
+  it('страниц сайта внутри программы нет', () => {
+    const out = /'!dist\/\{([\w,]+)\}\.html'/.exec(read('electron-builder.yml'))?.[1]!.split(',') ?? [];
+    expect(out.map((x) => `${x}.html`).sort()).toEqual(['index.html', '404.html', ...PAGES].sort());
   });
 
   it.each(CODES)('%s: страница о данных называет всех, к кому Listo обращается через интернет', (lang) => {
@@ -150,13 +223,6 @@ describe('страница сайта', () => {
     const allowed = /"connect-src ([^"]*)"/.exec(read('desktop/files.mjs'))![1]!.match(/https?:\/\/\S+/g);
     expect(allowed).toEqual(['https://cdn.jsdelivr.net', 'http://127.0.0.1:11434']);
     for (const name of ['jsDelivr', 'Ollama', 'GitHub']) expect(page).toContain(name);
-    // Кнопки названы так же, как в программе
-    const [open, close] = { ru: '«»', en: '“”', de: '„“', es: '“”', fr: '«»', pt: '“”' }[lang].split('');
-    const flat = page.replace(/&nbsp;|\u00a0/g, ' ');
-    for (const name of ['Стереть всё', 'Сообщать о новых версиях', 'Обновить']) {
-      const word = lang === 'ru' ? name : APP[lang][name]!;
-      expect(flat).toContain(lang === 'fr' ? `« ${word} »` : `${open}${word}${close}`);
-    }
   });
 
   it.each(CODES)('%s: ролик стоит на главной странице и находится из любой папки', (lang) => {
@@ -167,7 +233,7 @@ describe('страница сайта', () => {
 
   it('карта сайта знает все страницы, а robots.txt есть только в корне домена', () => {
     const own = forSearch('https://example.com');
-    expect([...own['sitemap.xml']!.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1])).toEqual(['', 'privacy.html'].flatMap((name) => CODES.map((code) => `https://example.com/${folder(code)}${name}`)));
+    expect([...own['sitemap.xml']!.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1])).toEqual(['', ...PAGES].flatMap((name) => CODES.map((code) => `https://example.com/${folder(code)}${name}`)));
     expect(own['sitemap.xml']!.match(/hreflang="ru" href="https:\/\/example\.com\/ru\/"/g)).toHaveLength(CODES.length);
     expect(own['robots.txt']).toContain('Sitemap: https://example.com/sitemap.xml');
     const deep = forSearch('https://example.com/listo/');

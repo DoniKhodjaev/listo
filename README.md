@@ -277,6 +277,7 @@ Files between a phone and the app on your computer travel over your Wi-Fi, encry
 
 ## Documentation
 
+- [Questions and answers](https://openlisto.com/help.html) — installation, updates, files and what to do when something doesn’t work
 - [What Listo can do](docs/FEATURES.md) — every tool with its settings, the keys of the editor, languages and file formats
 - [Listo in the terminal](docs/COMMAND-LINE.md) — the `listo` command: examples, options and answers for scripts
 - [How Listo works](docs/ARCHITECTURE.md) — the path of a file, the engines, and how to add a tool
@@ -287,7 +288,7 @@ Files between a phone and the app on your computer travel over your Wi-Fi, encry
 
 ## Contributing
 
-Found a bug, or is a tool missing? [Open an issue](../../issues). If you want to change the code, start with [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
+Found a bug, or is a tool missing? [Open an issue](../../issues). For a vulnerability, [write to the author first](https://openlisto.com/security.html). If you want to change the code, start with [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 
 ## Built on
 

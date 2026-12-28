@@ -1,4 +1,4 @@
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
@@ -6,7 +6,7 @@ import path from 'node:path';
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.gz': 'application/gzip', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.vtt': 'text/vtt' };
 
 /**
- * Хостинг вроде GitHub Pages: сайт в подпапке, своих заголовков нет. slow задерживает файлы на столько миллисекунд,
+ * Хостинг вроде GitHub Pages: сайт в подпапке, своих заголовков нет, а вместо неверного адреса приходит 404.html. slow задерживает файлы на столько миллисекунд,
  * а blink столько миллисекунд после первой просьбы обрывает связь: один обрыв браузер мог бы скрыть и сам
  */
 export async function host(slow: Record<string, number> = {}, blink: Record<string, number> = {}): Promise<{ url: string; stop(): Promise<void>; hits: string[]; missed: string[] }> {
@@ -20,7 +20,12 @@ export async function host(slow: Record<string, number> = {}, blink: Record<stri
     if (!url.pathname.startsWith(base)) return void res.writeHead(404).end();
     let file = path.join(root, decodeURIComponent(url.pathname.slice(base.length)));
     if (url.pathname.endsWith('/')) file = path.join(file, 'index.html');
-    if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) { missed.push(url.pathname); return void res.writeHead(404).end(); }
+    if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) {
+      missed.push(url.pathname);
+      // Адрес сайта знает только выпуск (SITE_URL), поэтому <base> здесь ставит сам хостинг
+      const page = readFileSync(path.join(root, '404.html'), 'utf8').replace('<title>', `<base href="http://${req.headers.host}${base}" /><title>`);
+      return void res.writeHead(404, { 'Content-Type': TYPES['.html'] }).end(page);
+    }
     file = path.normalize(file);
     const name = url.pathname.slice(base.length);
     hits.push(name);
