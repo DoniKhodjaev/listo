@@ -288,7 +288,7 @@ npm run desktop:build
 
 ## Участие в проекте
 
-Нашли ошибку или не хватает инструмента? [Напишите в Issues](../../issues). Об уязвимости [сначала напишите автору](https://openlisto.com/ru/security.html). Если хотите поменять код, начните с [docs/CONTRIBUTING.ru.md](docs/CONTRIBUTING.ru.md).
+Нашли ошибку или не хватает инструмента? [Напишите в Issues](../../issues). Об уязвимости [сообщите через закрытую форму](../../security/advisories/new). Если хотите поменять код, начните с [docs/CONTRIBUTING.ru.md](docs/CONTRIBUTING.ru.md).
 
 ## На чём собран
 

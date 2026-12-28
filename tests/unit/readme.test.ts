@@ -39,8 +39,8 @@ describe('README', () => {
     const text = prose(file);
     const links = [...text.matchAll(/\]\(([^)\s]+)\)|(?:href|src|srcset)="([^"]+)"/g)].map((m) => m[1] ?? m[2]!);
     const broken = links.filter((l) => {
-      // Issues и Releases живут рядом с файлами только на самом GitHub
-      if (/^(https?:|mailto:)/.test(l) || /^(\.\.\/)+(issues|releases)/.test(l)) return false;
+      // Issues, Releases и закрытая форма для уязвимостей живут рядом с файлами только на самом GitHub
+      if (/^(https?:|mailto:)/.test(l) || /^(\.\.\/)+(issues|releases|security\/advisories\/new$)/.test(l)) return false;
       const [to = '', anchor] = l.split('#');
       const target = to ? path.join(path.dirname(file), to) : file;
       return !existsSync(target) || (anchor !== undefined && !anchors(target).includes(anchor));

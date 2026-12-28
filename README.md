@@ -288,7 +288,7 @@ Files between a phone and the app on your computer travel over your Wi-Fi, encry
 
 ## Contributing
 
-Found a bug, or is a tool missing? [Open an issue](../../issues). For a vulnerability, [write to the author first](https://openlisto.com/security.html). If you want to change the code, start with [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
+Found a bug, or is a tool missing? [Open an issue](../../issues). For a vulnerability, [use the private form](../../security/advisories/new). If you want to change the code, start with [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 
 ## Built on
 

@@ -8,7 +8,7 @@ import { EN } from '@/i18n/en';
 import { ES } from '@/i18n/es';
 import { FR } from '@/i18n/fr';
 import { PT } from '@/i18n/pt';
-import { fill, forSearch, spoken, WORDS } from '@/landing/static';
+import { fill, forSearch, spoken, WORDS, type Site } from '@/landing/static';
 import { TOOLS } from '@/tools/registry';
 
 const read = (name: string) => readFileSync(name, 'utf8').replace(/\r\n/g, '\n');
@@ -193,7 +193,21 @@ describe('страница сайта', () => {
   });
 
   it('без репозитория страницы не зовут ни за файлами, ни в Issues, которых нет', () => {
-    for (const name of PAGES) expect(fill(text(name), { version: '9.8.7' }, 'ru', name), name).not.toMatch(/\/releases|\/issues|\/actions|\/blob\//);
+    for (const name of PAGES) expect(fill(text(name), { version: '9.8.7' }, 'ru', name), name).not.toMatch(/\/releases|\/issues|\/actions|\/blob\/|\/security\//);
+  });
+
+  it.each(CODES)('%s: об уязвимости страница зовёт писать в закрытую форму, а не туда, где прочитают все', (lang) => {
+    const advice = (more: Partial<Site>) => {
+      const [main] = fill(text('security.html'), { ...site, ...more }, lang, 'security.html').split('</main>');
+      return main!.slice(main!.lastIndexOf('<h2'));
+    };
+    const here = advice({});
+    expect(here).toContain(`href="https://github.com/${site.repo}/security/advisories/new"`);
+    expect(here).not.toContain('/issues');
+    // Для формы нужен аккаунт GitHub, поэтому остаётся и второй путь. На чужом сервере он один
+    expect(here).toContain(`href="${AUTHOR.linkedin}"`);
+    expect(advice({ repo: undefined })).toContain(`href="${AUTHOR.linkedin}"`);
+    expect(advice({ repo: undefined })).not.toMatch(/GitHub/i);
   });
 
   it('вместо неверного адреса сайт показывает свою страницу на любом языке, и поисковикам она не нужна', () => {
