@@ -231,7 +231,7 @@ test('сайт из подпапки: язык по браузеру и по в�
   await en.page.locator('#tongue summary').click();
   await en.page.getByRole('banner').getByRole('link', { name: 'Русский' }).click();
   await expect(en.page).toHaveURL(`${site.url}ru/`);
-  await expect(en.page.locator('h1')).toContainText('инструментов для PDF');
+  await expect(en.page.locator('h1')).toContainText('Правьте, переводите и подписывайте PDF');
   // Уйти, пока страница догружает свои файлы, для Firefox ошибка
   await settled(en.page);
   // Выбор запомнен: с русской страницы программа открывается по-русски, хотя браузер английский
@@ -245,7 +245,7 @@ test('сайт из подпапки: язык по браузеру и по в�
   await ru.page.locator('#tongue summary').click();
   await ru.page.getByRole('banner').getByRole('link', { name: 'English' }).click();
   await expect(ru.page).toHaveURL(site.url);
-  await expect(ru.page.locator('h1')).toContainText('tools for PDF');
+  await expect(ru.page.locator('h1')).toContainText('Edit, translate and sign PDFs');
   await ru.page.evaluate(async () => { for (const y of [0.25, 0.5, 0.75, 1]) { scrollTo(0, document.body.scrollHeight * y); await new Promise((r) => setTimeout(r, 300)); } });
   await settled(ru.page);
   expect(site.missed).toEqual([]);
@@ -257,14 +257,14 @@ test('сайт из подпапки: язык по браузеру и по в�
 
 test('новые языки в собранном сайте: страницы на месте, файлы к ним тоже', async ({ browser }) => {
   const site = await host();
-  await Promise.all([['de-DE', 'de', 'Werkzeuge für PDF', /^Listo öffnen/, 'Werkzeuge'], ['es-ES', 'es', 'herramientas para PDF', /^Abrir/, 'Herramientas'], ['fr-FR', 'fr', 'outils pour PDF', /^Ouvrir/, 'Outils'], ['pt-BR', 'pt', 'ferramentas para PDF', /^Abrir/, 'Ferramentas']].map(async ([locale, lang, title, open, tools]) => {
+  await Promise.all([['de-DE', 'de', 'PDFs bearbeiten, übersetzen und unterschreiben', /^Listo öffnen/, 'Werkzeuge'], ['es-ES', 'es', 'Edita, traduce y firma tus PDF', /^Abrir/, 'Herramientas'], ['fr-FR', 'fr', 'Modifiez, traduisez et signez vos PDF', /^Ouvrir/, 'Outils'], ['pt-BR', 'pt', 'Edite, traduza e assine PDFs', /^Abrir/, 'Ferramentas']].map(async ([locale, lang, title, open, tools]) => {
     const context = await browser.newContext({ locale: locale as string });
     const page = await context.newPage();
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(site.url);
     await expect(page).toHaveURL(`${site.url}${lang}/`);
-    await expect(page.locator('h1')).toContainText((title as string).replace(' PDF', '\u00a0PDF'));
+    await expect(page.locator('h1')).toContainText(title as string);
     await page.evaluate(async () => { for (const y of [0.25, 0.5, 0.75, 1]) { scrollTo(0, document.body.scrollHeight * y); await new Promise((r) => setTimeout(r, 300)); } });
     await settled(page);
     await page.getByRole('link', { name: open as RegExp }).first().click();
@@ -373,5 +373,5 @@ test('русская страница открывается и без серв�
   await filled(page, site.url);
   await site.stop();
   await page.goto(`${site.url}ru/`);
-  await expect(page.locator('h1')).toContainText('инструментов для PDF');
+  await expect(page.locator('h1')).toContainText('Правьте, переводите и подписывайте PDF');
 });
