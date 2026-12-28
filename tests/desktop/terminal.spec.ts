@@ -2,6 +2,7 @@
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
 import { realpathSync } from 'node:fs';
 import { chmod, copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -204,7 +205,7 @@ it('рядом с открытым окном и одновременно дру
 });
 
 /** Нажать Ctrl+C в терминале и запомнить, когда. В Windows это делает отдельная программа: сигналов там нет */
-const interrupt = (p: ChildProcess, command: string, ms: number) => new Promise<number>((ok) => {
+const interrupt = (p: ChildProcess, command: string, ms = 0) => new Promise<number>((ok) => {
   const pressed = () => ok(Date.now());
   setTimeout(() => {
     if (windows) return void execFile(path.join(command, 'Break.exe'), [String(p.pid)], pressed);
@@ -220,10 +221,13 @@ it.describe('прервать', () => {
 
   it('команда заканчивается сразу', async ({ box, command }) => {
     await paper(path.join(box.dir, 'a.pdf'), 'A', 400);
+    await paper(path.join(box.dir, 'b.pdf'), 'B');
     let pressed!: Promise<number>;
-    const r = await box.listo(long, { on: (p) => { pressed = interrupt(p, command, 1500); } });
+    // Один лист готов и назван на экране, а четыреста ещё в работе. По часам этого не узнать: занятый компьютер
+    // запускает программу дольше, и тогда её останавливает система
+    const r = await box.listo([...long, 'b.pdf'], { on: (p) => { pressed = once(p.stdout!, 'data').then(() => interrupt(p, command)); } });
     const end = Date.now();
-    expect([r.code, r.err]).toEqual([130, '']);
+    expect([r.code, r.out.trim(), r.err]).toEqual([130, path.join('листы', 'b-01.png'), '']);
     expect(end - await pressed).toBeLessThan(5000);
   });
 
