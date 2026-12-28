@@ -85,7 +85,7 @@ Edit text, add signatures, stamps, cutouts and overlays right on the page. Open 
 
 | Tool | Key | What it does |
 | --- | --- | --- |
-| **Edit** | E | Rewrites what is already printed: a paragraph, a line or a word. Text and pictures on the page can be moved. |
+| **Edit** | E | Rewrites what is already printed: a paragraph, a line or a word. On a recognized scan it picks a similar font and covers the old letters with the color of the paper. Text and pictures on the page can be moved. |
 | **Text** | T | Types on top of the page, adds a date, a check mark or a cross. On a form line the text sits on the line by itself. |
 | **Signature** | S | Adds a signature: draw it with a mouse, finger or pen, type it in a handwriting font or take it from a photo. |
 | **Stamp** | B | Adds a stamp from the builder: round, oval, rectangular or triangular. A real stamp can be cut out of a photo. |

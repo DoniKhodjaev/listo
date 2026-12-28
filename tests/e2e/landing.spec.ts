@@ -366,18 +366,18 @@ test('язык выбирается по браузеру, меняется в �
   // Русского читателя с английской страницы переводит на русскую
   await page.goto('/');
   await expect(page).toHaveURL(/\/ru\/$/);
-  await expect(page.locator('h1')).toContainText('Файлы остаются у');
+  await expect(page.locator('h1')).toContainText('Правьте, переводите');
   const menu = page.locator('#tongue');
   await menu.locator('summary').click();
   await expect(menu.getByRole('link')).toHaveText(LANGS.map(([, title]) => title));
   await expect(menu.locator('[aria-current]')).toHaveText('Русский');
   await menu.getByRole('link', { name: 'English' }).click();
   await expect(page).toHaveURL(/localhost:\d+\/$/);
-  await expect(page.locator('h1')).toContainText('Your files stay');
+  await expect(page.locator('h1')).toContainText('Edit, translate');
   expect(await page.evaluate(() => document.documentElement.lang)).toBe('en');
   // Выбор человека сильнее языка браузера, и программа открывается на нём же
   await page.reload();
-  await expect(page.locator('h1')).toContainText('Your files stay');
+  await expect(page.locator('h1')).toContainText('Edit, translate');
   await page.goto('/ru/');
   await expect(page).toHaveURL(/localhost:\d+\/$/);
   await page.getByRole('link', { name: 'Open Listo' }).first().click();

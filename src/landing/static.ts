@@ -234,8 +234,7 @@ function collect(lang: Lang) {
     screens: screens(lang, w),
     steps: steps(),
     chain: chain(lang, w),
-    // Инструменты для картинок в списке есть, но заголовок говорит о PDF
-    countTools: count(w, TOOLS.filter((x) => x.group !== 'image').length, 'tools', ['инструмент', 'инструмента', 'инструментов']),
+    countTools: count(w, TOOLS.length, 'tools', ['инструмент', 'инструмента', 'инструментов']),
     langs: String(OCR_LANGS.length - 2),
     words: count(w, scans[`./scan.${lang}.json`]?.words.length ?? 0, 'words', ['слово', 'слова', 'слов']),
   };

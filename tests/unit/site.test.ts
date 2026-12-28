@@ -65,6 +65,52 @@ describe('страница сайта', () => {
     expect(wrong).toEqual([]);
   });
 
+  it.each(CODES)('%s: на первом экране сказано, что делает программа, а число инструментов считает их все', (lang) => {
+    const page = fill(html, site, lang);
+    const flat = (s: string) => s.replace(/<[^>]*>/g, '').replace(/&nbsp;|\u00a0/g, ' ').trim();
+    const inside = (from: string, to: string) => page.slice(page.indexOf(from), page.indexOf(to, page.indexOf(from)));
+    const hero = inside('<section class="hero">', '</section>');
+    const [head, lead] = [/<h1>([\s\S]*?)<\/h1>/.exec(hero)![1]!, /<p class="lead">([\s\S]*?)<\/p>/.exec(hero)![1]!].map(flat);
+    // Правка, перевод и подпись названы сразу, и сразу сказано, что загружать файл не нужно
+    expect(head).toMatch({ ru: /^Правьте, переводите и подписывайте PDF.*не загружая$/, en: /^Edit, translate and sign.*without uploading/, de: /bearbeiten, übersetzen und unterschreiben.*ohne.*hochzuladen$/, es: /^Edita, traduce y firma.*sin subirlos/, fr: /^Modifiez, traduisez et signez.*sans/, pt: /^Edite, traduza e assine.*sem enviá-los/ }[lang]);
+    expect(lead).toMatch({ ru: /^Listo распознаёт сканы.*без регистрации\.$/, en: /^Listo reads scans.*no account needed\.$/, de: /^Listo liest Scans.*ohne Konto\.$/, es: /^Listo lee.*sin registro\.$/, fr: /^Listo lit.*sans compte\.$/, pt: /^O Listo lê.*sem cadastro\.$/ }[lang]);
+    // Сколько инструментов, столько и строк в указателе ниже, и ссылка под кнопками ведёт к нему
+    const counts = [...flat(page).matchAll(/(\d+) (?:инструмент|tools|Werkzeuge|herramientas|outils|ferramentas)/g)].map((m) => +m[1]!);
+    expect(counts).toEqual([TOOLS.length, TOOLS.length]);
+    expect(flat(/<a [^>]*href="#tools">([\s\S]*?)<\/a>/.exec(hero)![1]!)).toContain(String(TOOLS.length));
+    expect(inside('id="tools-all"', '</section>').match(/#\/t\//g)).toHaveLength(TOOLS.length);
+    // Для чего он и чего он не делает с файлом
+    const about = flat(inside('<div class="tools-head">', '</div>'));
+    expect(about).toMatch({ ru: /договоров, счетов, сканов/, en: /contracts, invoices, scans/, de: /Verträge, Rechnungen, Scans/, es: /contratos, facturas, escaneos/, fr: /contrats, factures, scans/, pt: /contratos, faturas, digitalizações/ }[lang]);
+    expect(about).toMatch({ ru: /водяных знаков/, en: /watermark/, de: /Wasserzeichen/, es: /marcas de agua/, fr: /filigrane/, pt: /marca-d’água/ }[lang]);
+  });
+
+  it.each(CODES)('%s: название и описание для поиска помещаются целиком', (lang) => {
+    const page = fill(html, site, lang).replace(/&nbsp;|\u00a0/g, ' ');
+    const [title, about] = [/<title>(.*?)<\/title>/.exec(page)![1]!, /<meta name="description" content="(.*?)" \/>/.exec(page)![1]!];
+    expect(title).toMatch(/^Listo ?: /);
+    // Дальше поисковики обычно обрезают
+    expect(title.length, title).toBeLessThanOrEqual(60);
+    expect(about.length, about).toBeLessThanOrEqual(160);
+    // В карточке ссылки стоят те же слова
+    expect(page).toContain(`<meta property="og:title" content="${title}" />`);
+    expect(page).toContain(`<meta property="og:description" content="${about}" />`);
+  });
+
+  it.each(CODES)('%s: сказано, чем Listo отличается от похожих программ и когда лучше взять другую', (lang) => {
+    const part = /<section class="limits" id="differs">([\s\S]*?)<\/section>/.exec(fill(html, site, lang))![1]!.replace(/&nbsp;|\u00a0/g, ' ');
+    const rows = [...part.matchAll(/<dt>(.*?)<\/dt><dd>(.*?)<\/dd>/g)].map((m) => [m[1]!, m[2]!] as const);
+    expect(rows).toHaveLength(4);
+    expect(rows[0]![0]).toMatch(/iLovePDF .*Smallpdf/);
+    expect(rows[1]![0]).toMatch(/BentoPDF .*KillerPDF/);
+    // Общий сервер для команды и приложение для телефона есть у других, и об этом сказано прямо
+    expect(rows[2]!.join(' ')).toMatch(/Stirling[\s\S]*API/);
+    expect(rows[3]![1]).toMatch(/iLovePDF .*PDFgear .*Listo/);
+    // Чужие программы меняются, поэтому стоит дата, на которую сравнивали
+    expect(/<p class="aside">(.*?)<\/p>/.exec(part)![1]).toMatch(/28.*2026/);
+    expect(part).not.toMatch(/единственн|уникальн|\b(?:the only|einzige|(?:el|la|o|a) únic[oa]|les? seuls?|la seule)\b/i);
+  });
+
   it.each(CODES)('%s: сказано, что готовится для Windows, Mac и телефонов, а на чужом сервере об этом ни слова', (lang) => {
     const next = (repo: string) => /<table class="next">([\s\S]*?)<\/table>/.exec(fill(html, { ...site, repo }, lang))?.[1];
     const rows = [...(next(site.repo) ?? '').matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((m) => m[1]!.replace(/<[^>]*>|&nbsp;/g, ' ').replace(/\s+/g, ' ').trim());

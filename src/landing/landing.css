@@ -93,9 +93,10 @@ input[type='search']::-webkit-search-cancel-button { appearance: none; width: 20
 
 /* ---------- Первый экран ---------- */
 .hero { --cm: clamp(26px, 2.95vw, 44px); display: flex; flex-direction: column; align-items: center; min-height: min(100svh, 1160px); margin-top: calc(-1 * var(--bar)); padding-top: calc(var(--bar) + clamp(34px, 6.6svh, 96px)); overflow: clip; text-align: center; background: var(--head); }
-.hero h1 { font-size: clamp(2.375rem, min(0.9rem + 5.35vw, 10.2svh), 5.375rem); line-height: 1.03; letter-spacing: -0.038em; }
+.hero h1 { max-width: 17.6em; font-size: clamp(2.0625rem, min(1.25rem + 3.15vw, 8.4svh), 4.125rem); line-height: 1.06; letter-spacing: -0.036em; }
 .hero > .lead { max-width: 35em; text-wrap: balance; margin-top: clamp(16px, 1.7vw, 24px); }
 .hero > .do { margin-top: clamp(24px, 2.2vw, 32px); }
+.hero > .more { justify-self: auto; margin-top: 10px; }
 .hero-work { position: relative; flex: 1; width: calc(21 * var(--cm)); min-height: calc(8.6 * var(--cm)); margin-top: clamp(36px, 5.6svh, 68px); }
 
 .contract { position: absolute; inset: 0 auto auto 0; width: calc(21 * var(--cm)); min-height: calc(24 * var(--cm)); padding: calc(1.5 * var(--cm)) calc(2 * var(--cm)); border-radius: 3px 3px 0 0; isolation: isolate; text-align: left; font: calc(var(--cm) * 0.4233) / 1.42 'Times New Roman', 'Liberation Serif', Tinos, serif; letter-spacing: 0; cursor: crosshair; -webkit-user-select: none; user-select: none; }
@@ -307,7 +308,8 @@ input[type='search']::-webkit-search-cancel-button { appearance: none; width: 20
 /* ---------- Указатель инструментов ---------- */
 .tools { display: grid; gap: clamp(32px, 3.4vw, 54px); padding-block: var(--gap) 0; }
 .tools > * { width: 100%; }
-.tools-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 480px); gap: 20px 40px; align-items: center; }
+.tools-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 480px); gap: 24px clamp(40px, 6vw, 96px); align-items: end; }
+.tools-head .lead { max-width: 34em; margin-top: clamp(12px, 1.2vw, 18px); font-size: 1.125rem; }
 .tools-head input { width: 100%; text-overflow: ellipsis; height: 50px; padding: 0 20px 0 48px; border: 0; border-radius: 99px; background: var(--fill) 17px center / 20px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a90' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.500' cy='10.500' r='6.500'/%3E%3Cpath d='M15.500 15.500L20 20'/%3E%3C/svg%3E"); font-size: 1.0625rem; }
 .tools-head input::placeholder { color: var(--ink-3); }
 .tools-all { columns: 4 240px; column-gap: 36px; }
@@ -397,6 +399,7 @@ caption { padding-bottom: 12px; text-align: left; font-weight: 550; }
 .limits dl > div { break-inside: avoid; padding-bottom: 32px; }
 .limits dt { font-weight: 650; font-size: 1.25rem; line-height: 1.25; letter-spacing: -0.02em; }
 .limits dd { margin-top: 7px; color: var(--ink-2); max-width: 50ch; }
+.limits .aside { margin-top: clamp(-22px, -1.6vw, -8px); }
 
 /* ---------- Последний экран ---------- */
 .last { padding-block: calc(var(--gap) - 32px) clamp(20px, 3vw, 44px); }

@@ -14,8 +14,8 @@ const blends = BLENDS.flatMap((g) => g.options).length;
 
 /** Числа стоят и в тексте, и на картинке docs/img/highlights. Если проверка упала, поправьте README и снимите картинку заново: npm run shots readme */
 const NUMBERS = {
-  'README.md': ['en', [`${TOOLS.length} tools:`, `${TOOLS.length - pictures} for PDF and ${pictures} for images`, `${OCR_LANGS.length} languages for scans`, `in ${OCR_LANGS.length} languages`, `${MT_TO.length} translation languages`, `from ${MT_FROM.length} languages into ${MT_TO.length}`, `${blends} blend modes`]],
-  'README.ru.md': ['ru', [`${TOOLS.length} инструментов:`, `${TOOLS.length - pictures} для PDF и ${pictures} для картинок`, `${OCR_LANGS.length} языков для сканов`, `на ${OCR_LANGS.length} языках`, `${MT_TO.length} языков перевода`, `с ${MT_FROM.length} языков на ${MT_TO.length}`, `${blends} видов наложения`]],
+  'README.md': ['en', [`There are ${TOOLS.length} tools in all`, `${TOOLS.length} tools:`, `${TOOLS.length - pictures} for PDF and ${pictures} for images`, `${OCR_LANGS.length} languages for scans`, `in ${OCR_LANGS.length} languages`, `${MT_TO.length} translation languages`, `from ${MT_FROM.length} languages into ${MT_TO.length}`, `${blends} blend modes`]],
+  'README.ru.md': ['ru', [`Всего в нём ${TOOLS.length} инструментов`, `${TOOLS.length} инструментов:`, `${TOOLS.length - pictures} для PDF и ${pictures} для картинок`, `${OCR_LANGS.length} языков для сканов`, `на ${OCR_LANGS.length} языках`, `${MT_TO.length} языков перевода`, `с ${MT_FROM.length} языков на ${MT_TO.length}`, `${blends} видов наложения`]],
 } as const;
 
 const DOCS = ['README', 'docs/ARCHITECTURE', 'docs/COMMAND-LINE', 'docs/CONTRIBUTING', 'docs/FEATURES', 'docs/HOSTING', 'docs/ROADMAP'].flatMap((x) => [`${x}.md`, `${x}.ru.md`]);
@@ -33,6 +33,12 @@ describe('README', () => {
     await setLang('ru');
     expect(rows).toHaveLength(3);
     for (const row of rows) expect(text).toContain(row);
+  });
+
+  it.each([['README.md', 'How is Listo different?'], ['README.ru.md', 'Чем Listo отличается?']])('%s: рядом названы похожие программы и дата, на которую сравнивали', (file, title) => {
+    const part = read(file).split(`\n### ${title}\n`)[1]!.split(/\n#{2,3} /)[0]!;
+    for (const name of ['iLovePDF', 'Smallpdf', 'BentoPDF', 'KillerPDF', 'Stirling PDF', 'PDFgear']) expect(part, name).toContain(name);
+    expect(part).toMatch(/28.*2026/);
   });
 
   it.each(DOCS)('%s: ссылки, якоря и картинки на месте', (file) => {

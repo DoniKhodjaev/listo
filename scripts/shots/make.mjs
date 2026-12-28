@@ -250,7 +250,7 @@ const jobs = {
     await page.addStyleTag({ content: `
       ::-webkit-scrollbar { display: none; }
       :root { --bar: 92px !important; }
-      .bar nav, .bar-side, .do, .hint { display: none !important; }
+      .bar nav, .bar-side, .do, .hero > .more, .hint { display: none !important; }
       .bar-in { display: flex !important; justify-content: center; }
       .logo { font-size: 27px !important; gap: 13px !important; }
       .logo svg { width: 38px !important; height: 38px !important; }

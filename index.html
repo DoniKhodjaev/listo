@@ -8,15 +8,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="format-detection" content="telephone=no" />
-    <title>[[Listo: {{countTools}} for PDF on your own computer||Listo: {{countTools}} для PDF на вашем компьютере]]</title>
-    <meta name="description" content="[[A free, open source PDF app: edit, sign, stamp, recognize scans, translate, convert to Word and Excel. Your files stay with you.||Бесплатная программа для PDF с открытым кодом: правка, подписи и печати, распознавание сканов, перевод на другие языки, преобразование в Word и Excel. Файлы остаются у вас.]]" />
+    <title>[[Listo: free PDF editor, no account, no uploads||Listo: бесплатный редактор PDF без регистрации]]</title>
+    <meta name="description" content="[[Edit text in a PDF, make a scan searchable, translate a contract with its tables, sign it. Free, no watermarks, and your files are not uploaded.||Исправить текст в PDF, распознать скан, перевести договор с таблицами, подписать. Бесплатно, без водяных знаков и без загрузки файлов на сервер.]]" />
     <meta name="author" content="{{author}}" />
     <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="{{locale}}" />
-    <meta property="og:title" content="[[Listo: {{countTools}} for PDF||Listo: {{countTools}} для PDF]]" />
-    <meta property="og:description" content="[[Free, open source, and your files stay with you.||Бесплатно, с открытым кодом, файлы остаются у вас.]]" />
+    <meta property="og:title" content="[[Listo: free PDF editor, no account, no uploads||Listo: бесплатный редактор PDF без регистрации]]" />
+    <meta property="og:description" content="[[Edit text in a PDF, make a scan searchable, translate a contract with its tables, sign it. Free, no watermarks, and your files are not uploaded.||Исправить текст в PDF, распознать скан, перевести договор с таблицами, подписать. Бесплатно, без водяных знаков и без загрузки файлов на сервер.]]" />
     <meta property="og:image" content="{{url}}og.{{lang}}.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -81,12 +81,13 @@
     <main id="main">
       <!-- Первый экран: последний лист договора и печать, которой можно пользоваться -->
       <section class="hero">
-        <h1>[[{{countTools}} for&nbsp;PDF.<br />Your files stay with&nbsp;you.||{{countTools}} для&nbsp;PDF.<br />Файлы остаются у&nbsp;вас.]]</h1>
-        <p class="lead">[[Edit, sign, stamp, recognize and translate. Word and Excel both ways. Free and open source, no account needed.||Правка, подписи, печати, распознавание и перевод. Word и Excel туда и обратно. Бесплатно, с открытым кодом и без регистрации.]]</p>
+        <h1>[[Edit, translate and sign PDFs without uploading&nbsp;them||Правьте, переводите и&nbsp;подписывайте PDF, никуда&nbsp;его не&nbsp;загружая]]</h1>
+        <p class="lead">[[Listo reads scans, keeps the layout when it translates, and collects signatures. Free, open source, no account needed.||Listo распознаёт сканы, сохраняет вёрстку при переводе и&nbsp;собирает подписи сторон. Бесплатно, с&nbsp;открытым кодом и&nbsp;без регистрации.]]</p>
         <div class="do">
           <a class="go" href="{{app}}">[[Open Listo||Открыть Listo]]</a>
           <a class="ghost" href="#download">[[Get the app||Скачать программу]]</a>
         </div>
+        <a class="more" href="#tools">[[All {{countTools}}: merge, compress, PDF to&nbsp;Word and&nbsp;more||Все {{countTools}}: объединить, сжать, PDF в&nbsp;Word и&nbsp;другие]]</a>
         <div class="hero-work">
           <p class="sr">[[The last page of a sample agreement with both signatures and a round blue stamp.||Последний лист договора-образца с подписями сторон и синей круглой печатью.]]</p>
           <div class="contract sheet" id="contract" aria-hidden="true">{{contract}}</div>
@@ -261,7 +262,10 @@
       <!-- Полный указатель -->
       <section class="tools" id="tools">
         <div class="tools-head">
-          <h2>[[What Listo can&nbsp;do||Что умеет Listo]]</h2>
+          <div>
+            <h2>[[What Listo can&nbsp;do||Что умеет Listo]]</h2>
+            <p class="lead">[[{{countTools}} for contracts, invoices, scans and other files. They are all free, and Listo adds no watermark of its own.||{{countTools}} для договоров, счетов, сканов и других файлов. Все бесплатные, и своих водяных знаков Listo не ставит.]]</p>
+          </div>
           <form id="tools-form" role="search" onsubmit="return false"><label><span class="sr">[[What do you need to do?||Что нужно сделать?]]</span><input type="search" name="q" placeholder="[[What do you need to do? Merge, password, table…||Что нужно сделать? Склеить, пароль, таблица…]]" autocomplete="off" /></label></form>
         </div>
         <ol class="tools-found" id="tools-found" hidden></ol>
@@ -307,6 +311,18 @@
             <tr><th scope="row">[[Learning about a new version||Сообщение о новой версии]]</th><td>[[once a day the app on your computer asks GitHub for its number, and you can turn this off||раз в день программа на компьютере спросит у GitHub её номер, это можно выключить]]</td></tr>
           </tbody>
         </table>
+      </section>
+
+      <!-- Чем отличается. Чужие программы меняются, поэтому внизу стоит дата -->
+      <section class="limits" id="differs">
+        <h2>[[How Listo is&nbsp;different||Чем Listo отличается]]</h2>
+        <dl>
+          <div><dt>[[From iLovePDF and Smallpdf||От iLovePDF и Smallpdf]]</dt><dd>[[Their websites upload your file to a server, and free use has limits. Listo does the work on your own computer, and there is no paid plan.||Их сайты отправляют файл на свой сервер, а бесплатно работают с ограничениями. В Listo всё делает ваш компьютер, и платного тарифа нет.]]</dd></div>
+          <div><dt>[[From BentoPDF and KillerPDF||От BentoPDF и KillerPDF]]</dt><dd>[[They are free, open source and work on your own computer too. Listo can also translate a document with its layout and collect signatures from others.||Они тоже бесплатные, с открытым кодом и работают на вашем компьютере. А Listo ещё переводит документ вместе с вёрсткой и собирает подписи других.]]</dd></div>
+          <div><dt>[[From Stirling PDF||От Stirling PDF]]</dt><dd>[[Choose Stirling if your team needs a shared server with an API and single sign-on. Listo runs on each person’s own computer.||Stirling лучше, если команде нужен общий сервер с API и единым входом. Listo работает у каждого на своём компьютере.]]</dd></div>
+          <div><dt>[[On a phone||На телефоне]]</dt><dd>[[iLovePDF and PDFgear have phone apps. Listo doesn’t have one yet, but it works in your phone’s browser.||У iLovePDF и PDFgear есть приложения для телефона. У Listo приложения пока нет, но он открывается в браузере телефона.]]</dd></div>
+        </dl>
+        <p class="aside">[[Checked against the official pages of these apps on December&nbsp;28, 2026.||Сверено с официальными страницами этих программ 28&nbsp;декабря 2026&nbsp;года.]]</p>
       </section>
 
       <!-- Браузер или программа -->

@@ -5,7 +5,7 @@
   <h1>Listo</h1>
 </div>
 
-<p align="center">A free, open source app for PDF: in the browser, on Windows, macOS and Linux</p>
+<p align="center"><b>Edit, translate and sign PDFs without uploading them</b><br />A free, open source app for the browser, Windows, macOS and Linux</p>
 
 <p align="center">
   <a href="https://github.com/DoniKhodjaev/listo/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/DoniKhodjaev/listo?style=flat-square" /></a>
@@ -34,7 +34,9 @@
 
 ## What is Listo?
 
-Listo is a free, open source app for PDF: a viewer with a highlighter and notes, an editor and 95 tools, among them signatures and stamps, text recognition and translation. It runs in the browser, on Windows, macOS and Linux, in a light and a dark theme. Its interface is in six languages: English, Spanish, German, French, Portuguese and Russian.
+Listo takes a document from scan to signature on your own computer. It makes scans searchable, edits text on the page, translates a file together with its layout, signs it and collects signatures from others. There are 95 tools in all, a viewer with a highlighter and notes, and a command line. Listo runs in the browser and on Windows, macOS and Linux.
+
+The interface has a light and a dark theme and comes in six languages: English, Spanish, German, French, Portuguese and Russian.
 
 Your documents stay on your computer. The site only delivers the app, and your own processor does the work. There is no account to create and nothing to pay for.
 
@@ -120,6 +122,15 @@ They are well-known open source projects, compiled to WebAssembly so that a brow
 - **One bad file does not stop the stack** — documents are processed at the same time, and the rest still finish.
 
 How this is built inside: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+### How is Listo different?
+
+- **iLovePDF and Smallpdf** — their websites upload your file to a server, and free use has limits. Listo does the work on your own computer, and there is no paid plan.
+- **BentoPDF and KillerPDF** — they are free, open source and work on your own computer too. Listo can also translate a document with its layout and collect signatures from others.
+- **Stirling PDF** — the better choice if your team needs a shared server with an API and single sign-on. Listo runs on each person’s own computer.
+- **On a phone** — iLovePDF and PDFgear have phone apps. Listo doesn’t have one yet, but it works in your phone’s browser.
+
+Checked against the official pages of these apps on December 28, 2026.
 
 ## How to use
 
