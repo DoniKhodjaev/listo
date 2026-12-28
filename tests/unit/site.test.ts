@@ -148,6 +148,12 @@ describe('страница сайта', () => {
     }
   });
 
+  it.each(CODES)('%s: ролик стоит на главной странице и находится из любой папки', (lang) => {
+    const page = fill(html, site, lang);
+    const root = lang === 'en' ? './' : '../';
+    expect(page).toContain(`href="${root}film/listo.mp4" data-upright="${root}film/listo-phone.mp4"`);
+  });
+
   it('карта сайта знает все страницы, а robots.txt есть только в корне домена', () => {
     const own = forSearch('https://example.com');
     expect([...own['sitemap.xml']!.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1])).toEqual(['', 'privacy.html'].flatMap((name) => CODES.map((code) => `https://example.com/${folder(code)}${name}`)));

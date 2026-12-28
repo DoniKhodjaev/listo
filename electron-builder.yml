@@ -16,6 +16,7 @@ files:
   - '!dist/assets/*.webp'
   - '!dist/_headers'
   - '!dist/og.*.jpg'
+  - '!dist/film/**'
   - desktop/*.mjs
   - '!desktop/dev.mjs'
   - desktop/*.cjs

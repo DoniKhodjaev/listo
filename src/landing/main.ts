@@ -1,5 +1,6 @@
 import { brought, type Brought } from '@/app/drop';
 import { rank } from '@/app/find';
+import { LANGS } from '@/i18n/list';
 import { system } from '@/ui/system';
 import { $, all, calm, lang } from './look';
 import type { Said } from './said';
@@ -126,6 +127,48 @@ let ink = all<HTMLImageElement>('.imprint.first')[0].src;
     void work();
   };
   void open();
+}
+
+/* ---------- Ролик ---------- */
+
+{
+  const reel = $('reel');
+  const link = reel.querySelector('a')!;
+  const note = $('reel-note');
+  const cover = (on: boolean) => { for (const p of reel.querySelectorAll('picture')) p.hidden = !on; };
+  // Вертикальный ролик играет там, где и обложка вертикальная
+  const upright = matchMedia(reel.querySelector('source')!.media);
+  link.addEventListener('click', (e) => {
+    // С этими клавишами просят новую вкладку или сам файл, их откроет браузер
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    note.textContent = '';
+    const film = document.createElement('video');
+    film.controls = film.playsInline = true;
+    film.setAttribute('aria-labelledby', 'film-title');
+    // В ролике и так написано то, что говорят, поэтому английские субтитры человек включает сам
+    film.append(...LANGS.map(([code, title]) => Object.assign(document.createElement('track'), {
+      kind: code === 'en' ? 'captions' : 'subtitles', srclang: code, label: title, src: `${root}film/${code}.vtt`, default: code === lang && lang !== 'en',
+    })));
+    // Safari сначала смотрит в настройки телефона или компьютера и может субтитры не включить. К этому времени он уже решил, поэтому включаем следом
+    if (lang !== 'en') film.addEventListener('loadedmetadata', () => { for (const t of film.textTracks) t.mode = t.language === lang ? 'showing' : 'disabled'; });
+    // Обложка видна под плеером, пока не придёт первый кадр. Потом она мешает: просвечивает на углах и по бокам
+    film.addEventListener('loadeddata', () => cover(false));
+    film.addEventListener('error', () => {
+      const here = document.activeElement === film;
+      film.remove();
+      cover(true);
+      link.hidden = false;
+      if (here) link.focus({ preventScroll: true });
+      note.textContent = say('The film did not open. Check the connection and try again.');
+    });
+    film.src = upright.matches ? link.dataset.upright! : link.href;
+    reel.append(film);
+    link.hidden = true;
+    film.focus({ preventScroll: true });
+    reel.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
+    void film.play().catch(() => { /* Об ошибке скажет событие error, а остановленный ролик запустят кнопкой плеера */ });
+  });
 }
 
 /* ---------- Снимки программы ---------- */

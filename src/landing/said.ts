@@ -13,5 +13,6 @@ export const SAID = {
   'The browser did not let this page hand the file over. That happens in private windows. Open Listo and drop the file there.': 'Браузер не дал передать файл в программу. Так бывает в личном режиме. Откройте Listo и положите файл там.',
   'There are no files in this folder that Listo can open.': 'В папке нет файлов, которые открывает Listo.',
   'This folder could not be read.': 'Не удалось прочитать папку.',
+  'The film did not open. Check the connection and try again.': 'Ролик не открылся. Проверьте связь и попробуйте ещё раз.',
 } as const;
 export type Said = keyof typeof SAID;

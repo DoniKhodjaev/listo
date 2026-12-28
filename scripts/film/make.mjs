@@ -1,12 +1,13 @@
 // Собрать ролики: npm run film [pc,phone,story,story-phone] [ru,en]. Сначала программу снимает по кадрам takes.mjs
 // Ролик с голосом есть только на английском: npm run film promo,promo-phone en. Он выходит дважды, с голосом и с одной музыкой
+// Потом npm run film site кладёт его на сайт: лёгкие копии и субтитры в public/film, обложки к картинкам страницы
 // Сцены остаются в media/tmp: после правки хватит --part 45-57 или --part 34-35,60-61, остальные возьмутся готовыми.
 // Долгий ролик можно рисовать по частям: каких-то сцен ещё нет — ролик соберётся с последней частью
 // Обложки, записи для Instagram и значок: node scripts/film/make.mjs stills [ru,en] [--only 03-mark,cover-pc]
 // Посмотреть кадры, не собирая: node scripts/film/make.mjs pc ru --look 0.5,4.2,9 (или --look 24 — столько кадров поровну)
 import { chromium } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createServer } from 'vite';
@@ -53,7 +54,7 @@ async function stills(lang) {
   mkdirSync(posts, { recursive: true });
   for (const { name, size: [width, height] } of all) {
     const cover = name.startsWith('cover-');
-    if (only && !only.includes(name)) continue;
+    if (name.startsWith('film-') || (only && !only.includes(name))) continue;
     await f.page.setViewportSize({ width, height });
     await f.page.evaluate((x) => show(x), name);
     const file = cover ? path.join(OUT, `listo-${name.slice(6)}-${lang}.jpg`) : path.join(name === 'avatar' ? path.dirname(posts) : posts, `${name}.jpg`);
@@ -61,6 +62,28 @@ async function stills(lang) {
     console.log(path.relative(process.cwd(), file));
   }
   await f.close();
+}
+
+/** Что нужно главной странице от ролика с голосом. Сам ролик к этому времени уже собран */
+async function forSite() {
+  const folder = path.resolve('public/film');
+  mkdirSync(folder, { recursive: true });
+  const { files } = await server.ssrLoadModule('/scripts/film/promo/subtitles.ts');
+  for (const [name, text] of files()) writeFileSync(path.join(folder, name), text);
+  const f = await open('stills', 'en');
+  for (const { name, size: [width, height] } of await f.page.evaluate(() => stills)) {
+    if (!name.startsWith('film-')) continue;
+    await f.page.setViewportSize({ width, height });
+    await f.page.evaluate((x) => show(x), name);
+    ff(['-f', 'image2pipe', '-c:v', 'png', '-i', '-', '-c:v', 'libwebp', '-quality', '82', '-compression_level', '6', path.resolve('src/landing/img', `${name}.webp`)], await f.page.screenshot());
+  }
+  await f.close();
+  // Небо в ролике почти ровное, и при обычном сжатии на нём видны квадраты: aq отдаёт ему больше байтов, чем буквам
+  const light = (from, to, crf) => new Promise((ok, no) => spawn('ffmpeg', ['-v', 'error', '-y', '-i', path.join(OUT, `listo-${from}-voice-en.mp4`),
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', crf, '-aq-mode', '1', '-aq-strength', '1.5', '-psy-rd', '0.6:0', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-level', '4.2', '-refs', '4', '-g', '240',
+    '-c:a', 'aac', '-b:a', '128k', '-map_metadata', '-1', '-movflags', '+faststart', path.join(folder, `${to}.mp4`)], { stdio: 'inherit' })
+    .on('close', (c) => (c ? no(new Error(`ffmpeg: ${c}`)) : ok(console.log(`${to}.mp4: ${(statSync(path.join(folder, `${to}.mp4`)).size / 2 ** 20).toFixed(1)} МБ`)))));
+  await Promise.all([light('promo', 'listo', '30'), light('promo-phone', 'listo-phone', '31')]);
 }
 
 async function film(name, lang) {
@@ -138,7 +161,10 @@ async function film(name, lang) {
 }
 
 try {
-  for (const name of films) for (const lang of langs) await (name === 'stills' ? stills(lang) : film(name, lang));
+  for (const name of films) {
+    if (name === 'site') await forSite();
+    else for (const lang of langs) await (name === 'stills' ? stills(lang) : film(name, lang));
+  }
 } finally {
   await server.close();
 }

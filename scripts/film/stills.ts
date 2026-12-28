@@ -3,6 +3,7 @@ import { strokeOutline } from '@/core/shapes';
 import { SIGNATURES } from '../shots/signature';
 import { Clip, el, logo, mark, pose, Screen, svg, Words, type Camera } from './kit';
 import { posts } from './line/posts';
+import { cover } from './promo/cloud';
 
 type Lang = 'ru' | 'en';
 type Size = [number, number];
@@ -81,5 +82,10 @@ export async function stills(lang: Lang): Promise<Record<string, Still>> {
         box.classList.add('phone');
       },
     },
+    // Обложки ролика с голосом. Они для сайта: npm run film site
+    'film-light': cover([1920, 1080], false),
+    'film-dark': cover([1920, 1080], true),
+    'film-phone-light': cover([1080, 1920], false),
+    'film-phone-dark': cover([1080, 1920], true),
   };
 }

@@ -108,6 +108,22 @@
         </div>
       </section>
 
+      <!-- Ролик с голосом. Пока его не попросили, качается только обложка: дальше src/landing/main.ts -->
+      <section class="film" id="film">
+        <div class="head">
+          <h2 id="film-title">[[Listo in 74&nbsp;seconds||Listo за&nbsp;74&nbsp;секунды]]</h2>
+          <p class="lead">[[What it can do, why it is free and where your files stay.||Что он умеет, почему бесплатный и где остаются ваши файлы.]]</p>
+        </div>
+        <figure>
+          <div class="reel" id="reel">
+            <picture class="on-light"><source media="(max-width: 700px) and (orientation: portrait)" srcset="/src/landing/img/film-phone-light.webp" width="1080" height="1920" /><img src="/src/landing/img/film-light.webp" width="1920" height="1080" alt="" loading="lazy" /></picture>
+            <picture class="on-dark"><source media="(max-width: 700px) and (orientation: portrait)" srcset="/src/landing/img/film-phone-dark.webp" width="1080" height="1920" /><img src="/src/landing/img/film-dark.webp" width="1920" height="1080" alt="" loading="lazy" /></picture>
+            <a href="{{root}}film/listo.mp4" data-upright="{{root}}film/listo-phone.mp4"><span class="go"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8L13.5 8z" /></svg>[[Watch the film||Смотреть ролик]]</span></a>
+          </div>
+          <figcaption><p class="reel-note" id="reel-note" role="status"></p>[[The film is in English, with captions. Its voice and music were made by open AI models.||Ролик на английском, субтитры на русском. Голос и музыку сделали открытые модели ИИ.]]</figcaption>
+        </figure>
+      </section>
+
       <!-- Настоящие снимки программы. Каждый в двух темах: лишние браузер не скачивает -->
       <section class="show" id="app">
         <div class="head">

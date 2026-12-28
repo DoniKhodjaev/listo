@@ -167,6 +167,8 @@ The Russian text itself is the key of a translation. The other five languages ar
 
 Each page of the site is one file for all languages, `index.html` and `privacy.html`. `[[English||Русский]]` holds two of them, and for the other four the English text is the key in `src/landing/words`. `src/landing/static.ts` picks the language and fills in `{{…}}`. The build writes a folder for every language, such as `de` and `es`, and stops if a translation is missing. The bottom of the page and the script that picks the language and the theme are shared: `foot.html` and `early.html` in `src/landing`.
 
+The film on the main page is in `public/film`: one file for wide screens, one for phones and captions in six languages. Until someone starts the film, the page loads only its cover. The translations of the captions are in `scripts/film/promo/subtitles.ts` next to every phrase, and `npm run film site` puts everything in its place.
+
 To add a language, start with the list in `src/i18n/list.ts`. After that `npm run typecheck` and `npm test` name the places where it is still missing.
 
 ## Themes

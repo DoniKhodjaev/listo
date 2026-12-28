@@ -67,6 +67,22 @@ test('с сайта программа открывается сразу с об
   await site.stop();
 });
 
+test('ролик на сайте берётся с сервера, а копия программы для работы без интернета о нём не знает', async ({ page }) => {
+  expect(readFileSync('dist/sw.js', 'utf8')).not.toContain('film/');
+  const site = await host();
+  await page.goto(`${site.url}de/`);
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  const asked = () => [...new Set(site.hits.filter((x) => x.startsWith('film/')))].sort();
+  expect(asked()).toEqual([]);
+  // Бывают сборки браузеров без H.264: ролик они попросят, а до субтитров дело не дойдёт
+  const can = await page.evaluate(() => !!document.createElement('video').canPlayType('video/mp4; codecs="avc1.64002A, mp4a.40.2"'));
+  await page.getByRole('link', { name: 'Film ansehen' }).click();
+  if (can) await expect.poll(asked).toEqual(['film/de.vtt', 'film/listo.mp4']);
+  else await expect.poll(asked).toContain('film/listo.mp4');
+  expect(site.missed).toEqual([]);
+  await site.stop();
+});
+
 test('файл, положенный на сайте при первом заходе, не пропадает, и Word после этого работает', async ({ page }) => {
   // sw.js ещё в пути, поэтому программа откроется без общей памяти и должна сама себя перезагрузить
   const site = await host({ 'sw.js': 1200 });

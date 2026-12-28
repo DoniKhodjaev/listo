@@ -126,7 +126,7 @@ const shots: Plugin = {
   },
 };
 
-/** После сборки пишет sw.js со списком файлов программы: по нему она докачивает себя и работает без интернета. Картинки сайта и страницы для телефона и терминала ей не нужны. */
+/** После сборки пишет sw.js со списком файлов программы: по нему она докачивает себя и работает без интернета. Картинки и ролик сайта, страницы для телефона и терминала ей не нужны. */
 const offline: Plugin = {
   name: 'offline',
   apply: 'build',
@@ -135,7 +135,7 @@ const offline: Plugin = {
     sequential: true,
     handler({ dir }) {
       const root = dir!;
-      const files = (readdirSync(root, { recursive: true }) as string[]).map((f) => f.replaceAll('\\', '/')).filter((f) => statSync(path.join(root, f)).isFile() && !/^(sw\.js|og\.\w+\.jpg|_headers|(phone|terminal)\.html|sitemap\.xml|assets\/(phone|terminal)-.*)$|\.(txt|map|webp)$/.test(f));
+      const files = (readdirSync(root, { recursive: true }) as string[]).map((f) => f.replaceAll('\\', '/')).filter((f) => statSync(path.join(root, f)).isFile() && !/^(sw\.js|og\.\w+\.jpg|_headers|(phone|terminal)\.html|sitemap\.xml|assets\/(phone|terminal)-.*|film\/.*)$|\.(txt|map|webp)$/.test(f));
       const list = files.sort().map((f) => {
         const bytes = readFileSync(path.join(root, f));
         const group = f.startsWith('vendor/libreoffice/') ? 'office' : /tesseract-core-/.test(f) ? 'ocr-core' : '';

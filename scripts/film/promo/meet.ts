@@ -1,11 +1,9 @@
 // Решение: лист оборачивается знаком, знак рассыпается на 95 инструментов, инструменты ложатся на экран своего компьютера.
-import { pictogramArt } from '@/ui/pictograms';
-import { TOOLS } from '@/tools/registry';
-import { both, clamp, dice, el, into, line, logo, mix, out, pop, seg, svg, tick, track } from '../kit';
+import { both, clamp, el, into, line, logo, mix, out, pop, seg, tick, track } from '../kit';
+import { haze, spots, tiles } from './cloud';
 import { App, between, group, place, sheet, space, type Place } from './glass';
 import { say } from './say';
 import { scene, spot, type Set } from './set';
-import { TONE } from '../story/tools';
 
 /** «This is ▢ Listo.» */
 export function meet({ by, voice, cues }: Set, from: number, to: number) {
@@ -45,22 +43,11 @@ export function meet({ by, voice, cues }: Set, from: number, to: number) {
 export function tools({ size: [w, h], by, voice, cues }: Set, from: number, to: number) {
   const own = voice.at('tools', 'running');
   cues.push({ at: from, what: 'whoosh', long: 0.4, gain: 1.1 }, { at: from + 0.05, what: 'swarm', long: 0.9, gain: 1 }, { at: own - 0.05, what: 'suck', long: 0.5, gain: 0.7 }, { at: own + 0.46, what: 'thump', gain: 0.7 });
-  const roll = dice(95);
-  const spots: Place[] = TOOLS.map((_, i) => {
-    // Подсолнух: ровно и без рядов. Середина пуста, там число
-    const r = Math.sqrt(0.2 + (0.8 * (i + 0.5)) / TOOLS.length);
-    const a = i * 2.39996;
-    return { x: Math.cos(a) * r * w * by(0.72, 0.86), y: Math.sin(a) * r * h * by(0.72, 0.6), z: mix(-520, 420, roll()), rz: mix(-14, 14, roll()), ry: mix(-24, 24, roll()), rx: mix(-14, 14, roll()) };
-  });
+  const at = spots([w, h]);
   return scene(from, to, async (root) => {
     const s = space(root, 1500);
     const world = group(s);
-    const tiles = TOOLS.map((x) => {
-      const d = el(world, 'div.tool');
-      d.style.setProperty('--c', TONE[x.group]);
-      svg(d, `<svg viewBox="0 0 32 32">${pictogramArt(x.id)}</svg>`);
-      return d;
-    });
+    const all = tiles(world);
     // За числом и подписью светлее: иначе плитки спорят с буквами
     const calm = el(s, 'div.calm');
     Object.assign(calm.style, { width: `${by(1640, 1300)}px`, height: `${by(860, 1150)}px` });
@@ -88,15 +75,15 @@ export function tools({ size: [w, h], by, voice, cues }: Set, from: number, to: 
       const swing = track(t, [[from, 16, line], [to, -14, line]]) as number;
       world.style.transform = `rotateY(${swing}deg) rotateX(${swing * -0.35}deg)`;
       const land = own + 0.12;
-      tiles.forEach((d, i) => {
-        const p = spots[i];
+      all.forEach((d, i) => {
+        const p = at[i];
         const k = out(seg(t, from + (i % 9) * 0.012, from + 0.85 + (i % 9) * 0.012));
         const go_ = own - 0.3 + (i % 19) * 0.012;
         const fall = into(seg(t, go_, land + (i % 7) * 0.03));
         const fly = between({ x: 0, y: 0, z: 200, s: 0.2, rz: 0, rx: 0, ry: 0 }, { ...p, s: 1 }, k);
         const home = between(fly, { x: ((i % 12) - 5.5) * aw * 0.075, y: (Math.floor(i / 12) - 3.5) * ah * 0.11 + by(60, 120), z: -120, s: 0.34, rx: 0, ry: 0, rz: 0 }, fall);
         const z = home.z ?? 0;
-        place(d, { ...home, y: (home.y ?? 0) + Math.sin(t * 1.6 + i) * 9 * (1 - fall), o: clamp(spread / 0.1) * (1 - seg(fall, 0.82, 1)), blur: (Math.max(0, z - 200) * 0.028 + Math.max(0, -z - 240) * 0.014) * (1 - fall) });
+        place(d, { ...home, y: (home.y ?? 0) + Math.sin(t * 1.6 + i) * 9 * (1 - fall), o: clamp(spread / 0.1) * (1 - seg(fall, 0.82, 1)), blur: haze(z) * (1 - fall) });
       });
       const up = out(seg(t, own - 0.22, own + 0.5));
       const on = t > own - 0.25;

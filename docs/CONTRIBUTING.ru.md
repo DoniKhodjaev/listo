@@ -21,7 +21,7 @@
 | `npm run i18n -- --check` | ищет тексты без перевода |
 | `npm run features` | обновляет списки возможностей в `docs` |
 | `npm run shots` | заново снимает картинки для сайта и README. `npm run shots chain` ещё раз измеряет сканы-образцы, `npm run shots store` снимает кадры для Microsoft Store |
-| `npm run film` | собирает ролики, обложки и картинки для соцсетей в папку `media`. `npm run film story ru` соберёт только длинный ролик на русском. Сначала `node scripts/film/takes.mjs` снимает программу по кадрам. Нужны Chrome и ffmpeg, а для длинного ролика ещё и видеокарта |
+| `npm run film` | собирает ролики, обложки и картинки для соцсетей в папку `media`. `npm run film story ru` соберёт только длинный ролик на русском. `npm run film site` кладёт на сайт ролик с голосом: лёгкие копии, обложки и субтитры, но сначала нужен `npm run film promo,promo-phone en`. Сначала `node scripts/film/takes.mjs` снимает программу по кадрам. Нужны Chrome и ffmpeg, а для длинного ролика ещё и видеокарта |
 
 ## Прежде чем отправить правку
 

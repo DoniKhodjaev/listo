@@ -13,6 +13,7 @@ const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 export class Voice {
   private constructor(readonly phrases: Phrase[]) {}
+  static of(phrases: Phrase[]): Voice { return new Voice(phrases); }
   static async open(name: string): Promise<Voice> {
     return new Voice(await (await fetch(sound(`${name}.json`))).json());
   }

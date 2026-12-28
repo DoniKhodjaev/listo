@@ -396,6 +396,124 @@ test('тёмная тема включается кнопкой, меняет с
   await expect(root).toHaveAttribute('data-theme', 'light');
 });
 
+/** Что видно о ролике снаружи: какой файл играет, какие субтитры есть и какие включены */
+const reel = (page: Page) => page.locator('#film video').evaluate((v: HTMLVideoElement) => ({
+  file: new URL(v.currentSrc || v.src).pathname, controls: v.controls, inline: v.playsInline, going: !v.paused,
+  has: [...v.textTracks].map((t) => t.language), on: [...v.textTracks].filter((t) => t.mode === 'showing').map((t) => t.language),
+}));
+/** Бывают сборки браузеров без H.264. Ролик в них вечно загружается, и проверяется всё, кроме самого показа. Спрашивать до нажатия */
+const plays = async (page: Page) => {
+  const can = await page.evaluate(() => !!document.createElement('video').canPlayType('video/mp4; codecs="avc1.64002A, mp4a.40.2"'));
+  if (!can) await page.route('**/film/*.mp4', () => {});
+  return can;
+};
+
+test('ролик не качается, пока не попросят, и играет на своём месте с субтитрами на языке страницы', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/film/')) asked.push(r.url()); });
+  const errors = await open(page);
+  const film = page.locator('#film');
+  await film.scrollIntoViewIfNeeded();
+  await expect(film.getByRole('heading')).toContainText('74');
+  await expect.poll(() => film.locator('.on-light img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1920);
+  expect(asked).toEqual([]);
+  const before = (await film.locator('.reel').boundingBox())!;
+  const can = await plays(page);
+  await film.getByRole('link', { name: 'Смотреть ролик' }).click();
+  await expect(film.locator('video')).toBeFocused();
+  await expect(film.getByRole('link')).toBeHidden();
+  // Свои субтитры страница включает, когда ролик открылся
+  await expect.poll(() => reel(page)).toEqual({ file: '/film/listo.mp4', controls: true, inline: true, going: true, has: LANGS.map(([code]) => code), on: can ? ['ru'] : expect.any(Array) });
+  // Плеер встал ровно на место обложки: страница под ним не дёрнулась
+  const after = (await film.locator('video').boundingBox())!;
+  expect([Math.round(after.width), Math.round(after.height)]).toEqual([Math.round(before.width), Math.round(before.height)]);
+  if (can) {
+    await expect.poll(() => film.locator('video').evaluate((v: HTMLVideoElement) => Math.round(v.duration))).toBe(74);
+    // Под плеером не осталось ни обложки, ни чёрной подложки: на скруглённых углах просвечивает и то и другое
+    await expect(film.locator('.on-light img')).toBeHidden();
+    expect(await film.locator('video').evaluate((v) => getComputedStyle(v).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+    // Сам показ ждать не будем: на сервере без звуковой карты он может и стоять. Перемотаем туда, где голос о языках молчит
+    await film.locator('video').evaluate((v: HTMLVideoElement) => { v.pause(); v.currentTime = 34.6; });
+    await expect.poll(() => film.locator('video').evaluate((v: HTMLVideoElement) => [...v.textTracks].flatMap((t) => [...(t.activeCues ?? [])]).map((c) => (c as VTTCue).text).join()), { timeout: 15_000 }).toBe('Читает сканы на 59 языках.');
+  }
+  expect(errors).toEqual([]);
+});
+
+test('на английской странице субтитры есть, но человек включает их сам', async ({ browser }) => {
+  const page = await (await browser.newContext({ locale: 'en' })).newPage();
+  await open(page, '/');
+  const can = await plays(page);
+  await page.getByRole('link', { name: 'Watch the film' }).click();
+  // Какие субтитры включить, браузер решает, пока открывает ролик
+  if (can) await expect.poll(() => page.locator('#film video').evaluate((v: HTMLVideoElement) => v.readyState), { timeout: 15_000 }).toBeGreaterThan(1);
+  expect(await reel(page)).toMatchObject({ file: '/film/listo.mp4', has: LANGS.map(([code]) => code), on: [] });
+});
+
+test('субтитры на языке страницы включаются и в браузере, который не хочет показывать их сам', async ({ page }) => {
+  // Так ведёт себя Safari, когда субтитры в настройках телефона или компьютера не включены: на default он не смотрит
+  await page.addInitScript(() => Object.defineProperty(HTMLTrackElement.prototype, 'default', { get: () => false, set: () => {} }));
+  await open(page, '/de/');
+  test.skip(!(await plays(page)), 'Включаются они, когда ролик открылся, а H.264 здесь нет');
+  await page.getByRole('link', { name: 'Film ansehen' }).click();
+  await expect.poll(() => reel(page)).toMatchObject({ on: ['de'] });
+});
+
+test('на телефоне ролик вертикальный, помещается на экран и начинается с касания', async ({ browser, browserName }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: browserName !== 'firefox' })).newPage();
+  await open(page);
+  const film = page.locator('#film');
+  await film.scrollIntoViewIfNeeded();
+  const box = (await film.locator('.reel').boundingBox())!;
+  expect(box.height / box.width).toBeCloseTo(16 / 9, 1);
+  expect(box.height).toBeLessThan(664);
+  const can = await plays(page);
+  await film.getByRole('link', { name: 'Смотреть ролик' }).tap();
+  await expect.poll(() => reel(page)).toMatchObject({ file: '/film/listo-phone.mp4', inline: true, on: can ? ['ru'] : expect.any(Array) });
+  // Телефон повернули посреди ролика: он становится меньше, но края не обрезаются
+  await page.setViewportSize({ width: 664, height: 390 });
+  await expect.poll(async () => (await film.locator('.reel').boundingBox())!.height).toBeLessThan(390);
+  expect(await film.locator('video').evaluate((v) => getComputedStyle(v).objectFit)).toBe('contain');
+  // Телефон лежит на боку: там удобнее широкий
+  const flat = await (await browser.newContext({ viewport: { width: 664, height: 390 }, hasTouch: true, isMobile: browserName !== 'firefox' })).newPage();
+  await open(flat);
+  const wide = (await flat.locator('#film .reel').boundingBox())!;
+  expect(wide.width / wide.height).toBeCloseTo(16 / 9, 1);
+  expect(wide.height).toBeLessThan(390);
+  await plays(flat);
+  await flat.getByRole('link', { name: 'Смотреть ролик' }).tap();
+  expect(await reel(flat)).toMatchObject({ file: '/film/listo.mp4' });
+});
+
+test('ролик не открылся: страница говорит об этом, и можно нажать ещё раз', async ({ page }) => {
+  await page.route('**/film/*.mp4', (r) => r.abort());
+  await open(page);
+  const film = page.locator('#film');
+  // Экранный диктор прочтёт сообщение, только если место для него было на странице заранее
+  await expect(film.getByRole('status')).toHaveCount(1);
+  await film.getByRole('link', { name: 'Смотреть ролик' }).click();
+  await expect(film.getByRole('status')).toContainText('Ролик не открылся');
+  await expect(film.locator('video')).toHaveCount(0);
+  await expect(film.getByRole('link', { name: 'Смотреть ролик' })).toBeFocused();
+  await page.unroute('**/film/*.mp4');
+  const can = await plays(page);
+  await film.getByRole('link', { name: 'Смотреть ролик' }).click();
+  await expect(film.locator('video')).toBeVisible();
+  await expect(film.getByRole('status')).toBeEmpty();
+  // Связь может пропасть и посреди ролика: на его место возвращаются обложка и кнопка
+  if (can) await expect(film.locator('.on-light img')).toBeHidden();
+  await film.locator('video').dispatchEvent('error');
+  await expect(film.locator('.on-light img')).toBeVisible();
+  await expect(film.getByRole('link', { name: 'Смотреть ролик' })).toBeVisible();
+});
+
+test('без скриптов кнопка ролика открывает сам файл', async ({ browser, request }) => {
+  const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
+  await page.goto('/fr/');
+  const href = await page.getByRole('link', { name: 'Voir la vidéo' }).evaluate((a: HTMLAnchorElement) => a.href);
+  const answer = await request.head(href);
+  expect([answer.status(), answer.headers()['content-type']]).toEqual([200, 'video/mp4']);
+});
+
 test('снимки программы переключаются', async ({ page }) => {
   await open(page);
   for (const [name, id] of [['Просмотр', 'viewer'], ['Страницы', 'pages'], ['Стол', 'home'], ['Редактор', 'editor']]) {
