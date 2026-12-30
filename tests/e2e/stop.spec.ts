@@ -38,6 +38,55 @@ test('два файла на разных языках распознаются 
   for (const [i, s] of pages[1].entries()) expect.soft(russian(s), `страница ${i + 1}`).toBe(0);
 });
 
+test('на телефоне листы распознаются по одному, и каждая часть работы отдаёт память следующей', async ({ browser }) => {
+  allow(60);
+  const context = await browser.newContext({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', viewport: { width: 390, height: 800 }, locale: 'ru-RU' });
+  // Строки ищет один поток, читают их Tesseract и вторая нейросеть в других. Записываем, когда каждый начался и закрылся
+  await context.addInitScript(() => {
+    const log: [number, string][] = (window as unknown as { log: [number, string][] }).log = [];
+    const parts: Record<string, string> = { findStrips: 'строки', readLetters: 'нейросеть' };
+    window.Worker = class extends Worker {
+      part = '';
+      constructor(url: string | URL, o?: WorkerOptions) {
+        super(url, o);
+        if (String(url).includes('ocr-worker')) this.take('Tesseract');
+      }
+      take(part: string) { if (!this.part) log.push([performance.now(), `+${this.part = part}`]); }
+      postMessage(m: { fn?: string }, ...rest: never[]) {
+        if (m.fn && parts[m.fn]) this.take(parts[m.fn]);
+        super.postMessage(m, ...rest);
+      }
+      terminate() {
+        if (this.part) log.push([performance.now(), `-${this.part}`]);
+        super.terminate();
+      }
+    };
+  });
+  const page = await context.newPage();
+  await page.goto('/app.html');
+  await page.evaluate(async (h) => (await import(h)).deskSamples('pdf'), HARNESS);
+  await page.evaluate(() => { location.hash = '/t/ocr'; });
+  await page.getByLabel('Заменить имеющийся текст').check();
+  await page.getByRole('button', { name: 'Распознать', exact: true }).click();
+  await expect(page.locator('.results')).toContainText('Распознано: 2 страницы', within(40));
+  const log = await page.evaluate(() => (window as unknown as { log: [number, string][] }).log);
+  const parts = log.map(([, s]) => s);
+  expect(parts.filter((s) => s === '+строки')).toHaveLength(2);
+  expect(parts).toContain('+нейросеть');
+  // Прежняя часть уходит, пока следующая только начинается: память она взять ещё не успевает
+  const live: [number, string][] = [];
+  for (const [at, s] of log) {
+    const part = s.slice(1);
+    if (s[0] === '+') live.push([at, part]);
+    else {
+      for (const [since] of live.filter(([, p]) => p !== part)) expect(at - since, parts.join(' ')).toBeLessThan(500);
+      live.splice(live.findIndex(([, p]) => p === part), 1);
+    }
+  }
+  expect(live).toEqual([]);
+  await context.close();
+});
+
 test('«Заменить имеющийся текст» не удваивает слова обычного документа', async ({ page }) => {
   allow(45);
   await page.goto('/app.html');

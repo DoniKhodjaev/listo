@@ -53,6 +53,19 @@ describe('Распознаватели', () => {
     expect(made).toHaveLength(2);
   });
 
+  it('на телефоне уходят, как только дочитали: память нужна следующей части работы', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X)', platform: 'iPhone', maxTouchPoints: 5, onLine: true });
+    vi.resetModules();
+    ({ readers } = await import('@/services/tesseract'));
+    const [a, b] = [await busy(), await busy()];
+    await a();
+    await vi.advanceTimersByTimeAsync(5);
+    expect(made.map((r) => r.gone)).toEqual([true, false]);
+    await b();
+    await vi.advanceTimersByTimeAsync(5);
+    expect(made.map((r) => r.gone)).toEqual([true, true]);
+  });
+
   it('прочитанную страницу сигнал больше не держит, даже если она ждала своей очереди', async () => {
     const { signal } = new AbortController();
     const free: (() => void)[] = [];

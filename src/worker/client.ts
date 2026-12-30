@@ -1,5 +1,6 @@
 import { notLoaded, PasswordError, saysNotLoaded, UserError, type Raster } from '@/core/env';
 import { lang, t } from '@/i18n';
+import { system, touch } from '@/ui/system';
 import type { FromWorker, OpArgs, OpName, OpResult, ToWorker } from './ops';
 import { weight } from './weight';
 
@@ -182,6 +183,8 @@ export async function rasterizeSvg(bytes: Uint8Array, want = 2400): Promise<Rast
 const cores = typeof navigator === 'undefined' ? 4 : navigator.hardwareConcurrency || 4;
 /** Сколько гигабайт памяти у компьютера. Браузер говорит примерно и не больше восьми */
 const memory = (globalThis.navigator as { deviceMemory?: number } | undefined)?.deviceMemory ?? 8;
+/** Телефон, планшет, хромбук или слабый компьютер. Страницу, которая берёт много памяти, браузер там закрывает, а Safari о памяти и не говорит */
+export const tight = memory <= 4 || touch || system === 'other';
 export const defaultWorkers = memory > 4 ? Math.min(4, Math.max(2, Math.floor(cores / 2))) : 2;
 export const pool = new Pool(defaultWorkers);
 

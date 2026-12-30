@@ -6,7 +6,7 @@ import { leastOf } from '@/core/ocr/underline';
 import type { OcrPageResult } from '@/core/ops/text';
 import { baseName, plural } from '@/core/pages';
 import type { Box } from '@/core/pdfium';
-import { call } from '@/worker/client';
+import { call, tight } from '@/worker/client';
 import { View } from '@/worker/views';
 import { ocrLangs } from '@/app/settings';
 import { t } from '@/i18n';
@@ -15,9 +15,13 @@ import { findStrips, readLetters, type Wait } from './nets';
 import { readersCount, readStrips } from './tesseract';
 import { readWhole, readWholePart } from './whole-page';
 
-/** Готовая к чтению страница занимает десятки мегабайт, поэтому впрок держим одну, а не весь документ */
-const pages = new Gate(() => readersCount() + 1);
-const files = new Gate(readersCount);
+/**
+ * Готовая к чтению страница занимает десятки мегабайт, поэтому впрок держим одну, а не весь документ. Где памяти мало, страницы
+ * идут строго по одной: искать строки и читать их сразу тогда не приходится, а строки одной страницы читают всё равно несколько.
+ */
+const atOnce = () => (tight ? 1 : readersCount() + 1);
+const pages = new Gate(atOnce);
+const files = new Gate(() => (tight ? 1 : readersCount()));
 
 /** Нейросети не запустились: нет связи, не хватило памяти или браузер слишком старый. Это не повод оставить человека без текста */
 class Blind extends Error {}
@@ -99,7 +103,7 @@ async function readFile(input: PdfFile, o: OcrOptions, ctx: Ctx): Promise<OutFil
         say(t`Распознано страниц: ${done} из ${total}`);
         return { index: page.index, words: r.words, trust: r.trust };
       };
-      const results = await inTurns(plan.pages, readersCount() + 1, (p) => pages.pass(() => readPage(p), ctx.signal));
+      const results = await inTurns(plan.pages, atOnce(), (p) => pages.pass(() => readPage(p), ctx.signal));
       for (const angle of new Set(turns.values())) {
         const pages = [...turns].filter(([, a]) => a === angle).map(([i]) => i + 1).join(',');
         const [r] = await call('rotatePages', [file, { angle, pages }], { signal: ctx.signal });

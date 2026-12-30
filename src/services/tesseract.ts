@@ -4,6 +4,7 @@ import type { Heard } from '@/core/ocr/sheet';
 import { TALL, type Strip } from '@/core/ocr/strips';
 import { useSettings } from '@/app/settings';
 import { t } from '@/i18n';
+import { tight } from '@/worker/client';
 import { OCR_LANGS } from './langs';
 import { openShelf } from './shelf';
 
@@ -96,11 +97,11 @@ class Readers {
       if (this.all.has(reader)) this.free.push(reader);
       this.next();
       clearTimeout(this.idle);
-      this.idle = window.setTimeout(this.rest, 60_000);
+      this.idle = window.setTimeout(this.rest, tight ? 1 : 60_000);
     }
   }
 
-  /** Каждый распознаватель держит десятки мегабайт: без работы отпускаем через минуту */
+  /** Каждый распознаватель держит сотню мегабайт: без работы отпускаем через минуту, а где памяти мало, сразу */
   private rest = () => this.free.splice(0).forEach((r) => this.drop(r));
 
   /** Сколько распознавателей заняты или запускаются */

@@ -4,11 +4,11 @@ import type { Model } from '@/core/ocr/alphabets';
 import type { Letter } from '@/core/ocr/letters';
 import type { Gray, Strip } from '@/core/ocr/strips';
 import { t } from '@/i18n';
-import { Pool } from '@/worker/client';
+import { Pool, tight } from '@/worker/client';
 import { load } from '@/worker/load';
 
-/** Без работы потоки с моделями закрываем, мс: память им нужна большая, а назад её отдаёт только конец потока */
-const LINGER = 20_000;
+/** Без работы потоки с моделями закрываем, мс: память им нужна большая, а назад её отдаёт только конец потока. Где её мало, не ждём */
+const LINGER = tight ? 1 : 20_000;
 /** Поиск строк держит до 270 МБ, зато идёт быстро: один поток успевает за четырьмя, которые читают */
 const finder = new Pool(1, LINGER);
 /** Чтение букв — около 60 МБ */
