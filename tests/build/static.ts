@@ -7,9 +7,10 @@ const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.j
 
 /**
  * Хостинг вроде GitHub Pages: сайт в подпапке, своих заголовков нет, а вместо неверного адреса приходит 404.html. slow задерживает файлы на столько миллисекунд,
- * а blink столько миллисекунд после первой просьбы обрывает связь: один обрыв браузер мог бы скрыть и сам
+ * а blink столько миллисекунд после первой просьбы обрывает связь: один обрыв браузер мог бы скрыть и сам. С cache no-store до сервера
+ * доходит всё, чего не сохранила сама программа: иначе Chrome и Firefox одинаковые просьбы склеивают, а Safari нет
  */
-export async function host(slow: Record<string, number> = {}, blink: Record<string, number> = {}): Promise<{ url: string; stop(): Promise<void>; hits: string[]; missed: string[] }> {
+export async function host(slow: Record<string, number> = {}, blink: Record<string, number> = {}, cache = 'max-age=600'): Promise<{ url: string; stop(): Promise<void>; hits: string[]; missed: string[] }> {
   const base = '/listo/';
   const root = path.resolve('dist');
   const hits: string[] = [];
@@ -32,7 +33,7 @@ export async function host(slow: Record<string, number> = {}, blink: Record<stri
     asked[name] ??= Date.now();
     if (Date.now() - asked[name] < (blink[name] ?? 0)) return void req.socket.destroy();
     const send = () => {
-      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Content-Length': statSync(file).size, 'Cache-Control': 'max-age=600' });
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Content-Length': statSync(file).size, 'Cache-Control': cache });
       createReadStream(file).pipe(res);
     };
     if (slow[name]) setTimeout(send, slow[name]);

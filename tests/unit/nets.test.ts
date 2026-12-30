@@ -51,9 +51,9 @@ describe('Модели распознавания с сайта', () => {
     const work = Promise.all([bring('lines', () => {}), bring('lines', () => {}), bring('cyrillic', () => {})]);
     await flow();
     await work;
-    expect(asked.sort()).toEqual(['vendor/ocr/cyrillic.onnx', 'vendor/ocr/lines.onnx', ENGINE]);
+    expect(asked.sort()).toEqual(['vendor/ocr/cyrillic.onnx', 'vendor/ocr/cyrillic.txt', 'vendor/ocr/lines.onnx', ENGINE]);
     await bring('cyrillic', () => {});
-    expect(asked).toHaveLength(3);
+    expect(asked).toHaveLength(4);
   });
 
   it.each(['lines', 'cyrillic', 'latin', 'han'] as const)('говорит, сколько процентов уже пришло, и доходит до ста: %s', async (model) => {
@@ -73,7 +73,7 @@ describe('Модели распознавания с сайта', () => {
     const seen: number[] = [];
     const work = bring('latin', (percent) => seen.push(percent));
     await new Promise((ok) => setTimeout(ok, 0));
-    expect(seen[0]).toBe(25);
+    expect(seen.at(-1)).toBe(25);
     await flow();
     await work;
   });

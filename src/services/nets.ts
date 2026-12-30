@@ -22,7 +22,11 @@ const PORTION = 6000;
  */
 const ENGINE = 'vendor/ort/ort-wasm-simd-threaded.wasm';
 /** Байты. По ответу сервера размер не узнать: движок он по дороге сжимает */
-const SIZES = { [ENGINE]: 14848852, 'vendor/ocr/lines.onnx': 1780590, 'vendor/ocr/cyrillic.onnx': 8048799, 'vendor/ocr/latin.onnx': 8042023, 'vendor/ocr/han.onnx': 21159378 };
+const SIZES = {
+  [ENGINE]: 14848852, 'vendor/ocr/lines.onnx': 1780590,
+  'vendor/ocr/cyrillic.onnx': 8048799, 'vendor/ocr/latin.onnx': 8042023, 'vendor/ocr/han.onnx': 21159378,
+  'vendor/ocr/cyrillic.txt': 2780, 'vendor/ocr/latin.txt': 2615, 'vendor/ocr/han.txt': 74946,
+};
 
 interface Coming {
   size: number;
@@ -49,7 +53,8 @@ function take(path: keyof typeof SIZES): Coming {
 export async function bring(model: 'lines' | Model, tell: (percent: number) => void, signal?: AbortSignal): Promise<void> {
   if (desktop) return;
   signal?.throwIfAborted();
-  const need = [take(ENGINE), take(`vendor/ocr/${model}.onnx`)].filter((f) => f.got < f.size);
+  // К модели, которая читает, нужен ещё список её букв
+  const need = [take(ENGINE), take(`vendor/ocr/${model}.onnx`), ...(model === 'lines' ? [] : [take(`vendor/ocr/${model}.txt`)])].filter((f) => f.got < f.size);
   const sum = (of: 'got' | 'size') => need.reduce((s, f) => s + f[of], 0);
   const heard = () => tell(Math.floor((sum('got') / sum('size')) * 100));
   for (const f of need) f.hear.add(heard);

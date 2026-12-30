@@ -55,7 +55,7 @@ test('движок моделей лежит в сборке один раз, и
 });
 
 test('модели для трудных сканов сервер отдаёт один раз, по первой просьбе, и дальше они работают без него', async ({ page }) => {
-  const site = await host();
+  const site = await host({}, {}, 'no-store');
   await page.goto(`${site.url}app.html`);
   await isolated(page);
   await filled(page, site.url);
