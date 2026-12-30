@@ -60,7 +60,7 @@ Your documents stay on your computer. The site only delivers the app, and your o
 | **Viewer** | Read a document from where you stopped, highlight text, write notes and answer other people’s, measure length and area on a drawing, search, open the contents or go full screen |
 | **Editor** | Rewrite text on the page, add a signature or a stamp with 16 blend modes, cut a piece out of one file and place it in another, black out data, fill in forms |
 | **Pages** | Merge, split, rotate, move pages between documents, make a booklet or a poster |
-| **Scans** | Recognize text in 59 languages, straighten the page, remove shadows and blank pages, bring in pages straight from a scanner or a camera |
+| **Scans** | Recognize text in 59 languages, correct a word right on the scan, straighten the page, remove shadows and blank pages, bring in pages straight from a scanner or a camera |
 | **Conversion** | Word, Excel, PowerPoint, images, HTML, ebooks and emails to PDF. PDF to Word, Excel, PowerPoint, images, HTML, Markdown, EPUB and PDF/A |
 | **Translation and summary** | Translate a document together with its layout, from 42 languages into 40. Get the main points, dates and amounts with page numbers. With a local Ollama model, ask questions about the text |
 | **Signatures** | Sign by hand or with a certificate, add a timestamp, ask others to sign by email, gather their copies into one file, verify a signature |
@@ -269,6 +269,7 @@ You can host your own copy of the site for free, on GitHub Pages or anywhere els
 | --- | --- |
 | You open Listo in the browser for the first time | the app itself |
 | You convert from Word, Excel or PowerPoint in the browser for the first time | LibreOffice, 74 MB. The desktop app already has it inside |
+| You recognize text in the browser for the first time | the models that read scans, 13 to 41 MB depending on the languages. The desktop app already has them inside |
 | You choose a new recognition language | its dictionary, from `cdn.jsdelivr.net` |
 | You choose a new pair of languages for translation | its dictionary, 12 to 75 MB, from the same place |
 | You open a file from a link | the file, straight from its site |
@@ -309,6 +310,8 @@ Found a bug, or is a tool missing? [Open an issue](../../issues). For a vulnerab
 | [pdf-lib](https://github.com/cantoo-scribe/pdf-lib) | edits pages, inserts cutouts and fields | MIT |
 | [qpdf](https://github.com/qpdf/qpdf) | assembles and repairs files, adds and removes passwords | Apache 2.0 |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) | recognizes text in scans | Apache 2.0 |
+| [PP-OCR](https://github.com/PaddlePaddle/PaddleOCR) | finds lines of text and reads difficult scans | Apache 2.0 |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | runs the PP-OCR models | MIT |
 | [Bergamot](https://github.com/browsermt/bergamot-translator) | translates between languages, with language packs by Mozilla | MPL 2.0 |
 | [LibreOffice](https://www.libreoffice.org/) | opens Word, Excel and PowerPoint files | MPL 2.0 |
 | [docx and PptxGenJS](https://github.com/dolanmiu/docx) | write Word and PowerPoint files | MIT |

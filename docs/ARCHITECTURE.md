@@ -42,7 +42,7 @@ Comments in the code are in Russian. Names of files and functions are in English
 | Show a page, find, read and erase text | PDFium | `src/core/pdfium.ts` |
 | Assemble pages, insert objects and fields | pdf-lib | `src/core/doc.ts`, `src/core/painter.ts` |
 | Repair, compress the structure, add and remove a password | qpdf | `src/core/qpdf.ts` |
-| Recognize text | Tesseract | `src/services/ocr.ts` |
+| Recognize text | PP-OCR models, Tesseract | `src/services/ocr.ts`, `src/core/ocr` |
 | Translate into another language | Bergamot, the translator from Firefox | `src/services/translate.ts`, `src/core/bergamot.ts` |
 | Open Word, Excel and PowerPoint files | LibreOffice | `src/services/office.ts` |
 | Sign and verify signatures | Forge, PKI.js | `src/core/ops/security.ts` |
@@ -66,7 +66,7 @@ A PDF page is more than letters and pictures. Links and bookmarks lead to it, pa
 - **Shared by many pages.** Page size, fonts and content may be written once for the whole document. Before an edit, `ownPage()` in `src/core/doc.ts` gives the page its own copy. Otherwise a drawing would appear on the neighboring pages too.
 - **Fields and annotations.** `press()` in `src/core/press.ts` flattens what is visible on the screen into the page. Hidden things do not come through, and links stay links.
 - **Redaction.** `redact()` in `src/core/ops/decorate.ts` erases letters and pixels under the mark, and with them the hints for screen readers, drafts of other programs and thumbnails of the page. If a word is searched for in the whole document, it is also replaced in bookmarks, properties, fields and link addresses, and attachments are removed. Fields and links the mark does not touch keep working.
-- **Text on a scan.** The letters of a scan are part of a picture. The recognized text lies over it as an invisible layer, and its font and size are only nominal. So `src/core/scanned.ts` looks at the picture itself: it picks a similar font and size from the width of the words and the thickness of the strokes, and takes the colors of the ink and the paper next to the word. The old letters are covered with the color of the paper, and the new ones are written on top. The editor, “Find and replace”, “Fill from a table”, translation and export to other formats all rely on this file.
+- **Text on a scan.** The letters of a scan are part of a picture. The recognized text lies over it as an invisible layer, and its font and size are only nominal. So `src/core/scanned.ts` looks at the picture itself and finds a similar font, the size, the weight and the color of every word. How a word is changed: [Reading and correcting scans](#reading-and-correcting-scans). The editor, “Find and replace”, “Fill from a table”, translation and export to other formats all rely on this file.
 
 `src/core/content.ts` parses page commands, `src/core/layers.ts` shows, hides and deletes layers.
 
@@ -96,6 +96,28 @@ qpdf reads its arguments from a file: the list of pages of a long document does 
 **Images.** `mendImage()` in `src/core/picture.ts` adds the end marker to a torn JPEG and empty rows to a torn PNG, and the part that survived opens.
 
 If some of the content is lost, the operation says so in the `warn` field of the result. The warning passes through merging and workflows to the very end, so it must not get lost: copy `warn` together with the file.
+
+## Reading and correcting scans
+
+Recognition takes five steps, see `src/core/ocr/sheet.ts`:
+
+1. A small PP-OCR model finds the lines of text, tilted and curved ones too. `src/core/ocr/strips.ts` cuts each line out and straightens it, and `src/core/ocr/underline.ts` removes the underline from below the letters, because it hides the spaces and the tails of the commas.
+2. Tesseract reads the lines in several background threads.
+3. A second PP-OCR model reads the doubtful places again. It copes better with dirt and blur but takes ten times longer, so `src/core/ocr/ask.ts` decides what to show it.
+4. `src/core/ocr/blend.ts` turns the two readings into one: in each place the letter wins that better explains both answers and the shape of the ink.
+5. `src/core/ocr/place.ts` puts the words on the page as an invisible layer. They go into the file in reading order, column by column, so a phrase is found even where a line ends in the middle of it.
+
+Chinese and Japanese have a model of their own. Tesseract alone reads the lines written in other alphabets, such as Greek or Arabic. If the models can't start, it reads the whole page: `src/services/whole-page.ts`.
+
+PaddlePaddle made the models. Exact copies are in this repository, in a commit of their own under `refs/dict/ocr`: `git clone` does not download them. During installation `scripts/vendor.mjs` takes them from jsDelivr and checks them against the list in `scripts/ocr-models.json`. `node scripts/ocr-models.mjs` updates the list.
+
+A word on a scan is corrected in the picture itself, see `src/core/scan`:
+
+1. `look.ts` finds out how the old word was printed: a similar font, the size, the slant, the weight, whether pairs such as “AV” stand closer together, how soft and how dark the letters are.
+2. `paper.ts` restores the sheet under the word: its color, shadow and grain. A colored stamp over the word and the line of a form under it count as part of the sheet, see `stamp.ts` and `bars.ts`. An underline belongs to the word itself: it moves with the word, and under a new word it is drawn at the length of that word.
+3. `flow.ts` decides where the words stand when the line gets longer or shorter. `lay.ts` draws the new letters and moves the neighbors together with their own dots. On a bent page, for example near the spine of a book, `bend.ts` sees from the neighboring lines how the line curves, and the words follow it.
+4. `jpeg.ts` saves the result without compressing the picture again. A JPEG is made of 8×8 squares, and only the squares that changed get new numbers. `mend.ts` saves other kinds of pictures without loss. The rest of the sheet stays as it was, and the old letters are no longer in the file. If the picture itself can't be changed, for example because it is a JPEG 2000 or is made of several layers, the corrected area goes on top of it, and the old letters stay underneath.
+5. `layer.ts` changes the words in the invisible layer too. The new ones go where the old ones were, so search and copying read the page in the same order.
 
 ## Translation and summary
 
@@ -273,7 +295,7 @@ Every example in the guide is checked: `tests/unit/command-line.test.ts` reads i
 
 ## Work without the internet
 
-During a build `vite.config.ts` writes a list of all files with their fingerprints into `dist/sw.js`. When a new version comes out, the browser downloads only what has changed. If a download breaks off, `src/app/offline.ts` continues it by itself while the page is open. LibreOffice downloads separately, on the first conversion from Word, Excel or PowerPoint. Language packs for recognition and translation have caches of their own and are not affected by updates. In the desktop app they are ordinary files in the data folder, see `desktop/shelf.mjs`: this way the window and the `listo` command share them.
+During a build `vite.config.ts` writes a list of all files with their fingerprints into `dist/sw.js`. When a new version comes out, the browser downloads only what has changed. If a download breaks off, `src/app/offline.ts` continues it by itself while the page is open. LibreOffice downloads separately, on the first conversion from Word, Excel or PowerPoint, and the PP-OCR models on the first recognition. Language packs for recognition and translation have caches of their own and are not affected by updates. In the desktop app they are ordinary files in the data folder, see `desktop/shelf.mjs`: this way the window and the `listo` command share them.
 
 ## Licenses
 
