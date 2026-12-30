@@ -67,6 +67,22 @@ async function logo(): Promise<Uint8Array> {
   return new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer());
 }
 
+/** Лист со сканера, который уже распознан: снимок лежит прямо на странице, поверх него невидимые слова, их размер угадан примерно */
+async function recognized(src: PdfFile, name: string): Promise<PdfFile> {
+  const [r] = await call('rasterize', [src, { dpi: 200, look: 'scan', quality: 0.85, keepText: false, tilt: 0, noise: 0.2, grayScan: true }]);
+  const shot = (await call('pickImage', [{ name: 'x', bytes: r.bytes }, 0, 0]))!;
+  const { View } = await import('@/worker/views');
+  const v = await View.open(src);
+  const words = (await v.lines(0)).flatMap((l) => l.words).map(({ text, x, y, w, h, by, size }) => ({ text, x, y, w, h, by, size: size * 1.12 }));
+  const { width, height } = v.pages[0];
+  v.close();
+  const d = await newPdf();
+  const page = d.addPage([width, height]);
+  page.drawImage(await d.embedJpg(shot.bytes), { x: 0, y: 0, width, height });
+  const { bytes } = await call('applyOcr', [{ name: 'x', bytes: await savePdf(d) }, { pages: [{ index: 0, words, trust: 95 }], replace: false }]);
+  return { name, bytes };
+}
+
 const cache = new Map<string, Promise<PdfFile>>();
 export function sample(kind: string): Promise<PdfFile> {
   let p = cache.get(kind);
@@ -82,6 +98,12 @@ async function make(kind: string): Promise<PdfFile> {
       const a = await sample('pdf');
       const [r] = await call('merge', [[a, a, a], { bookmarks: true, padOdd: false }]);
       return { name: 'Три договора.pdf', bytes: r.bytes };
+    }
+    // Десять листов, которые узнают по ширине
+    case 'ladder': {
+      const d = await newPdf();
+      for (let i = 1; i <= 10; i++) d.addPage([200 + i * 10, 300]);
+      return { name: 'Листы.pdf', bytes: await savePdf(d) };
     }
     case 'plan': {
       // Чертёж в масштабе 1:100: две комнаты, 5,0 и 3,4 метра в ширину, 5,6 в глубину, и окно под углом
@@ -139,21 +161,18 @@ async function make(kind: string): Promise<PdfFile> {
       const [r] = await call('rasterize', [await sample('pdf'), { dpi: 200, look: 'scan', quality: 0.85, keepText: false, tilt: 0.4, noise: 0.2, grayScan: true }]);
       return { name: 'Скан.pdf', bytes: r.bytes };
     }
-    case 'read-scan': {
-      // Лист со сканера, который уже распознан: снимок лежит прямо на странице, поверх него невидимые слова, их размер угадан примерно
+    case 'read-scan': return recognized(await sample('pdf'), 'Распознанный скан.pdf');
+    case 'lined-scan': {
+      // Такой же лист, и заголовок на нём подчёркнут
       const src = await sample('pdf');
-      const [r] = await call('rasterize', [src, { dpi: 200, look: 'scan', quality: 0.85, keepText: false, tilt: 0, noise: 0.2, grayScan: true }]);
-      const shot = (await call('pickImage', [{ name: 'x', bytes: r.bytes }, 0, 0]))!;
-      const { View } = await import('@/worker/views');
-      const v = await View.open(src);
-      const words = (await v.lines(0)).flatMap((l) => l.words).map(({ text, x, y, w, h, by, size }) => ({ text, x, y, w, h, by, size: size * 1.12 }));
-      const { width, height } = v.pages[0];
+      const v = await (await import('@/worker/views')).View.open(src);
+      const [{ x, w, by }] = await v.lines(0);
       v.close();
-      const d = await newPdf();
-      const page = d.addPage([width, height]);
-      page.drawImage(await d.embedJpg(shot.bytes), { x: 0, y: 0, width, height });
-      const { bytes } = await call('applyOcr', [{ name: 'x', bytes: await savePdf(d) }, { pages: [{ index: 0, words, trust: 95 }], replace: false }]);
-      return { name: 'Распознанный скан.pdf', bytes };
+      const d = await PDFDocument.load(src.bytes);
+      const page = d.getPage(0);
+      const y = page.getHeight() - by - 2.6;
+      page.drawLine({ start: { x, y }, end: { x: x + w, y }, thickness: 1.1 });
+      return recognized({ name: 'x', bytes: await savePdf(d) }, 'Подчёркнутый заголовок.pdf');
     }
     case 'image': return { name: 'Картинка.png', bytes: await picture() };
     case 'pano': return { name: 'Панорама.jpg', bytes: await pano() };

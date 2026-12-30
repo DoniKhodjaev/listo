@@ -1,5 +1,5 @@
 import { matchFamily } from '@/core/fonts';
-import { paragraphText, toLine, type Line } from '@/core/layout';
+import { paragraphText, toLine, type Line, type Word } from '@/core/layout';
 import type { FieldObj, ImageObj, Obj, PdfObj, TextObj } from '@/core/ops/bake';
 import type { PlanPage } from '@/core/ops/compose';
 import { baseline } from '@/core/fonts';
@@ -14,14 +14,23 @@ import { importAsset } from '@/app/AssetField';
 import { useLibrary, saveAsset } from '@/app/library';
 import { runJob } from '@/app/jobs';
 import { readFiles } from '@/app/read';
+import { go } from '@/app/router';
 import { toast } from '@/app/toast';
 import { t, texts } from '@/i18n';
 import { asSource, build, load, viewNow } from './files';
+import { settled } from './ink';
 import { around, inside, outer, shift, spin, turnWith, type Point } from './geometry';
 import { fit, measurer, readyFont } from './measure';
 import { keep, pictureOf, placingOf } from './pictures';
-import { add, change, clone, docOf, edit, fresh, isEdited, useEditor, type Doc } from './state';
+import { add, change, clone, docOf, edit, freed, fresh, isEdited, useEditor, type Doc } from './state';
 import { frameOf, type Item } from './words';
+
+/** Сказать сразу, если вместо букв в файле будут пустые квадраты */
+export async function tellLost(doc: string, id: string): Promise<void> {
+  const o = docOf(doc)?.objects.find((x) => x.id === id);
+  const lost = o?.kind === 'text' ? await call('lostLetters', [o, pictureOf(o.font)?.bytes]) : '';
+  if (lost) toast(t`В файле этих букв не будет, в шрифте их нет: ${lost}`, { kind: 'bad', action: { label: t('Добавить шрифт'), run: () => go('/library') } });
+}
 
 /** Самое частое значение, взвешенное длиной текста */
 function most<T>(lines: Line[], get: (l: Line) => T): T {
@@ -71,13 +80,15 @@ const erased = (d: Doc, page: number, e: Erase): Doc['erase'] => {
   return { ...d.erase, [page]: { ...old, text: [...(old.text ?? []), ...(e.text ?? [])], scan: [...(old.scan ?? []), ...(e.scan ?? [])], images: [...(old.images ?? []), ...(e.images ?? [])] } };
 };
 
-/** Слова распознанного скана нарисованы. Их шрифт, размер и место берём со снимка, а старые буквы закрываем бумагой. */
-async function fromScan(d: Doc, page: number, item: Item): Promise<{ item: Item; scan?: Erase['scan'] }> {
-  const drawn = item.lines!.flatMap((l) => l.words).filter((w) => w.hidden);
+/** Слова распознанного скана нарисованы. Их шрифт, размер и место берём со снимка, а старые буквы закрываем бумагой. words — если вся надпись со снимка, underline — если вся она подчёркнута. */
+async function fromScan(d: Doc, page: number, item: Item): Promise<{ item: Item; scan?: Erase['scan']; words?: Word[]; underline?: boolean }> {
+  const all = item.lines!.flatMap((l) => l.words);
+  const drawn = all.filter((w) => w.hidden);
   if (!drawn.length) return { item };
   const seen = await (await viewOf(d.source)).see(page, drawn);
   const lines = item.lines!.map((l) => toLine(l.words.map((w) => seen.words[drawn.indexOf(w)] ?? w)));
-  return { item: { ...item, lines, box: frameOf(lines) }, scan: seen.patches };
+  const whole = drawn.length === all.length;
+  return { item: { ...item, lines, box: frameOf(lines) }, scan: seen.patches, words: whole ? drawn : undefined, underline: whole && seen.patches.every((p) => p.under) };
 }
 
 /** Снять надпись или картинку со страницы: дальше это обычный объект */
@@ -87,8 +98,10 @@ export async function takeItem(doc: string, page: number, item: Item): Promise<s
   let o: Obj;
   let gone: Erase;
   if (item.lines) {
-    const { item: real, scan } = await fromScan(d, page, item);
-    o = await textFrom(page, real);
+    const { item: real, scan, words, underline } = await fromScan(d, page, item);
+    const text = shift({ ...(await textFrom(page, real)), ...(underline && { underline }) }, item.shift?.dx ?? 0, item.shift?.dy ?? 0);
+    const { id: _, page: at, kind, lines, ...was } = text;
+    o = words ? { ...text, scan: { page: at, words, was } } : text;
     gone = { text: item.lines.flatMap((l) => l.words.filter((w) => !w.hidden).map((w): Box => ({ x: w.x, y: w.y, w: w.w, h: w.h }))), scan };
   } else {
     const { index, place } = item.image!;
@@ -261,34 +274,81 @@ const turnErase = (e: Erase | undefined, tall: number): Erase | undefined => {
   return e && { ...e, text: e.text?.map(spun), scan: e.scan?.map((p) => ({ ...p, ...spun(p), word: spun(p.word) })) };
 };
 
+/** Какой лист прежнего файла куда встаёт. null — новый пустой лист. */
+type Plan = { from: number | null; turn: number }[];
+const planOf = async (d: Doc): Promise<Plan> => (await viewOf(d.source)).pages.map((_, from) => ({ from, turn: 0 }));
+
+/** Последнее действие с листами каждого документа: следующее ждёт его */
+const turns = new Map<string, Promise<void>>();
+/** Куда сборка увезла листы прежнего файла */
+const moves = new Map<string, { to: string; where: Map<number, number> }>();
+
+/**
+ * Сборка занимает время, и следующее действие часто выбирают, не дождавшись её. Поэтому действия идут по очереди,
+ * а номер листа, который был тогда на экране, now переводит в нынешний. undefined — этого листа уже нет.
+ */
+function inTurn(doc: string, work: (d: Doc, now: (page: number) => number | undefined) => Promise<void>): Promise<void> {
+  const seen = docOf(doc)?.source.id;
+  const start = async () => {
+    const d = docOf(doc);
+    if (d) await work(d, (page) => {
+      let [at, id]: [number | undefined, string | undefined] = [page, seen];
+      while (at !== undefined && id !== d.source.id) {
+        const step = moves.get(id!);
+        [at, id] = [step?.where.get(at), step?.to];
+      }
+      return at;
+    });
+  };
+  const turn = (turns.get(doc) ?? Promise.resolve()).then(start, start);
+  turns.set(doc, turn);
+  return turn;
+}
+
+/** Лист перетащили: теперь он стоит перед листом to, а если такого нет — в самом конце */
+export const movePage = (doc: string, page: number, to: number): Promise<void> => inTurn(doc, async (d, now) => {
+  const [at, next] = [now(page), now(to)];
+  if (at === undefined) return;
+  const plan = await planOf(d);
+  const [mine] = plan.splice(at, 1);
+  const place = plan.findIndex((p) => p.from === next);
+  plan.splice(place < 0 ? plan.length : place, 0, mine);
+  await replan(doc, plan);
+});
+
 /** Действие с листом. Всё, что на нём лежит, переезжает вместе с ним. */
-export async function pageOp(doc: string, op: PageOp, page: number): Promise<void> {
-  const d = docOf(doc);
-  if (!d) return;
-  const view = await viewOf(d.source);
-  const plan: { from: number | null; turn: number }[] = view.pages.map((_, from) => ({ from, turn: 0 }));
+export const pageOp = (doc: string, op: PageOp, chosen: number): Promise<void> => inTurn(doc, async (d, now) => {
+  const page = now(chosen);
+  if (page === undefined) return;
+  const plan = await planOf(d);
   if (op === 'remove' && plan.length === 1) throw new UserError(t('Это единственный лист. Добавьте другой, а потом уберите этот.'));
   if (op === 'left' || op === 'right') plan[page].turn = op === 'left' ? 270 : 90;
   else if (op === 'remove') plan.splice(page, 1);
   else if (op === 'copy') plan.splice(page + 1, 0, { from: page, turn: 0 });
   else if (op === 'blank') plan.splice(page + 1, 0, { from: null, turn: 0 });
-  else plan.splice(op === 'up' ? page - 1 : page + 1, 0, ...plan.splice(page, 1));
+  else plan.splice(op === 'up' ? Math.max(0, page - 1) : page + 1, 0, ...plan.splice(page, 1));
   await replan(doc, plan);
-}
+});
 
-export async function replan(doc: string, plan: { from: number | null; turn: number }[]): Promise<void> {
+export async function replan(doc: string, plan: Plan): Promise<void> {
   const d = docOf(doc);
   if (!d) return;
   const view = await viewOf(d.source);
   const pages = plan.map((p): PlanPage => (p.from === null ? {} : { file: 0, page: p.from, turn: p.turn }));
-  // Убранные чужие пометки записаны по местам в списке листа. Новая сборка может его перетасовать, поэтому сначала удаляем их из файла.
-  const hidden = Object.fromEntries(Object.entries(d.erase).filter(([, e]) => e.notes?.length).map(([p, e]) => [p, { notes: e.notes }]));
+  const now = await settled(d);
+  // Убранные чужие пометки записаны по местам в списке листа, а слова, вписанные в снимок, — по местам на прежнем листе.
+  // Новая сборка всё это перетасует, поэтому сначала переносим их в сам файл.
+  const drawn = (e: Erase) => e.scan?.some((p) => p.to || p.as || p.layer);
+  const fixed = Object.fromEntries(Object.entries(now.erase).filter(([, e]) => drawn(e) || e.notes?.length).map(([p, e]) => [p, drawn(e) ? e : { notes: e.notes }]));
   let from = toPdfFile(d.source);
-  if (Object.keys(hidden).length) from = { name: from.name, bytes: await call('bake', [from, { objects: [], erase: hidden, assets: {}, flatten: false }]) };
+  if (Object.keys(fixed).length) from = { name: from.name, bytes: await call('bake', [from, { objects: [], erase: fixed, assets: {}, flatten: false }]) };
   const [out] = await call('compose', [[from], { name: d.source.name, pages }]);
   const source = asSource({ name: d.source.name, bytes: out.bytes });
   await load(source);
-  change(doc, (x) => {
+  const { objects: was, erase: gone } = docOf(doc) ?? d;
+  // Пока собирали, на листах успели что-то поправить: в файл ушло уже не последнее. А если сменился сам файл, то и план не для него.
+  if (was !== d.objects || gone !== d.erase) return docOf(doc)?.source === d.source ? replan(doc, plan) : undefined;
+  change(doc, () => {
     const where = new Map<number, number>();
     plan.forEach((p, i) => { if (p.from !== null && !where.has(p.from)) where.set(p.from, i); });
     const objects: Obj[] = [];
@@ -296,8 +356,8 @@ export async function replan(doc: string, plan: { from: number | null; turn: num
     plan.forEach((p, i) => {
       if (p.from === null) return;
       let { width, height } = view.pages[p.from];
-      let list = x.objects.filter((o) => o.page === p.from).map((o) => (where.get(p.from!) === i ? { ...o, page: i } : clone(o, { page: i })));
-      let e: Erase | undefined = x.erase[p.from] && { ...x.erase[p.from], notes: undefined };
+      let list = now.objects.filter((o) => o.page === p.from).map((o) => (where.get(p.from!) === i ? { ...freed(o), page: i } : clone(o, { page: i })));
+      let e: Erase | undefined = now.erase[p.from] && !drawn(now.erase[p.from]) ? { ...now.erase[p.from], notes: undefined } : undefined;
       for (let t = 0; t < p.turn; t += 90) {
         list = list.map((o) => turnWith(o, height));
         e = turnErase(e, height)!;
@@ -306,6 +366,7 @@ export async function replan(doc: string, plan: { from: number | null; turn: num
       objects.push(...list.map((o) => (o.kind === 'link' && o.target !== undefined ? { ...o, target: where.get(o.target) ?? 0 } : o)));
       if (e) erase[i] = e;
     });
+    moves.set(d.source.id, { to: source.id, where });
     return { source, objects, erase, selected: [] };
   });
 }

@@ -91,10 +91,27 @@ describe('подготовка к распознаванию', () => {
     expect(dotLeaders(paint(400, 60, (x, y) => black(y >= 30 && y < 34 && x >= 50 && x < 92 && (x - 50) % 14 < 4)), 300)).toEqual([]);
     expect(dotLeaders(paint(800, 60, (x, y) => black(y >= 30 && y < 34 && x >= 50 && x < 750 && (x - 50) % 40 < 24)), 300)).toEqual([]);
   });
+  it('запятые в ровном ряду чисел — тоже: между точками отточия пусто, а здесь стоят цифры', () => {
+    const digit = (x: number, y: number) => x >= 50 && x < 690 && (x - 50) % 40 < 8 && y >= 26 && y < 60;
+    const comma = (x: number, y: number) => x >= 50 && x < 690 && (x - 50) % 40 >= 14 && (x - 50) % 40 < 19 && y >= 55 && y < 64;
+    const r = paint(800, 100, (x, y) => black(digit(x, y) || comma(x, y)));
+    expect(dotLeaders(r, 300)).toEqual([]);
+    expect(at(r, 66, 58)[0]).toBe(20);
+  });
+  it('точки бланка стирает и под словом, которое на них вписали', () => {
+    const dot = (x: number, y: number) => x >= 100 && x < 700 && y >= 90 && y < 94 && (x - 100) % 14 < 4;
+    const word = (x: number, y: number) => x >= 300 && x < 480 && y >= 60 && y < 88 && (x - 300) % 20 < 6;
+    const r = paint(800, 160, (x, y) => black(dot(x, y) || word(x, y)));
+    expect(dotLeaders(r, 300)).toEqual([{ x: 100, y: 90, w: 592, h: 4, count: 43 }]);
+    let left = 0;
+    for (let x = 0; x < 800; x++) for (let y = 89; y < 95; y++) if (at(r, x, y)[0] < 128) left++;
+    expect(left).toBe(0);
+    expect(at(r, 302, 70)[0]).toBe(20);
+  });
   /** Сколько тёмных точек осталось от линеек и сколько букв пострадало */
-  const wiped = (w: number, h: number, rule: (x: number, y: number) => boolean, letter: (x: number, y: number) => boolean) => {
+  const wiped = (w: number, h: number, rule: (x: number, y: number) => boolean, letter: (x: number, y: number) => boolean, keep = false) => {
     const r = paint(w, h, (x, y) => black(rule(x, y) || letter(x, y)));
-    eraseRules(r, 300);
+    eraseRules(r, 300, keep);
     let [rules, letters] = [0, 0];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const dark = at(r, x, y)[0] < 128;
@@ -104,13 +121,13 @@ describe('подготовка к распознаванию', () => {
     return { rules, letters };
   };
   it('сетку таблицы стирает вместе с перекрестьями, буквы в клетках не трогает', () => {
-    for (const deg of [0, 0.8, -2]) {
+    for (const deg of [0, 0.8, -2]) for (const keep of [false, true]) {
       const slope = Math.tan((deg * Math.PI) / 180);
       const cell = (x: number, y: number) => {
         const [u, v] = [x + y * slope - 60, y - x * slope - 60];
         return { inside: u >= 0 && u < 604 && v >= 0 && v < 404, u: ((u % 200) + 200) % 200, v: ((v % 100) + 100) % 100 };
       };
-      const lost = wiped(760, 560, (x, y) => { const c = cell(x, y); return c.inside && (c.u < 4 || c.v < 4); }, (x, y) => { const c = cell(x, y); return c.inside && c.v >= 34 && c.v < 68 && c.u >= 40 && c.u < 160 && (c.u - 40) % 24 < 6; });
+      const lost = wiped(760, 560, (x, y) => { const c = cell(x, y); return c.inside && (c.u < 4 || c.v < 4); }, (x, y) => { const c = cell(x, y); return c.inside && c.v >= 34 && c.v < 68 && c.u >= 40 && c.u < 160 && (c.u - 40) % 24 < 6; }, keep);
       expect(lost, `наклон ${deg}`).toEqual({ rules: 0, letters: 0 });
     }
   });
@@ -123,6 +140,29 @@ describe('подготовка к распознаванию', () => {
     const { rules, letters } = wiped(500, 120, (x, y) => y >= 76 && y < 80 && x >= 40 && x < 460 && !tail(x, y), tail);
     expect(letters).toBe(0);
     expect(rules).toBeLessThan(20);
+  });
+  it('подчёркивание под самыми буквами по просьбе оставляет целым: из полосы его вычтут чище', () => {
+    // Строка высотой 34 точки: у каждой пятой буквы хвост, который доходит до черты
+    const letter = (off: number) => (x: number, y: number) => x >= 60 && x < 640 && (x - 60) % 20 < 13 && (x - 60) % 180 < 150 && y >= 40 && y < ((x - 60) % 100 < 13 ? 74 + off : 74);
+    const line = (off: number) => (x: number, y: number) => x >= 60 && x < 640 && y >= 74 + off && y < 78 + off;
+    const left = (off: number, keep: boolean) => wiped(700, 140, line(off), letter(off), keep);
+    for (const off of [2, 4, 6]) expect(left(off, true), `${off}`).toEqual({ rules: 580 * 4, letters: 0 });
+    // Линейка таблицы дальше от строки, и хвосты до неё не достают
+    for (const off of [12, 20]) expect(wiped(700, 140, line(off), letter(0), true), `${off}`).toEqual({ rules: 0, letters: 0 });
+    expect(left(4, false).rules).toBeLessThan(580);
+  });
+  it('на листе, который лежит на боку, подчёркивания идут сверху вниз, а поперечные линейки таблицы стираются', () => {
+    const letter = (u: number, v: number) => u >= 60 && u < 640 && (u - 60) % 20 < 13 && (u - 60) % 180 < 150 && v >= 40 && v < 74;
+    const line = (u: number, v: number) => u >= 60 && u < 640 && v >= 77 && v < 81;
+    // Черта между столбцами: на лежащем листе она горизонтальна и проходит у самых букв
+    const wall = (u: number, v: number) => u >= 638 && u < 642 && v >= 10 && v < 190;
+    for (const turned of [(x: number, y: number) => [y, 139 - x], (x: number, y: number) => [699 - y, x]]) {
+      const [on, under] = [letter, line].map((f) => (x: number, y: number) => { const [u, v] = turned(x, y); return f(u, v); });
+      expect(wiped(140, 700, under, on, true)).toEqual({ rules: 580 * 4, letters: 0 });
+      expect(wiped(140, 700, under, on).rules).toBeLessThan(580);
+    }
+    const across = (x: number, y: number) => { const [u, v] = [y, 199 - x]; return wall(u, v); };
+    expect(wiped(200, 700, across, (x, y) => letter(y, 199 - x), true)).toEqual({ rules: 0, letters: 0 });
   });
   it('тире, пунктир и верхнюю черту индийских букв за линейки не принимает', () => {
     const none = () => false;

@@ -16,6 +16,24 @@ const filled = async (page: Page, url: string) => {
   await expect(page.getByText('уже работают без интернета')).toBeVisible({ timeout: 40_000 });
 };
 
+/** Положить на стол скан: договор из примера, снятый как будто сканером */
+const scan = async (page: Page, url: string) => {
+  await page.goto(`${url}app.html#/sample`);
+  await page.reload();
+  await expect(page.locator('.fsheet')).toContainText('Договор поставки № 18.pdf');
+  await page.goto(`${url}app.html#/t/scan-effect`);
+  await page.locator('.run .btn.main, .btn.main').last().click();
+  await expect(page.locator('.results h2')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'На стол' }).click();
+  await expect(page.locator('.fsheet')).toHaveCount(2);
+};
+const recognized = async (page: Page, url: string) => {
+  await page.goto(`${url}app.html#/t/ocr`);
+  await page.locator('.btn.main').last().click();
+  await expect(page.locator('.results h2')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.results')).toContainText('Распознано: 2 страницы');
+};
+
 test('программа открывается, работает и распознаёт текст, когда сервера больше нет', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -24,19 +42,38 @@ test('программа открывается, работает и распо�
   await isolated(page);
   await filled(page, site.url);
   await site.stop();
-  await page.goto(`${site.url}app.html#/sample`);
-  await page.reload();
-  await expect(page.locator('.fsheet')).toContainText('Договор поставки № 18.pdf');
-  await page.goto(`${site.url}app.html#/t/scan-effect`);
-  await page.locator('.run .btn.main, .btn.main').last().click();
-  await expect(page.locator('.results h2')).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'На стол' }).click();
-  await expect(page.locator('.fsheet')).toHaveCount(2);
-  await page.goto(`${site.url}app.html#/t/ocr`);
-  await page.locator('.btn.main').last().click();
-  await expect(page.locator('.results h2')).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('.results')).toContainText('Распознано: 2 страницы');
+  await scan(page, site.url);
+  await recognized(page, site.url);
+  // Модели для трудных сканов скачать не успели: текст всё равно есть, а о том, что ошибок больше, сказано
+  await expect(page.locator('.results')).toContainText('Модель для трудных сканов не загрузилась');
   expect(errors).toEqual([]);
+});
+
+test('движок моделей лежит в сборке один раз, и вместе с программой его не качают', () => {
+  const list = JSON.parse(/const FILES = (\[.*?\]);/s.exec(readFileSync('dist/sw.js', 'utf8'))![1]) as [string, string, number, string][];
+  expect(list.filter(([f]) => f.includes('ort-wasm')).map(([f, , , group]) => [f, group])).toEqual([['vendor/ort/ort-wasm-simd-threaded.wasm', 'nets']]);
+});
+
+test('модели для трудных сканов сервер отдаёт один раз, по первой просьбе, и дальше они работают без него', async ({ page }) => {
+  const site = await host();
+  await page.goto(`${site.url}app.html`);
+  await isolated(page);
+  await filled(page, site.url);
+  const models = () => site.hits.filter((x) => /^vendor\/(ocr|ort)\//.test(x)).sort();
+  expect(models()).toEqual([]);
+  await scan(page, site.url);
+  await recognized(page, site.url);
+  await expect(page.locator('.results')).not.toContainText('не загрузилась');
+  const asked = models();
+  expect(asked).toContain('vendor/ocr/lines.onnx');
+  expect(asked).toEqual([...new Set(asked)]);
+  // Иероглифов на листе не ждали
+  expect(asked.join()).not.toContain('han');
+  await site.stop();
+  await page.goto(`${site.url}app.html`);
+  await page.reload();
+  await recognized(page, site.url);
+  await expect(page.locator('.results')).not.toContainText('не загрузилась');
 });
 
 test('с сайта программа открывается сразу с общей памятью, а присланный файл попадает на стол', async ({ page, browserName }) => {
@@ -203,7 +240,7 @@ test('LibreOffice загружается один раз и дальше пер�
   await page.goto(`${site.url}app.html`);
   await isolated(page);
   await filled(page, site.url);
-  await page.getByRole('button', { name: 'Загрузить LibreOffice' }).click();
+  await page.getByRole('button', { name: 'Загрузить остальное' }).click();
   await expect(page.getByText('Загружено всё')).toBeVisible({ timeout: 60_000 });
   await site.stop();
   await page.goto(`${site.url}app.html#/t/office-to-pdf`);

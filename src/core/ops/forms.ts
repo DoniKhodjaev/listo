@@ -193,13 +193,14 @@ export async function mailMerge(file: PdfFile, o: MailMergeOptions, ctx: OpCtx):
         const pages = [];
         for (let i = 0; i < d.pageCount; i++) {
           const hits = d.findRegex(i, HOLE);
-          if (hits.length) pages.push(await replacer(d, i, hits));
+          if (hits.length) pages.push(await replacer(d, i, hits, true));
         }
         return pages;
       })
     : [];
 
   const out: OutFile[] = [];
+  let left = 0;
   const taken = new Map<string, number>();
   for (const [n, row] of rows.entries()) {
     ctx.progress(n / rows.length, t`Документ ${n + 1} из ${rows.length}`);
@@ -207,8 +208,9 @@ export async function mailMerge(file: PdfFile, o: MailMergeOptions, ctx: OpCtx):
     const lookup = new Map(cols.map((c, i) => [low(c), String(row[i] ?? '')]));
     let { bytes } = base;
     if (found.length) {
-      const edits = found.flatMap((put) => put((h) => lookup.get(low(holeName(h.text))) ?? ''));
-      bytes = await applyTextEdits({ name: file.name, bytes }, edits);
+      const now = await Promise.all(found.map((put) => put((h) => lookup.get(low(holeName(h.text))) ?? '')));
+      left += now.reduce((s, r) => s + r.left, 0);
+      bytes = await applyTextEdits({ name: file.name, bytes }, now.flatMap((r) => r.edits));
     }
     if (names.length) bytes = (await fillForm({ name: file.name, bytes }, { values, flatten: o.flatten || o.output === 'single' }))[0].bytes;
     let name = safeName((o.fileName || t('{файл} {номер}')).replace(/\{([^{}]+)\}/g, (all, k: string) => {
@@ -225,7 +227,7 @@ export async function mailMerge(file: PdfFile, o: MailMergeOptions, ctx: OpCtx):
     out.push(pdfOut(`${name}.pdf`, bytes));
   }
   const skipped = cols.filter((c) => c && !known.has(low(c)));
-  const note = skipped.length ? t`не нашлось места для колонок: ${skipped.slice(0, 4).join(', ')}` : undefined;
+  const note = [...(skipped.length ? [t`не нашлось места для колонок: ${skipped.slice(0, 4).join(', ')}`] : []), ...(left ? [t`не удалось вписать: ${left}`] : [])].join(', ') || undefined;
   if (o.output === 'single') {
     const [m] = await merge(out, { bookmarks: true, padOdd: false, name: `${baseName(file.name)} — ${out.length} ${plural(out.length, 'документ', 'документа', 'документов')}.pdf` }, ctx);
     return [{ ...m, note }];

@@ -17,7 +17,7 @@ test('после остановки распознавание не доделы
   await expect(page.getByRole('button', { name: 'Остановить' })).toBeHidden({ timeout: 1000 });
   const before = born;
   // Свободные распознаватели минуту ждут следующего задания, но ни один больше не читает
-  const busy = () => page.evaluate(async (h) => (await import(h)).busyReaders(), '/src/services/ocr.ts');
+  const busy = () => page.evaluate(async (h) => (await import(h)).busyReaders(), '/src/services/tesseract.ts');
   await expect.poll(busy).toBe(0);
   await page.waitForTimeout(1500);
   expect(born).toBe(before);

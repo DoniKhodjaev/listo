@@ -11,6 +11,8 @@
 | [MozJPEG](https://github.com/mozilla/mozjpeg) | IJG, BSD-3-Clause, Zlib | inside @jsquash/jpeg |
 | [libwebp](https://chromium.googlesource.com/webm/libwebp) | BSD-3-Clause | inside @jsquash/webp |
 | [Tesseract OCR and its language data](https://github.com/tesseract-ocr/tesseract) | Apache-2.0 | inside tesseract.js-core and @tesseract.js-data |
+| [PP-OCR models](https://github.com/PaddlePaddle/PaddleOCR) | Apache-2.0 | exact copies from refs/dict of this repository, as separate files |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT | inside onnxruntime-web, as a separate file |
 | [Bergamot](https://github.com/browsermt/bergamot-translator) | MPL-2.0 | inside @anylang/bergamot-wasm, as a separate file |
 | [Firefox translation models](https://github.com/mozilla/translations) | MPL-2.0 | not included, downloaded by the user from @langle/mt-* and from refs/dict of this repository |
 | [LibreOffice](https://www.libreoffice.org/about-us/source-code/) | MPL-2.0 | inside @bentopdf/libreoffice-wasm, as separate files |
@@ -39,6 +41,15 @@ LibreOffice, Bergamot (MPL 2.0) and libheif (LGPL 3.0) are used unchanged as sep
 | [@noble/ciphers](https://github.com/paulmillr/noble-ciphers) | 2.5.0 | MIT |
 | [@noble/hashes](https://github.com/paulmillr/noble-hashes) | 2.5.1 | MIT |
 | [@peculiar/utils](https://github.com/PeculiarVentures/pvtsutils) | 4.1.2 | MIT |
+| [@protobufjs/aspromise](https://github.com/dcodeIO/protobuf.js) | 1.1.2 | BSD-3-Clause |
+| [@protobufjs/base64](https://github.com/dcodeIO/protobuf.js) | 1.1.2 | BSD-3-Clause |
+| [@protobufjs/codegen](https://github.com/dcodeIO/protobuf.js) | 2.0.5 | BSD-3-Clause |
+| [@protobufjs/eventemitter](https://github.com/dcodeIO/protobuf.js) | 1.1.1 | BSD-3-Clause |
+| [@protobufjs/fetch](https://github.com/dcodeIO/protobuf.js) | 1.1.1 | BSD-3-Clause |
+| [@protobufjs/float](https://github.com/dcodeIO/protobuf.js) | 1.0.2 | BSD-3-Clause |
+| [@protobufjs/path](https://github.com/dcodeIO/protobuf.js) | 1.1.2 | BSD-3-Clause |
+| [@protobufjs/pool](https://github.com/dcodeIO/protobuf.js) | 1.1.0 | BSD-3-Clause |
+| [@protobufjs/utf8](https://github.com/protobufjs/protobuf.js) | 1.1.2 | BSD-3-Clause |
 | [@tesseract.js-data/eng](https://github.com/naptha/tessdata) | 1.0.0 | MIT |
 | [@tesseract.js-data/rus](https://github.com/naptha/tessdata) | 1.0.0 | MIT |
 | [asn1js](https://github.com/PeculiarVentures/ASN1.js) | 4.1.0 | BSD-3-Clause |
@@ -54,6 +65,8 @@ LibreOffice, Bergamot (MPL 2.0) and libheif (LGPL 3.0) are used unchanged as sep
 | [docx](https://github.com/dolanmiu/docx) | 9.20.0 | MIT |
 | [dompurify](https://github.com/cure53/DOMPurify) | 3.5.2 | (MPL-2.0 OR Apache-2.0) |
 | [fflate](https://github.com/101arrowz/fflate) | 0.8.4 | MIT |
+| [flatbuffers](https://github.com/google/flatbuffers) | 25.9.23 | Apache-2.0 |
+| [guid-typescript](https://github.com/NicolasDeveloper/guid-typescript) | 1.0.9 | ISC |
 | [heic-to](https://github.com/hoppergee/heic-to) | 1.6.7 | LGPL-3.0 |
 | [html-entities](https://github.com/mdevils/html-entities) | 2.6.1 | MIT |
 | [idb](https://github.com/jakearchibald/idb) | 8.0.4 | ISC |
@@ -64,16 +77,21 @@ LibreOffice, Bergamot (MPL 2.0) and libheif (LGPL 3.0) are used unchanged as sep
 | [isarray](https://github.com/juliangruber/isarray) | 1.0.0 | MIT |
 | [jszip](https://github.com/Stuk/jszip) | 3.10.2 | (MIT OR GPL-3.0-or-later) |
 | [lie](https://github.com/calvinmetcalf/lie) | 3.3.0 | MIT |
+| [long](https://github.com/dcodeIO/long.js) | 5.3.2 | Apache-2.0 |
 | [marked](https://github.com/markedjs/marked) | 18.4.4 | MIT |
 | [nanoid](https://github.com/ai/nanoid) | 6.0.2 | MIT |
 | [node-forge](https://github.com/digitalbazaar/forge) | 1.4.5 | (BSD-3-Clause OR GPL-2.0) |
 | [node-html-better-parser](https://github.com/Sharcoux/node-html-parser) | 1.5.9 | MIT |
+| [onnxruntime-common](https://github.com/Microsoft/onnxruntime) | 1.31.1 | MIT |
+| [onnxruntime-web](https://github.com/Microsoft/onnxruntime) | 1.31.1 | MIT |
 | [pako](https://github.com/nodeca/pako) | 1.0.11 | (MIT AND Zlib) |
 | [perfect-freehand](https://github.com/steveruizok/perfect-freehand) | 1.2.3 | MIT |
 | [pkijs](https://github.com/PeculiarVentures/PKI.js) | 4.0.1 | BSD-3-Clause |
+| [platform](https://github.com/bestiejs/platform.js) | 1.3.6 | MIT |
 | [postal-mime](https://github.com/postalsys/postal-mime) | 4.3.0 | MIT-0 |
 | [pptxgenjs](https://github.com/gitbrent/PptxGenJS) | 4.0.1 | MIT |
 | [process-nextick-args](https://github.com/calvinmetcalf/process-nextick-args) | 2.0.1 | MIT |
+| [protobufjs](https://github.com/protobufjs/protobuf.js) | 7.6.6 | BSD-3-Clause |
 | [pvutils](https://github.com/PeculiarVentures/pvutils) | 2.0.0 | MIT |
 | [queue](https://github.com/jessetane/queue) | 6.0.2 | MIT |
 | [react](https://github.com/react/react) | 19.3.1 | MIT |

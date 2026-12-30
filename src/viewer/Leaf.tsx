@@ -6,14 +6,15 @@ import type { PageLink } from '@/core/outline';
 import type { Box } from '@/core/pdfium';
 import type { View } from '@/worker/views';
 import { uid } from '@/app/db';
-import { toast } from '@/app/toast';
 import { t } from '@/i18n';
 import { PageCanvas } from '@/ui/PageCanvas';
 import { FormLayer } from '@/editor/FormLayer';
 import { around as frameOf, boxOf, fromStrokes, type Point } from '@/editor/geometry';
 import { clicks, track } from '@/editor/gesture';
+import { useInked } from '@/editor/ink';
 import { ObjectView } from '@/editor/ObjectView';
 import { css, Hits, type Hit } from '@/editor/opened';
+import { tellScan } from '@/editor/shell';
 import { places } from '@/editor/Stage';
 import { add, change, docOf, finish, patch, showPage, snapOf, useEditor } from '@/editor/state';
 import { spotAt } from '@/editor/words';
@@ -54,8 +55,6 @@ export const Leaf = memo(function Leaf(p: Props) {
 const NONE: Obj[] = [];
 /** Писали пером: значит, палец на том же экране нужен, чтобы листать */
 let withPen = false;
-/** Документы, про которые уже сказали, что это скан */
-const told = new Set<string>();
 
 function spun(turn: Turn, w: number, h: number): CSSProperties | undefined {
   if (!turn) return undefined;
@@ -72,7 +71,7 @@ function Open({ doc, index, view, z, turn, fields, hits, now, links, marks }: Pr
   const tool = useReader((s) => s.tool);
   const full = useReader((s) => !!s.full);
   const objects = useEditor(useShallow((s) => s.docs[doc]?.objects.filter((o) => o.page === index) ?? NONE));
-  const erase = useEditor((s) => s.docs[doc]?.erase[index]);
+  const { erase, written } = useInked(doc, index, true);
   const picked = useReader((s) => (s.picked?.doc === doc ? s.picked : null));
   const trace = useReader((s) => (s.trace?.doc === doc ? s.trace : null));
   const card = useReader((s) => (s.card?.doc === doc ? s.card : null));
@@ -141,11 +140,7 @@ function Open({ doc, index, view, z, turn, fields, hits, now, links, marks }: Pr
   };
 
   /** Выделяли, а выделять нечего: на скане текста нет, пока его не распознали */
-  const scanned = () => {
-    if (told.has(doc) || linesNow(view, index)?.length !== 0) return;
-    told.add(doc);
-    toast(t('На этом листе нет текста: похоже, это скан.'), { action: { label: t('Распознать'), run: () => { location.hash = '#/t/ocr'; } } });
-  };
+  const scanned = () => { if (linesNow(view, index)?.length === 0) tellScan(doc); };
 
   /** Пальцем листают. Задержался на месте — выделяем слово, дальше границы двигают за ручки. */
   const touchText = (e: Press) => {
@@ -350,7 +345,7 @@ function Open({ doc, index, view, z, turn, fields, hits, now, links, marks }: Pr
         <Hits hits={hits} now={now} z={z} />
         {part?.boxes.map((b, i) => <i key={i} className="picked" style={css(b, z)} />)}
         <FormLayer doc={doc} page={index} z={z} fields={fields} live={live && !full} />
-        {objects.map((o) => (o.under || o.kind === 'link' ? null : <ObjectView key={o.id} o={o} z={z} doc={doc} quiet />))}
+        {objects.map((o) => (o.under || o.kind === 'link' || written.has(o.id) ? null : <ObjectView key={o.id} o={o} z={z} doc={doc} quiet />))}
         {(live || full) && links.map((l, i) => {
           const url = l.target === undefined ? outside(l.url ?? '') : undefined;
           if (l.target === undefined && !url) return null;

@@ -64,19 +64,7 @@ export function skewAngle(r: Raster, limit = 7): number {
   const g = toGray(r);
   const { width: w, height: h } = r;
   const step = Math.max(1, Math.round(w / 900));
-  const dark = (x: number, y: number) => g[y * w + x] < 140;
-  // Край букв со стороны базовой линии: снизу у обычной строки, слева или справа у лежащей боком
-  const down: number[] = [];
-  const right: number[] = [];
-  const left: number[] = [];
-  for (let y = step; y < h - step; y += step) {
-    for (let x = step; x < w - step; x += step) {
-      if (!dark(x, y)) continue;
-      if (!dark(x, y + step)) down.push(x, y);
-      if (!dark(x + step, y)) right.push(y, x);
-      if (!dark(x - step, y)) left.push(y, x);
-    }
-  }
+  const { down, right, left } = edgesOf((x, y) => g[y * w + x] < 140, w, h, step);
   let best = { angle: 0, sharp: 0 };
   for (const [pts, across, along, sign] of [[down, h, w, 1], [right, w, h, -1], [left, w, h, -1]] as const) {
     if (pts.length < 200) continue;
@@ -84,6 +72,26 @@ export function skewAngle(r: Raster, limit = 7): number {
     if (found.sharp > best.sharp * 1.05) best = found;
   }
   return Math.abs(best.angle) < 0.05 ? 0 : best.angle;
+}
+
+/** Край букв со стороны, на которой они стоят: снизу у обычной строки, слева или справа у лежащей боком */
+function edgesOf(dark: (x: number, y: number) => boolean, w: number, h: number, step: number): Record<'down' | 'right' | 'left', number[]> {
+  const [down, right, left]: number[][] = [[], [], []];
+  for (let y = step; y < h - step; y += step) for (let x = step; x < w - step; x += step) {
+    if (!dark(x, y)) continue;
+    if (!dark(x, y + step)) down.push(x, y);
+    if (!dark(x + step, y)) right.push(y, x);
+    if (!dark(x - step, y)) left.push(y, x);
+  }
+  return { down, right, left };
+}
+
+/** Лежит ли лист на боку: ноги букв стоят вдоль строки, а бока букв куда ровнее не бывают */
+function sideways(dark: Uint8Array, w: number, h: number): boolean {
+  const step = Math.max(1, Math.round(Math.max(w, h) / 1200));
+  const { down, left } = edgesOf((x, y) => dark[y * w + x] > 0, w, h, step);
+  const even = (pts: number[], across: number, along: number, sign: number) => sharpest(pts, across, along / 2, sign, step, 12).sharp * across;
+  return even(down, h, w, 1) < even(left, w, h, -1) * 0.5;
 }
 
 /** Точки идут парами: вдоль строки и поперёк неё */
@@ -193,6 +201,21 @@ export function dotLeaders(r: Raster, dpi: number): Leader[] {
     if (bw <= most && bh <= most && bw < bh * 1.9 && bh < bw * 1.9 && n > bw * bh * 0.5) dots.push({ x: x0, y: y0, w: bw, h: bh });
   }
   dots.sort((a, b) => a.x - b.x);
+  /** Пусто ли между соседними точками ряда на высоту строчных букв. Пара соринок не в счёт */
+  const clear = (a: (typeof dots)[number], b: (typeof dots)[number]) => {
+    const foot = Math.max(a.y + a.h, b.y + b.h);
+    let ink = 0;
+    for (let y = Math.max(0, foot - 4 * Math.max(a.w, a.h)); y < foot; y++) for (let x = a.x + a.w + 1; x < b.x - 1; x++) if (dark(y * w + x)) ink++;
+    return ink < 3;
+  };
+  /**
+   * Отточие ли это. Запятые в ряду чисел и крошки истёртых букв тоже стоят через равные промежутки, но между ними текст.
+   * Слово, вписанное в бланк поверх точек, закрывает только часть из них: рядом остаётся чистый кусок.
+   */
+  const airy = (row: typeof dots) => {
+    const gaps = row.slice(1).map((d, i) => clear(row[i], d));
+    return gaps.filter(Boolean).length >= gaps.length * 0.8 || gaps.map((g) => (g ? '.' : ' ')).join('').includes('......');
+  };
   const used = new Set<(typeof dots)[number]>();
   const out: Leader[] = [];
   for (const [i, first] of dots.entries()) {
@@ -217,6 +240,7 @@ export function dotLeaders(r: Raster, dpi: number): Leader[] {
     const odd = (v: number) => Math.abs(v - usual) > usual * 0.12 + 1;
     while (row.length > 6 && odd(gap(0, 1))) row.shift();
     while (row.length > 6 && odd(gap(row.length - 2, row.length - 1))) row.pop();
+    if (!airy(row)) continue;
     row.forEach((d) => used.add(d));
     const top = Math.min(...row.map((d) => d.y));
     const last = row.at(-1)!;
@@ -265,8 +289,9 @@ function traces(dark: Uint8Array, along: number, across: number, at: (i: number,
 /**
  * Стереть сетку таблиц, рамки и подчёркивания. С ними распознавание принимает таблицу за рисунок и почти ничего
  * в ней не читает. Линейка — длинный тонкий след без утолщений, поэтому буквы, которые её задевают, остаются.
+ * keep не трогает подчёркиваний: чтение полосами само вычтет их из-под букв, и хвостики запятых останутся целы.
  */
-export function eraseRules(r: Raster, dpi: number): void {
+export function eraseRules(r: Raster, dpi: number, keep = false): void {
   const { width: w, height: h, data } = r;
   const dark = darkerThanPaper(r, Math.max(16, Math.round(dpi / 6)));
   const thick = Math.max(3, Math.round(dpi * 0.045));
@@ -276,6 +301,30 @@ export function eraseRules(r: Raster, dpi: number): void {
     { bit: 2, along: h, across: w, at: (i: number, j: number) => i * w + j },
   ].map((way) => ({ ...way, all: traces(dark, way.along, way.across, way.at, thick, hole).filter((t) => t.cuts.length / 3 >= (t.last - t.from + 1) * 0.85) }));
   const size = (t: Trace) => t.last - t.from + 1;
+  const long = (t: Trace) => size(t) >= dpi * 0.5;
+  /** Подчёркивание проходит у самых ног букв, а от линейки таблицы до строки дальше: там место для хвостов. side — с какой стороны от черты буквы */
+  const hugs = ({ cuts: c }: Trace, { across, at }: (typeof ways)[0], side: 1 | -1) => {
+    const rows = new Uint32Array(Math.round(dpi * 0.5));
+    for (let k = 0; k < c.length; k += 3) {
+      const edge = side < 0 ? c[k + 1] - 1 : c[k + 2];
+      for (let d = 0, j = edge; d < rows.length && j >= 0 && j < across; d++, j += side) rows[d] += dark[at(c[k], j)];
+    }
+    const most = Math.max(...rows);
+    const foot = rows.findIndex((n) => n > most * 0.3);
+    let top = foot;
+    while (top < rows.length && rows[top] > most * 0.08) top++;
+    return most > c.length * 0.05 && foot < (top - foot) * 0.2;
+  };
+  /** Подчёркивания. Они идут вдоль строк, а какие линейки идут вдоль, зависит от того, как лежит лист. */
+  const under = new Set<Trace>();
+  if (keep) {
+    const close = ways.map((way) => way.all.filter((t) => long(t) && (hugs(t, way, -1) || (way.bit === 2 && hugs(t, way, 1)))));
+    if (close.some((list) => list.length)) {
+      const text = dark.slice();
+      for (const { all, at } of ways) for (const { cuts: c } of all.filter(long)) for (let k = 0; k < c.length; k += 3) for (let j = c[k + 1]; j < c[k + 2]; j++) text[at(c[k], j)] = 0;
+      for (const t of close[+sideways(text, w, h)]) under.add(t);
+    }
+  }
 
   /** Пропуски в следе и места сразу за его концами */
   const holes = function* (t: Trace, along: number): Generator<[number, number, number]> {
@@ -288,7 +337,7 @@ export function eraseRules(r: Raster, dpi: number): void {
   // Сначала длинные линейки, потом перегородки между ними: в клеточках для букв они короче букв
   const passes = new Uint8Array(w * h);
   const rules = ways.map(({ all, bit, along, at }) => all.filter((t) => {
-    if (size(t) < dpi * 0.5) return false;
+    if (!long(t) || under.has(t)) return false;
     for (let k = 0; k < t.cuts.length; k += 3) for (let j = t.cuts[k + 1]; j < t.cuts[k + 2]; j++) passes[at(t.cuts[k], j)] |= bit;
     for (const [i, a, b] of holes(t, along)) for (let j = a; j < b; j++) passes[at(i, j)] |= bit;
     return true;
@@ -296,7 +345,7 @@ export function eraseRules(r: Raster, dpi: number): void {
   ways.forEach(({ all, bit, along, at }, k) => {
     const rests = (i: number, j: number) => i >= 0 && i < along && (passes[at(i, j)] & (3 - bit)) > 0;
     const meets = (i: number, step: number, j: number) => [1, 2, 3, 4].some((d) => rests(i + step * d, j));
-    rules[k].push(...all.filter((t) => size(t) < dpi * 0.5 && size(t) > dpi * 0.1 && meets(t.from, -1, (t.cuts[1] + t.cuts[2]) >> 1) && meets(t.last, 1, (t.a + t.b) >> 1)));
+    rules[k].push(...all.filter((t) => !long(t) && size(t) > dpi * 0.1 && meets(t.from, -1, (t.cuts[1] + t.cuts[2]) >> 1) && meets(t.last, 1, (t.a + t.b) >> 1)));
   });
 
   const wipe = (p: number) => {

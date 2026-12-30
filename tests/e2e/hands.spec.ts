@@ -179,6 +179,34 @@ test('лист переставляется мышью в полосе лист�
   expect(e.errors).toEqual([]);
 });
 
+test('действия с листами, выбранные одно за другим, попадают на те листы, которые выбрали', async ({ page }) => {
+  const e = await start(page, 'ladder');
+  /** Два действия подряд: второе выбирают, пока первое ещё собирает файл */
+  const both = (one: [string, ...unknown[]], two: [string, ...unknown[]]) => page.evaluate(async ([id, ...list]) => {
+    const actions = await import('/src/editor/actions.ts' as string);
+    await Promise.all(list.map(([what, ...args]) => actions[what as string](id, ...args)));
+  }, [e.ids[0], one, two] as const);
+  const order = async () => (await e.saved()).pages.map((p) => (p.width - 200) / 10);
+  const back = () => page.evaluate((id) => { window.E.undo(id); window.E.undo(id); }, e.ids[0]);
+  for (const [one, two, want] of [
+    [['pageOp', 'copy', 0], ['pageOp', 'copy', 4], [1, 1, 2, 3, 4, 5, 5, 6, 7, 8, 9, 10]],
+    [['pageOp', 'remove', 2], ['pageOp', 'remove', 4], [1, 2, 4, 6, 7, 8, 9, 10]],
+    [['pageOp', 'down', 0], ['pageOp', 'down', 0], [2, 3, 1, 4, 5, 6, 7, 8, 9, 10]],
+    [['pageOp', 'up', 1], ['pageOp', 'up', 1], [2, 1, 3, 4, 5, 6, 7, 8, 9, 10]],
+    [['pageOp', 'copy', 8], ['movePage', 1, 9], [1, 3, 4, 5, 6, 7, 8, 9, 9, 2, 10]],
+    [['pageOp', 'remove', 0], ['movePage', 1, 10], [3, 4, 5, 6, 7, 8, 9, 10, 2]],
+  ] as [[string, ...unknown[]], [string, ...unknown[]], number[]][]) {
+    await both(one, two);
+    expect(await order(), `${one} и ${two}`).toEqual(want);
+    await back();
+    expect(await order(), 'после отмены').toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  }
+  // Второй щелчок по «Убрать» приходит, когда листа уже нет: соседний лист он не трогает
+  await both(['pageOp', 'remove', 2], ['pageOp', 'remove', 2]);
+  expect(await order()).toEqual([1, 2, 4, 5, 6, 7, 8, 9, 10]);
+  expect(e.errors).toEqual([]);
+});
+
 test('два пальца приближают лист', { tag: '@chrome' }, async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
   const page = await context.newPage();

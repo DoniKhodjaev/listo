@@ -1,7 +1,10 @@
-import { PDFArray, PDFContext, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, PDFString, PDFWriter, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+import { decodePDFRawStream, PDFArray, PDFContext, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, PDFString, PDFWriter, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+import { prefixed } from './content';
 import { loadPdf } from './doc';
 import { isPage, walk } from './graph';
+import { IDENTITY, inverse, type Mat } from './matrix';
 import { withPdfium, type PdfiumDoc } from './pdfium';
+import { lossless, type Renewed } from './scan/mend';
 
 const N = (s: string) => PDFName.of(s);
 /** Сколько листов PDFium получает за раз */
@@ -37,6 +40,94 @@ function same(a: PDFObject | undefined, b: PDFObject | undefined): boolean {
   if (a instanceof PDFNumber && b instanceof PDFNumber) return Math.abs(a.asNumber() - b.asNumber()) <= 1e-4 * Math.max(1, Math.abs(a.asNumber()));
   const [x, y] = [a && bytesOf(a), b && bytesOf(b)];
   return x && y ? equal(x, y) : a === b;
+}
+
+/** Содержимое прежнее, изменилось только описание */
+const kept = (a: PDFObject, b: PDFObject) => a instanceof PDFStream && b instanceof PDFStream && equal(a.getContents(), b.getContents());
+
+const kindOf = (x: PDFStream) => x.dict.lookup(N('Subtype'));
+
+/** Есть ли у снимка прозрачные места: новых букв на них не было бы видно. Маску пишут и там, где она ничего не прячет. */
+function holed({ dict }: PDFStream): boolean {
+  if (dict.lookup(N('Mask'))) return true;
+  const soft = dict.lookup(N('SMask'));
+  if (!soft) return false;
+  try {
+    return !decodePDFRawStream(soft as PDFRawStream).decode().every((v) => v === 255);
+  } catch {
+    return true;
+  }
+}
+
+/** Где на листе лежит снимок с такими байтами: его имя, а если он внутри форм, то перед ним и их имена */
+function pathTo(res: PDFDict | undefined, raw: Uint8Array, depth = 0): PDFName[] | null {
+  const list = res?.lookup(N('XObject'));
+  if (!(list instanceof PDFDict)) return null;
+  for (const name of list.keys()) {
+    const x = list.lookup(name);
+    if (!(x instanceof PDFStream)) continue;
+    if (kindOf(x) === N('Image') && equal(x.getContents(), raw) && !holed(x)) return [name];
+    const inner = kindOf(x) === N('Form') && depth < 8 && x.dict.lookup(N('Resources'));
+    const rest = inner instanceof PDFDict && pathTo(inner, raw, depth + 1);
+    if (rest) return [name, ...rest];
+  }
+  return null;
+}
+
+/** Описание листа, в котором вместо снимка стоит другой. Прежнее не трогаем: на него могут смотреть и другие листы. */
+function swapped(context: PDFContext, res: PDFDict, [name, ...rest]: PDFName[], make: (old: PDFStream) => PDFStream): PDFDict {
+  const list = res.lookup(N('XObject'), PDFDict);
+  const old = list.lookup(name, PDFStream);
+  let now: PDFStream;
+  if (rest.length) {
+    const dict = old.dict.clone(context);
+    dict.set(N('Resources'), swapped(context, dict.lookup(N('Resources'), PDFDict), rest, make));
+    now = PDFRawStream.of(dict, old.getContents());
+  } else now = make(old);
+  const [next, out] = [list.clone(context), res.clone(context)];
+  next.set(name, context.register(now));
+  out.set(N('XObject'), next);
+  return out;
+}
+
+/** Тот же снимок с правкой: меняются байты и то, как они сжаты, а профиль цвета, маска и прочее остаются */
+function anew(context: PDFContext, old: PDFStream, { jpeg, dots }: Renewed): PDFStream {
+  const dict = old.dict.clone(context);
+  // Другие варианты того же снимка показали бы прежние слова
+  for (const k of ['Length', 'Alternates', 'OPI']) dict.delete(N(k));
+  if (jpeg) {
+    const [filter, params] = ['Filter', 'DecodeParms'].map((k) => dict.lookup(N(k)));
+    if (filter instanceof PDFArray) {
+      dict.set(N('Filter'), N('DCTDecode'));
+      const last = params instanceof PDFArray ? params.lookup(filter.size() - 1) : undefined;
+      if (last instanceof PDFDict) dict.set(N('DecodeParms'), last);
+      else dict.delete(N('DecodeParms'));
+    }
+    return PDFRawStream.of(dict, jpeg);
+  }
+  const { bytes, bits, colors, two } = lossless(dots!);
+  dict.set(N('Filter'), N('FlateDecode'));
+  dict.set(N('DecodeParms'), context.obj({ Predictor: 15, Colors: colors, BitsPerComponent: bits, Columns: dots!.width }));
+  dict.set(N('BitsPerComponent'), PDFNumber.of(bits));
+  if (!dots!.same) {
+    dict.delete(N('Decode'));
+    const plain = !two || (two[0].every((v) => v === 0) && two[1].every((v) => v === 255));
+    const hex = (list: number[]) => list.map((v) => v.toString(16).padStart(2, '0')).join('');
+    dict.set(N('ColorSpace'), plain ? N(colors === 3 ? 'DeviceRGB' : 'DeviceGray') : context.obj([N('Indexed'), N('DeviceRGB'), 1, PDFHexString.of(hex(two.flat()))]));
+  }
+  return PDFRawStream.of(dict, bytes);
+}
+
+/**
+ * Записывая форму заново, движок переводит её содержимое в меры, которые даёт её матрица, а саму матрицу оставляет в описании.
+ * Форма повернулась бы и сжалась дважды, поэтому возвращаем содержимое в прежние меры.
+ */
+function upright(context: PDFContext, x: PDFObject): PDFObject {
+  if (!(x instanceof PDFStream) || kindOf(x) !== N('Form')) return x;
+  const mat = x.dict.lookup(N('Matrix'));
+  if (!(mat instanceof PDFArray) || mat.size() !== 6) return x;
+  const back = inverse(mat.asArray().map((_, i) => mat.lookup(i)).map((v) => (v instanceof PDFNumber ? v.asNumber() : 0)) as Mat);
+  return back.every((v, i) => v === IDENTITY[i]) ? x : prefixed(context, x, `${back.map((v) => PDFNumber.of(v)).join(' ')} cm\n`);
 }
 
 /**
@@ -107,22 +198,33 @@ export async function rework(
     light.assign(root, top);
     light.trailerInfo.Root = root;
 
-    const touched: number[] = [];
-    const bytes = await withPdfium({ name: 'x', bytes: await PDFWriter.forContext(light, Infinity).serializeToBuffer() }, async (d) => {
+    const given = await PDFWriter.forContext(light, Infinity).serializeToBuffer();
+    /** inside — слова снимков меняются в самих снимках, иначе поверх них */
+    const work = (inside: boolean) => withPdfium({ name: 'x', bytes: given }, async (d) => {
+      const touched: number[] = [];
+      if (inside) d.renewed = [];
       for (const at of part.keys()) if (await edit(d, at, list[from + at])) touched.push(at);
-      return touched.length ? d.save() : null;
+      return { touched, bytes: touched.length ? d.save() : null, renewed: d.renewed ?? [], slots: d.slots };
     });
-    if (!bytes) continue;
-
-    const out = await loadPdf({ name: 'x', bytes });
+    const opened = ({ bytes }: { bytes: Uint8Array | null }) => (bytes ? loadPdf({ name: 'x', bytes }) : null);
+    let done = await work(true);
+    let out = await opened(done);
+    // Снимок записан прямо среди команд листа или изменился ещё раз, и заменить его негде
+    if (out && done.renewed.some(({ page, raw }) => [part[page], out!.getPage(page)].some(({ node }) => !pathTo(node.Resources(), raw)))) out = await opened((done = await work(false)));
+    const { touched, renewed, slots } = done;
+    if (!out) continue;
+    if (slots.length) {
+      const { fillLayer } = await import('./ops/text');
+      await fillLayer(out, slots);
+    }
     const fresh = new Map<number, PDFRef>();
-    const done = new Set<number>();
+    const placed = new Set<number>();
     const queue: PDFRef[] = [];
     /** Прежние объекты возвращаются под своими номерами, новые получают свободные */
     const place = (ref: PDFRef): PDFRef => {
       const n = ref.objectNumber;
-      if (!done.has(n)) {
-        done.add(n);
+      if (!placed.has(n)) {
+        placed.add(n);
         queue.push(ref);
         if (!sent.has(n)) fresh.set(n, context.nextRef());
       }
@@ -155,7 +257,12 @@ export async function rework(
       if (!now) continue;
       const old = sent.get(ref.objectNumber);
       if (old && same(old.was, now)) links(now, place);
-      else context.assign(old?.ref ?? fresh.get(ref.objectNumber)!, bring(now));
+      else context.assign(old?.ref ?? fresh.get(ref.objectNumber)!, bring(old && kept(old.was, now) ? now : upright(out.context, now)));
+    }
+    for (const { page, raw, ...now } of renewed) {
+      const { node } = part[page];
+      const [res, path] = [node.Resources()!, pathTo(node.Resources(), raw)!];
+      node.set(N('Resources'), swapped(context, res, path, (old) => anew(context, old, now)));
     }
   }
 }

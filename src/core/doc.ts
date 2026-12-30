@@ -27,6 +27,7 @@ import { frame, mend, type Mended } from './mend';
 import { addLayers } from './layers';
 import { chain, rotate, scale, translate, type Mat } from './matrix';
 import { BLEND_MODES, sniffImage, type Blend } from './light';
+import { once } from './once';
 
 export { BLEND_MODES, sniffImage, type Blend };
 
@@ -172,8 +173,21 @@ export interface Face {
   chain: PDFFont[];
 }
 
-type Kit = { hasGlyphForCodePoint(cp: number): boolean };
+/** Линии буквы в единицах шрифта, ось y смотрит вверх */
+export interface Glyph {
+  em: number;
+  advance: number;
+  commands: { command: 'moveTo' | 'lineTo' | 'quadraticCurveTo' | 'bezierCurveTo' | 'closePath'; args: number[] }[];
+}
+type Kit = {
+  hasGlyphForCodePoint(cp: number): boolean;
+  unitsPerEm: number;
+  layout(text: string, features: Record<string, boolean>): { glyphs: { advanceWidth: number; path: { commands: Glyph['commands'] } }[]; positions: { xAdvance: number }[] };
+};
 const kitOf = (f: PDFFont) => (f as unknown as { embedder: { font?: Kit } }).embedder.font;
+
+/** Соединённые буквы («fi» одним знаком) не нужны: по ним не ищется текст */
+const PLAIN = { liga: false, clig: false, dlig: false };
 
 export class FontBook {
   private cache = new Map<string, Promise<PDFFont>>();
@@ -185,7 +199,7 @@ export class FontBook {
   private load(key: string, bytes: () => Promise<Uint8Array>): Promise<PDFFont> {
     let p = this.cache.get(key);
     if (!p) {
-      p = bytes().then((b) => this.doc.embedFont(b, { subset: true, features: { liga: false, clig: false, dlig: false } as never }));
+      p = bytes().then((b) => this.doc.embedFont(b, { subset: true, features: PLAIN as never }));
       this.cache.set(key, p);
     }
     return p;
@@ -208,6 +222,16 @@ export class FontBook {
     face.chain = [face.main, await this.file('LiberationSans-Regular.ttf'), await this.file('DejaVuSans.ttf')];
     return face;
   }
+}
+
+/** Шрифты, которыми только меряют и рисуют: в документ они не попадают */
+export const ruler = once(async () => new FontBook(await newPdf()));
+
+/** Каких букв текста нет ни в его шрифте, ни в запасных: в файле на их месте был бы пустой квадрат. own — шрифт из библиотеки. */
+export async function unknown(text: string, font?: string, style?: FontStyle, own?: Uint8Array): Promise<string> {
+  const book = await ruler();
+  const { chain } = await book.cover(await book.face(font, style, own && { name: font!, bytes: own }), text);
+  return [...new Set(seen(text))].filter((ch) => ch.trim() && !chain.some((f) => has(f, ch))).join('');
 }
 
 /**
@@ -235,9 +259,24 @@ export function runs(face: Face, text: string): { font: PDFFont; text: string }[
   return out;
 }
 
-export function textWidth(face: Face, text: string, size: number): number {
+/** Буквы строки и сколько места занимает каждая, в единицах шрифта. kern — пары вроде «РА» и «То» сдвинуты друг к другу, как велит шрифт. */
+const laid = (face: Face, text: string, kern: boolean) => runs(face, text).flatMap((r) => {
+  const kit = kitOf(r.font);
+  if (!kit) return [];
+  const { glyphs, positions } = kit.layout(r.text, { ...PLAIN, kern });
+  return glyphs.map((glyph, i) => ({ glyph, em: kit.unitsPerEm, advance: kern ? positions[i].xAdvance : glyph.advanceWidth }));
+});
+
+/** Буквы строки линиями, в том порядке, в каком они стоят */
+export const outlines = (face: Face, text: string, kern = false): Glyph[] => laid(face, text, kern).map(({ glyph, em, advance }) => ({ em, advance, commands: glyph.path.commands }));
+
+export function textWidth(face: Face, text: string, size: number, kern = false): number {
+  if (kern) return laid(face, text, true).reduce((s, { em, advance }) => s + (advance / em) * size, 0);
   return runs(face, text).reduce((s, r) => s + r.font.widthOfTextAtSize(r.text, size), 0);
 }
+
+/** Самый большой сдвиг в парах букв этого текста, в долях кегля */
+export const kerning = (face: Face, text: string): number => laid(face, text, true).reduce((most, { glyph, em, advance }) => Math.max(most, Math.abs(glyph.advanceWidth - advance) / em), 0);
 
 export async function embedImage(doc: PDFDocument, bytes: Uint8Array): Promise<PDFImage> {
   const kind = sniffImage(bytes);

@@ -53,6 +53,15 @@ describe('объекты редактора', () => {
     expect(wrapText('а\n\nб', 100, (s) => s.length * 6)).toEqual(['а', '', 'б']);
   });
 
+  it('говорит, каких букв не будет в файле', async () => {
+    const text = { text: 'Срок до 二〇五 года, ≤ 5 Ω', font: 'times', bold: true };
+    expect(await bk.lostLetters(text)).toBe('二〇五');
+    expect(await bk.lostLetters({ ...text, text: 'Срок до 2035 года' })).toBe('');
+    // В шрифте из библиотеки нужные буквы есть, а запасным остаются наши
+    const own = await env().asset('fonts/pdf/Pacifico-Regular.ttf');
+    expect(await bk.lostLetters({ ...text, font: 'custom:1' }, own)).toBe('二〇五');
+  });
+
   it('текст по ширине: строки доходят до края, а пробелы между словами настоящие', async () => {
     const f = await makePdf({ pages: 1, text: () => [''] });
     const text = 'Товар  передаётся на складе №\u00a05 в течение десяти рабочих дней после оплаты счёта.';

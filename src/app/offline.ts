@@ -2,16 +2,16 @@ import { create } from 'zustand';
 import { deskLasts } from './desk';
 import { desktop } from './desktop';
 
-/** done и total в байтах, office: LibreOffice уже скачан, full: на диске кончилось место */
-interface Kept { done: number; total: number; office: boolean; busy: boolean; full: boolean }
+/** done и total в байтах, rest: сколько байт LibreOffice и моделей распознавания можно докачать по просьбе, full: на диске кончилось место */
+interface Kept { done: number; total: number; rest: { office: number; nets: number }; busy: boolean; full: boolean }
 
 /** Что уже скачано для работы без интернета. null — браузер так не умеет или это приложение, где всё внутри. */
 export const useOffline = create<{ state: Kept | null }>()(() => ({ state: null }));
 
-let wish: 'main' | 'office' = 'main';
+let wish: 'main' | 'all' = 'main';
 const ask = () => navigator.serviceWorker.controller?.postMessage({ fill: wish });
-export function fetchOffice(): void {
-  wish = 'office';
+export function fetchRest(): void {
+  wish = 'all';
   ask();
 }
 
@@ -20,7 +20,7 @@ let pause = FIRST;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const lacks = () => {
   const s = useOffline.getState().state;
-  return !!s && (s.done < s.total || (wish === 'office' && !s.office));
+  return !!s && (s.done < s.total || (wish === 'all' && s.rest.office + s.rest.nets > 0));
 };
 
 /**
@@ -43,7 +43,8 @@ export async function startOffline(desk: Promise<unknown>): Promise<void> {
   let started = false;
   for (const e of ['pointerdown', 'keydown', 'drop']) addEventListener(e, () => { started = true; }, { once: true, capture: true });
   navigator.serviceWorker.addEventListener('message', (e: MessageEvent) => {
-    if (e.data?.offline) hear({ done: e.data.done, total: e.data.total, office: e.data.office, busy: e.data.busy, full: !!e.data.full });
+    // Работник прежней версии о rest не знает, а скоро его сменит новый
+    if (e.data?.offline && e.data.rest) hear({ done: e.data.done, total: e.data.total, rest: e.data.rest, busy: e.data.busy, full: !!e.data.full });
   });
   addEventListener('online', () => {
     pause = FIRST;

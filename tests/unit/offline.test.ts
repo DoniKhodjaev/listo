@@ -3,12 +3,14 @@ import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
 type File = [path: string, rev: string, size: number, group: string];
-type Said = { offline: boolean; busy: boolean; full: boolean; done: number; total: number; office: boolean };
+type Said = { offline: boolean; busy: boolean; full: boolean; done: number; total: number; rest: { office: number; nets: number }; office: boolean };
 
 const SITE = 'https://example.com/listo/';
 const kept = (list: File[]) => list.map(([path, rev]) => `${SITE}${path}?rev=${rev}`);
 const main: File[] = Array.from({ length: 40 }, (_, i) => [`assets/${i}.js`, `r${i}`, 100 + i, '']);
 const office: File[] = [['vendor/libreoffice/soffice.wasm.gz', 'w', 5000, 'office'], ['vendor/libreoffice/soffice.data.gz', 'd', 3000, 'office']];
+const nets: File[] = [['vendor/ort/ort.wasm', 'o', 700, 'nets'], ['vendor/ocr/lines.onnx', 'l', 200, 'nets']];
+const all = [...main, ...office, ...nets];
 const weight = (list: File[]) => list.reduce((n, f) => n + f[2], 0);
 
 /** sw.js без браузера: хранилище в памяти на room файлов, вместо сети список сломанных адресов */
@@ -39,7 +41,7 @@ function worker(list: File[], have: string[] = [], room = Infinity) {
     },
     fetch: async (url: string) => { asked.push(url); return { status: broken.has(url) ? 500 : 200 }; },
   });
-  const fill = async (what: 'main' | 'office') => {
+  const fill = async (what: 'main' | 'all' | 'office') => {
     let work: unknown;
     on.message({ data: { fill: what }, waitUntil: (p: unknown) => { work = p; } });
     await work;
@@ -50,8 +52,8 @@ function worker(list: File[], have: string[] = [], room = Infinity) {
 
 describe('копия для работы без интернета', () => {
   it('докачивается целиком и по дороге говорит, сколько уже есть', async () => {
-    const w = worker([...main, ...office]);
-    expect(await w.fill('main')).toEqual({ offline: true, busy: false, full: false, done: weight(main), total: weight(main), office: false });
+    const w = worker(all);
+    expect(await w.fill('main')).toEqual({ offline: true, busy: false, full: false, done: weight(main), total: weight(main), rest: { office: 8000, nets: 900 }, office: false });
     expect([...w.box].sort()).toEqual(kept(main).sort());
     expect(w.said.map((s) => s.done)).toEqual(w.said.map((s) => s.done).sort((a, b) => a - b));
     // В начале, после каждого файла и в конце
@@ -66,7 +68,7 @@ describe('копия для работы без интернета', () => {
   });
 
   it('когда всё уже лежит, ничего не качает и не перечитывает', async () => {
-    const w = worker([...main, ...office], kept(main));
+    const w = worker(all, kept(main));
     expect(await w.fill('main')).toMatchObject({ busy: false, done: weight(main), total: weight(main) });
     expect(w.asked).toEqual([]);
     expect(w.count.lists).toBe(1);
@@ -93,19 +95,37 @@ describe('копия для работы без интернета', () => {
   });
 
   it('одну и ту же просьбу нескольких вкладок выполняет один раз', async () => {
-    const w = worker([...main, ...office]);
-    await Promise.all([w.fill('main'), w.fill('main'), w.fill('office'), w.fill('main'), w.fill('office')]);
-    expect(w.asked).toHaveLength(main.length + office.length);
-    // Две просьбы, main и office, и у каждой свой список сохранённого
+    const w = worker(all);
+    await Promise.all([w.fill('main'), w.fill('main'), w.fill('all'), w.fill('main'), w.fill('all')]);
+    expect(w.asked).toHaveLength(all.length);
+    // Две просьбы, main и all, и у каждой свой список сохранённого
     expect(w.count.lists).toBe(2);
     await w.fill('main');
     expect(w.count.lists).toBe(3);
   });
 
-  it('LibreOffice качает только по просьбе', async () => {
-    const w = worker([...main, ...office]);
+  it('LibreOffice и модели распознавания качает только по просьбе', async () => {
+    const w = worker(all);
+    await w.fill('main');
+    expect([...w.box].sort()).toEqual(kept(main).sort());
+    expect(await w.fill('all')).toMatchObject({ busy: false, rest: { office: 0, nets: 0 }, done: weight(main), total: weight(main) });
+    expect([...w.box].sort()).toEqual(kept(all).sort());
+  });
+
+  it('говорит отдельно, чего ещё нет: модели могли прийти раньше, при первом распознавании', async () => {
+    const w = worker(all, kept([...main, ...nets]));
+    expect(await w.fill('main')).toMatchObject({ rest: { office: 8000, nets: 0 } });
+  });
+
+  it('модель для иероглифов по просьбе не качает и недостающей не считает: она придёт, если понадобится', async () => {
+    const w = worker([...all, ['vendor/ocr/han.onnx', 'h', 9000, 'han']]);
+    expect(await w.fill('all')).toMatchObject({ rest: { office: 0, nets: 0 }, done: weight(main), total: weight(main) });
+    expect([...w.box].sort()).toEqual(kept(all).sort());
+  });
+
+  it('страницу прежней версии понимает: она просит office и ждёт ответа да или нет', async () => {
+    const w = worker(all, kept(main));
     expect(await w.fill('main')).toMatchObject({ office: false });
-    expect(await w.fill('office')).toMatchObject({ busy: false, office: true, done: weight(main), total: weight(main) });
-    expect([...w.box].sort()).toEqual(kept([...main, ...office]).sort());
+    expect(await w.fill('office')).toMatchObject({ office: true });
   });
 });

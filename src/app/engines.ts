@@ -13,6 +13,8 @@ export const ENGINES: Engine[] = texts([
   { name: 'pdf-lib', what: 'меняет страницы, вставляет вырезки и поля', license: 'MIT', url: 'https://github.com/cantoo-scribe/pdf-lib' },
   { name: 'qpdf', what: 'собирает и чинит файлы, ставит и снимает пароли', license: 'Apache 2.0', url: 'https://github.com/qpdf/qpdf' },
   { name: 'Tesseract', what: 'распознаёт текст на сканах', license: 'Apache 2.0', url: 'https://github.com/tesseract-ocr/tesseract' },
+  { name: 'PP-OCR', what: 'находит строки и читает трудные сканы', license: 'Apache 2.0', url: 'https://github.com/PaddlePaddle/PaddleOCR' },
+  { name: 'ONNX Runtime', what: 'запускает модели PP-OCR', license: 'MIT', url: 'https://github.com/microsoft/onnxruntime' },
   { name: 'Bergamot', what: 'переводит на другие языки, словари сделала Mozilla', license: 'MPL 2.0', url: 'https://github.com/browsermt/bergamot-translator' },
   { name: 'LibreOffice', what: 'открывает Word, Excel и PowerPoint', license: 'MPL 2.0', url: 'https://www.libreoffice.org/' },
   { name: 'docx и PptxGenJS', what: 'записывают Word и PowerPoint', license: 'MIT', url: 'https://github.com/dolanmiu/docx' },

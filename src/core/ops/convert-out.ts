@@ -3,7 +3,7 @@ import { lang, t } from '@/i18n';
 import { env, UserError, type OpCtx, type OutFile, type PdfFile, type Raster } from '../env';
 import { withPdfium, type Patch, type PdfiumDoc } from '../pdfium';
 import { officeFont, readFlow, type FlowBlock, type FlowPage } from '../flow';
-import { mainSize, pageLines, paragraphSpans, paragraphText, type Line, type Paragraph, type Span, type TableBlock } from '../layout';
+import { leveled, mainSize, pageLines, paragraphSpans, paragraphText, type Line, type Paragraph, type Span, type TableBlock } from '../layout';
 import { baseName, pageSet, plural } from '../pages';
 import { fromGray, toGray, threshold } from '../pixels';
 import { toCsv, writeXlsx, type Sheet } from '../table';
@@ -143,7 +143,7 @@ function blockText(b: FlowBlock): string {
 
 /** Строки с пробелами вместо отступов: колонки остаются на своих местах */
 function placedText(lines: Line[]): string {
-  const straight = lines.filter((l) => l.angle < 1 || l.angle > 359);
+  const [straight] = leveled(lines.filter((l) => l.angle < 1 || l.angle > 359));
   if (!straight.length) return '';
   const char = mainSize(straight) * 0.5;
   const left = Math.min(...straight.map((l) => l.x));
@@ -250,12 +250,12 @@ async function eachPage<T>(list: number[], fn: (i: number) => Promise<T>): Promi
   return out;
 }
 
-/** Страницы без текста: фон для HTML и презентаций. Буквы скана нарисованы, их закрывают полоски бумаги. */
+/** Страницы без текста: фон для HTML и презентаций. Буквы скана нарисованы, на их месте появляется чистая бумага. */
 async function backgrounds(d: PdfiumDoc, list: number[], dpi: number, ctx: OpCtx, patches: Patch[][]): Promise<({ bytes: Uint8Array; mime: 'image/png' | 'image/jpeg' } | null)[]> {
   const out: ({ bytes: Uint8Array; mime: 'image/png' | 'image/jpeg' } | null)[] = [];
   for (const [k, i] of list.entries()) {
     ctx.progress((0.8 * k) / list.length, t`Страница ${i + 1}`);
-    const r = d.render(i, dpi / 72, { without: [1], erase: { scan: patches[k] } });
+    const r = d.bared(i, dpi / 72, patches[k], { without: [1] });
     const tones = palette(r);
     if (!tones) out.push(null);
     else {
@@ -322,9 +322,16 @@ function trimMarker(spans: Span[]): Span[] {
 const safe = (href: string | undefined) => (href && /^(https?|mailto|tel|ftp):/i.test(href) ? href : undefined);
 const anchor = (inner: string, href: string | undefined) => (safe(href) ? `<a href="${xml(href!)}">${inner}</a>` : inner);
 
+/** Цвет букв на белом листе. Белые буквы с тёмной полосы там пропали бы, поэтому становятся обычными. */
+function onWhite(color: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => (parseInt(color.slice(i, i + 2), 16) / 255) ** 2.2);
+  return r * 0.21 + g * 0.72 + b * 0.07 > 0.79 ? '#000000' : color;
+}
+
 const htmlSpans = (spans: Span[], body: number, heading = false) => spans.map((s) => {
   let t = xml(s.text);
-  if (s.color !== '#000000' && !/^#([0-3]\d){3}$/.test(s.color)) t = `<span style="color:${s.color}">${t}</span>`;
+  const color = onWhite(s.color);
+  if (color !== '#000000' && !/^#([0-3]\d){3}$/.test(color)) t = `<span style="color:${color}">${t}</span>`;
   if (!heading && s.size < body * 0.85) t = `<small>${t}</small>`;
   if (s.italic) t = `<em>${t}</em>`;
   if (s.bold && !heading) t = `<strong>${t}</strong>`;
@@ -395,10 +402,13 @@ export async function toDocx(file: PdfFile, o: { pictures: boolean; dropRunning:
   const room = first.width - margin.left - margin.right;
   const tw = (pt: number) => Math.round(pt * 20);
 
-  const run = (s: Span) => new D.TextRun({
-    text: s.text, bold: s.bold || undefined, italics: s.italic || undefined,
-    size: Math.max(2, Math.round(s.size * 2)), font: officeFont(s.font, s), color: s.color === '#000000' ? undefined : s.color.slice(1),
-  });
+  const run = (s: Span) => {
+    const color = onWhite(s.color);
+    return new D.TextRun({
+      text: s.text, bold: s.bold || undefined, italics: s.italic || undefined,
+      size: Math.max(2, Math.round(s.size * 2)), font: officeFont(s.font, s), color: color === '#000000' ? undefined : color.slice(1),
+    });
+  };
   const linked = (s: Span) => (safe(s.href) ? new D.ExternalHyperlink({ link: s.href!, children: [run(s)] }) : run(s));
   const para = (b: Paragraph, pageBreakBefore: boolean, prevBottom: number | null) => {
     const lead = b.lines.length > 1 ? (b.lines.at(-1)!.by - b.lines[0].by) / (b.lines.length - 1) : b.size * 1.18;

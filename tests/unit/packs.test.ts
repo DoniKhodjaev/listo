@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setLang } from '@/i18n';
 import { OCR_LANGS } from '@/services/langs';
@@ -36,14 +37,19 @@ describe('словари перевода', () => {
     }
   });
 
-  it('в текстах названы настоящие размеры', () => {
+  it('в текстах названы настоящие размеры словарей и моделей распознавания', () => {
     const size = (pair: string) => Object.values(models[pair].files).flat().reduce((s, x) => s + x[1], 0) / 1048576;
     const sizes = from.flatMap((a) => to.filter((b) => a !== b).map((b) => route(a, b).reduce((s, pair) => s + size(pair), 0)));
-    const [least, most] = [Math.floor(Math.min(...sizes)), Math.ceil(Math.max(...sizes) / 5) * 5];
-    const files = { 'README.md': 1, 'README.ru.md': 1, 'docs/FEATURES.md': 1, 'docs/FEATURES.ru.md': 1, 'index.html': 2, 'src/tools/registry.ts': 1, 'src/i18n/en.ts': 2 };
-    for (const [file, times] of Object.entries(files)) {
+    const packs = `${Math.floor(Math.min(...sizes))}–${Math.ceil(Math.max(...sizes) / 5) * 5}`;
+    // Движок сайт отдаёт сжатым, а модели уже не сжать
+    const [engine, lines, latin, cyrillic, han] = ['ort/ort-wasm-simd-threaded.wasm', ...['lines', 'latin', 'cyrillic', 'han'].map((n) => `ocr/${n}.onnx`)]
+      .map((f) => fs.readFileSync(`public/vendor/${f}`)).map((b, i) => (i ? b : gzipSync(b)).length / 1048576);
+    const readers = `${Math.round(engine + lines + latin)}–${Math.round(engine + lines + latin + cyrillic + han)}`;
+    // Сколько раз названо то и другое
+    const files = { 'README.md': [1, 1], 'README.ru.md': [1, 1], 'docs/FEATURES.md': [1, 0], 'docs/FEATURES.ru.md': [1, 0], 'index.html': [2, 2], 'src/tools/registry.ts': [1, 0], 'src/i18n/en.ts': [2, 0] };
+    for (const [file, [a, b]] of Object.entries(files)) {
       const said = [...fs.readFileSync(file, 'utf8').matchAll(/(?:от )?(\d+) (?:до|to) (\d+) (?:МБ|MB)/g)].map((m) => `${m[1]}–${m[2]}`);
-      expect(said, file).toEqual(Array(times).fill(`${least}–${most}`));
+      expect(said.sort(), file).toEqual([...Array(a).fill(packs), ...Array(b).fill(readers)].sort());
     }
   });
 

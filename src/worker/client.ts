@@ -33,14 +33,23 @@ export class Pool {
   private idle: Worker[] = [];
   private busy = new Map<Worker, Task>();
   private queue: Task[] = [];
+  private rest: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private size: number) {}
+  /** linger — через сколько мс без работы закрыть все потоки. Без него они остаются: следующая работа начнётся сразу */
+  constructor(private size: number, private linger = 0) {}
 
   call<K extends OpName>(fn: K, args: OpArgs<K>, opts: CallOptions = {}): Promise<OpResult<K>> {
     return new Promise((ok, no) => {
-      if (opts.signal?.aborted) return no(new DOMException(t('Отменено'), 'AbortError'));
-      const task: Task = { id: ++seq, fn, args: args as unknown[], weight: weight(args), opts, ok: ok as (v: unknown) => void, no };
-      opts.signal?.addEventListener('abort', () => this.cancel(task), { once: true });
+      const { signal } = opts;
+      if (signal?.aborted) return no(new DOMException(t('Отменено'), 'AbortError'));
+      const stop = () => this.cancel(task);
+      // Сигнал один на всё задание: забытый слушатель до его конца держал бы в памяти снимки всех сделанных листов
+      const end = <V,>(fn: (v: V) => void) => (v: V) => {
+        signal?.removeEventListener('abort', stop);
+        fn(v);
+      };
+      const task: Task = { id: ++seq, fn, args: args as unknown[], weight: weight(args), opts, ok: end(ok as (v: unknown) => void), no: end(no) };
+      signal?.addEventListener('abort', stop, { once: true });
       this.queue.push(task);
       this.pump();
     });
@@ -65,6 +74,12 @@ export class Pool {
   }
 
   private pump(): void {
+    this.feed();
+    clearTimeout(this.rest);
+    if (this.linger && !this.busy.size) this.rest = setTimeout(() => { for (const w of this.idle.splice(0)) w.terminate(); }, this.linger);
+  }
+
+  private feed(): void {
     while (this.queue.length) {
       const load = [...this.busy.values()].reduce((s, t) => s + t.weight, 0);
       if (load && load + this.queue[0].weight > ROOM) return;

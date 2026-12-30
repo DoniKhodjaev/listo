@@ -20,10 +20,11 @@ import * as requests from '@/core/ops/request';
 import * as archiver from '@/core/ops/archive';
 import * as imager from '@/core/ops/images';
 import * as reading from '@/core/ops/reading';
+import * as eyes from '@/core/ocr/net';
 import * as session from './session';
 
 /** Всё, что можно попросить у движка по имени */
-export const ops = { ...organize, ...decorate, ...optimize, ...security, ...timestamp, ...officeLock, ...text, ...convertOut, ...convertIn, ...forms, ...baker, ...stamps, ...composer, ...scanner, ...translator, ...digester, ...requests, ...archiver, ...imager, ...reading, ...session };
+export const ops = { ...organize, ...decorate, ...optimize, ...security, ...timestamp, ...officeLock, ...text, ...convertOut, ...convertIn, ...forms, ...baker, ...stamps, ...composer, ...scanner, ...translator, ...digester, ...requests, ...archiver, ...imager, ...reading, ...eyes, ...session };
 
 export type Ops = typeof ops;
 type Fn = (...a: never[]) => unknown;

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { PDFName, type PDFDict, type PDFDocument, type PDFRef } from '@cantoo/pdf-lib';
+import { degrees, PDFName, type PDFDict, type PDFDocument, type PDFRef } from '@cantoo/pdf-lib';
 import { silentCtx as ctx, type PdfFile } from '@/core/env';
 import { loadPdf, savePdf } from '@/core/doc';
 import { readLinks } from '@/core/outline';
@@ -7,7 +7,8 @@ import { checkPdf } from '@/core/qpdf';
 import { withPdfium } from '@/core/pdfium';
 import { bake } from '@/core/ops/bake';
 import { findReplace, redact, stripContent } from '@/core/ops/decorate';
-import { crop } from '@/core/ops/organize';
+import { pageWords } from '@/core/layout';
+import { crop, nup } from '@/core/ops/organize';
 import { rework } from '@/core/rework';
 import { installNodeEnv } from './node-env';
 import { makePdf, samplePng } from './fixtures';
@@ -85,6 +86,50 @@ describe('правка длинного документа порциями', ()
       expect([tag, (await see(r.bytes, [0]))[0]]).not.toEqual([tag, (await see(f.bytes, [0]))[0]]);
       expect((await checkPdf(r.bytes)).ok, tag).toBe(true);
       expect(readLinks(await loadPdf({ name: 'x', bytes: r.bytes })), tag).toHaveLength(70);
+    }
+  });
+
+  it('бланк со своей матрицей после правки стоит на прежнем месте', async () => {
+    const f = await makePdf({
+      pages: 1, size: [300, 400], text: () => [],
+      draw: async (doc, book) => {
+        const a = await book.file('LiberationSans-Regular.ttf');
+        // Число в матрице бывает записано отдельным объектом
+        const right = doc.context.register(doc.context.obj(90));
+        const blank = doc.context.register(doc.context.stream(`0.2 0.5 0.3 rg 0 0 200 24 re f 0 g BT /A 11 Tf 20 8 Td ${a.encodeText('Общий')} Tj 60 0 Td ${a.encodeText('секрет')} Tj ET`, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 200, 24], Matrix: [0, 1, -1, 0, right, 30], Resources: { Font: { A: a.ref } } } as never));
+        const page = doc.getPage(0);
+        page.node.normalizedEntries().XObject.set(N('Blank'), blank);
+        page.node.set(N('Contents'), doc.context.register(doc.context.stream('q 1.2 0 0 1.2 20 30 cm /Blank Do Q')));
+      },
+    });
+    const place = (file: PdfFile, find: string) => withPdfium(file, (d) => d.find(0, find)[0]?.boxes[0]);
+    const [r] = await redact(f, { words: 'секрет', black: false }, ctx);
+    expect(await place(r, 'секрет')).toBeUndefined();
+    const [was, now] = [(await place(f, 'Общий'))!, (await place(r, 'Общий'))!];
+    for (const k of ['x', 'y', 'w', 'h'] as const) expect(now[k]).toBeCloseTo(was[k], 1);
+  });
+
+  it.each(['обрезанной', 'повёрнутой'])('на листе из %s страницы картинка убирается, а остальное стоит на месте', async (kind) => {
+    const f = await makePdf({
+      pages: 1, size: [400, 500], text: () => [],
+      draw: async (doc, book) => {
+        const page = doc.getPage(0);
+        const font = await book.file('LiberationSans-Regular.ttf');
+        page.drawText('Обычная страница', { x: 40, y: 440, size: 18, font });
+        page.drawText('Текст под картинкой', { x: 40, y: 200, size: 12, font });
+        page.drawImage(await doc.embedPng(samplePng(40, 40)), { x: 40, y: 260, width: 120, height: 120 });
+        if (kind === 'повёрнутой') page.setRotation(degrees(90));
+      },
+    });
+    const [page] = kind === 'обрезанной' ? await crop(f, { mode: 'manual', left: 10, top: 15, right: 5, bottom: 20 }) : [f];
+    const [sheet] = await nup(page, { perSheet: 2, paper: 'a4', orientation: 'landscape', gap: 0, margin: 0, border: false, order: 'rows' });
+    const place = (bytes: Uint8Array) => withPdfium({ name: 'x', bytes }, (d) => ({ images: d.images(0).length, words: pageWords(d.glyphs(0)).map((w) => [w.text, Math.round(w.bx ?? w.x), Math.round(w.by), Math.round(w.angle)]) }));
+    const before = await place(sheet.bytes);
+    expect(before.images).toBe(1);
+    const cleaned = [await bake(sheet, { objects: [], erase: { 0: { images: [0] } }, assets: {} }, ctx), (await stripContent(sheet, { what: 'images' }))[0].bytes];
+    for (const bytes of cleaned) {
+      expect(await place(bytes)).toEqual({ images: 0, words: before.words });
+      expect((await checkPdf(bytes)).ok).toBe(true);
     }
   });
 

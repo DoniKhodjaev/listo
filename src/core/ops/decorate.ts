@@ -1,7 +1,7 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNull, PDFString, type PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
 import { lang, locale, quoted, t, texts, type Lang } from '@/i18n';
 import { env, UserError, type OpCtx, type OutFile, type PdfFile } from '../env';
-import { embedImage, FontBook, geometry, loadPdf, pagesToForms, placeForm, savePdf, textWidth, visualRect, wipe, type Blend, type Face, type PageForm } from '../doc';
+import { embedImage, FontBook, geometry, loadPdf, pagesToForms, placeForm, ruler, savePdf, textWidth, unknown, visualRect, wipe, type Blend, type Face, type PageForm } from '../doc';
 import { Painter } from '../painter';
 import { baseName, mm, pageSet, pagesWord } from '../pages';
 import { withPdfium, type Box, type Glyph, type Patch, type PdfiumDoc } from '../pdfium';
@@ -13,12 +13,13 @@ import { burnLayers, readLayers, switchLayers, type Layer } from '../layers';
 import { pruneTags } from '../tags';
 import { scanLook, threshold, toGray, fromGray } from '../pixels';
 import { matchFamily } from '../fonts';
-import { lettersOf, pageLines, pageWords, wordsToLines, type Word } from '../layout';
+import { lettersOf, pageLines, pageWords, type Word } from '../layout';
 import { writeXlsx } from '../table';
 import { compact } from '../qpdf';
 import { embedBits } from '../ccitt';
 import { rework } from '../rework';
-import { FIELD, ruler, scanned } from '../scanned';
+import { retype, spread } from '../scan/retype';
+import { scanned, type Scan } from '../scanned';
 import { flattened, openFlat, pdfOut, plain } from './organize';
 
 export type Anchor = 'tl' | 'tc' | 'tr' | 'ml' | 'mc' | 'mr' | 'bl' | 'bc' | 'br';
@@ -837,99 +838,134 @@ export interface FindReplaceOptions {
 
 export async function findReplace(file: PdfFile, o: FindReplaceOptions): Promise<OutFile[]> {
   if (!o.find) throw new UserError(t('Введите текст, который нужно заменить'));
+  const alien = await unknown(o.replace);
+  if (alien) throw new UserError(t`В шрифтах Listo нет таких букв: ${alien}`);
   const bytes = await plain(file);
   const edits: TextEdit[] = [];
-  let count = 0;
+  let [count, left] = [0, 0];
   await withPdfium({ name: file.name, bytes }, async (d) => {
     for (const i of pageSet(o.pages, d.pageCount)) {
       const hits = d.find(i, o.find, o);
+      if (!hits.length) continue;
+      const now = await (await replacer(d, i, hits))(() => o.replace);
+      edits.push(...now.edits);
       count += hits.length;
-      if (hits.length) edits.push(...(await replacer(d, i, hits))(() => o.replace));
+      left += now.left;
     }
   });
-  if (!edits.length) return [pdfOut(file.name, bytes, t`«${o.find}» не найдено`)];
-  return [pdfOut(file.name, await applyTextEdits({ name: file.name, bytes }, edits), t`замен: ${count}`)];
+  if (!count) return [pdfOut(file.name, bytes, t`«${o.find}» не найдено`)];
+  const note = [t`замен: ${count - left}`, ...(left ? [t`не удалось вписать: ${left}`] : [])].join(', ');
+  return [pdfOut(file.name, edits.length ? await applyTextEdits({ name: file.name, bytes }, edits) : bytes, note)];
+}
+
+/** Правки и сколько находок осталось как было: на снимке бывает некуда или нечем вписать новое */
+export interface Replaced {
+  edits: TextEdit[];
+  left: number;
 }
 
 /**
  * Правки «вместо найденного поставить своё» тем же шрифтом, размером и цветом. Страницу читаем один раз,
- * а подставлять потом можно разное: так рассылка заполняет один бланк много раз.
+ * а подставлять потом можно разное: так рассылка заполняет один бланк много раз. any — ставить новое на скан,
+ * даже если места там почти нет: метка бланка в готовом письме хуже мелких букв.
  */
-export async function replacer<H extends { boxes: Box[] }>(d: PdfiumDoc, page: number, hits: H[]): Promise<(by: (h: H) => string) => TextEdit[]> {
+export async function replacer<H extends { boxes: Box[] }>(d: PdfiumDoc, page: number, hits: H[], any = false): Promise<(by: (h: H) => string) => Promise<Replaced>> {
   const glyphs = d.glyphs(page);
-  const hidden = glyphs.filter((g) => g.hidden && g.c.trim());
-  const drawn = new Set(hits.filter((h) => h.boxes.some((b) => hidden.some((g) => level(g, b)))));
-  const rows = drawn.size ? await scanRows(d, page, glyphs, [...drawn]) : [];
-  const right = Math.max(0, ...glyphs.filter((g) => !g.gen && g.c.trim()).map((g) => g.x + g.w));
-  return (by) => [...replaceHits(page, glyphs, hits.filter((h) => !drawn.has(h)), by), ...rows.flatMap((row, i) => replaceWords(page, row, by, right, `${page}:scan:${i}`))];
+  const hidden = glyphs.some((g) => g.hidden);
+  const drawn = hidden ? await onScan(d, page, glyphs, hits) : null;
+  const own = hits.filter((h) => !drawn?.has(h));
+  const scan = hidden && own.length ? await scanned(d, page) : null;
+  return async (by) => {
+    const edits = replaceHits(page, glyphs, own, by);
+    const { cover: put = [], left = 0 } = (await drawn?.put(by, any)) ?? {};
+    const cover = [...put, ...(scan ? await pushed(d.page(page).width, glyphs, edits, scan) : [])];
+    return { edits: cover.length ? [...edits, { page, remove: [], cover, text: '', x: 0, y: 0, size: 1 }] : edits, left };
+  };
 }
 
-/** Буква стоит на высоте найденного куска */
-const level = (g: Glyph, b: Box) => g.by >= b.y - 1 && g.by <= b.y + b.h + g.size * 0.5;
-
-/** Слово строки, в которой что-то нашлось */
-interface Spot<H> {
-  word: Word;
-  face: Face;
-  /** Буквы слова: какая к какой находке относится */
-  letters: { c: string; hit?: H }[];
-  /** Чем убрать старое слово: на снимке полоской, на листе рамкой */
-  off: Pick<TextEdit, 'remove' | 'cover'>;
-}
-
-/** Строки со скана. Буквы там нарисованы, поэтому часть слова не поменять: слово берём целиком, а его вид и место — со снимка. */
-async function scanRows<H extends { boxes: Box[] }>(d: PdfiumDoc, page: number, glyphs: Glyph[], hits: H[]): Promise<Spot<H>[][]> {
-  const words = pageWords(glyphs);
-  const found = (g: Glyph) => hits.find((h) => h.boxes.some((b) => level(g, b) && g.x + g.w / 2 > b.x && g.x + g.w / 2 < b.x + b.w));
-  const own = lettersOf(words, glyphs);
-  const letters = new Map(words.map((w, i) => [w, own[i].map((g) => ({ c: g.c, hit: found(g) }))]));
-  const rows = wordsToLines(words).map((l) => l.words).filter((row) => row.some((w) => letters.get(w)!.some((l) => l.hit)));
-  const { see } = await scanned(d, page);
+/**
+ * Вписанное поверх снимка стало длиннее: слова снимка сразу за ним отъезжают вместе со своими точками, а соседняя колонка стоит на месте.
+ * Докуда теперь хватает места, записываем в сами правки.
+ */
+async function pushed(width: number, glyphs: Glyph[], edits: TextEdit[], scan: Scan): Promise<Patch[]> {
+  const words = pageWords(glyphs).filter((w) => w.hidden && !w.angle);
   const book = await ruler();
-  const out: Spot<H>[][] = [];
-  for (const row of rows) {
-    const spots: Spot<H>[] = [];
-    for (const old of row) {
-      const { words: [word], patches } = old.hidden ? see([old]) : { words: [old], patches: [] };
-      const face = await book.face(matchFamily(word.font, word), word);
-      spots.push({ word, face, letters: letters.get(old)!, off: old.hidden ? { remove: [], cover: patches } : { remove: [old] } });
-    }
-    out.push(spots);
+  const out: Patch[] = [];
+  for (const line of new Set(edits.flatMap((e) => e.line ?? []))) {
+    const row = edits.filter((e) => e.line === line);
+    const [{ y, size }] = row;
+    const end = Math.max(...row.map((e) => e.x + (e.oldWidth ?? e.fitWidth ?? 0)));
+    const after = words.filter((w) => w.x + w.w / 2 > end && Math.abs(w.by - y) < size * 0.35).sort((a, b) => a.x - b.x);
+    if (!after.length) continue;
+    const far = after.findIndex((w, i) => w.x - (i ? after[i - 1].x + after[i - 1].w : end) > size * 1.6);
+    const next = far < 0 ? after : after.slice(0, far);
+    const stop = far < 0 ? width - 14 : after[far].x - size * 0.25;
+    let grown = 0;
+    for (const e of row) if (e.oldWidth !== undefined) grown += textWidth(await book.face(e.font, { bold: e.bold, italic: e.italic }), e.text, e.size) - e.oldWidth;
+    const [wall, last] = [Math.max(end, (next[0]?.x ?? Infinity) - size * 0.25), next.at(-1)];
+    const dx = last ? Math.max(0, Math.min(end + grown - wall, stop - last.x - last.w)) : 0;
+    for (const e of row) e.limit = Math.min(stop, wall + dx);
+    if (dx) out.push(...scan.see(next).patches.map((p, i): Patch => {
+      const { text, x, y, w, h, by, bx = x, size, angle } = next[i];
+      return { ...p, to: { dx, dy: 0 }, layer: { text, x: x + dx, y, w, h, by, bx: bx + dx, size, angle } };
+    }));
   }
   return out;
 }
 
-function replaceWords<H>(page: number, row: Spot<H>[], by: (h: H) => string, limit: number, line: string): TextEdit[] {
-  const out: TextEdit[] = [];
-  const put = new Set<H>();
-  let shift = 0;
-  for (const [i, { word: w, face, letters, off }] of row.entries()) {
-    const hit = letters.some((l) => l.hit);
-    // Новое слово заняло столько же места: остаток строки не трогаем, пусть остаётся на снимке
-    if (!hit && Math.abs(shift) < w.size * 0.12) continue;
-    const text = letters.map(({ c, hit }) => {
-      if (!hit) return c;
-      if (put.has(hit)) return '';
-      put.add(hit);
-      return by(hit);
-    }).join('');
-    const own = w.w + w.size * FIELD;
-    const edit: TextEdit = { page, text, x: w.bx ?? w.x, y: w.by, size: w.size, angle: w.angle, font: matchFamily(w.font, w), bold: w.bold, italic: w.italic, color: w.color, ...off };
-    if (w.angle) {
-      out.push({ ...edit, maxWidth: Math.max(w.w, w.h) });
-      continue;
-    }
-    if (!hit) {
-      out.push({ ...edit, line, fitWidth: own });
-      continue;
-    }
-    // Удалили слово — вместе с ним уходит и промежуток до следующего
-    const next = row[i + 1]?.word;
-    const oldWidth = !text && next ? next.x - w.x : own;
-    shift += (text ? textWidth(face, text, w.size) : 0) - oldWidth;
-    out.push({ ...edit, line, oldWidth, limit });
+const inside = (b: Box, { x, y }: Box) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+
+/** Находки на скане. Буквы там нарисованы, поэтому часть слова не поменять: слово берём целиком и перенабираем его на самом снимке. */
+async function onScan<H extends { boxes: Box[] }>(d: PdfiumDoc, page: number, glyphs: Glyph[], hits: H[]): Promise<{ has(h: H): boolean; put(by: (h: H) => string, any: boolean): Promise<{ cover: Patch[]; left: number }> } | null> {
+  const words = pageWords(glyphs);
+  const own = lettersOf(words, glyphs);
+  // Рамки соседних строк заходят друг на друга, поэтому смотрим на середину буквы, а не на её край
+  const within = (g: Glyph, h: H) => h.boxes.some((b) => g.x + g.w / 2 > b.x && g.x + g.w / 2 < b.x + b.w && g.y + g.h / 2 > b.y && g.y + g.h / 2 < b.y + b.h);
+  // Под словом, набранным поверх снимка, бывает и слово снимка: прочерк или линейка. Искали не его.
+  const typed = new Set(hits.filter((h) => glyphs.some((g) => !g.hidden && !g.gen && g.c.trim() && within(g, h))));
+  const found = (g: Glyph) => hits.find((h) => !typed.has(h) && within(g, h));
+  const spots = words.flatMap((word, i) => {
+    const letters = word.hidden ? own[i].map((g) => ({ c: g.c, hit: found(g) })) : [];
+    return letters.some((l) => l.hit) ? [{ word, letters }] : [];
+  });
+  if (!spots.length) return null;
+  const drawn = new Set(spots.flatMap((s) => s.letters.flatMap((l) => l.hit ?? [])));
+  // Слова, через которые проходит одна находка, меняем вместе: новых слов бывает больше или меньше
+  const groups: (typeof spots)[] = [];
+  for (const s of spots) {
+    const before = groups.at(-1)?.at(-1);
+    if (before?.letters.at(-1)!.hit && before.letters.at(-1)!.hit === s.letters[0].hit) groups.at(-1)!.push(s);
+    else groups.push([s]);
   }
-  return out;
+  const set = await retype(d, page, spots.map((s) => s.word));
+  return {
+    has: (h) => drawn.has(h),
+    async put(by, any) {
+      const done = new Set<H>();
+      const texts = new Map<Word, string>();
+      for (const group of groups) {
+        const now = group.flatMap((s) => s.letters).map(({ c, hit }) => {
+          if (!hit) return c;
+          if (done.has(hit)) return '';
+          done.add(hit);
+          return by(hit);
+        }).join('');
+        spread(group.map((s) => s.word.text), now.split(/\s+/).filter(Boolean)).forEach((text, i) => texts.set(group[i].word, text));
+      }
+      // Чему нет места или букв, остаётся как было. Соседям по строке от этого становится свободнее, поэтому считаем заново.
+      const left = new Set<H>();
+      for (;;) {
+        const cover = await set(texts);
+        const bad = cover.filter((p) => p.alien || (p.tight && !any));
+        const lost = groups.filter((g) => g.some(({ word }) => texts.has(word) && bad.some((p) => inside(word, p.word))));
+        if (!lost.length) return { cover, left: left.size };
+        for (const { word, letters } of lost.flat()) {
+          texts.delete(word);
+          for (const l of letters) if (l.hit) left.add(l.hit);
+        }
+      }
+    },
+  };
 }
 
 /** Новое слово почти всегда другой длины, поэтому остаток строки сдвигаем следом */
@@ -964,7 +1000,8 @@ function replaceHits<H extends { boxes: Box[] }>(page: number, glyphs: Glyph[], 
     // Все замены этой строки слева направо
     const same = found.map((x, k) => ({ ...x, k })).filter((x) => !seen.has(x.k) && !x.g.angle && Math.abs(x.g.by - f.g.by) < f.g.size * 0.2).sort((a, b) => a.box.x - b.box.x);
     same.forEach((x) => seen.add(x.k));
-    const row = glyphs.filter((g) => !g.gen && !g.angle && Math.abs(g.by - f.g.by) < f.g.size * 0.35).sort((a, b) => a.bx - b.bx);
+    // Слова снимка в той же строке нарисованы: их двигает pushed
+    const row = glyphs.filter((g) => !g.gen && !g.angle && !g.hidden && Math.abs(g.by - f.g.by) < f.g.size * 0.35).sort((a, b) => a.bx - b.bx);
     // Место буквы вместе с воздухом вокруг: от её начала до начала следующей
     const after = (g: Glyph) => {
       const next = row[row.indexOf(g) + 1];
@@ -1013,7 +1050,7 @@ export interface TextEdit {
   page: number;
   /** Прямоугольники старого текста: он удаляется из файла по-настоящему */
   remove: Box[];
-  /** На скане старые буквы нарисованы: их закрывают полоски цвета бумаги */
+  /** Правки на самом снимке: на скане буквы нарисованы */
   cover?: Patch[];
   text: string;
   x: number;
@@ -1044,8 +1081,8 @@ export async function applyTextEdits(file: PdfFile, edits: TextEdit[]): Promise<
     text.push(...e.remove.map(shrink));
     scan.push(...(e.cover ?? []));
   }
-  await rework(doc, old.keys(), (d, at, i) => {
-    d.erase(at, old.get(i)!);
+  await rework(doc, old.keys(), async (d, at, i) => {
+    await d.erase(at, old.get(i)!);
     return true;
   });
   const book = new FontBook(doc);

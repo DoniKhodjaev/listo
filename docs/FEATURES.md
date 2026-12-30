@@ -85,7 +85,7 @@ Edit text, add signatures, stamps, cutouts and overlays right on the page. Open 
 
 | Tool | Key | What it does |
 | --- | --- | --- |
-| **Edit** | E | Rewrites what is already printed: a paragraph, a line or a word. On a recognized scan it picks a similar font and covers the old letters with the color of the paper. Text and pictures on the page can be moved. |
+| **Edit** | E | Rewrites what is already printed: a paragraph, a line or a word. On a recognized scan it changes the letters in the picture itself, with a similar font and the color of the old ones. Text and pictures on the page can be moved. |
 | **Text** | T | Types on top of the page, adds a date, a check mark or a cross. On a form line the text sits on the line by itself. |
 | **Signature** | S | Adds a signature: draw it with a mouse, finger or pen, type it in a handwriting font or take it from a photo. |
 | **Stamp** | B | Adds a stamp from the builder: round, oval, rectangular or triangular. A real stamp can be cut out of a photo. |
@@ -205,7 +205,7 @@ How to turn it on and write commands: [Listo in the terminal](COMMAND-LINE.md).
 
 | Tool | What it does | Settings |
 | --- | --- | --- |
-| **Recognize text** | Reads scans and photos. The page looks the same, but you can search and copy the text or save it to Word. | document languages, what to get, rotate pages that lie on their side, straighten the tilt, remove shadows and gray background while reading, replace the existing text, detail, apply to pages |
+| **Recognize text** | Reads scans and photos. The page looks the same, but you can search, copy and correct the text or save it to Word. | document languages, what to get, rotate pages that lie on their side, straighten the tilt, remove shadows and gray background while reading, replace the existing text, detail, apply to pages |
 | **Translate** | Translates a document and keeps its look: columns, tables, links and colors stay where they were. | document language, translate to, what to get, recognize scans first, apply to pages |
 | **Summarize** | Finds key points, dates, amounts, and time periods. With an Ollama model, it also writes summaries and answers questions. | number of sentences, by sections, model for a retelling and questions |
 | **Search all files** | Looks for a word or expression in all open documents at once. | whole word, match case, regular expression |

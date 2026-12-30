@@ -15,7 +15,7 @@ import { setMenu } from '../explorer';
 import { Langs } from '../Fields';
 import { restoreLibrary } from '../library';
 import { askNews, getRelease, readRelease, useNews } from '../news';
-import { fetchOffice, useOffline } from '../offline';
+import { fetchRest, useOffline } from '../offline';
 import { FIRST_LANGS } from '@/services/langs';
 import { dropShelf, openShelf, shelfSize } from '@/services/shelf';
 import { dropPairs, savedPairs } from '@/services/translate';
@@ -287,16 +287,19 @@ function Offline() {
   const [asked, setAsked] = useState(false);
   if (!s) return null;
   const ready = s.done >= s.total;
+  const { office, nets } = s.rest;
+  const size = humanSize(office + nets);
+  const what = !nets ? t`${size}, чтобы открывать Word, Excel и PowerPoint` : !office ? t`${size}, чтобы точнее читать трудные сканы` : t`${size}, чтобы открывать Word, Excel и PowerPoint и точнее читать трудные сканы`;
   return (
     <section>
       <h2>{t('Без интернета')}</h2>
       <div>
         {!ready && <p>{t`Загружено ${humanSize(s.done)} из ${humanSize(s.total)}. ${s.full ? t('На диске не хватает места для остального.') : s.busy ? t('Работать можно уже сейчас, остальное загрузится само.') : t('Остальное загрузится, когда появится интернет.')}`}</p>}
-        {ready && <p>{s.office ? t('Загружено всё. Интернет понадобится только для новых языков распознавания.') : t('Инструменты и распознавание на русском и английском уже работают без интернета.')}</p>}
-        {ready && !s.office && (
+        {ready && <p>{office + nets ? t('Инструменты и распознавание на русском и английском уже работают без интернета.') : t('Загружено всё. Интернет понадобится только для новых языков распознавания.')}</p>}
+        {ready && office + nets > 0 && (
           <div className="screen-do" style={{ alignItems: 'center', marginTop: 10 }}>
-            <Button icon="download" busy={asked && s.busy} onClick={() => { setAsked(true); fetchOffice(); }}>{t('Загрузить LibreOffice')}</Button>
-            <span className="hint">{s.full ? t('На диске не хватает места. Освободите его и повторите.') : t('74 МБ, чтобы открывать Word, Excel и PowerPoint')}</span>
+            <Button icon="download" busy={asked && s.busy} onClick={() => { setAsked(true); fetchRest(); }}>{t('Загрузить остальное')}</Button>
+            <span className="hint">{s.full ? t('На диске не хватает места. Освободите его и повторите.') : what}</span>
           </div>
         )}
       </div>

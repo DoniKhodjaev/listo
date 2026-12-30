@@ -54,6 +54,7 @@
     "idb": "^8.0.4",
     "marked": "^18.4.4",
     "node-forge": "^1.4.5",
+    "onnxruntime-web": "1.31.1",
     "perfect-freehand": "^1.2.3",
     "pkijs": "^4.0.1",
     "postal-mime": "^4.3.0",

@@ -22,6 +22,8 @@ export interface Word extends Box {
   href?: string;
   /** Слово из слоя распознавания: сами буквы нарисованы на снимке под ним */
   hidden?: boolean;
+  /** Место слова отражено слева направо */
+  mirrored?: boolean;
 }
 
 export interface Span {
@@ -59,13 +61,21 @@ const DENSE_START = new RegExp('^' + DENSE, 'u');
 /** Чем соединить два куска текста: в китайском и японском пробелов между словами нет */
 export const joint = (a: string, b: string): string => (DENSE_END.test(a) && DENSE_START.test(b) ? '' : ' ');
 
+/** Арабское письмо и иврит: следующая буква стоит левее */
+export const BACKWARDS = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
+
 /** Слово разорвано переносом: «дого-» в конце строки и «вор» в начале следующей. У Chrome и Word чёрточки разные */
 export const torn = (a: string, b: string): boolean => /\p{L}[-\u2010]$/u.test(a) && /^\p{Ll}/u.test(b);
+/** Слова, в которых дефис стоит и посреди строки */
+const HYPHENED = /^["«(]?(из-(за|под)|кое-\p{L}+|во-(первых|вторых)|в-третьих|\p{L}+-(либо|нибудь|таки)|(как\p{L}{0,3}|кто|ко[гм]о|кому|кем|что|чего|чему|чем|где|когда|куда|откуда|почему|зачем|чей|чья|чьё|сколько)-то|\p{L}+-(\p{L}|of|to|by|in|on|up|the|and|for|und|et|en|de|do)-.+)[^\p{L}]*$/iu;
+/** Первая половина перенесённого слова a, какой она станет, если дописать к ней вторую: «дого-» и «вор», но «из-» и «за» */
+export const halfOf = (a: string, b: string): string => (HYPHENED.test(`${/\S+$/.exec(a)![0].replace(/\u2010$/, '-')}${/^\S+/.exec(b)![0]}`) ? a : a.slice(0, -1));
 
 export function pageWords(glyphs: Glyph[]): Word[] {
   const words: Word[] = [];
   let cur: Word | null = null;
   let prev: Glyph | null = null;
+  let back = false;
   const flush = () => {
     if (cur?.text.trim()) words.push(cur);
     cur = null;
@@ -83,10 +93,11 @@ export function pageWords(glyphs: Glyph[]): Word[] {
       const dy = g.by - prev.by;
       const along = dx * Math.cos(rad) + dy * Math.sin(rad);
       const across = Math.abs(-dx * Math.sin(rad) + dy * Math.cos(rad));
-      const advance = Math.max(prev.adv ?? 0, prev.w, prev.size * 0.2);
-      const gap = along - advance;
+      back = along < 0 && BACKWARDS.test(prev.c + g.c);
+      const left = back ? g : prev;
+      const gap = (back ? -along : along) - Math.max(left.adv ?? 0, left.w, left.size * 0.2);
       const styleChange = Math.abs(g.size - prev.size) > 0.6 || g.angle !== prev.angle;
-      if (across > g.size * 0.35 || gap > g.size * 0.28 || along < -g.size * 0.3 || g.hidden !== prev.hidden || (styleChange && gap > g.size * 0.05)) flush();
+      if (across > g.size * 0.35 || gap > g.size * 0.28 || (!back && along < -g.size * 0.3) || g.hidden !== prev.hidden || (styleChange && gap > g.size * 0.05)) flush();
     }
     if (!cur) {
       cur = { text: g.c, x: g.x, y: g.y, w: g.w, h: g.h, by: g.by, size: g.size, font: g.font, bold: g.bold, italic: g.italic, serif: g.serif, mono: g.mono, color: g.color, angle: g.angle, href: g.href, hidden: g.hidden, ...(g.angle && { bx: g.bx }) };
@@ -100,11 +111,23 @@ export function pageWords(glyphs: Glyph[]): Word[] {
       c.h = y1 - c.y;
       c.text += g.c;
       c.href ??= g.href;
+      // Место слова отмечаем по его левому концу
+      if (back && c.angle) [c.bx, c.by] = [g.bx, g.by];
     }
     prev = g;
   }
   flush();
   return words;
+}
+
+/** Длина слова вдоль строки. У слова под углом рамка и шире, и выше его самого. */
+export function lengthOf({ w, h, angle = 0, size = 0 }: { w: number; h: number; angle?: number; size?: number }): number {
+  if (!angle) return w;
+  const [sin, cos] = [Math.sin, Math.cos].map((f) => Math.abs(f((angle * Math.PI) / 180)));
+  const both = cos * cos - sin * sin;
+  // Около 45° стороны рамки почти равны, и высоту букв из них не узнать: берём её по размеру
+  const length = Math.abs(both) > 0.2 ? (w * cos - h * sin) / both : cos > sin ? (w - size * sin) / cos : (h - size * cos) / sin;
+  return Math.max(length, size * 0.2);
 }
 
 /** Буквы каждого слова: слова собраны из них подряд */
@@ -118,25 +141,128 @@ export function lettersOf(words: Word[], glyphs: Glyph[]): Glyph[][] {
   });
 }
 
+/**
+ * Буквы без второго слоя распознавания. Лист мог пройти через две программы, и тогда каждое слово записано дважды, одно поверх
+ * другого, а нарисовано на снимке один раз. Оставляем слова, записанные первыми.
+ */
+export function single(glyphs: Glyph[]): Glyph[] {
+  if (!glyphs.some((g) => g.hidden)) return glyphs;
+  const words = pageWords(glyphs);
+  const own = lettersOf(words, glyphs);
+  const kept: Word[] = [];
+  const extra = new Set<Glyph>();
+  for (const [i, w] of words.entries()) {
+    if (!w.hidden) continue;
+    const rad = (w.angle * Math.PI) / 180;
+    const [sin, cos] = [Math.sin(rad), Math.cos(rad)];
+    const length = lengthOf(w);
+    let taken = 0;
+    for (const o of kept) {
+      const [dx, dy] = [(o.bx ?? o.x) - (w.bx ?? w.x), o.by - w.by];
+      // Слово другого размера или под другим углом сюда просто попало: так лежит надпись через весь лист
+      if (Math.abs(dy * cos - dx * sin) > w.size * 0.35 || Math.abs(Math.log(o.size / w.size)) > 0.5 || Math.cos(((o.angle - w.angle) * Math.PI) / 180) < 0.98) continue;
+      const from = dx * cos + dy * sin;
+      taken += Math.max(0, Math.min(from + lengthOf(o), length) - Math.max(from, 0));
+    }
+    if (taken > length / 2) for (const g of own[i]) extra.add(g);
+    else kept.push(w);
+  }
+  return extra.size ? glyphs.filter((g) => !extra.has(g)) : glyphs;
+}
+
+/** Середина списка, где у каждого значения свой вес */
+function weighted(list: { v: number; weight: number }[]): number {
+  let rest = list.reduce((s, x) => s + x.weight, 0) / 2;
+  return [...list].sort((a, b) => a.v - b.v).find((x) => (rest -= x.weight) <= 0)?.v ?? 0;
+}
+
+/**
+ * Наклон строк по шагам от слова к слову. Перескок между строками одной клетки тоже похож на шаг, и в таблице из многих
+ * колонок таких немало. Но шагов вдоль строк больше, и наклон у них один: верим самой плотной кучке.
+ */
+function thickest(steps: { v: number; weight: number }[]): number {
+  const sorted = [...steps].sort((a, b) => a.v - b.v);
+  let [from, best]: [number, typeof sorted] = [0, []];
+  for (const [i, s] of sorted.entries()) {
+    while (s.v - sorted[from].v > 0.03) from++;
+    if (i - from >= best.length) best = sorted.slice(from, i + 1);
+  }
+  return weighted(best);
+}
+
+/** Лист под углом. Место на выпрямленном листе и место на самом листе — одно и то же, посчитанное по-разному. */
+export interface Lean {
+  /** На сколько сдвинуть слово, чтобы оно встало прямо */
+  shift(w: Pick<Word, 'x' | 'w' | 'by'>): [number, number];
+  /** Где на самом листе стоит точка выпрямленного */
+  real(x: number, y: number): [number, number];
+  /** Наклон строк на этой высоте выпрямленного листа, в градусах по часовой стрелке */
+  angle(y: number): number;
+}
+
+/**
+ * На снимке под углом строки идут вкось: конец одной стоит на высоте начала другой. Прежде чем искать строки и таблицы,
+ * лист мысленно выпрямляем. null — лист и так прямой.
+ */
+function leveling(words: Word[]): Lean | null {
+  // Буквы, напечатанные без поворота, стоят прямо, как бы ни шли их строки. Косым бывает только снимок, а его слова распознаны.
+  if (words.filter((w) => w.hidden).length * 2 <= words.length) return null;
+  // Слова идут в порядке чтения, поэтому рядом в списке почти всегда соседи по строке
+  const steps = words.slice(1).flatMap((w, i) => {
+    const [a, b] = words[i].x < w.x ? [words[i], w] : [w, words[i]];
+    // Влево от соседа следующее слово стоит только в письме справа налево, а в остальных это уже новая строка
+    if (b !== w && !BACKWARDS.test(w.text)) return [];
+    const [run, gap, size] = [b.x + b.w / 2 - a.x - a.w / 2, b.x - a.x - a.w, Math.min(a.size, b.size)];
+    return run > 0 && gap > size * -0.3 && gap < size * 4 && Math.abs(b.by - a.by) < size * 0.5 + run * 0.3 ? [{ v: (b.by - a.by) / run, weight: run, y: (a.by + b.by) / 2 }] : [];
+  });
+  if (steps.length < 3 || steps.every((s) => Math.abs(s.v) < 0.002)) return null;
+  // Снизу листа строки бывают круче, чем сверху: телефон держали не точно над серединой
+  steps.sort((a, b) => a.y - b.y);
+  const third = Math.floor(steps.length / 3);
+  const ends = [steps.slice(0, third), steps.slice(-third)].map((list) => ({ y: weighted(list.map((s) => ({ v: s.y, weight: s.weight }))), v: thickest(list) }));
+  const usual = thickest(steps);
+  const more = third > 7 && ends[1].y - ends[0].y > 150 ? (ends[1].v - ends[0].v) / (ends[1].y - ends[0].y) : 0;
+  const center = more ? (ends[0].y + ends[1].y) / 2 : 0;
+  const slope = (y: number) => (more ? (ends[0].v + ends[1].v) / 2 : usual) + more * (Math.max(ends[0].y, Math.min(ends[1].y, y)) - center);
+  if (Math.max(Math.abs(slope(ends[0].y)), Math.abs(slope(ends[1].y))) < 0.004) return null;
+  const middle = (list: number[]) => (Math.min(...list) + Math.max(...list)) / 2;
+  const [cx, cy] = [middle(words.flatMap((w) => [w.x, w.x + w.w])), middle(words.map((w) => w.by))];
+  return {
+    shift: (w) => {
+      const x = w.x + w.w / 2 - cx;
+      let y = w.by;
+      for (let n = 0; n < 3; n++) y = w.by - slope(y) * x;
+      return [slope(cy) * (y - cy), y - w.by];
+    },
+    real: (x, y) => {
+      const at = x - slope(cy) * (y - cy);
+      return [at, y + slope(y) * (at - cx)];
+    },
+    angle: (y) => (Math.atan(slope(y)) * 180) / Math.PI,
+  };
+}
+
 /** Собрать слова в строки. gap — разрыв, после которого начинается новая колонка, в долях кегля. */
 export function wordsToLines(words: Word[], gap = 1.6): Line[] {
   const straight = words.filter((w) => w.angle < 1 || w.angle > 359);
   const tilted = words.filter((w) => !(w.angle < 1 || w.angle > 359));
+  const level = leveling(straight);
+  const by = new Map(straight.map((w) => [w, level ? w.by + level.shift(w)[1] : w.by]));
   const rows: Word[][] = [];
   // Идём слева направо и цепляем слово к ближайшему по высоте хвосту строки:
   // на чуть наклонённом скане начало и конец строки стоят на разной высоте
-  for (const w of [...straight].sort((a, b) => a.x - b.x || a.by - b.by)) {
+  for (const w of [...straight].sort((a, b) => a.x - b.x || by.get(a)! - by.get(b)!)) {
     let best: Word[] | null = null;
     let near = Infinity;
     for (const r of rows) {
       const last = r[r.length - 1];
-      const d = Math.abs(last.by - w.by);
+      const d = Math.abs(by.get(last)! - by.get(w)!);
       if (d < Math.min(last.size, w.size) * 0.35 && d < near) [best, near] = [r, d];
     }
     if (best) best.push(w);
     else rows.push([w]);
   }
-  rows.sort((a, b) => a[0].by - b[0].by);
+  rows.sort((a, b) => by.get(a[0])! - by.get(b[0])!);
   const lines: Line[] = [];
   for (const row of rows) {
     row.sort((a, b) => a.x - b.x);
@@ -155,14 +281,40 @@ export function wordsToLines(words: Word[], gap = 1.6): Line[] {
   return lines;
 }
 
+/** Слова строки в порядке чтения. Письмо справа налево и латиница идут в ней каждое в свою сторону, а сама строка — туда, куда большинство слов */
+function asRead(words: Word[]): Word[] {
+  const back = (w: Word) => BACKWARDS.test(w.text);
+  if (!words.some(back)) return words;
+  const row = words[0].mirrored ? [...words].reverse() : words;
+  const spoken = new Set(row.filter((w) => /\p{L}/u.test(w.text)));
+  const whole = [...spoken].filter(back).length * 2 >= spoken.size;
+  const guest = (w?: Word) => !!w && spoken.has(w) && back(w) !== whole;
+  const parts: Word[][] = [];
+  for (let i = 0, j = 0; i < row.length; i = j) {
+    j = i + 1;
+    if (guest(row[i])) {
+      while (j < row.length && (guest(row[j]) || !spoken.has(row[j]))) j++;
+      // В обычной строке число за таким куском к нему уже не относится
+      while (!whole && !guest(row[j - 1])) j--;
+    }
+    parts.push(row.slice(i, j));
+  }
+  return whole ? parts.reverse().flat() : parts.flatMap((p) => p.reverse());
+}
+
 export function toLine(words: Word[]): Line {
   const x = Math.min(...words.map((w) => w.x));
   const y = Math.min(...words.map((w) => w.y));
   const x1 = Math.max(...words.map((w) => w.x + w.w));
   const y1 = Math.max(...words.map((w) => w.y + w.h));
   const spans: Span[] = [];
-  const before = (i: number) => (!i ? '' : words[i].x - words[i - 1].x - words[i - 1].w > words[i].size * 0.9 ? ' ' : joint(words[i - 1].text, words[i].text));
-  words.forEach((w, i) => {
+  const read = asRead(words);
+  const before = (i: number) => {
+    if (!i) return '';
+    const [a, b] = [read[i - 1], read[i]];
+    return Math.max(b.x - a.x - a.w, a.x - b.x - b.w) > b.size * 0.9 ? ' ' : joint(a.text, b.text);
+  };
+  read.forEach((w, i) => {
     const s = spans.at(-1);
     const text = before(i) + w.text;
     if (s && sameStyle(s, w)) s.text += text;
@@ -176,7 +328,7 @@ export function toLine(words: Word[]): Line {
   const main = [...spans].sort((a, b) => b.text.length - a.text.length)[0];
   return {
     x, y, w: x1 - x, h: y1 - y, words, spans,
-    text: words.map((w, i) => before(i) + w.text).join(''),
+    text: read.map((w, i) => before(i) + w.text).join(''),
     by: words[0].by, angle: words[0].angle,
     size: main.size, font: main.font, bold: main.bold, italic: main.italic, serif: main.serif, mono: main.mono, color: main.color,
   };
@@ -216,16 +368,88 @@ export type Block = Paragraph | TableBlock;
 
 const BULLET = /^[•●▪■◦○–—‣∙·*-]\s+/;
 const NUMBER = /^(\d{1,3}|[a-zа-я])[.)]\s+/i;
+/** Сокращение, после которого называют номер: «в п. 4.2. Договора» */
+const REFERS = /(^|[^\p{L}])(пп?|ст|ч|гл|см|рис|табл|разд|прил|arts?|sec|cl|no|nr|n|abs|ziff|kap|fig|tab|para?|n[uú]m)\.$/iu;
+const CLAUSE = /^(\d{1,2}(?:\.\d{1,2}){1,4})(?:[.)]\s*|\s+)["«„“(]?(?:(\p{Lu})|\p{L})/u;
+/** После 1.1 идёт 1.2 */
+function follows(a: string, b: string): boolean {
+  const [x, y] = [a, b].map((s) => s.split('.').map(Number));
+  return x.length === y.length && x.every((v, i) => y[i] - v === +(i === x.length - 1));
+}
+/** Начинает ли строка новый пункт: «1.2. Заказчик», «5.1.1. документы». Похожее число бывает и посреди предложения: «не ниже / 2.5 Гбит». */
+function opensClause(l: Line, prev: Line, first: Line): boolean {
+  const number = CLAUSE.exec(l.text);
+  if (!number) return false;
+  if (/[:;]$/.test(prev.text) || (number[2] && /[.!?]["»”)]?$/.test(prev.text) && !REFERS.test(prev.text))) return true;
+  // Пункты перечисляют и через запятую, а на плохом снимке за неё сходит и точка
+  const before = CLAUSE.exec(first.text);
+  return !!before && /\D,$/.test(prev.text) && follows(before[1], number[1]);
+}
 /** Предложение переходит со строки на строку: в тексте так почти всегда, между ячейками таблицы — почти никогда */
 const runsOn = (a: Line, b: Line) => /[\p{L}\d,–—-]$/u.test(a.text) && /^\p{Ll}/u.test(b.text) && !NUMBER.test(b.text);
 
-export function pageBlocks(glyphs: Glyph[], pageWidth: number, bodySize?: number): Block[] {
-  const lines = pageLines(glyphs).filter((l) => l.angle < 1 || l.angle > 359);
+export const pageBlocks = (glyphs: Glyph[], pageWidth: number, bodySize?: number): Block[] => lineBlocks(pageLines(glyphs), pageWidth, bodySize);
+
+export function lineBlocks(all: Line[], pageWidth: number, bodySize?: number): Block[] {
+  const lines = all.filter((l) => l.angle < 1 || l.angle > 359);
   if (!lines.length) return [];
   const body = bodySize ?? mainSize(lines);
-  const blocks: Block[] = [];
-  for (const region of columnsOf(lines, pageWidth)) blocks.push(...regionBlocks(region, body));
-  return blocks;
+  const [flat, back] = leveled(lines);
+  return columnsOf(flat, 0, pageWidth).flatMap((region) => regionBlocks(region, body)).map((b) => {
+    if (flat === lines) return b;
+    // Отступы и колонки остаются выпрямленными, а сами строки стоят там, где они на листе
+    const real = b.lines.map(back);
+    const { x, y, w, h } = toLine(real.flatMap((l) => l.words));
+    return { ...b, x, y, w, h, lines: real };
+  });
+}
+
+/** Строки такими, какими они были бы на прямом листе, как вернуть их обратно и сам наклон, если он есть */
+export function leveled(lines: Line[]): [lines: Line[], back: (l: Line) => Line, lean: Lean | null] {
+  const level = leveling(lines.flatMap((l) => l.words));
+  if (!level) return [lines, (l) => l, null];
+  const own = new Map<Word, Word>();
+  const flat = lines.map((l) => toLine(l.words.map((w) => {
+    const [dx, dy] = level.shift(w);
+    const f = { ...w, x: w.x + dx, y: w.y + dy, by: w.by + dy };
+    own.set(f, w);
+    return f;
+  })));
+  return [flat, (l) => toLine(l.words.map((w) => own.get(w)!)), level];
+}
+
+type Seen = Box & { text: string; by?: number; size?: number; angle?: number };
+
+/**
+ * Распознанный лист в порядке чтения: колонка за колонкой, а надписи поперёк листа в конце. own — какое слово из списка чему равно.
+ * Лист справа налево раскладываем в зеркале: у него и слова в строке, и колонки, и ячейки таблицы идут справа налево.
+ */
+function readSeen(words: Seen[], width: number) {
+  const lettered = words.filter((w) => /\p{L}/u.test(w.text));
+  const back = lettered.filter((w) => BACKWARDS.test(w.text)).length > lettered.length / 2;
+  // О шрифте снимок молчит, а линию строки и размер, если их не измерили, считаем от рамки слова
+  const own = new Map(words.map((w, i): [Word, number] => [{
+    font: '', bold: false, italic: false, serif: false, mono: false, color: '', hidden: true, ...w,
+    x: back ? width - w.x - w.w : w.x, by: w.by ?? w.y + w.h * 0.8, size: w.size ?? w.h, angle: w.angle ?? 0, mirrored: back,
+  }, i]));
+  const lines = wordsToLines([...own.keys()]);
+  return { blocks: lineBlocks(lines, width), cross: lines.filter((l) => !(l.angle < 1 || l.angle > 359)), own };
+}
+
+/** Текст распознанных слов: строки таблицы через табуляцию */
+export function layerText(words: Seen[], width: number): string {
+  const { blocks, cross } = readSeen(words, width);
+  return [...blocks.map((b) => (b.kind === 'table' ? b.rows.map((r) => r.cells.map((c) => c.text).join('\t')) : b.lines.map((l) => l.text)).join('\n')), ...cross.map((l) => l.text)].join('\n\n');
+}
+
+/** Те же слова в порядке чтения */
+export function inOrder<T extends Seen>(words: T[], width: number): T[] {
+  const { blocks, cross, own } = readSeen(words, width);
+  return [...blocks.flatMap((b) => b.lines), ...cross].flatMap((l) => {
+    const at = l.words.map((w) => own.get(w)!);
+    // Среди слов справа налево числа и латиница идут слева направо, и порядок в такой строке знает только тот, кто её читал
+    return BACKWARDS.test(l.text) ? at.sort((a, b) => a - b) : at;
+  }).map((i) => words[i]);
 }
 
 export function mainSize(lines: Line[]): number {
@@ -239,53 +463,119 @@ export function mainSize(lines: Line[]): number {
 
 /**
  * Рекурсивный разрез белыми полосами: сначала ищем широкий вертикальный просвет
- * (колонки газеты), потом читаем каждую колонку сверху вниз.
+ * (колонки газеты), потом читаем каждую колонку сверху вниз. x и w — где стоит и какой ширины та часть листа, которую режем.
  */
-function columnsOf(lines: Line[], pageWidth: number): Line[][] {
+function columnsOf(lines: Line[], x: number, w: number): Line[][] {
+  if (!lines.length) return [];
   const sorted = [...lines].sort((a, b) => a.by - b.by || a.x - b.x);
-  const out: Line[][] = [];
-  let band: Line[] = [];
-  let split: number | null = null;
-  const flush = () => {
-    if (!band.length) return;
-    if (split === null) out.push(band);
-    else {
-      const at = split;
-      out.push(band.filter((l) => l.x + l.w / 2 < at), band.filter((l) => l.x + l.w / 2 >= at));
-    }
-    band = [];
-  };
-  const gutter = findGutter(sorted, pageWidth);
+  // Половину листа режем так же: колонок бывает и три, и четыре
+  const halves = (list: Line[], at: number) => [...columnsOf(list.filter((l) => center(l) < at), x, at - x), ...columnsOf(list.filter((l) => center(l) >= at), at, x + w - at)];
+  const gutter = findGutter(sorted, x, w);
   if (gutter === null) {
-    const part = findColumns(sorted, pageWidth);
-    if (!part) return [sorted];
-    return [part.above, part.left, part.right, part.below].flatMap((l, i) => (!l.length ? [] : i % 3 ? [l] : columnsOf(l, pageWidth)));
+    const part = findColumns(sorted, x, w);
+    return part ? [...columnsOf(part.above, x, w), ...halves([...part.left, ...part.right], part.at), ...columnsOf(part.below, x, w)] : [sorted];
   }
-  for (const l of sorted) {
-    const crosses = l.x < gutter - 4 && l.x + l.w > gutter + 4;
-    const want = crosses ? null : gutter;
-    if (want !== split) flush();
-    split = want;
-    band.push(l);
+  const rows = groupRows(sorted.flatMap((l) => cut(l, gutter)));
+  const whole = rows.map((r) => r.some((l) => crosses(l, gutter)));
+  // Под колонками бывает таблица. Пополам её не делим, а узнаём по строкам из трёх и более частей
+  for (let i = 0, j = 0; i < rows.length; i = ++j) {
+    while (rows[j]?.length > 2) j++;
+    if (j - i > 2 && together(rows, gutter, rows.slice(i, j))) whole.fill(true, i, j);
   }
-  flush();
-  return out.filter((b) => b.length);
+  const out: Line[][] = [];
+  for (let i = 0, j = 0; i < rows.length; i = j) {
+    while (j < rows.length && whole[j] === whole[i]) j++;
+    const band = rows.slice(i, j).flat();
+    out.push(...(whole[i] ? [band] : halves(band, gutter)));
+  }
+  return out;
+}
+
+const center = (l: Line) => l.x + l.w / 2;
+const crosses = (l: Line, x: number) => l.x < x - 3 && l.x + l.w > x + 3;
+/** У газет просвет между колонками не шире кегля, и соседние строки слиты в одну. Режем её, если на этом месте в ней разрыв */
+function cut(l: Line, x: number): Line[] {
+  const i = l.words.findIndex((w) => w.x > x - 3);
+  const end = i > 0 ? l.words[i - 1].x + l.words[i - 1].w : Infinity;
+  return end < x + 3 && l.words[i].x - end > l.size * 0.9 ? [toLine(l.words.slice(0, i)), toLine(l.words.slice(i))] : [l];
 }
 
 /** Просвет между колонками: на большинстве строк он пуст, а слева и справа — сплошной текст */
-function findGutter(lines: Line[], pageWidth: number): number | null {
-  const long = lines.filter((l) => l.w > pageWidth * 0.18);
-  if (long.length < 12) return null;
-  let best: { x: number; score: number } | null = null;
-  for (let x = pageWidth * 0.3; x <= pageWidth * 0.7; x += 4) {
-    const cross = long.filter((l) => l.x < x - 3 && l.x + l.w > x + 3).length;
-    const left = long.filter((l) => l.x + l.w <= x + 3).length;
-    const right = long.filter((l) => l.x >= x - 3).length;
-    if (left < 5 || right < 5 || cross > (left + right) * 0.35) continue;
+function findGutter(lines: Line[], x0: number, width: number): number | null {
+  // Короче бывают номера и отдельные слова, а строки колонок длиннее, даже когда колонок шесть
+  const long = (l: Line) => l.w > width * 0.12;
+  if (lines.filter(long).length < 6) return null;
+  let best: { x: number; to: number; score: number } | null = null;
+  for (let x = x0 + width * 0.3; x <= x0 + width * 0.7; x += 4) {
+    const parts = lines.flatMap((l) => cut(l, x)).filter(long);
+    const cross = parts.filter((l) => crosses(l, x)).length;
+    const left = parts.filter((l) => l.x + l.w <= x + 3).length;
+    const right = parts.filter((l) => l.x >= x - 3).length;
+    if (parts.length < 12 || left < 5 || right < 5 || cross > (left + right) * 0.35) continue;
     const score = Math.min(left, right) - cross;
-    if (!best || score > best.score) best = { x, score };
+    if (!best || score > best.score) best = { x, to: x, score };
+    else if (score === best.score && x - best.to < 5) best.to = x;
   }
-  return best && best.score >= 5 ? best.x : null;
+  if (!best || best.score < 5) return null;
+  // Посередине пустой полосы: у её края выключенная по ширине строка потеряла бы последнее слово
+  const at = (best.x + best.to) / 2;
+  return together(groupRows(lines.flatMap((l) => cut(l, at))), at) ? null : at;
+}
+
+/** Пункт списка: «1.», «•», «[12]» */
+const listed = ({ text }: Line) => NUMBER.test(text) || BULLET.test(text) || /^\[\d{1,3}\]/.test(text);
+
+/**
+ * Продолжает ли строка предыдущую: первому слову там уже не хватило места. Верим этому, когда строка начинается не с заглавной,
+ * а остальные такие строки пока под вопросом: с заглавной пишут и новую запись, и немецкое существительное. Но если несомненных
+ * среди них хотя бы шестая часть или до края доходят почти все строки, это сплошной текст, и вопросов нет.
+ */
+function carried(side: Line[]): { on: Set<Line>; maybe: Set<Line> } {
+  const [on, full] = [new Set<Line>(), new Set<Line>()];
+  const small = (l: Line) => !/^[^\p{L}\d(]*\p{Lu}/u.test(l.text);
+  let free = 0;
+  side.forEach((l, i) => {
+    const above = side[i - 1];
+    if (!above || !/\p{L}/u.test(above.text + l.text) || listed(l) || CLAUSE.test(l.text) || l.by - above.by > l.size * 1.9) return;
+    // Запятая в конце обещает продолжение, даже если до края далеко: так разбиты стихи
+    if (above.text.endsWith(',')) on.add(l);
+    const edge = Math.max(...side.filter((a) => Math.abs(a.x - above.x) < l.size * 2).map((a) => a.x + a.w));
+    const need = joint(above.text, l.text) ? l.words[0].w + l.size * 0.25 : l.size;
+    // Слову длиннее половины строки места не хватает почти всегда, и это ни о чём не говорит
+    if (edge - above.x - above.w <= need && need <= (edge - above.x) * 0.5) full.add(l);
+    else if (small(l) && !on.has(l)) free++;
+  });
+  const sure = [...full].filter(small);
+  // Ответы в анкете и со строчной, и с цифры начинаются где угодно: там по первой букве ничего не узнать
+  const said = sure.length > free;
+  if (said) sure.forEach((l) => on.add(l));
+  // Подписи с заглавной буквы бывают одной длины и десять раз подряд, а на пяти строках совпадает всякое
+  const solid = side.length > 5 && full.size > side.length * (side.some((l) => /\p{Ll}/u.test(l.text)) ? 0.9 : 0.65);
+  if (solid || (said && sure.length > full.size * 0.15)) full.forEach((l) => on.add(l));
+  return { on, maybe: new Set([...full].filter((l) => !on.has(l))) };
+}
+
+/** При выключке по ширине строка колонки рассыпается на куски: здесь она нужна целиком */
+const oneLine = (row: Line[]) => toLine(row.flatMap((l) => l.words));
+
+/**
+ * Строка таблицы или анкеты начинается сразу по обе стороны просвета. Соседние колонки текста друг о друге не знают:
+ * когда в одной предложение начинается, в другой оно часто продолжается. А номера по обе стороны — это список в две колонки.
+ * some — о каких строках спрашивают: как идёт текст, видно только по всем.
+ */
+function together(rows: Line[][], at: number, some = rows): boolean {
+  const sides = new Map(rows.map((r) => {
+    const own = r.filter((l) => !crosses(l, at));
+    return [r, [own.filter((l) => center(l) < at), own.filter((l) => center(l) >= at)].map((side) => (side.length ? oneLine(side) : null))];
+  }));
+  const flow = [0, 1].map((i) => carried([...sides.values()].flatMap((s) => s[i] ?? [])));
+  const on = (l: Line | null) => flow.some((f) => f.on.has(l!));
+  const both = some.map((r) => sides.get(r)!).filter((s) => s.every(Boolean)) as Line[][];
+  // Если текст нигде на другую строку не перешёл, то и сомневаться не в чем: каждая строка сама по себе
+  const sure = flow.some((f) => f.on.size) ? both.filter((s) => !s.some((l) => flow.some((f) => f.maybe.has(l)))) : both;
+  const starts = sure.filter((s) => !s.some(on) && !s.every(listed)).length;
+  // Понятных строк бывает мало, поэтому считаем и от всех
+  return starts > sure.length * 0.6 && starts > both.length * 0.34;
 }
 
 const median = (list: number[]) => [...list].sort((a, b) => a - b)[list.length >> 1] ?? 0;
@@ -294,10 +584,10 @@ const median = (list: number[]) => [...list].sort((a, b) => a - b)[list.length >
  * Две колонки на части страницы: сверху заголовок во всю ширину, ниже текст в две колонки, потом таблица.
  * От таблицы колонки отличаются тем, что строки заполняют их почти целиком, а просветы между абзацами стоят на разной высоте.
  */
-function findColumns(lines: Line[], pageWidth: number): { above: Line[]; left: Line[]; right: Line[]; below: Line[] } | null {
+function findColumns(lines: Line[], x: number, w: number): { at: number; above: Line[]; left: Line[]; right: Line[]; below: Line[] } | null {
   if (lines.length < 6) return null;
-  let best: { score: number; left: Line[]; right: Line[] } | null = null;
-  const wide = (l: Line) => l.w > pageWidth * 0.18;
+  let best: { score: number; at: number; left: Line[]; right: Line[] } | null = null;
+  const wide = (l: Line) => l.w > w * 0.18;
   const check = (run: Line[], at: number) => {
     if (run.length < 6) return;
     // Режем полосы, пустые сразу в обеих колонках: под колонками может начинаться таблица
@@ -318,13 +608,13 @@ function findColumns(lines: Line[], pageWidth: number): { above: Line[]; left: L
       const small = run.length < 9 || enough < 4;
       if (small && (enough < 2 || !flows(left) || !flows(right))) continue;
       const score = fullness(left) + fullness(right);
-      if ((!best || score > best.score) && packed(left) && packed(right) && !sameGaps(left, right, small)) best = { score, left, right };
+      if ((!best || score > best.score) && packed(left) && packed(right) && !sameGaps(left, right, small) && prose(left) && prose(right)) best = { score, at, left, right };
     }
   };
-  for (let at = pageWidth * 0.28; at <= pageWidth * 0.72; at += 4) {
+  for (let at = x + w * 0.28; at <= x + w * 0.72; at += 4) {
     let run: Line[] = [];
     for (const l of lines) {
-      if (l.x < at - 3 && l.x + l.w > at + 3) {
+      if (crosses(l, at)) {
         check(run, at);
         run = [];
       } else run.push(l);
@@ -332,7 +622,7 @@ function findColumns(lines: Line[], pageWidth: number): { above: Line[]; left: L
     check(run, at);
   }
   if (!best) return null;
-  const { left, right } = best as { left: Line[]; right: Line[] };
+  const { at, left, right } = best as { at: number; left: Line[]; right: Line[] };
   const own = new Set([...left, ...right].flatMap((l) => l.words));
   // Короткая последняя строка абзаца портит счёт, но стоит в той же колонке: возвращаем её на место
   for (const side of [left, right]) {
@@ -348,7 +638,7 @@ function findColumns(lines: Line[], pageWidth: number): { above: Line[]; left: L
   }
   const top = Math.min(...[...left, ...right].map((l) => l.by));
   const rest = lines.filter((l) => !own.has(l.words[0]));
-  return { above: rest.filter((l) => l.by < top), left, right, below: rest.filter((l) => l.by >= top) };
+  return { at, above: rest.filter((l) => l.by < top), left, right, below: rest.filter((l) => l.by >= top) };
 }
 
 /**
@@ -392,6 +682,8 @@ const fullLines = (side: Line[]) => {
 /** Полных строк больше, чем коротких: чем сильнее, тем больше похоже на колонку текста */
 const fullness = (side: Line[]) => 2 * fullLines(side) - side.length;
 const packed = (side: Line[]) => side.length >= 3 && fullLines(side) >= side.length * 0.55 && median(side.slice(1).map((l, i) => l.by - side[i].by)) < median(side.map((l) => l.size)) * 1.9;
+/** Подписи анкеты и ячейки таблицы тоже бывают одной длины, но с одной на другую текст не переходит */
+const prose = (side: Line[]) => carried(groupRows(side).map(oneLine)).on.size >= side.length * 0.3;
 const flows = (side: Line[]) => side.length >= 3 && side.slice(1).filter((l, i) => runsOn(side[i], l)).length >= (side.length - 1) * 0.6;
 
 /** Просветы на одной высоте слева и справа бывают между строками таблицы. strict — хватит и одного: строк мало, ошибиться легко. */
@@ -552,13 +844,15 @@ function paragraphs(lines: Line[], body: number): Paragraph[] {
       const loud = l.size > body * 1.12 || (l.bold && prev.bold);
       const wrapped = runsOn(prev, l) && prev.words.length > (loud ? 1 : 3) && prev.x + prev.w + l.size * 0.25 + l.words[0].w > edge.get(l)! - 1;
       const indented = l.x - Math.min(...cur.map((c) => c.x)) > l.size * 0.9 && !centered;
-      const newItem = BULLET.test(l.text) || NUMBER.test(l.text);
+      const newItem = BULLET.test(l.text) || NUMBER.test(l.text) || opensClause(l, prev, cur[0]);
+      // Красная строка не бывает отбита на треть листа: это дата или подпись у правого края
+      const aside = cur.length === 1 && prev.x - l.x > (right - left) * 0.35 && !centered;
       if (
         Math.abs(l.size - prev.size) > 0.8 ||
         l.bold !== prev.bold && (l.spans.length === 1 && prev.spans.length === 1) ||
         leading > Math.max(lead * 1.3, l.size * 1.9) ||
         leading < 0 ||
-        newItem ||
+        newItem || aside ||
         (!centered && (indented || (shortPrev && !/[,\-–—]$/.test(prev.text) && !goesOn && !wrapped)))
       ) flush();
     }
@@ -601,7 +895,7 @@ export function paragraphSpans(p: Paragraph): Span[] {
       const copy = { ...s };
       if (i > 0 && k === 0) {
         const last = out.at(-1)!;
-        if (torn(last.text, copy.text)) last.text = last.text.slice(0, -1);
+        if (torn(last.text, copy.text)) last.text = halfOf(last.text, copy.text);
         else if (copy.href && copy.href !== last.href) last.text += joint(last.text, copy.text);
         else copy.text = joint(last.text, copy.text) + copy.text;
       }

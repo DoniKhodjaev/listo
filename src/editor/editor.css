@@ -141,6 +141,7 @@
 .o.quiet, .o.ghosty { pointer-events: none; }
 .txt { position: absolute; inset: 0; letter-spacing: normal; }
 .txt .ln { position: absolute; white-space: pre; }
+.o.drawn .ln, .o.drawn textarea { color: transparent !important; caret-color: #000; }
 /* Держит клавиатуру телефона, пока поле на листе ещё не появилось */
 .spare { position: fixed; top: 40%; left: 50%; width: 1px; height: 1px; padding: 0; border: 0; outline: none; resize: none; opacity: 0; font-size: 16px; pointer-events: none; }
 .txt textarea { scroll-margin-block: 24px; position: absolute; margin: 0; padding: 0; border: 0; outline: none; resize: none; overflow: hidden; background: none; letter-spacing: normal; cursor: text; }

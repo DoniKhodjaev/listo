@@ -2,12 +2,13 @@ import { PDFArray, PDFDict, PDFName, PDFStream, type PDFDocument, type PDFPage, 
 import { diffArrays } from 'diff';
 import { dayStamp, quoted, t } from '@/i18n';
 import { env, UserError, type OpCtx, type OutFile, type PdfFile } from '../env';
+import { fixForms, fixPage, rewrite } from '../content';
 import { ownPage, FontBook, geometry, loadPdf, newPdf, num, pagesToForms, placeForm, savePdf, textWidth, visualToUser } from '../doc';
 import { fontBytes } from '../fonts';
-import { chain, type Mat } from '../matrix';
-import { pageWords, wordsToLines, type Word } from '../layout';
+import { chain, IDENTITY, inverse, type Mat } from '../matrix';
+import { BACKWARDS, inOrder, lengthOf, pageWords, wordsToLines, type Word } from '../layout';
 import { Painter } from '../painter';
-import { withPdfium, type Box, type Glyph } from '../pdfium';
+import { PLACE, withPdfium, type Box, type Glyph, type Slot } from '../pdfium';
 import { baseName, humanSize, pageSet, plural } from '../pages';
 import { compact, looksEncrypted } from '../qpdf';
 import { rework } from '../rework';
@@ -30,6 +31,8 @@ export interface LayerWord {
   angle?: number;
   /** Где начинается первая буква, если слово стоит боком: рамка тогда начинается не там */
   bx?: number;
+  /** Длина вдоль строки, если она известна точнее, чем по рамке */
+  length?: number;
 }
 
 const glyphless = new WeakMap<PDFDocument, Promise<PDFRef>>();
@@ -76,30 +79,68 @@ const utf16 = (s: string) => {
   return out;
 };
 
-/** Положить невидимые слова поверх страницы. Координаты видимые, y вниз. */
-export async function addWordsLayer(doc: PDFDocument, page: PDFPage, words: LayerWord[]): Promise<void> {
-  const list = words.filter((w) => w.text.trim() && w.w > 0.1);
-  if (!list.length) return;
+const MIRRORED: Record<string, string> = { '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<', '«': '»', '»': '«' };
+/** Буквы в файле стоят слева направо, как их видно: в слова справа налево их складывает уже тот, кто читает. Числа и латиница внутри слова идут как обычно */
+const asSeen = (text: string) => (BACKWARDS.test(text) ? text.match(/[\p{Nd}\p{Script=Latin}]+(?:[.,:/٫٬-][\p{Nd}\p{Script=Latin}]+)*|./gsu)!.reverse().map((c) => MIRRORED[c] ?? c).join('') : text);
+
+/** Команды, которыми пишутся невидимые слова. fonts — шрифты того места, где они стоят, outer — как лежит на листе форма вокруг него. */
+function lettering(page: PDFPage, words: LayerWord[], font: PDFRef, fonts: PDFDict, outer = IDENTITY): string {
   const g = geometry(page);
-  const font = await glyphlessFont(doc);
-  ownPage(page);
-  const { Font, Contents } = page.node.normalizedEntries();
   let key = PDFName.of('OtOcr');
-  for (let i = 0; Font.has(key) && Font.get(key) !== font; i++) key = PDFName.of(`OtOcr${i}`);
-  Font.set(key, font);
-  const user = visualToUser(g);
+  for (let i = 0; fonts.has(key) && fonts.get(key) !== font; i++) key = PDFName.of(`OtOcr${i}`);
+  fonts.set(key, font);
+  const user = chain(visualToUser(g), inverse(outer));
   const out = ['q BT 3 Tr'];
-  for (const w of list) {
+  for (const w of words) {
     const size = Math.max(1, w.size ?? w.h);
-    const length = w.angle ? Math.max(w.w, w.h) : w.w;
+    const length = w.length ?? lengthOf({ ...w, size });
     const tz = (length / (0.5 * size * w.text.length)) * 100;
     const base = w.by ?? w.y + w.h * 0.8;
     const rad = -((w.angle ?? 0) * Math.PI) / 180;
     const local: Mat = [Math.cos(rad), Math.sin(rad), -Math.sin(rad), Math.cos(rad), w.bx ?? w.x, g.vh - base];
-    out.push(`${key} ${num(size)} Tf ${num(tz)} Tz ${chain(local, user).map(num).join(' ')} Tm <${utf16(w.text + ' ')}> Tj`);
+    out.push(`${key} ${num(size)} Tf ${num(tz)} Tz ${chain(local, user).map(num).join(' ')} Tm <${utf16(asSeen(w.text) + ' ')}> Tj`);
   }
   out.push('ET Q');
-  (Contents as PDFArray).push(doc.context.register(doc.context.flateStream(out.join('\n'))));
+  return out.join('\n');
+}
+
+/** Положить невидимые слова поверх страницы. Координаты видимые, y вниз. */
+export async function addWordsLayer(doc: PDFDocument, page: PDFPage, words: LayerWord[]): Promise<void> {
+  const list = words.filter((w) => w.text.trim() && w.w > 0.1);
+  if (!list.length) return;
+  const font = await glyphlessFont(doc);
+  ownPage(page);
+  const { Font, Contents } = page.node.normalizedEntries();
+  (Contents as PDFArray).push(doc.context.register(doc.context.flateStream(lettering(page, list, font, Font))));
+}
+
+/** Вписать слова туда, где движок оставил для них место: порядок чтения остаётся прежним */
+export async function fillLayer(doc: PDFDocument, slots: Slot[]): Promise<void> {
+  const font = await glyphlessFont(doc);
+  const left = new Set(slots);
+  const fix = (content: Uint8Array, res?: PDFDict) => {
+    let inside = false;
+    return rewrite(content, ({ name }, arg) => {
+      if (inside) {
+        inside = name !== 'Q';
+        return inside ? '' : null;
+      }
+      const slot = name === 'w' ? slots[+arg(0) - PLACE] : undefined;
+      if (!slot) return null;
+      inside = true;
+      left.delete(slot);
+      const fonts = res!.lookupMaybe(PDFName.of('Font'), PDFDict) ?? doc.context.obj({});
+      res!.set(PDFName.of('Font'), fonts);
+      return lettering(doc.getPage(slot.page), slot.words, font, fonts, slot.outer);
+    });
+  };
+  for (const at of new Set(slots.map((s) => s.page))) {
+    ownPage(doc.getPage(at));
+    fixPage(doc.getPage(at), fix);
+  }
+  if (left.size) fixForms(doc, fix);
+  // Пустого места в форме не остаётся, если все буквы её шрифта нулевой ширины
+  for (const { page, words } of left) await addWordsLayer(doc, doc.getPage(page), words);
 }
 
 export function wordsFromGlyphs(glyphs: Glyph[]): LayerWord[] {
@@ -194,7 +235,8 @@ export async function applyOcr(file: PdfFile, o: { pages: OcrPageResult[]; repla
       page.node.set(PDFName.of('Resources'), doc.context.obj({}));
       placeForm(page, new Painter(doc, vw, vh).image(await doc.embedJpg(shot), 0, 0, vw, vh).toForm(), whole);
     }
-    await addWordsLayer(doc, page, words);
+    // Читают и ищут слова в том порядке, в каком они лежат в файле
+    await addWordsLayer(doc, page, inOrder(words, geometry(page).vw));
   }
   const out = await savePdf(doc);
   // Прежнее содержимое снятых страниц в файле больше не нужно

@@ -4,9 +4,10 @@ import { toastError } from '@/app/toast';
 import { t } from '@/i18n';
 import { IconButton, useMenu } from '@/ui/kit';
 import { PageCanvas } from '@/ui/PageCanvas';
-import { replan } from './actions';
+import { movePage } from './actions';
 import { viewNow } from './files';
 import { track } from './gesture';
+import { useInked } from './ink';
 import { pageMenu } from './menus';
 import { ObjectView } from './ObjectView';
 import { showPage, useEditor, type Doc } from './state';
@@ -43,10 +44,7 @@ export function Thumbs({ doc: d, still }: { doc: Doc; still?: boolean }) {
         setGap(null);
         setHeld(null);
         if (!moved) return showPage(d.id, from);
-        if (to === from || to === from + 1 || !view) return;
-        const order = view.pages.map((_, i) => i).filter((i) => i !== from);
-        order.splice(to > from ? to - 1 : to, 0, from);
-        replan(d.id, order.map((i) => ({ from: i, turn: 0 }))).catch(toastError);
+        if (to !== from && to !== from + 1) movePage(d.id, from, to).catch(toastError);
       },
       cancel() { setGap(null); setHeld(null); },
     }, { slack: 5, scroller: box.current });
@@ -71,13 +69,14 @@ export function Thumbs({ doc: d, still }: { doc: Doc; still?: boolean }) {
 
 const Mini = memo(function Mini({ d, view, page }: { d: Doc; view: View; page: number }) {
   const info = view.pages[page];
-  const list = useMemo(() => d.objects.filter((o) => o.page === page && !['link', 'note'].includes(o.kind)), [d.objects, page]);
+  const { erase, written } = useInked(d.id, page);
+  const list = useMemo(() => d.objects.filter((o) => o.page === page && !['link', 'note'].includes(o.kind) && !written.has(o.id)), [d.objects, page, written]);
   const width = info.width > info.height ? WIDTH : Math.min(WIDTH, 136 * (info.width / info.height));
   const under = list.filter((o) => o.under);
   return (
     <span className="sheet mini" style={{ width, aspectRatio: `${info.width} / ${info.height}` } as CSSProperties}>
       {under.map((o) => <ObjectView key={o.id} o={o} z={width / info.width} doc={d.id} quiet />)}
-      <PageCanvas view={view} page={page} width={width} erase={d.erase[page]} transparent={under.length > 0} rank={0} />
+      <PageCanvas view={view} page={page} width={width} erase={erase} transparent={under.length > 0} rank={0} />
       {list.filter((o) => !o.under).map((o) => <ObjectView key={o.id} o={o} z={width / info.width} doc={d.id} quiet />)}
     </span>
   );

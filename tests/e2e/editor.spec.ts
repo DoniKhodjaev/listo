@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { allow, copied, start, within } from './bench';
 
 test('печать ложится на текст с наложением, и это попадает в файл', async ({ page }) => {
@@ -88,29 +88,42 @@ test('слово длиннее прежнего остаётся в своей 
   expect(e.errors).toEqual([]);
 });
 
-test('слово на скане переписывается шрифтом скана, а старые буквы закрывает бумага', async ({ page }) => {
-  const e = await start(page, 'read-scan');
-  const [was, near] = await page.evaluate(() => window.H.words(window.ids[0], 0, ['Поставщик', 'обязуется']));
+/** Взять слово распознанного скана и набрать вместо него другое. Без нового текста слово остаётся как было. */
+async function retype(page: Page, e: Awaited<ReturnType<typeof start>>, was: { x: number; w: number; by: number }, now?: string) {
   await e.tool('Править');
   await page.getByRole('radio', { name: 'Слово', exact: true }).click();
   await e.click(0, was.x + was.w / 2, was.by - 4);
   await page.waitForSelector('.txt textarea');
-  await page.keyboard.press('Control+a');
-  await page.keyboard.insertText('Он');
+  if (now) {
+    await page.keyboard.press('Control+a');
+    await page.keyboard.insertText(now);
+  }
   await page.keyboard.press('Escape');
-  const [o] = (await e.objects()) as { font: string; size: number; color: string; lines: string[]; x: number; w: number }[];
+}
+
+test('слово на скане переписывается на самом снимке, шрифтом скана, и соседи встают к нему', async ({ page }) => {
+  const e = await start(page, 'read-scan');
+  const [was, near] = await page.evaluate(() => window.H.words(window.ids[0], 0, ['Поставщик', 'обязуется']));
+  await retype(page, e, was, 'Он');
+  const [o] = (await e.objects()) as { font: string; size: number; color: string; lines: string[] }[];
   expect(o).toMatchObject({ kind: 'text', text: 'Он', font: 'times' });
   expect(o.lines).toHaveLength(1);
   // У слоя распознавания размер на восьмую часть больше настоящего
   expect(Math.abs(o.size - was.size / 1.12)).toBeLessThan(0.3);
+  // Новое слово теперь на снимке, и поверх него буквы не рисуются второй раз
+  await expect(page.locator('.o-text.drawn')).toHaveCount(1, within(20));
   const file = await e.saved();
   expect(file.ok, file.log).toBe(true);
   expect(file.text).toMatch(/Он\s+обязуется/);
-  // Там, где кончалось старое слово, теперь чистая бумага, а соседнее слово на месте
+  const [now, next] = await page.evaluate(() => window.H.words(window.ids[0], 0, ['Он', 'обязуется']));
+  // Строка выровнена по ширине, поэтому вместе со словом чуть меняются просветы
+  expect(Math.abs(now.x - was.x)).toBeLessThan(5);
+  expect(Math.abs(next.x - now.x - now.w - (near.x - was.x - was.w))).toBeLessThan(4);
   const tone = (x: number, w: number) => page.evaluate(([id, r]) => window.H.tone(id as string, 0, r as never), [e.ids[0], { x, y: was.by - 8, w, h: 10 }] as const);
-  const [clean, word] = [await tone(o.x + o.w + 2, was.x + was.w - o.x - o.w - 2), await tone(near.x, near.w)];
-  expect(clean[0]).toBeGreaterThan(236);
-  expect(word[0]).toBeLessThan(clean[0] - 25);
+  const [margin, one, other] = [await tone(was.x - 20, 16), await tone(now.x, now.w), await tone(next.x, next.w)];
+  expect(margin[0]).toBeGreaterThan(225);
+  expect(one[0]).toBeLessThan(margin[0] - 25);
+  expect(other[0]).toBeLessThan(margin[0] - 25);
   // Отмена возвращает и вид страницы, и невидимое слово
   await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+z');
@@ -119,30 +132,73 @@ test('слово на скане переписывается шрифтом с�
   expect(e.errors).toEqual([]);
 });
 
+test('подчёркнутая надпись скана берётся вместе с чертой, а под новыми словами черта их длины', async ({ page }) => {
+  const e = await start(page, 'lined-scan');
+  const was = await page.evaluate(() => window.H.words(window.ids[0], 0, ['Договор', 'поставки', '№', '18']));
+  const [first, last] = [was[0], was[3]];
+  /** Насколько темно там, где идёт черта: от одного слова до другого и правее */
+  const line = (x: number, w: number) => page.evaluate(([id, r]) => window.H.tone(id as string, 0, r as never), [e.ids[0], { x, y: last.by + 2.1, w, h: 1 }] as const).then(([v]) => v);
+  expect(await line(first.x + 2, last.x + last.w - first.x - 4)).toBeLessThan(140);
+  await e.tool('Править');
+  await page.getByRole('radio', { name: 'Строку', exact: true }).click();
+  await e.click(0, was[1].x + was[1].w / 2, was[1].by - 4);
+  await page.waitForSelector('.txt textarea');
+  await page.keyboard.press('Control+a');
+  await page.keyboard.insertText('Договор аренды');
+  await page.keyboard.press('Escape');
+  expect(await e.objects()).toMatchObject([{ kind: 'text', text: 'Договор аренды', bold: true, underline: true }]);
+  await expect(page.locator('.o-text.drawn')).toHaveCount(1, within(20));
+  let file = await e.saved();
+  expect(file.ok, file.log).toBe(true);
+  const [one, two] = await page.evaluate(() => window.H.words(window.ids[0], 0, ['Договор', 'аренды']));
+  expect(await line(one.x + 2, two.x + two.w - one.x - 4)).toBeLessThan(140);
+  // Заголовок стоит посередине, поэтому с обеих сторон черта стала короче
+  expect(one.x - first.x).toBeGreaterThan(8);
+  expect(await line(first.x, one.x - first.x - 2)).toBeGreaterThan(215);
+  expect(await line(two.x + two.w + 2, last.x + last.w - two.x - two.w - 2)).toBeGreaterThan(215);
+  // Надпись сдвинули: теперь это обычный подчёркнутый текст поверх листа, а на прежнем месте нет ни букв, ни черты
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowUp');
+  await expect(page.locator('.o-text.drawn')).toHaveCount(0);
+  file = await e.saved();
+  expect(file.ok, file.log).toBe(true);
+  expect(await line(first.x, last.x + last.w - first.x)).toBeGreaterThan(215);
+  const [up] = await page.evaluate(() => window.H.words(window.ids[0], 0, ['Договор', 'аренды']));
+  expect(up.by).toBeLessThan(one.by - 25);
+  expect(e.errors).toEqual([]);
+});
+
+test('слово скана взяли и ничего не поменяли: файл остаётся прежним до последнего байта', async ({ page }) => {
+  const e = await start(page, 'read-scan');
+  const [was] = await page.evaluate(() => window.H.words(window.ids[0], 0, ['Поставщик']));
+  const file = () => page.evaluate(async (id) => {
+    const { fileById } = await window.H.desk();
+    return [...new Uint8Array(await crypto.subtle.digest('SHA-256', fileById(id)!.bytes as BufferSource))].join(' ');
+  }, e.ids[0]);
+  const before = await file();
+  await retype(page, e, was);
+  expect(await e.objects()).toHaveLength(1);
+  expect((await e.saved()).text).toMatch(/Поставщик\s+обязуется/);
+  expect(await file()).toBe(before);
+  expect(e.errors).toEqual([]);
+});
+
 test('правка на скане поворачивается вместе с листом', async ({ page }) => {
   const e = await start(page, 'read-scan');
   const [was] = await page.evaluate(() => window.H.words(window.ids[0], 0, ['Поставщик']));
-  await e.tool('Править');
-  await page.getByRole('radio', { name: 'Слово', exact: true }).click();
-  await e.click(0, was.x + was.w / 2, was.by - 4);
-  await page.waitForSelector('.txt textarea');
-  await page.keyboard.press('Control+a');
-  await page.keyboard.insertText('Он');
-  await page.keyboard.press('Escape');
-  const [flat] = (await e.objects()) as { x: number; w: number }[];
+  await retype(page, e, was, 'Он');
   await page.locator('.th').first().click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Повернуть вправо' }).click();
-  await expect.poll(async () => (await e.objects())[0]?.angle).toBe(90);
-  // Лист A4 лёг на бок: то, что стояло на высоте y, теперь на таком же расстоянии от правого края
-  const strip = { x: 841.9 - was.by - 1, y: flat.x + flat.w + 2, w: 9, h: was.x + was.w - flat.x - flat.w - 2 };
+  // Правка теперь часть снимка и лежит на боку вместе с ним
+  await expect.poll(async () => (await e.objects()).length, within(20)).toBe(0);
   const file = await e.saved();
   expect(file.ok, file.log).toBe(true);
   expect(file.pages[0]).toEqual({ width: 842, height: 595 });
-  const tone = await page.evaluate(([id, r]) => window.H.tone(id as string, 0, r as never), [e.ids[0], strip] as const);
-  expect(tone[0], 'под концом старого слова чистая бумага').toBeGreaterThan(236);
   const [word] = await page.evaluate(() => window.H.words(window.ids[0], 0, ['Он']));
-  expect(Math.abs(word.y - flat.x)).toBeLessThan(1.5);
+  expect(Math.abs(word.y - was.x)).toBeLessThan(5);
+  // Лист A4 лёг на бок: то, что стояло на высоте y, теперь на таком же расстоянии от правого края
   expect(Math.abs(word.x + word.w / 2 - (841.9 - was.by + word.w / 3))).toBeLessThan(3);
+  const tone = (x: number) => page.evaluate(([id, r]) => window.H.tone(id as string, 0, r as never), [e.ids[0], { x, y: word.y, w: word.w * 0.6, h: word.h }] as const);
+  expect((await tone(word.x + word.w * 0.2))[0], 'буквы нового слова').toBeLessThan(215);
   expect(e.errors).toEqual([]);
 });
 
@@ -220,6 +276,43 @@ test('второе нажатие на картинку открывает об�
   await expect(page.getByRole('heading', { name: 'Обрезать картинку' })).toHaveCount(0);
   await page.mouse.click(...(await e.spot(0, 300, 400)), { clickCount: 2 });
   await expect(page.getByRole('heading', { name: 'Обрезать картинку' })).toBeVisible();
+  expect(e.errors).toEqual([]);
+});
+
+test('на нераспознанном скане «Править» сразу говорит, что его надо распознать', async ({ page }) => {
+  const e = await start(page, 'scan');
+  await e.tool('Править');
+  await expect(page.locator('.toasts')).toContainText('похоже, это скан');
+  await page.locator('.toasts').getByRole('button', { name: 'Распознать' }).click();
+  await expect(page).toHaveURL(/#\/t\/ocr$/);
+  await expect(page.getByRole('main')).toContainText(await page.evaluate(async (id) => (await window.H.desk()).fileById(id)!.name, e.ids[0]));
+  expect(e.errors).toEqual([]);
+});
+
+test('на листе с текстом «Править» о сканах молчит', async ({ page }) => {
+  const e = await start(page, 'pdf');
+  await e.tool('Править');
+  await page.waitForSelector('[data-page="0"] .item');
+  await page.waitForTimeout(400);
+  await expect(page.locator('.toasts')).not.toContainText('скан');
+  expect(e.errors).toEqual([]);
+});
+
+test('если букв нет в шрифте, редактор говорит об этом сразу, как закончили набирать', async ({ page }) => {
+  const e = await start(page, 'pdf');
+  const toasts = page.locator('.toasts');
+  for (const [y, text] of [[700, 'Согласовано'], [740, 'Год 二〇五']] as const) {
+    await e.tool('Текст');
+    await e.click(0, 90, y);
+    await page.waitForSelector('.txt textarea');
+    await page.keyboard.insertText(text);
+    await expect(toasts).not.toContainText('букв');
+    await page.keyboard.press('Escape');
+    if (text === 'Согласовано') await page.waitForTimeout(400);
+  }
+  await expect(toasts).toContainText('в шрифте их нет: 二〇五');
+  await toasts.getByRole('button', { name: 'Добавить шрифт' }).click();
+  await expect(page).toHaveURL(/#\/library$/);
   expect(e.errors).toEqual([]);
 });
 

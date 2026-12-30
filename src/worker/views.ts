@@ -1,6 +1,7 @@
 import type { PdfFile } from '@/core/env';
 import type { Box, ImageRef, PageInfo } from '@/core/pdfium';
 import type { Block, Line, Word } from '@/core/layout';
+import type { Ask } from '@/core/scan/retype';
 import type { Seen } from '@/core/scanned';
 import { t } from '@/i18n';
 import { answer, createWorker, noMemory, send, stopped, toError } from './client';
@@ -180,12 +181,16 @@ export class View {
   images = (page: number): Promise<ImageRef[]> => this.kept(this.pics, page, () => this.ask('viewImages', [this.key, page], 2));
   /** Слова распознанного скана такими, как они видны на снимке */
   see = (page: number, words: Word[], rank = 5): Promise<Seen> => this.ask('viewSeen', [this.key, page, words], rank);
+  /** Вписать исправленные слова в снимок. Сам лист рисуем раньше: пока правка готовится, она лежит поверх него. */
+  rewrite = (page: number, ask: Ask): Promise<OpResult<'viewRewrite'>> => this.ask('viewRewrite', [this.key, page, ask], 1);
+  /** Рассмотреть место, где сейчас набирают. Этого никто не ждёт, поэтому и ошибка никому не нужна: она вернётся, когда слова будут вписывать. */
+  ready = (page: number, ask: Ask): Promise<void> => this.ask('viewReady', [this.key, page, ask], 0).catch(() => {});
   /** Линии чертежа. Копию не держим: из них сразу строят сетку. */
   strokes = (page: number): Promise<Float32Array> => this.ask('viewStrokes', [this.key, page], 2);
 
-  scan(page: number, dpi: number, clean: boolean, signal?: AbortSignal, o: { read?: Box[]; region?: Box } = {}): Promise<OpResult<'viewScan'>> {
+  scan(page: number, dpi: number, clean: boolean, signal?: AbortSignal, o: OpArgs<'viewScan'>[4] = {}): Promise<OpResult<'viewScan'>> {
     // Кусок вырезали ножницами: его ждут, а целые листы читаются впрок
-    return this.picture(() => this.ask('viewScan', [this.key, page, dpi, clean, o], o.region ? 4 : 0, signal), (r) => !!r.bitmap?.width || !!r.blank);
+    return this.picture(() => this.ask('viewScan', [this.key, page, dpi, clean, o], o.region ? 4 : 0, signal), (r) => !!r.bitmap?.width || !!r.gray || !!r.blank);
   }
 
   find(query: string, o: { matchCase?: boolean; wholeWord?: boolean } = {}): Promise<{ page: number; boxes: Box[] }[]> {

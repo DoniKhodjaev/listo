@@ -6,6 +6,7 @@ import { BLENDS } from '@/tools/blends';
 import { bitmapUrl } from '@/ui/bitmap';
 import { viewNow } from './files';
 import { outer } from './geometry';
+import { useInked } from './ink';
 import { ObjectView } from './ObjectView';
 import type { Doc } from './state';
 
@@ -18,6 +19,7 @@ export function BlendGrid({ d, o: now, onValue }: { d: Doc; o: Obj; onValue: (v:
   const [hover, setHover] = useState<Blend | null>(null);
   const [back, setBack] = useState('');
   const view = viewNow(d.source);
+  const { erase } = useInked(d.id, o.page);
   const info = view?.pages[o.page];
   const area = useMemo(() => {
     if (!info) return null;
@@ -31,7 +33,7 @@ export function BlendGrid({ d, o: now, onValue }: { d: Doc; o: Obj; onValue: (v:
     if (!view || !area) return;
     const stop = new AbortController();
     const t = setTimeout(() => {
-      view.render(o.page, (SIZE * Math.min(2, devicePixelRatio)) / area.w, { region: area, erase: d.erase[o.page] }, 3, stop.signal).then(bitmapUrl).then((url) => {
+      view.render(o.page, (SIZE * Math.min(2, devicePixelRatio)) / area.w, { region: area, erase }, 3, stop.signal).then(bitmapUrl).then((url) => {
         if (stop.signal.aborted) URL.revokeObjectURL(url);
         else setBack(url);
       }, () => {});
@@ -40,7 +42,7 @@ export function BlendGrid({ d, o: now, onValue }: { d: Doc; o: Obj; onValue: (v:
       stop.abort();
       clearTimeout(t);
     };
-  }, [view, area, o.page, d.erase]);
+  }, [view, area, o.page, erase]);
   // Прежний кусок страницы отпускаем, когда на экране уже новый
   useEffect(() => () => URL.revokeObjectURL(back), [back]);
 

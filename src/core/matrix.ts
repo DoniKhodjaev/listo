@@ -28,4 +28,10 @@ export function rotate(deg: number): Mat {
 
 export const chain = (...ms: Mat[]): Mat => ms.reduce(mul, IDENTITY);
 
+/** Обратная: после m возвращает всё на прежнее место */
+export function inverse([a, b, c, d, e, f]: Mat): Mat {
+  const k = a * d - b * c;
+  return [d / k, -b / k, -c / k, a / k, (c * f - d * e) / k, (b * e - a * f) / k];
+}
+
 export const apply = (m: Mat, x: number, y: number): [number, number] => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];

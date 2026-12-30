@@ -1,5 +1,5 @@
 import { toLine, type Block, type Line, type Word } from '@/core/layout';
-import type { Box, Erase, ImageRef } from '@/core/pdfium';
+import type { Box, Erase, ImageRef, Patch } from '@/core/pdfium';
 import type { View } from '@/worker/views';
 import { inside, type Point } from './geometry';
 
@@ -78,6 +78,8 @@ export interface Item {
   lines?: Line[];
   align?: 'left' | 'center' | 'right' | 'justify';
   image?: ImageRef;
+  /** Насколько надпись подвинулась на снимке вслед за исправленным соседом. В самих строках место прежнее. */
+  shift?: { dx: number; dy: number };
 }
 
 export const frameOf = (list: Box[]): Box => {
@@ -86,7 +88,7 @@ export const frameOf = (list: Box[]): Box => {
   return { x, y, w: Math.max(...list.map((b) => b.x + b.w)) - x, h: Math.max(...list.map((b) => b.y + b.h)) - y };
 };
 
-export function itemsOf(blocks: Block[], lines: Line[], images: ImageRef[], erase: Erase | undefined, by: 'block' | 'line' | 'word'): Item[] {
+export function itemsOf(blocks: Block[], lines: Line[], images: ImageRef[], erase: Erase | undefined, by: 'block' | 'line' | 'word', moved: Patch[] = []): Item[] {
   const taken = [...(erase?.text ?? []), ...(erase?.scan ?? []).map((p) => p.word)];
   const gone = (w: Box) => taken.some((b) => inside(b, [w.x + w.w / 2, w.y + w.h / 2]));
   /** Строка без слов, которые уже взяли: куски до и после каждого из них */
@@ -97,8 +99,12 @@ export function itemsOf(blocks: Block[], lines: Line[], images: ImageRef[], eras
     return runs.filter((r) => r.length).map(toLine);
   };
   const out: Item[] = images.filter((m) => !erase?.images?.includes(m.index)).map((image) => ({ key: `i${image.index}`, box: image.box, image }));
+  const shiftOf = (w: Word) => moved.find((p) => p.to && inside(p.word, [w.x + w.w / 2, w.y + w.h / 2]))?.to;
   const put = (list: Line[], align: Item['align'] = 'left') => {
-    if (list.length) out.push({ key: `t${list[0].x.toFixed(1)}:${list[0].y.toFixed(1)}`, box: frameOf(list), lines: list, align });
+    if (!list.length) return;
+    const shift = moved.length ? shiftOf(list[0].words[0]) : undefined;
+    const seen = moved.length ? list.flatMap((l) => l.words).map((w) => { const { dx = 0, dy = 0 } = shiftOf(w) ?? {}; return { x: w.x + dx, y: w.y + dy, w: w.w, h: w.h }; }) : list;
+    out.push({ key: `t${list[0].x.toFixed(1)}:${list[0].y.toFixed(1)}`, box: frameOf(seen), lines: list, align, ...(shift && { shift }) });
   };
   const single = (l: Line) => parts(l).forEach((p) => put([p]));
   if (by === 'word') lines.forEach((l) => l.words.forEach((w) => single(toLine([w]))));

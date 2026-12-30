@@ -3,14 +3,14 @@ import { t } from '@/i18n';
 import type { OpCtx, OutFile, PdfFile, Raster } from '../env';
 import { FontBook, geometry, loadPdf, newPdf, pagesToForms, placeForm, savePdf, textWidth, type Face } from '../doc';
 import { matchFamily } from '../fonts';
-import { columnOf, pageBlocks, pageWords, paragraphSpans, toLine, type Align, type Line, type Paragraph, type Span, type TableBlock, type Word } from '../layout';
+import { columnOf, leveled, lineBlocks, pageLines, paragraphSpans, toLine, type Align, type Lean, type Line, type Paragraph, type Span, type TableBlock, type Word } from '../layout';
 import { lead } from '../lead';
 import { readLinks, readOutline, writeOutline, type OutlineNode } from '../outline';
 import { pageSet } from '../pages';
 import { Painter } from '../painter';
-import { withPdfium, type Box, type Glyph } from '../pdfium';
+import { withPdfium, type Box, type Glyph, type Patch } from '../pdfium';
 import { rework } from '../rework';
-import { familyOf, inked, tonesOf, weigh, type Ink, type Sample, type Tones } from '../scanned';
+import { seenGlyphs, type Ink } from '../scanned';
 import { linkTo } from './decorate';
 import { listFields } from './forms';
 import { openFlat, pdfOut, plain } from './organize';
@@ -37,7 +37,7 @@ export interface Unit {
   html: string;
   /** Где абзац продолжается: номер куска в соседней колонке или на следующей странице */
   next?: number;
-  /** Строки исходного текста: их сотрём */
+  /** Строки исходного текста: их сотрём. Слов скана среди них нет, они в cover. */
   old: Ink[];
   /** Подчёркивания, которые уходят вместе со словами */
   rules: Box[];
@@ -56,8 +56,13 @@ export interface Unit {
   cell: boolean;
   /** Отточие до номера страницы или прочерк бланка сразу после текста */
   dots?: { char: string; from?: number; to: number; step: number };
-  /** Текст нарисован на снимке: его надо закрыть цветом бумаги. Внутри слова и их ширина: по ним видно, каким шрифтом они набраны. */
-  cover?: Sample[];
+  /** Слова, нарисованные на снимке: на их месте появится чистая бумага */
+  cover?: Patch[];
+  /**
+   * Лист снят под углом, и все размеры выше — на выпрямленном. Точка from выпрямленного стоит на самом листе в точке to,
+   * а всё остальное повёрнуто вокруг неё на deg градусов по часовой стрелке.
+   */
+  turn?: { deg: number; from: [number, number]; to: [number, number] };
 }
 
 export interface TranslatePlan {
@@ -95,13 +100,14 @@ export async function translatePlan(file: PdfFile, o: { pages?: string }, ctx: O
   const walk = (list: OutlineNode[]) => list.forEach((n) => { titles.push(escape(n.title)); walk(n.children); });
   walk(readOutline(doc));
   if (doc.getTitle()) titles.push(escape(doc.getTitle()!));
-  return withPdfium({ name: file.name, bytes }, (d) => {
+  return withPdfium({ name: file.name, bytes }, async (d) => {
     const drafts: Draft[] = [];
     const blank: number[] = [];
     const list = [...pageSet(o.pages, d.pageCount)].sort((a, b) => a - b);
     for (const [n, page] of list.entries()) {
       ctx.progress(n / list.length, t`Разбираю страницу ${page + 1}`);
-      const glyphs = d.glyphs(page);
+      const cover = d.hiddenText(page);
+      const { glyphs, patches } = await seenGlyphs(d, page, true);
       if (!glyphs.some((g) => LETTER.test(g.c))) {
         if (d.render(page, 0.4).data.some((v, i) => i % 4 !== 3 && v < 200)) blank.push(page + 1);
         continue;
@@ -111,12 +117,11 @@ export async function translatePlan(file: PdfFile, o: { pages?: string }, ctx: O
         const [x, y] = [g.x + g.w / 2, g.y + g.h / 2];
         g.href = here.find(({ box: b }) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)?.url;
       }
-      const cover = d.hiddenText(page);
       const { width, height } = d.page(page);
-      const ground = new Ground(d.render(page, 2, { annots: false, ...(cover ? {} : { without: [1] }) }), 2);
-      if (cover) ground.wipe(pageWords(glyphs));
+      // На снимке текст и линии — одна картинка. Слова известны, поэтому стираем их и остаёмся с линиями и рисунками.
+      const shot = d.bared(page, 2, patches, { annots: false, without: [1] });
       drafts.push(...pageDrafts(parted(glyphs), {
-        page, width, height, cover, ground,
+        page, width, height, patches, shot,
         rules: cover ? [] : d.paths(page).filter((b) => b.h < 1.8 && b.w > 3),
         fields: fields.filter((f) => f.page === page).map((f) => f.box),
       }));
@@ -186,12 +191,26 @@ function markup(lines: Line[], size: number, rules: Box[]): { html: string; styl
 
 /** Страница без букв: по ней видно, где линии таблицы, рамки и картинки */
 class Ground {
-  constructor(private r: Raster, private k: number) {}
+  private k: number;
+  /** Косая линейка на картинке уходит то на точку в одну сторону, то на точку в другую */
+  private near: number[];
+  constructor(private r: Raster, width: number, private lean: Lean | null) {
+    this.k = r.width / width;
+    this.near = lean ? [0, -1, 1] : [0];
+  }
+
+  /** Где в картинке лежит точка выпрямленного листа */
+  private at(x: number, y: number): number {
+    const { width, height } = this.r;
+    if (!this.lean) return (y * width + x) * 4;
+    const [u, v] = this.lean.real(x / this.k, y / this.k);
+    return (Math.max(0, Math.min(height - 1, Math.round(v * this.k))) * width + Math.max(0, Math.min(width - 1, Math.round(u * this.k)))) * 4;
+  }
 
   private each(b: Box, fn: (at: number) => void): void {
     const { width, height } = this.r;
     for (let y = Math.max(0, Math.round(b.y * this.k)); y < Math.min(height, Math.round((b.y + b.h) * this.k)); y++) {
-      for (let x = Math.max(0, Math.round(b.x * this.k)); x < Math.min(width, Math.round((b.x + b.w) * this.k)); x++) fn((y * width + x) * 4);
+      for (let x = Math.max(0, Math.round(b.x * this.k)); x < Math.min(width, Math.round((b.x + b.w) * this.k)); x++) fn(this.at(x, y));
     }
   }
 
@@ -213,23 +232,6 @@ class Ground {
     return Math.abs(data[i] - paper[0]) + Math.abs(data[i + 1] - paper[1]) + Math.abs(data[i + 2] - paper[2]) > 72;
   }
 
-  /** На снимке текст и линии — одна картинка. Слова известны, поэтому закрашиваем их бумагой и остаёмся с линиями и рисунками. */
-  wipe(words: Word[]): void {
-    const { data, width } = this.r;
-    for (const w of words) {
-      const b = inked(w);
-      const paper = this.paper(b);
-      const across = Math.max(1, Math.round(b.w * this.k));
-      const dark = new Map<number, number>();
-      const row = (i: number) => Math.floor(i / 4 / width);
-      this.each(b, (i) => { if (this.alien(i, paper)) dark.set(row(i), (dark.get(row(i)) ?? 0) + 1); });
-      // Линейка таблицы проходит над буквами или под ними; посередине темно и от самих букв
-      const [top, base] = [(w.by - w.size * 0.75) * this.k, (w.by + w.size * 0.05) * this.k];
-      const ruled = (y: number) => (y < top || y > base) && (dark.get(y) ?? 0) > across * 0.6;
-      this.each(b, (i) => { if (!ruled(row(i))) [data[i], data[i + 1], data[i + 2]] = paper; });
-    }
-  }
-
   /** Докуда от from в сторону to лежит чистая бумага. side — полоса поперёк хода. */
   reach(axis: 'x' | 'y', from: number, to: number, side: [number, number], paper: number[]): number {
     const { width, height } = this.r;
@@ -240,7 +242,7 @@ class Ground {
     for (let p = Math.round(from * k); step > 0 ? p < to * k : p > to * k; p += step) {
       if (p < 0 || p >= (axis === 'x' ? width : height)) return p / k;
       for (let q = Math.max(0, a); q < Math.min(axis === 'x' ? height : width, z); q++) {
-        if (this.alien((axis === 'x' ? q * width + p : p * width + q) * 4, paper)) return (p - step) / k;
+        if (this.alien(axis === 'x' ? this.at(p, q) : this.at(q, p), paper)) return (p - step) / k;
       }
     }
     return to;
@@ -248,15 +250,37 @@ class Ground {
 
   /** Проходит ли между двумя строками линия */
   line(x0: number, x1: number, y0: number, y1: number, paper: number[]): boolean {
-    const { width } = this.r;
     const k = this.k;
     const [a, z] = [Math.round(x0 * k), Math.round(x1 * k)];
     for (let y = Math.round(y0 * k); y <= Math.round(y1 * k); y++) {
       let n = 0;
-      for (let x = a; x < z; x++) if (this.alien((y * width + x) * 4, paper)) n++;
+      for (let x = a; x < z; x++) if (this.near.some((d) => this.alien(this.at(x, y + d), paper))) n++;
       if (n > (z - a) * 0.8) return true;
     }
     return false;
+  }
+
+  /**
+   * Стоит ли в просвете между словами линейка таблицы: тонкая черта во всю высоту, а по обе стороны от неё чистая бумага.
+   * Она идёт дальше строки, а край заливки или рамки вокруг слова кончается вместе с ним. Цвет бумаги берём здесь же: на фото край листа бывает вдвое темнее середины.
+   */
+  wall(b: Box): boolean {
+    const k = this.k;
+    const paper = this.paper(b);
+    const [a, z, top, end] = [b.x, b.x + b.w, b.y, b.y + b.h].map((v) => Math.round(v * k));
+    const more = Math.max(2, Math.round(b.h * k));
+    const inked = (x: number, from: number, to: number) => {
+      let n = 0;
+      for (let y = from; y < to; y++) if (this.near.some((d) => this.alien(this.at(x + d, y), paper))) n++;
+      return n / (to - from);
+    };
+    const columns = Array.from({ length: Math.max(0, z - a + 1) }, (_, i) => {
+      const n = inked(a + i, top, end);
+      if (n < 0.3) return 'clean';
+      return n > 0.85 && (inked(a + i, top - more, top) > 0.85 || inked(a + i, end, end + more) > 0.85) ? 'solid' : '';
+    });
+    const [first, last] = [columns.indexOf('solid'), columns.lastIndexOf('solid')];
+    return first > 0 && last - first < Math.max(2, k * 2) + this.near.length - 1 && columns.slice(0, first).includes('clean') && columns.slice(last + 1).includes('clean');
   }
 }
 
@@ -308,15 +332,15 @@ const boxOf = (words: Word[]): Box => {
   const s = span(words);
   return { x: s.x0, y: s.y0, w: s.x1 - s.x0, h: s.y1 - s.y0 };
 };
-/** Соседние слова на одной линии стираем одной полосой. На снимке каждое отдельно: лист лежит с перекосом. */
-function strips(words: Word[], apart: boolean): Ink[] {
+/** Соседние слова на одной линии стираем одной полосой */
+function strips(words: Word[]): Ink[] {
   const out: Word[][] = [];
   for (const w of words) {
     const p = out.at(-1)?.at(-1);
-    if (!apart && p && Math.abs(p.by - w.by) < 0.3 && Math.abs(p.size - w.size) < 0.3 && isRun(p) === isRun(w)) out.at(-1)!.push(w);
+    if (p && Math.abs(p.by - w.by) < 0.3 && Math.abs(p.size - w.size) < 0.3 && isRun(p) === isRun(w)) out.at(-1)!.push(w);
     else out.push([w]);
   }
-  return out.map((l) => ({ ...boxOf(l), by: l[0].by, size: l[0].size, ...(isRun(l[0]) ? { run: true } : {}) }));
+  return out.map((l) => ({ ...boxOf(l), by: l[0].by, size: l[0].size }));
 }
 /** Маркер списка или номер пункта остаётся на своём месте */
 const marked = (words: Word[]) => words.length > 1 && !!lead(`${words.slice(0, 3).map((w) => w.text).join(' ')} `);
@@ -390,7 +414,7 @@ function fromParagraph(p: Paragraph): Piece[] {
 }
 
 function fromTable(tb: TableBlock, ground: Ground, limit: number): Piece[] {
-  const columns = tb.columns.map((_, c) => tb.lines.filter((l) => columnOf(l, tb.columns) === c).sort((a, b) => a.by - b.by));
+  const columns = tb.columns.map((_, c) => tb.lines.filter((l) => columnOf(l, tb.columns) === c));
   const rowOf = (l: Line) => tb.lines.filter((x) => Math.abs(x.by - l.by) < l.size * 0.5);
   const out: Piece[] = [];
   columns.forEach((list, c) => {
@@ -399,7 +423,8 @@ function fromTable(tb: TableBlock, ground: Ground, limit: number): Piece[] {
     const cells: Line[][] = [];
     for (const l of list) {
       const prev = cells.at(-1)?.at(-1);
-      const tight = prev && Math.abs(prev.size - l.size) < 0.8 && l.y - (prev.y + prev.h) < l.size * 0.95;
+      // Рядом в той же строке — уже другая клетка, а не продолжение этой
+      const tight = prev && l.by - prev.by > l.size * 0.5 && Math.abs(prev.size - l.size) < 0.8 && l.y - (prev.y + prev.h) < l.size * 0.95;
       const row = rowOf(l);
       const goesOn = ruled ? prev && !ground.line(Math.max(l.x, prev.x), Math.min(l.x + l.w, prev.x + prev.w), prev.y + prev.h, l.y, ground.paper(l))
         : row.length < Math.max(2, tb.columns.length / 2) && !row.some((x) => columnOf(x, tb.columns) === 0 && c > 0);
@@ -434,15 +459,38 @@ interface Sheet {
   page: number;
   width: number;
   height: number;
-  cover: boolean;
-  ground: Ground;
+  /** Места слов, нарисованных на снимке */
+  patches: Patch[];
+  /** Сам лист, с которого убраны все слова */
+  shot: Raster;
   rules: Box[];
   fields: Box[];
 }
 
 function pageDrafts(glyphs: Glyph[], s: Sheet): Draft[] {
-  const blocks = pageBlocks(glyphs, s.width);
+  const [flat, back, lean] = leveled(pageLines(glyphs).filter((l) => l.angle < 1 || l.angle > 359));
+  const ground = new Ground(s.shot, s.width, lean);
+  // Слова из соседних клеток бывают ближе друг к другу, чем в обычной строке, но между ними стоит линейка.
+  // В цветной шапке таблицы её часто не видно, тогда смотрим на строку ниже и выше.
+  const blocks = lineBlocks(flat.flatMap((l) => {
+    const parts: Word[][] = [[l.words[0]]];
+    const beside = (step: 1 | -1) => flat.filter((o) => (o.by - l.by) * step > l.size * 0.8 && (o.by - l.by) * step < l.size * 3.5).sort((a, b) => (a.by - b.by) * step)[0];
+    const rows = l.words.length > 1 ? [l, beside(1), beside(-1)] : [];
+    l.words.slice(1).forEach((w, i) => {
+      const x = l.words[i].x + l.words[i].w;
+      const gap = w.x - x;
+      if (rows.some((o) => o && gap > l.size * (o === l ? 0.3 : 0.9) && ground.wall({ x, y: o.y, w: gap, h: o.h }))) parts.push([]);
+      parts.at(-1)!.push(w);
+    });
+    return parts.length > 1 ? parts.map(toLine) : [l];
+  }), s.width);
   if (!blocks.length) return [];
+  /** Те же слова на самом листе */
+  const real = (words: Word[]) => (lean && words.length ? back(toLine(words)).words : words);
+  const fields = s.fields.map((b): Box => {
+    const [dx, dy] = lean?.shift({ ...b, by: b.y + b.h }) ?? [0, 0];
+    return { ...b, x: b.x + dx, y: b.y + dy };
+  });
   const all = blocks.flatMap((b) => b.lines);
   const margin = Math.max(18, Math.min(...all.map((l) => l.x)));
   const limit = s.width - margin;
@@ -451,7 +499,7 @@ function pageDrafts(glyphs: Glyph[], s: Sheet): Draft[] {
   const flush = (b: Paragraph) => b.lines.length === 2 && Math.abs(b.right - b.lines[0].x - b.lines[0].w) < 1.2;
   const justified = long.length ? long.filter((b) => (b as Paragraph).align === 'justify').length > long.length / 2 : blocks.filter((b) => b.kind === 'paragraph' && flush(b)).length > 1;
   const pieces = blocks.flatMap((b) => {
-    if (b.kind === 'table') return fromTable(b, s.ground, Math.max(limit, b.x + b.w));
+    if (b.kind === 'table') return fromTable(b, ground, Math.max(limit, b.x + b.w));
     if (justified && b.align === 'left' && !b.heading && (b.lines.length === 1 || flush(b))) b.align = 'justify';
     return fromParagraph(b);
   });
@@ -464,11 +512,11 @@ function pageDrafts(glyphs: Glyph[], s: Sheet): Draft[] {
     if ((texts.map((l) => l.text).join('').match(/\p{L}/gu)?.length ?? 0) < 2) continue;
     const box = boxOf(texts.flatMap((l) => l.words));
     const size = [...texts].sort((a, b) => b.w - a.w)[0].size;
-    const paper = s.ground.paper(box);
+    const paper = ground.paper(box);
     const steps = texts.slice(1).map((l, i) => l.by - texts[i].by).sort((a, b) => a - b);
 
     /* Сколько места вокруг. Свободное место кончается там, где начинается чужое слово, поле формы или линия. */
-    const foreign: Box[] = [...words.filter(([, own]) => own !== p).map(([w]) => w), ...s.fields];
+    const foreign: Box[] = [...words.filter(([, own]) => own !== p).map(([w]) => w), ...fields];
     const band = foreign.filter((w) => w.y < box.y + box.h - 1 && w.y + w.h > box.y + 1);
     const wide = p.lines.length === 1 && !p.cell ? Math.max(p.right, limit) : p.right;
     const strip: [number, number] = [box.y + 0.5, box.y + box.h - 0.5];
@@ -476,9 +524,9 @@ function pageDrafts(glyphs: Glyph[], s: Sheet): Draft[] {
     let left = Math.min(box.x, Math.max(p.left, ...band.filter((w) => w.x + w.w < box.x + 1).map((w) => w.x + w.w + size * 0.4)));
     if (p.align === 'left' || p.align === 'justify') left = Math.min(p.left, box.x);
     if (!p.dots) {
-      const hit = s.ground.reach('x', box.x + box.w, right, strip, paper);
+      const hit = ground.reach('x', box.x + box.w, right, strip, paper);
       if (hit < right) right = Math.max(box.x + box.w, hit - 2);
-      const back = p.align === 'right' || p.align === 'center' ? s.ground.reach('x', box.x, left, strip, paper) : left;
+      const back = p.align === 'right' || p.align === 'center' ? ground.reach('x', box.x, left, strip, paper) : left;
       if (back > left) left = Math.min(box.x, back + 2);
     }
     if (p.align === 'center') {
@@ -490,12 +538,16 @@ function pageDrafts(glyphs: Glyph[], s: Sheet): Draft[] {
     // Перевод часто длиннее. Расти вниз ему можно, но треть просвета до следующего абзаца оставляем: иначе заголовок прилипнет к чужому тексту
     const below = foreign.filter((w) => w.x < right && w.x + w.w > left && w.y > end - size * 0.3).map((w) => w.y - (p.cell ? size * 0.15 : Math.max(size * 0.4, (w.y - end) * 0.36)));
     let bottom = Math.max(end, Math.min(s.height - 12, ...below));
-    const floor = s.ground.reach('y', end + 1, bottom, [Math.max(left, box.x), Math.min(right, box.x + box.w)], paper);
+    const floor = ground.reach('y', end + 1, bottom, [Math.max(left, box.x), Math.min(right, box.x + box.w)], paper);
     if (floor < bottom) bottom = Math.max(end, floor - 1.5);
     const rules = s.rules.filter((r) => texts.some((l) => r.y > l.by - l.size * 0.05 && r.y < l.by + l.size * 0.3 && r.x > l.x - 2 && r.x + r.w < l.x + l.w + 2));
+    const drawn = real(p.lines.flat()).filter((w) => w.hidden);
+    // Рамка слова в слое бывает намного выше букв, поэтому сверяем её с такой же рамкой, а не с буквами
+    const cover = s.patches.filter(({ word: b }) => drawn.some((w) => b.x + b.w / 2 > w.x && b.x + b.w / 2 < w.x + w.w && Math.abs(b.y + b.h / 2 - w.y - w.h / 2) < Math.min(b.h, w.h) * 0.3));
     out.push({
-      page: s.page, ...markup(texts, size, rules), old: p.lines.flatMap((l) => strips(l, s.cover)), rules, align: p.align, size, leading: steps[steps.length >> 1] || size * 1.2, lines: texts.length,
-      left, right, y: texts[0].by, bottom, indent: p.indent, cell: p.cell, ...(s.cover ? { cover: texts.flatMap((l) => l.words.map((w): [string, number, number] => [w.text, w.w, w.size])) } : {}), ...(p.dots ? { dots: p.dots } : {}),
+      page: s.page, ...markup(texts, size, rules), old: p.lines.flatMap((l) => strips(real(l).filter((w) => !w.hidden))), rules, align: p.align, size, leading: steps[steps.length >> 1] || size * 1.2, lines: texts.length,
+      left, right, y: texts[0].by, bottom, indent: p.indent, cell: p.cell, ...(cover.length ? { cover } : {}), ...(p.dots ? { dots: p.dots } : {}),
+      ...(lean && { turn: { deg: lean.angle(texts[0].by), from: [left, texts[0].by] as [number, number], to: lean.real(left, texts[0].by) } }),
       texts, prose: !p.cell && (p.align === 'left' || p.align === 'justify'), ...(p.mark ? { mark: p.mark } : {}),
     });
   }
@@ -691,17 +743,12 @@ export async function applyTranslation(file: PdfFile, o: { units: Unit[]; texts:
   const byPage = new Map<number, Unit[]>();
   for (const u of jobs.flatMap((j) => j.frames)) byPage.set(u.page, [...(byPage.get(u.page) ?? []), u]);
 
-  const tones = new Map<Unit, Tones>();
-  const snapped: number[] = [];
-  await rework(doc, byPage.keys(), (d, at, i) => {
+  await rework(doc, byPage.keys(), async (d, at, i) => {
     const list = byPage.get(i)!;
-    if (list.some((u) => u.cover)) {
-      const shot = d.render(at, 3, { annots: false });
-      for (const u of list) if (u.cover) tones.set(u, tonesOf(shot, 3, u.old));
-      snapped.push(i);
-    }
-    d.removeInvisibleText(at, list.flatMap((u) => (u.cover ? u.old.map(inked) : [])));
-    d.removeText(at, list.flatMap((u) => (u.cover ? [] : u.old.map(core))));
+    // Слова снимка и видимые надписи стираем вместе: второй проход уже не узнал бы снимок, который меняется
+    const [scan, text] = [list.flatMap((u) => u.cover ?? []), list.flatMap((u) => u.old.map(core))];
+    if (scan.length) await d.erase(at, { scan, text });
+    else d.removeText(at, text);
     const rules = list.flatMap((u) => u.rules);
     if (rules.length) d.removeObjects(at, [2], (b) => rules.some((r) => Math.abs(r.x - b.x) + Math.abs(r.y - b.y) + Math.abs(r.w - b.w) < 1));
     ctx.progress(0.3 * (i / doc.getPageCount()));
@@ -710,7 +757,6 @@ export async function applyTranslation(file: PdfFile, o: { units: Unit[]; texts:
 
   /* Один шрифт на всё начертание: так в файл попадает один набор букв */
   const book = new FontBook(doc);
-  for (const i of snapped) await dress(byPage.get(i)!.filter((u) => u.cover), tones);
   const need = new Map<string, { s: Style; text: Set<string> }>();
   const key = (s: Style) => `${s.font}|${+s.bold}|${+s.italic}`;
   for (const { frames: [u], words } of jobs) for (const b of words.flat()) {
@@ -755,11 +801,7 @@ export async function applyTranslation(file: PdfFile, o: { units: Unit[]; texts:
     const page = doc.getPage(i);
     const g = geometry(page);
     const p = new Painter(doc, g.vw, g.vh);
-    for (const u of list) {
-      const tone = tones.get(u);
-      for (const b of tone?.boxes ?? []) p.rect(b.x, b.y, b.w, b.h, { fill: tone!.paper });
-    }
-    const fresh = (ready.get(i) ?? []).flatMap((r) => draw(p, r.fit, r.setter, r.size, tones.get(r.fit.unit)?.ink));
+    const fresh = (ready.get(i) ?? []).flatMap((r) => drawTurned(p, r.fit, r.setter, r.size));
     placeForm(page, p.toForm(), { x: 0, y: 0, w: g.vw, h: g.vh });
     if (fresh.length) moveLinks(doc, page, list, fresh);
     ctx.progress(0.3 + (0.6 * ++done) / byPage.size);
@@ -782,7 +824,19 @@ const core = (b: Ink): Box => {
   return { x: b.x + Math.min(0.4, b.w * 0.05), y: b.by - b.size * (low ? 0.15 : 0.55), w: b.w - Math.min(0.8, b.w * 0.1), h: b.size * (low ? 0.4 : 0.6) };
 };
 
-function draw(p: Painter, { unit: u, lines, leading, open }: Fit, setter: Setter, size: number, ink?: string): { box: Box; href: string }[] {
+/** На снимке под углом перевод идёт под тем же углом, что и строки, вместо которых он встал */
+function drawTurned(p: Painter, fit: Fit, setter: Setter, size: number): ReturnType<typeof draw> {
+  const u = fit.unit;
+  if (!u.turn) return draw(p, fit, setter, size);
+  const { deg, from, to } = u.turn;
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+  const unit = { ...u, left: u.left + dx, right: u.right + dx, y: u.y + dy, ...(u.dots && { dots: { ...u.dots, to: u.dots.to + dx, ...(u.dots.from !== undefined && { from: u.dots.from + dx }) } }) };
+  let links: ReturnType<typeof draw> = [];
+  p.rotated(deg, to[0], to[1], () => { links = draw(p, { ...fit, unit }, setter, size); });
+  return links;
+}
+
+function draw(p: Painter, { unit: u, lines, leading, open }: Fit, setter: Setter, size: number): { box: Box; href: string }[] {
   const links: { box: Box; href: string }[] = [];
   lines.forEach((line, n) => {
     const y = u.y + n * leading;
@@ -809,7 +863,7 @@ function draw(p: Painter, { unit: u, lines, leading, open }: Fit, setter: Setter
     });
     for (const r of runs) {
       const st = setter.styles[r.s];
-      const color = ink ?? st.color;
+      const { color } = st;
       p.text(setter.face(r.s), r.text, r.x, y, size * st.k, { color });
     }
     // Черта и ссылка идут одним куском через все слова одного начертания
@@ -818,7 +872,7 @@ function draw(p: Painter, { unit: u, lines, leading, open }: Fit, setter: Setter
       while (runs[j + 1]?.s === runs[i].s) j++;
       const st = setter.styles[runs[i].s];
       const [x0, x1] = [runs[i].x, runs[j].x + runs[j].w];
-      if (st.underline) p.line(x0, y + size * 0.12, x1, y + size * 0.12, { stroke: ink ?? st.color, lineWidth: Math.max(0.5, size * 0.055), cap: 'butt' });
+      if (st.underline) p.line(x0, y + size * 0.12, x1, y + size * 0.12, { stroke: st.color, lineWidth: Math.max(0.5, size * 0.055), cap: 'butt' });
       if (st.href) links.push({ box: { x: x0, y: y - size * 0.9, w: x1 - x0, h: size * 1.15 }, href: st.href });
       i = j + 1;
     }
@@ -828,7 +882,7 @@ function draw(p: Painter, { unit: u, lines, leading, open }: Fit, setter: Setter
       const one = textWidth(setter.face(0), char, u.size);
       const every = char === '_' ? one : Math.max(one, step);
       const count = Math.floor((to - start + every - one) / every + 0.01);
-      if (count > 0) p.text(setter.face(0), char.repeat(count), to - count * every + (every - one), y, u.size, { color: ink ?? setter.styles[0].color, ...(every > one ? { charSpace: every - one } : {}) });
+      if (count > 0) p.text(setter.face(0), char.repeat(count), to - count * every + (every - one), y, u.size, { color: setter.styles[0].color, ...(every > one ? { charSpace: every - one } : {}) });
     }
   });
   return links;
@@ -837,7 +891,7 @@ function draw(p: Painter, { unit: u, lines, leading, open }: Fit, setter: Setter
 /** Ссылка переезжает вместе со словами, на которых стояла */
 function moveLinks(doc: PDFDocument, page: PDFPage, units: Unit[], fresh: { box: Box; href: string }[]): void {
   const annots = page.node.Annots();
-  const boxes = units.flatMap((u) => u.old);
+  const boxes: Box[] = units.flatMap((u) => [...u.old, ...(u.cover ?? []).map((p) => p.word)]);
   const old = readLinks({ getPages: () => [page], catalog: doc.catalog, context: doc.context } as unknown as PDFDocument).filter((l) => l.url && boxes.some((b) => l.box.x < b.x + b.w && l.box.x + l.box.w > b.x && l.box.y < b.y + b.h && l.box.y + l.box.h > b.y));
   if (annots instanceof PDFArray) {
     for (let i = annots.size() - 1; i >= 0; i--) {
@@ -850,19 +904,6 @@ function moveLinks(doc: PDFDocument, page: PDFPage, units: Unit[], fresh: { box:
   for (const f of fresh) linkTo(doc, page, f.box, f.href);
 }
 
-/** На снимке начертания не подписаны: узнаём их по самим словам */
-async function dress(units: Unit[], tones: Map<Unit, Tones>): Promise<void> {
-  const book = new FontBook(await newPdf());
-  const font = await familyOf(book, units.map((u) => u.cover!));
-  const light = await book.face(font);
-  const heavy = await book.face(font, { bold: true });
-  const { looks } = weigh(units.map((u) => ({ cover: u.cover!, stem: tones.get(u)!.stem })), light, heavy);
-  for (const [i, u] of units.entries()) {
-    const { size, bold } = looks[i];
-    u.size = size || u.size;
-    for (const s of u.styles) Object.assign(s, { font, bold, italic: false });
-  }
-}
 
 /** Развороты: слева страница первого файла, справа та же страница второго */
 export async function sideBySide(a: PdfFile, b: PdfFile, o: { name: string; pages?: string }): Promise<OutFile[]> {

@@ -1,7 +1,10 @@
 // Работа без интернета. Список файлов вместо FILES подставляет сборщик, см. plugin offline в vite.config.ts.
 // Ещё этот файл добавляет заголовки, без которых браузер не даёт LibreOffice общую память:
 // на GitHub Pages своих заголовков задать нельзя.
-/** [путь, отпечаток, байты, группа]: группа «office» качается только по просьбе */
+/**
+ * [путь, отпечаток, байты, группа]. Группы office и nets, LibreOffice и модели для трудных сканов, качаются только по просьбе.
+ * Модель для китайского и японского, группа han, остаётся после первого распознавания этих языков
+ */
 const FILES = /*FILES*/ [];
 const BOX = 'listo-files';
 const SHARE = 'listo-share';
@@ -15,6 +18,7 @@ const can = (bytes) => WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 
 const simd = can([1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
 const relaxed = can([1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 15, 1, 13, 0, 65, 1, 253, 15, 65, 2, 253, 15, 253, 128, 2, 11]);
 const core = `tesseract-core-${relaxed ? 'relaxedsimd-' : simd ? 'simd-' : ''}lstm.wasm.js`;
+const asked = (group) => group === 'office' || group === 'nets';
 const needed = (url, group) => !group || (group === 'ocr-core' && url.endsWith('/' + core));
 
 const isolate = (r) => {
@@ -60,25 +64,27 @@ self.addEventListener('activate', (e) => {
 
 /** Сколько уже лежит и сколько всего нужно. have — имена сохранённого */
 function state(have) {
-  const s = { done: 0, total: 0, office: true };
+  const s = { done: 0, total: 0, rest: { office: 0, nets: 0 } };
   for (const [url, f] of known) {
     const there = have.has(key(url, f.rev));
-    if (f.group === 'office') s.office &&= there;
+    if (asked(f.group)) s.rest[f.group] += there ? 0 : f.size;
     else if (needed(url, f.group)) { s.total += f.size; if (there) s.done += f.size; }
   }
   return s;
 }
 
-async function fill(office) {
+async function fill(all) {
   const box = await caches.open(BOX);
   // Спрашиваем один раз, дальше считаем сами: ради этого списка Safari читает с диска всё сохранённое целиком
   const have = new Set((await box.keys()).map((r) => r.url));
   let full = false;
   const tell = async (busy) => {
     const s = { offline: true, busy, full, ...state(have) };
+    // Об этом спрашивает страница прежней версии, если она ещё открыта
+    s.office = !s.rest.office;
     for (const c of await self.clients.matchAll()) c.postMessage(s);
   };
-  const list = [...known].filter(([url, f]) => (needed(url, f.group) || (office && f.group === 'office')) && !have.has(key(url, f.rev))).map(([url]) => url);
+  const list = [...known].filter(([url, f]) => (needed(url, f.group) || (all && asked(f.group))) && !have.has(key(url, f.rev))).map(([url]) => url);
   await tell(true);
   const one = async () => {
     for (let url = list.shift(); url && !full; url = list.shift()) {
@@ -92,17 +98,17 @@ async function fill(office) {
 
 /** Что качается сейчас и что стоит за ним. Такая же просьба посреди работы ничего не добавляет: её повторяет каждая вкладка */
 const going = new Map();
-function want(office) {
-  if (!going.has(office)) {
-    const before = going.get(!office) ?? Promise.resolve();
-    going.set(office, before.then(() => fill(office)).catch(() => {}).then(() => { going.delete(office); }));
+function want(all) {
+  if (!going.has(all)) {
+    const before = going.get(!all) ?? Promise.resolve();
+    going.set(all, before.then(() => fill(all)).catch(() => {}).then(() => { going.delete(all); }));
   }
-  return going.get(office);
+  return going.get(all);
 }
 
 self.addEventListener('message', (e) => {
   if (e.data?.claim) return e.waitUntil(self.clients.claim());
-  if (e.data?.fill !== undefined) e.waitUntil(want(e.data.fill === 'office'));
+  if (e.data?.fill !== undefined) e.waitUntil(want(e.data.fill !== 'main'));
 });
 
 /** Файлы, присланные через «Поделиться» на телефоне */

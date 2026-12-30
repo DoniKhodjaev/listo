@@ -1,4 +1,5 @@
-import { PDFArray, PDFDict, PDFName, PDFRawStream, PDFStream, decodePDFRawStream, type PDFDocument, type PDFObject, type PDFPage } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFRawStream, PDFStream, decodePDFRawStream, type PDFContext, type PDFDocument, type PDFObject, type PDFPage } from '@cantoo/pdf-lib';
+import { concat } from './ole';
 
 /** Содержимое страницы — программа из команд. Здесь она делится на команды, чтобы вырезать лишнее и не трогать остальное. */
 
@@ -158,16 +159,23 @@ export function fixPage(page: PDFPage, fn: Fix): void {
   if (next) page.node.set(N('Contents'), context.register(context.flateStream(next)));
 }
 
+/** Тот же рисунок с другими командами внутри */
+function refilled(context: PDFContext, old: PDFStream, content: Uint8Array): PDFStream {
+  const fresh = context.flateStream(content);
+  for (const [k, v] of old.dict.entries()) if (!['Filter', 'DecodeParms', 'Length'].includes(k.decodeText())) fresh.dict.set(k, v);
+  return fresh;
+}
+
+/** Тот же рисунок, но перед его командами стоит ещё одна */
+export const prefixed = (context: PDFContext, old: PDFStream, command: string): PDFStream => refilled(context, old, concat([Uint8Array.from(command, (c) => c.charCodeAt(0)), decode(old)]));
+
 /** То же для рисунков, которые страницы вставляют целиком: внутри у них такие же команды */
 export function fixForms(doc: PDFDocument, fn: Fix): void {
   const { context } = doc;
   for (const [ref, o] of context.enumerateIndirectObjects()) {
     if (!(o instanceof PDFRawStream) || String(o.dict.lookup(N('Subtype'))) !== '/Form') continue;
     const next = fn(decode(o), dictOf(o.dict.lookup(N('Resources'))));
-    if (!next) continue;
-    const fresh = context.flateStream(next);
-    for (const [k, v] of o.dict.entries()) if (!['Filter', 'DecodeParms', 'Length'].includes(k.decodeText())) fresh.dict.set(k, v);
-    context.assign(ref, fresh);
+    if (next) context.assign(ref, refilled(context, o, next));
   }
 }
 

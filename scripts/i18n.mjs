@@ -16,8 +16,8 @@ import { parseSync } from 'rolldown/utils';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CYR = /[а-яё]/i;
-/** Сайт и страница для телефона написаны на двух языках сразу, phrases.ts состоит из правил русского языка, labels.ts из подписей на всех языках перевода, tongue.ts из примет разных языков, lexicon.ts из словариков для разбора документов: переводить их не нужно */
-const SKIP = /src\/(landing|phone|i18n)\/|src\/core\/(phrases|labels|tongue|lexicon)\.ts$/;
+/** Сайт и страница для телефона написаны на двух языках сразу, phrases.ts состоит из правил русского языка, labels.ts из подписей на всех языках перевода, tongue.ts из примет разных языков, lexicon.ts из словариков для разбора документов, а core/ocr из таблиц похожих букв: переводить их не нужно */
+const SKIP = /src\/(landing|phone|i18n|core\/ocr)\/|src\/core\/(phrases|labels|tongue|lexicon)\.ts$/;
 /** Кирпичики настроек: русские строки отсюда попадают в таблицу TOOLS и переводятся вместе с ней */
 const RAW = /src\/tools\/registry\.ts$/;
 

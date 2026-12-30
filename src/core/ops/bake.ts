@@ -2,10 +2,11 @@ import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFString, type PD
 import { lang, t } from '@/i18n';
 import { dateStyle, type DateStyle } from '../lexicon';
 import { env, UserError, type OpCtx, type PdfFile, type Raster } from '../env';
-import { embedImage, FontBook, geometry, loadPdf, newPdf, num, pagesToForms, placeForm, savePdf, seen, textWidth, visualRect, visualToUser, widgetLook, type Blend, type PageForm } from '../doc';
+import { embedImage, FontBook, geometry, loadPdf, newPdf, num, pagesToForms, placeForm, savePdf, seen, textWidth, unknown, visualRect, visualToUser, widgetLook, type Blend, type PageForm } from '../doc';
 import { baseline, fontBytes, layLines, startsPara, stretchGap } from '../fonts';
 import { Painter } from '../painter';
 import { sniffImage } from '../light';
+import type { Word } from '../layout';
 import { art, PAPER, said, TINT, type Measure } from '../measure';
 import { measureDict } from '../measure-pdf';
 import { dropNotes, type Reply } from '../notes';
@@ -67,6 +68,14 @@ export interface TextObj extends Base {
   indent?: number;
   /** Рамка сама растёт за текстом, пока её не потянули */
   auto?: boolean;
+  scan?: Taken;
+}
+
+/** Откуда на скане взяли надпись: слова снимка и какой она тогда была. Пока в ней поменяли только буквы, новые вписываются в сам снимок. */
+export interface Taken {
+  page: number;
+  words: Word[];
+  was: Omit<TextObj, 'id' | 'page' | 'kind' | 'lines' | 'scan'>;
 }
 
 export interface ImageObj extends Base {
@@ -189,8 +198,8 @@ export async function bake(file: PdfFile, o: BakeInput, ctx: OpCtx): Promise<Uin
     const doc = await loadPdf({ name: file.name, bytes: src });
     const pages = doc.getPages();
     for (const [i, e] of notes) if (pages[+i]) dropNotes(pages[+i], e.notes!);
-    await rework(doc, erase.map(([i]) => +i).filter((i) => i < pages.length), (d, at, i) => {
-      d.erase(at, o.erase[i]);
+    await rework(doc, erase.map(([i]) => +i).filter((i) => i < pages.length), async (d, at, i) => {
+      await d.erase(at, o.erase[i]);
       return true;
     });
     const baker = new Baker(doc, o);
@@ -213,6 +222,9 @@ export async function bake(file: PdfFile, o: BakeInput, ctx: OpCtx): Promise<Uin
   }
   return o.flatten ? (await flattened({ name: file.name, bytes: out })).bytes : out;
 }
+
+/** Каких букв надписи в файле не будет: на экране их подставил браузер */
+export const lostLetters = (o: Pick<TextObj, 'text' | 'font' | 'bold' | 'italic'>, own?: Uint8Array): Promise<string> => unknown(o.text, o.font, o, own);
 
 class Baker {
   private book: FontBook;

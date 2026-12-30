@@ -6,7 +6,7 @@ import { printPdf } from '@/app/print';
 import { go } from '@/app/router';
 import { canShare } from '@/app/save';
 import { otherWays } from '@/app/Sources';
-import { toastError } from '@/app/toast';
+import { toast, toastError } from '@/app/toast';
 import { t } from '@/i18n';
 import { Button, IconButton, useMenu, type MenuItem } from '@/ui/kit';
 import { closeTab, openAny, result, save, settle, sweepDrafts } from './files';
@@ -49,6 +49,15 @@ export async function toTool(doc: string, id: string): Promise<void> {
   await settle([doc]);
   pickOnly([doc]);
   go(`/t/${id}`);
+}
+
+/** Документы, о которых уже сказали */
+const told = new Set<string>();
+/** Хотели выделить или поправить текст, а его на листе нет: скан сначала надо распознать */
+export function tellScan(doc: string): void {
+  if (told.has(doc)) return;
+  told.add(doc);
+  toast(t('На этом листе нет текста: похоже, это скан.'), { action: { label: t('Распознать'), run: () => void toTool(doc, 'ocr').catch(toastError) } });
 }
 
 /** У файла есть место на диске: его и перезаписываем */

@@ -42,6 +42,16 @@ test('связи нет совсем: сдаёмся с третьего раз�
   expect(ask).toHaveBeenCalledTimes(1);
 });
 
+test('говорит, сколько байт уже пришло, а после обрыва считает заново', async () => {
+  net(torn, good);
+  const seen: number[] = [];
+  const r = load('/engine.wasm', (n) => seen.push(n));
+  await vi.runAllTimersAsync();
+  expect([...new Uint8Array(await r)]).toEqual([1, 2, 3]);
+  expect(seen.at(-1)).toBe(3);
+  expect(Math.max(...seen)).toBe(3);
+});
+
 test('готовое делается один раз, а неудача не запоминается', async () => {
   let n = 0;
   const make = once(async () => { if (!n++) throw new Error('нет связи'); return n; });

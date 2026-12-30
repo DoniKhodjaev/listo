@@ -16,11 +16,14 @@ import { cropTo, cutOut, newField, newText, putDown, takeItem, type CutText } fr
 import { FormLayer } from './FormLayer';
 import { absolute, angleTo, around, boxOf, fromPoints, fromStrokes, inside, outer, shift, sizeFrom, snap, spin, stretch, thin, type Handle, type Point } from './geometry';
 import { clicks, missed, track } from './gesture';
+import { useInked } from './ink';
 import { fit } from './measure';
 import { ObjectView, PdfPic, Pic, roomFor, setRoom } from './ObjectView';
 import { css, Hits, type Hit } from './opened';
+import { tellScan } from './shell';
 import { add, change, clone, docOf, draft, endTyping, finish, patch, select, setTool, snapOf, useEditor } from './state';
 import { itemsOf, pickRange, ruleUnder, spotAt, wordAround, type Item, type TextPick } from './words';
+import { onPaper, shownOf, type Shown } from './written';
 
 const isLine = (s: ShapeKind) => s === 'line' || s === 'arrow' || s === 'double-arrow' || s === 'poly';
 const today = () => new Date().toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -68,13 +71,20 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
   const info = view.pages[index];
   const ref = useRef<HTMLDivElement>(null);
   const every = useEditor((s) => s.docs[doc]?.objects);
-  const erase = useEditor((s) => s.docs[doc]?.erase[index]);
+  const taken = useEditor((s) => s.docs[doc]?.erase[index]);
+  const { erase, written } = useInked(doc, index, true);
   const selected = useEditor((s) => s.docs[doc]?.selected) ?? [];
   const { tool, placing, editing, crop, style } = useEditor(useShallow((s) => ({ tool: s.tool, placing: s.placing, editing: s.editing, crop: s.crop, style: s.style })));
   const objects = useMemo(() => every?.filter((o) => o.page === index) ?? [], [every, index]);
   const { lines: ready, rest } = useContents(view, index, tool === 'select' || tool === 'mark' || tool === 'link', tool === 'edit');
   const lines = ready ?? NONE;
-  const items = useMemo(() => (tool === 'edit' && rest ? itemsOf(rest.blocks, lines, rest.images, erase, style.edit) : []), [tool, rest, lines, erase, style.edit]);
+  const items = useMemo(() => (tool === 'edit' && rest ? itemsOf(rest.blocks, lines, rest.images, taken, style.edit, erase?.scan?.filter((p) => p.to)) : []), [tool, rest, lines, taken, erase, style.edit]);
+  // Нажимать ещё не начали, а уже видно, что править на листе нечего
+  const here = useEditor((s) => (s.at[doc] ?? 0) === index);
+  const bare = tool === 'edit' && here && ready?.length === 0 && !!rest?.images.some(({ box }) => box.w * box.h > (info.width * info.height) / 2);
+  useEffect(() => { if (bare) tellScan(doc); }, [bare, doc]);
+  // Буквы слова со скана стоят либо на снимке, либо поверх него. Меняем одно на другое, только когда новая картинка листа уже на экране
+  const [shown, setShown] = useState<Shown>(() => new Map());
 
   const [guides, setGuides] = useState<{ gx?: number; gy?: number } | null>(null);
   const [ghost, setGhost] = useState<Point | null>(null);
@@ -544,12 +554,12 @@ function Sheet({ doc, index, view, z, fields, hits, now, onMenu, onText }: Props
       }}
     >
       {below.map((o) => <ObjectView key={o.id} o={o} z={z} doc={doc} />)}
-      <PageCanvas view={view} page={index} width={info.width * z} erase={erase} transparent={below.length > 0} rank={2} />
+      <PageCanvas view={view} page={index} width={info.width * z} erase={erase} transparent={below.length > 0} rank={2} onReady={() => setShown(shownOf(objects, written))} />
       <Hits hits={hits} now={now} z={z} />
       {picked?.boxes.map((b, i) => <i key={i} className="picked" style={css(b, z)} />)}
       <FormLayer doc={doc} page={index} z={z} fields={fields} live={tool === 'select' && !placing} />
       {items.map((m) => <i key={m.key} className={m.image ? 'item img' : 'item'} style={css(m.box, z, m.image ? 0 : 2)} onPointerDown={(e) => grab(e, m)} />)}
-      {objects.map((o) => o.under ? null : <ObjectView key={o.id} o={o} z={z} editing={editing === o.id} doc={doc} />)}
+      {objects.map((o) => o.under ? null : <ObjectView key={o.id} o={o} z={z} editing={editing === o.id} doc={doc} drawn={onPaper(o, shown)} />)}
       {sketch && <ObjectView o={sketch} z={z} doc={doc} quiet />}
       {poly?.map(([x, y], i) => <i key={i} className="dot" style={{ left: x * z, top: y * z }} />)}
       {area && (area.path ? (

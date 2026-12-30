@@ -12,6 +12,30 @@ const lock = JSON.parse(read('package-lock.json')).packages;
 const unused = /^(@types\/|node-fetch$|whatwg-url$|tr46$|webidl-conversions$|https$|image-size$|brotli$|undici-types$|zlibjs$|bmp-js$|is-url$|opencollective-postinstall$|regenerator-runtime$|idb-keyval$)/;
 const inWorker = new Set(['zlibjs', 'bmp-js', 'is-url', 'regenerator-runtime', 'idb-keyval', 'brotli']);
 
+/** Авторы забыли положить лицензию в пакет, а она просит показывать её вместе с программой */
+const ONNX = `MIT License
+
+Copyright (c) Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`;
+const missing = { 'onnxruntime-common': ONNX, 'onnxruntime-web': ONNX };
+
 const packages = Object.entries(lock)
   .filter(([dir, p]) => dir && !p.dev && !p.devOptional && !p.optional)
   .map(([dir, p]) => {
@@ -20,7 +44,7 @@ const packages = Object.entries(lock)
     const files = fs.existsSync(home) ? fs.readdirSync(home).filter((f) => /^(licen[sc]e|copying|notice)/i.test(f) && fs.statSync(path.join(home, f)).isFile()) : [];
     const meta = files.length || fs.existsSync(path.join(home, 'package.json')) ? JSON.parse(fs.readFileSync(path.join(home, 'package.json'), 'utf8')) : {};
     const repo = String(typeof meta.repository === 'string' ? meta.repository : meta.repository?.url ?? meta.homepage ?? '').replace(/^git\+/, '').replace(/^(ssh:\/\/)?git@github\.com[:/]/, 'https://github.com/').replace(/^git:\/\//, 'https://').replace(/^(github:)?([\w.-]+\/[\w.-]+)$/, 'https://github.com/$2').replace(/\.git$/, '');
-    return { name, version: p.version, license: p.license ?? meta.license ?? '', repo, text: files.map((f) => read(dir, f)).join('\n\n') };
+    return { name, version: p.version, license: p.license ?? meta.license ?? '', repo, text: files.map((f) => read(dir, f)).join('\n\n') || missing[name] || '' };
   })
   .filter((p) => !unused.test(p.name) || inWorker.has(p.name))
   .sort((a, b) => a.name.localeCompare(b.name));
@@ -32,6 +56,8 @@ const inside = [
   { name: 'MozJPEG', license: 'IJG, BSD-3-Clause, Zlib', repo: 'https://github.com/mozilla/mozjpeg', where: 'inside @jsquash/jpeg' },
   { name: 'libwebp', license: 'BSD-3-Clause', repo: 'https://chromium.googlesource.com/webm/libwebp', where: 'inside @jsquash/webp' },
   { name: 'Tesseract OCR and its language data', license: 'Apache-2.0', repo: 'https://github.com/tesseract-ocr/tesseract', where: 'inside tesseract.js-core and @tesseract.js-data' },
+  { name: 'PP-OCR models', license: 'Apache-2.0', repo: 'https://github.com/PaddlePaddle/PaddleOCR', where: 'exact copies from refs/dict of this repository, as separate files' },
+  { name: 'ONNX Runtime', license: 'MIT', repo: 'https://github.com/microsoft/onnxruntime', where: 'inside onnxruntime-web, as a separate file' },
   { name: 'Bergamot', license: 'MPL-2.0', repo: 'https://github.com/browsermt/bergamot-translator', where: 'inside @anylang/bergamot-wasm, as a separate file' },
   { name: 'Firefox translation models', license: 'MPL-2.0', repo: 'https://github.com/mozilla/translations', where: 'not included, downloaded by the user from @langle/mt-* and from refs/dict of this repository' },
   { name: 'LibreOffice', license: 'MPL-2.0', repo: 'https://www.libreoffice.org/about-us/source-code/', where: 'inside @bentopdf/libreoffice-wasm, as separate files' },

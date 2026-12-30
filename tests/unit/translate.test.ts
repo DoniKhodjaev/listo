@@ -1,17 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { rgb } from '@cantoo/pdf-lib';
+import { BlendMode, rgb, type PDFPage } from '@cantoo/pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { silentCtx as ctx, type PdfFile } from '@/core/env';
-import { loadPdf } from '@/core/doc';
+import { env, silentCtx as ctx, type PdfFile, type Raster } from '@/core/env';
+import { FontBook, loadPdf, savePdf } from '@/core/doc';
 import { Bergamot } from '@/core/bergamot';
 import { readLinks, readOutline } from '@/core/outline';
 import { pageWords } from '@/core/layout';
 import { withPdfium } from '@/core/pdfium';
+import { seenGlyphs } from '@/core/scanned';
 import { rasterize } from '@/core/ops/decorate';
 import { applyTranslation, readMarkup, settleLinks, sideBySide, translatePlan } from '@/core/ops/translate';
 import { addLink, darkness, inspect, makePdf } from './fixtures';
 import { installNodeEnv } from './node-env';
+import { apart, snap, type Line } from './snapped';
 
 beforeAll(installNodeEnv);
 
@@ -150,6 +152,136 @@ describe('перевод страницы', () => {
     });
     const title = plan.units.find((u) => bare(u.html) === 'Garden rules')!;
     expect(title.cover!.length).toBe(2);
+  });
+
+  it('на косом снимке клетки таблицы те же, что на прямом, а перевод идёт вдоль строк', async () => {
+    const goods = [['1', 'Стол письменный дубовый', 'шт.', '12', '14 350,00'], ['2', 'Кресло офисное чёрное', 'шт.', '18', '9 890,50'], ['3', 'Бумага для принтера', 'пач.', '150', '389,90'], ['4', 'Доставка и подъём', 'усл.', '1', '18 500,00'], ['5', 'Сборка мебели', 'усл.', '2', '24 000,00']];
+    const right = { right: true } as const;
+    const lines: Line[] = [['№', 38, 70], ['Наименование', 90, 70], ['Ед.', 225, 70], ['Число', 256, 70], ['Цена, руб.', 312, 70], ...goods.flatMap(([n, name, unit, count, price], i): Line[] => {
+      const y = 90 + i * 20;
+      return [[n, 40, y], [name, 55, y], [unit, 219, y], [count, 285, y, 11, 'Serif-Regular', right], [price, 365, y, 11, 'Serif-Regular', right]];
+    })];
+    const draw = (p: PDFPage) => {
+      for (let i = 0; i < 7; i++) p.drawLine({ start: { x: 34, y: 244 - i * 20 }, end: { x: 372, y: 244 - i * 20 }, thickness: 0.7 });
+      for (const x of [34, 51, 212, 250, 292, 372]) p.drawLine({ start: { x, y: 244 }, end: { x, y: 124 }, thickness: 0.7 });
+    };
+    for (const tilt of [0, 1.5, -1.5, 4, -4]) {
+      const { units } = await translatePlan(await snap(lines, { tilt, draw }), {}, ctx);
+      // Номер и название стоят рядом, но между ними линейка: это две клетки
+      expect(units.map((u) => bare(u.html)), `${tilt}°`).toEqual(['Наименование', ...goods.map((g) => g[1]), 'Ед.', ...goods.map((g) => g[2]), 'Число', 'Цена, руб.']);
+      for (const u of units) expect(Math.abs((u.turn?.deg ?? 0) - tilt), `${tilt}° ${bare(u.html)}`).toBeLessThan(0.3);
+    }
+    // Базовая линия перевода повёрнута вместе с листом
+    const file = await snap(lines, { tilt: 4, draw });
+    const plan = await translatePlan(file, {}, ctx);
+    const r = await applyTranslation(file, { units: plan.units, texts: plan.units.map((u) => (bare(u.html) === 'Стол письменный дубовый' ? 'Oak writing desk' : null)), titles: [], lang: 'en' }, ctx);
+    const words = (await places({ name: 'x', bytes: r.bytes })).filter((w) => ['Oak', 'writing', 'desk'].includes(w.text));
+    const old = (await places(file)).find((w) => w.text === 'Стол')!;
+    expect(words.map((w) => w.text)).toEqual(['Oak', 'writing', 'desk']);
+    for (const w of words) expect(Math.abs(w.angle - 4)).toBeLessThan(0.3);
+    expect(Math.hypot(words[0].x - old.x, words[0].by - old.by)).toBeLessThan(2);
+  });
+
+  it('тень на листе и цветная шапка без линеек не склеивают соседние клетки', async () => {
+    const lines: Line[] = [
+      ['Договор поставки составлен в двух экземплярах на русском языке', 40, 40], ['Ед.', 60, 70], ['Кол-во', 86, 70], ['Цена', 131, 70],
+      ...[['шт.', '12', '350'], ['пач.', '150', '389'], ['усл.', '1', '185']].flatMap(([unit, count, price], i): Line[] => [[unit, 60, 90 + i * 20], [count, 86, 90 + i * 20], [price, 131, 90 + i * 20]]),
+    ];
+    const draw = (p: PDFPage) => {
+      // Левый край листа в тени, а вертикальные линейки в шапке не напечатаны
+      for (let i = 0; i < 30; i++) p.drawRectangle({ x: 40 + i * 4, y: 170, width: 4, height: 74, color: rgb(0.5 + i * 0.016, 0.5 + i * 0.016, 0.5 + i * 0.016), opacity: 0.9, blendMode: BlendMode.Multiply });
+      for (const x of [54, 83, 125, 160]) p.drawLine({ start: { x, y: 224 }, end: { x, y: 164 }, thickness: 0.7 });
+    };
+    for (const tilt of [0, 3]) {
+      const { units } = await translatePlan(await snap(lines, { tilt, draw }), {}, ctx);
+      expect(units.map((u) => bare(u.html)), `${tilt}°`).toEqual(['Договор поставки составлен в двух экземплярах на русском языке', 'Ед.', 'шт.', 'пач.', 'усл.', 'Кол-во', 'Цена']);
+    }
+  });
+
+  it.each([['маркер', 11, 18], ['маркер', 11, 13.2], ['маркер', 13, 15.6], ['рамка', 11, 18], ['рамка', 9, 15], ['рамка вокруг каждого слова', 11, 18]])('слова, которые выделил %s, остаются в своём предложении: буквы %s, шаг строк %s', async (look, size, step) => {
+    const lines = ['The tenant must pay the rent [before the fifth day] of every month,', 'otherwise the landlord may ask for a [penalty of two percent] for each', 'day of the delay until [the whole] debt has been paid.'];
+    const file = await makePdf({ pages: 1, text: () => [], draw: async (doc, book) => {
+      const page = doc.getPage(0);
+      const font = await book.file('LiberationSans-Regular.ttf');
+      const each = look === 'рамка вокруг каждого слова';
+      for (const [i, line] of lines.entries()) {
+        const y = 720 - i * step;
+        let [x, from, open] = [40, 0, false];
+        for (const word of line.split(' ')) {
+          const text = word.replace(/[[\]]/g, '');
+          const wide = font.widthOfTextAtSize(text, size);
+          open ||= word[0] === '[';
+          if (word[0] === '[' || each) from = x - 1.5;
+          const box = { x: from, y: y - size * 0.27, width: x + wide + 1.5 - from, height: size * 1.2 };
+          if (open && (word.at(-1) === ']' || each)) page.drawRectangle(look === 'маркер' ? { ...box, color: rgb(1, 0.93, 0.3), blendMode: BlendMode.Multiply } : { ...box, borderColor: rgb(0.2, 0.2, 0.2), borderWidth: 0.7 });
+          open &&= word.at(-1) !== ']';
+          page.drawText(text, { x, y, size, font });
+          // Строка растянута по ширине, поэтому просветы шире обычных
+          x += wide + size * 0.42;
+        }
+      }
+    } });
+    expect((await translatePlan(file, {}, ctx)).units.map((u) => bare(u.html))).toEqual([lines.join(' ').replace(/[[\]]/g, '')]);
+  });
+
+  it('скан рядом с набранным текстом: слова снимка уходят из-под перевода, а ссылка на них переезжает', async () => {
+    const lines: Line[] = [['Приложение к договору', 50, 95], ['Сумма 14 350,00 рублей', 50, 115]];
+    const doc = await loadPdf(await snap(lines, { put: async (d, page, r) => {
+      page.drawImage(await d.embedJpg(await env().encodeImage(r, 'image/jpeg', 0.95)), { x: 0, y: 0, width: 420, height: 300 });
+      const font = await new FontBook(d).file('LiberationSerif-Regular.ttf');
+      for (let i = 0; i < 4; i++) page.drawText('Стороны подтверждают, что сведения верны', { x: 50, y: 120 - i * 16, size: 11, font });
+    } }));
+    addLink(doc, 0, 'https://example.com', [50, 200, 160, 216]);
+    const file = { name: 'скан.pdf', bytes: await savePdf(doc) };
+    const { units } = await translatePlan(file, {}, ctx);
+    const r = await applyTranslation(file, { units, texts: units.map((u) => bare(u.html).replace('Приложение к договору', 'Annex')), titles: [], lang: 'en' }, ctx);
+    const text = (await inspect(r.bytes)).text[0];
+    expect(text).toContain('Annex');
+    expect(text).not.toContain('Приложение');
+    expect(readLinks(await loadPdf({ name: 'x', bytes: r.bytes })).filter((l) => l.url)).toHaveLength(1);
+  });
+
+  it('клетки одной строки не становятся строками одной клетки', async () => {
+    const goods = [['1', 'Стол письменный', '14 350,00'], ['2', 'Кресло офисное', '9 890,50'], ['3', 'Бумага для принтера', '389,90']];
+    const lines: Line[] = [
+      // Строка над таблицей разбита на две части, поэтому таблица начинается с неё, а длинная строка под ней накрывает первые две колонки
+      ['ООО «Северный Ветер»', 40, 32], ['Банк «Капитал»', 280, 32], ['Плательщик: Кравцов Илья Андреевич', 40, 60], ['№', 44, 84], ['Наименование', 64, 84], ['Цена, руб.', 312, 84],
+      ...goods.flatMap(([n, name, price], i): Line[] => [[n, 46, 104 + i * 20], [name, 64, 104 + i * 20], [price, 365, 104 + i * 20, 11, 'Serif-Regular', { right: true }]]),
+      ['Итого:', 270, 164], ['24 630,40', 365, 164, 11, 'Serif-Regular', { right: true }],
+    ];
+    const draw = (p: PDFPage) => {
+      for (let i = 0; i < 6; i++) p.drawLine({ start: { x: 38, y: 230 - i * 20 }, end: { x: 372, y: 230 - i * 20 }, thickness: 0.7 });
+      for (const x of [38, 59, 306, 372]) p.drawLine({ start: { x, y: 230 }, end: { x, y: x > 59 || x < 40 ? 130 : 150 }, thickness: 0.7 });
+    };
+    const { units } = await translatePlan(await snap(lines, { draw }), {}, ctx);
+    expect(units.map((u) => bare(u.html)).sort()).toEqual(['Банк «Капитал»', 'Бумага для принтера', 'Итого:', 'Кресло офисное', 'Наименование', 'ООО «Северный Ветер»', 'Плательщик: Кравцов Илья Андреевич', 'Стол письменный', 'Цена, руб.']);
+  });
+
+  it('слово уходит из-под перевода, даже если распознаватель обвёл его намного выше букв', async () => {
+    const lines: Line[] = [['Договор поставки товара', 50, 95], ['Сумма платежа', 50, 150], ['14 350,00 рублей', 50, 170]];
+    for (const tall of [1, 2.4]) {
+      const { units } = await translatePlan(await snap(lines, { tall }), {}, ctx);
+      expect(units.flatMap((u) => u.cover ?? []), `рамки выше в ${tall}`).toHaveLength(8);
+    }
+  });
+
+  it('лист без слов снимка: буквы ушли, а бумага и линейки те же, что в готовом файле', async () => {
+    const draw = (p: PDFPage) => [80, 100, 120].forEach((y) => p.drawLine({ start: { x: 40, y: 300 - y }, end: { x: 380, y: 300 - y }, thickness: 0.8 }));
+    const file = await snap([['Договор поставки товара', 50, 95], ['Сумма 14 350,00 рублей', 50, 115]], { draw });
+    await withPdfium(file, async (d) => {
+      const { patches } = await seenGlyphs(d, 0);
+      const [bare, exact, was] = [d.bared(0, 2, patches), await d.view(0, 2, { erase: { scan: patches } }), d.render(0, 2)];
+      /** Средняя яркость куска и самая тёмная его точка: зерно под стёртыми словами у двух листов разное, а бумага одна */
+      const look = (r: Raster) => {
+        const list = Array.from({ length: 14 * 2 * 300 }, (_, i) => r.data[((170 + ((i / 300) | 0)) * r.width + 90 + (i % 300)) * 4]);
+        return [list.reduce((a, b) => a + b) / list.length, Math.min(...list)];
+      };
+      const [[a, dark], [b, least], [, letters]] = [look(bare), look(exact), look(was)];
+      expect(letters).toBeLessThan(80);
+      expect(Math.abs(a - b)).toBeLessThan(1);
+      expect(dark).toBeGreaterThan(least - 10);
+      expect(apart(bare, was, { x: 200, y: 70, w: 180, h: 60 }, 2)).toBe(0);
+    });
   });
 
   it('ставит оригинал и перевод рядом', async () => {

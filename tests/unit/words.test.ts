@@ -50,8 +50,24 @@ describe('что можно взять со страницы', () => {
     const middle = lines[0].words[1];
     expect(texts({ text: [middle] }, 'line')).toEqual(['Вторая строка', 'Первая', 'текста']);
     // Слово скана закрывает полоска бумаги, а его место в слое записано отдельно
-    expect(texts({ scan: [{ x: middle.x - 2, y: 90, w: middle.w + 4, h: 30, color: '#ffffff', word: middle }] }, 'word')).toEqual(['Вторая', 'Первая', 'строка', 'текста']);
+    expect(texts({ scan: [{ x: middle.x - 2, y: 90, w: middle.w + 4, h: 30, word: middle }] }, 'word')).toEqual(['Вторая', 'Первая', 'строка', 'текста']);
     expect(texts({ text: [lines[0].words[2]] }, 'block')).toEqual(['Вторая строка', 'Первая строка']);
+  });
+});
+
+describe('слова, которые подвинулись на снимке вслед за исправленным соседом', () => {
+  const [first, middle, last] = lines[0].words;
+  const next = { ...last, word: last, to: { dx: 14, dy: 2 } };
+
+  it('берутся там, где их видно', () => {
+    const items = itemsOf([], lines, [], { scan: [{ ...middle, word: middle }] }, 'word', [next]);
+    const item = items.find((i) => i.lines![0].text === 'текста')!;
+    expect(item.box).toEqual({ x: last.x + 14, y: last.y + 2, w: last.w, h: last.h });
+    // Само слово остаётся таким, каким записано в файле: по нему его находят на снимке
+    expect(item.lines![0].words).toEqual([last]);
+    expect(item.shift).toEqual({ dx: 14, dy: 2 });
+    expect(items.find((i) => i.lines![0].text === 'Первая')).toMatchObject({ box: { x: first.x, y: first.y } });
+    expect(items.find((i) => i.lines![0].text === 'Первая')!.shift).toBeUndefined();
   });
 });
 

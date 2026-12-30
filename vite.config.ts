@@ -132,14 +132,24 @@ const offline: Plugin = {
     sequential: true,
     handler({ dir }) {
       const root = dir!;
-      const files = (readdirSync(root, { recursive: true }) as string[]).map((f) => f.replaceAll('\\', '/')).filter((f) => statSync(path.join(root, f)).isFile() && !/^(sw\.js|og\.\w+\.jpg|_headers|(404|phone|terminal)\.html|sitemap\.xml|assets\/(phone|terminal)-.*|film\/.*)$|\.(txt|map|webp)$/.test(f));
+      const files = (readdirSync(root, { recursive: true }) as string[]).map((f) => f.replaceAll('\\', '/')).filter((f) => statSync(path.join(root, f)).isFile() && (f.startsWith('vendor/ocr/') || !/^(sw\.js|og\.\w+\.jpg|_headers|(404|phone|terminal)\.html|sitemap\.xml|assets\/(phone|terminal)-.*|film\/.*)$|\.(txt|map|webp)$/.test(f)));
       const list = files.sort().map((f) => {
         const bytes = readFileSync(path.join(root, f));
-        const group = f.startsWith('vendor/libreoffice/') ? 'office' : /tesseract-core-/.test(f) ? 'ocr-core' : '';
+        const group = f.startsWith('vendor/libreoffice/') ? 'office' : /^vendor\/ocr\/han\./.test(f) ? 'han' : /^vendor\/(ocr|ort)\//.test(f) ? 'nets' : /tesseract-core-/.test(f) ? 'ocr-core' : '';
         return [f, createHash('sha256').update(bytes).digest('hex').slice(0, 10), bytes.length, group];
       });
       writeFileSync(path.join(root, 'sw.js'), readFileSync(new URL('./src/offline/sw.js', import.meta.url), 'utf8').replace('/*FILES*/ []', JSON.stringify(list)));
     },
+  },
+};
+
+/** Движок моделей программа отдаёт библиотеке сама, см. engine в src/core/ocr/net.ts, а та на всякий случай помнит и свой адрес. По нему сборщик положил бы рядом вторую такую же копию, ещё 15 МБ */
+const oneEngine: Plugin = {
+  name: 'one-engine',
+  apply: 'build',
+  transform: {
+    filter: { id: /onnxruntime-web[\\/]dist[\\/]/ },
+    handler: (code) => ({ code: code.replaceAll('new URL("ort-wasm-simd-threaded.wasm",import.meta.url)', 'new URL("ort-wasm-simd-threaded.wasm",location.href)'), map: null }),
   },
 };
 
@@ -174,13 +184,13 @@ export default defineConfig({
   css: { postcss: mouseOnly },
   server: { headers: isolation, port: 5173 },
   preview: { headers: isolation, port: 4173 },
-  worker: { format: 'es' },
+  worker: { format: 'es', plugins: () => [oneEngine] },
   optimizeDeps: {
     exclude: ['@embedpdf/pdfium'],
     // Библиотеки из воркеров Vite сам заранее не видит: найдя такую на ходу, он перезагружает страницу посреди работы
     include: [
       '@anylang/bergamot-wasm', '@cantoo/fontkit', '@cantoo/pdf-lib', '@cantoo/pdf-lib/standard-fonts', '@cantoo/pdf-lib/upng', '@jsquash/jpeg/encode', '@jsquash/webp/codec/enc/webp_enc_simd', '@jsquash/webp/meta', '@jsquash/webp/utils', '@neslinesli93/qpdf-wasm', 'asn1js', 'bwip-js/generic', 'diff', 'docx', 'dompurify', 'fflate', 'heic-to/csp',
-      'marked', 'node-forge', 'perfect-freehand', 'pkijs', 'postal-mime', 'pptxgenjs', 'tesseract.js', 'utif2',
+      'marked', 'node-forge', 'onnxruntime-web/wasm', 'perfect-freehand', 'pkijs', 'postal-mime', 'pptxgenjs', 'tesseract.js', 'utif2',
     ],
   },
   build: {

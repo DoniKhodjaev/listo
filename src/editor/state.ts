@@ -232,7 +232,14 @@ export function reorder(id: string, ids: readonly string[], to: Order): void {
   });
 }
 
-export const clone = <T extends Obj>(o: T, p: Partial<Obj> = {}): T => ({ ...structuredClone(o), ...p, id: uid(), locked: false }) as T;
+/** Надпись сама по себе: с местом на скане, откуда её взяли, больше не связана */
+export function freed(o: Obj): Obj {
+  if (o.kind !== 'text' || !o.scan) return o;
+  const { scan: _, ...rest } = o;
+  return rest;
+}
+
+export const clone = <T extends Obj>(o: T, p: Partial<Obj> = {}): T => ({ ...structuredClone(freed(o)), ...p, id: uid(), locked: false }) as T;
 
 export function copy(id: string): number {
   const d = docOf(id);

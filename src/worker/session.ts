@@ -1,8 +1,11 @@
 import type { PdfFile, Raster } from '@/core/env';
 import { openPdfium, type Box, type Erase, type ImageRef, type PageInfo, type PdfiumDoc } from '@/core/pdfium';
 import { pageBlocks, pageWords, wordsToLines, type Block, type Line, type Word } from '@/core/layout';
-import { blankOut, dotLeaders, eraseRules, lettersOnly, whiten, type Leader } from '@/core/pixels';
-import { scanned, type Seen } from '@/core/scanned';
+import { blankOut, dotLeaders, eraseRules, lettersOnly, toGray, whiten, type Leader } from '@/core/pixels';
+import { eraseStamps } from '@/core/ocr/stamp';
+import type { Gray } from '@/core/ocr/strips';
+import { knownOf, readied, rewrite, type Ask, type Known } from '@/core/scan/retype';
+import type { Seen } from '@/core/scanned';
 
 /**
  * Открытые документы для показа на экране. Держим их в памяти движка,
@@ -43,6 +46,7 @@ export async function viewClose(key: string): Promise<void> {
   const d = docs.get(key);
   docs.delete(key);
   if (read?.key === key) read = null;
+  for (const id of learnt.keys()) if (id.startsWith(`${key}:`)) learnt.delete(id);
   (await d?.doc.catch(() => null))?.close();
 }
 
@@ -72,7 +76,7 @@ async function toBitmap(r: Raster): Promise<ImageBitmap | null> {
 }
 
 export async function viewRender(key: string, page: number, scale: number, o: RenderOptions = {}): Promise<ImageBitmap | null> {
-  return toBitmap((await opened(key)).render(page, scale, o));
+  return toBitmap(await (await opened(key)).view(page, scale, o));
 }
 
 /** Строки страницы с положением, шрифтом и цветом: для выделения, поиска и правки на месте */
@@ -87,15 +91,40 @@ export async function viewBlocks(key: string, page: number): Promise<Block[]> {
 }
 
 /** Последняя рассмотренная страница скана. На ней обычно правят сразу несколько слов, а больше одной не держим: снимок большой. */
-let read: { key: string; page: number; scan: ReturnType<typeof scanned> } | null = null;
+let read: { key: string; page: number; known: Promise<Known> } | null = null;
+/** Шрифты и готовые правки весят мало. Их держим и для страниц, к которым могут вернуться: заново ничего искать не придётся. */
+const learnt = new Map<string, Pick<Known, 'families' | 'done'>>();
+const PAGES = 30;
+
+async function examined(key: string, page: number): Promise<Known> {
+  const d = await opened(key);
+  if (read?.key === key && read.page === page) return read.known;
+  const id = `${key}:${page}`;
+  const known = knownOf(d, page, learnt.get(id));
+  read = { key, page, known };
+  known.then(({ families, done }) => {
+    learnt.delete(id);
+    learnt.set(id, { families, done });
+    for (const old of [...learnt.keys()].slice(0, -PAGES)) learnt.delete(old);
+  }, () => { if (read?.known === known) read = null; });
+  return known;
+}
 
 /** Как слова скана выглядят на снимке и чем закрыть их старые буквы */
 export async function viewSeen(key: string, page: number, words: Word[]): Promise<Seen> {
-  const d = await opened(key);
-  if (read?.key !== key || read.page !== page) read = { key, page, scan: scanned(d, page) };
-  const { scan } = read;
-  scan.catch(() => { if (read?.scan === scan) read = null; });
-  return (await scan).see(words);
+  return (await examined(key, page)).scan.see(words);
+}
+
+/** Вписать исправленные слова в снимок листа */
+export async function viewRewrite(key: string, page: number, { list, gone, busy }: Ask): ReturnType<typeof rewrite> {
+  const known = await examined(key, page);
+  return rewrite(await opened(key), page, list, { known, gone, busy });
+}
+
+/** Рассмотреть место, где человек сейчас набирает */
+export async function viewReady(key: string, page: number, { list, gone, busy }: Ask): Promise<void> {
+  const known = await examined(key, page);
+  return readied(await opened(key), page, list, { known, gone, busy });
 }
 
 export async function viewImages(key: string, page: number): Promise<ImageRef[]> {
@@ -129,19 +158,23 @@ export async function warm(): Promise<void> {
 /**
  * Снимок страницы или её куска для распознавания: без отточий и линеек, а с clean и без теней. В read — уже
  * прочитанные слова: они закрашены, и если после этого букв не осталось, снимка нет, а стоит пометка blank.
+ * С gray вместо картинки приходит яркость точек, без печатей и росчерков поверх текста: новому чтению большего не нужно.
+ * С under подчёркивания остаются на месте.
  */
-export async function viewScan(key: string, page: number, dpi: number, clean: boolean, o: { read?: Box[]; region?: Box } = {}): Promise<{ bitmap: ImageBitmap | null; blank?: boolean; leaders: Leader[] }> {
+export async function viewScan(key: string, page: number, dpi: number, clean: boolean, o: { read?: Box[]; region?: Box; gray?: boolean; under?: boolean } = {}): Promise<{ bitmap: ImageBitmap | null; gray?: Gray; blank?: boolean; leaders: Leader[] }> {
   const d = await opened(key);
   const [width, height] = o.region ? [o.region.w, o.region.h] : [d.page(page).width, d.page(page).height];
   // Больше 5000 точек по стороне Tesseract не становится точнее, только медленнее
   const scale = Math.min(dpi / 72, 5000 / Math.max(width, height));
   let r = d.render(page, scale, { region: o.region });
   if (clean) r = whiten(r);
+  if (clean && o.gray) eraseStamps(r, scale * 72);
   const leaders = dotLeaders(r, scale * 72);
-  eraseRules(r, scale * 72);
+  eraseRules(r, scale * 72, o.under);
   if (o.read) {
     blankOut(r, o.read.map((b) => ({ x: b.x * scale, y: b.y * scale, w: b.w * scale, h: b.h * scale })));
     if (!lettersOnly(r, scale * 72)) return { bitmap: null, blank: true, leaders };
   }
+  if (o.gray) return { bitmap: null, gray: { data: toGray(r), width: r.width, height: r.height }, leaders };
   return { bitmap: await toBitmap(r), leaders };
 }

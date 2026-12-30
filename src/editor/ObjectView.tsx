@@ -10,6 +10,7 @@ import { assetUrl } from '@/app/library';
 import { t, texts } from '@/i18n';
 import { fit, fontStyle, gaps, readyFont } from './measure';
 import { pictureOf } from './pictures';
+import { tellLost } from './actions';
 import { change, endTyping } from './state';
 
 export const KIND_NAMES: Record<Obj['kind'], string> = texts({
@@ -19,8 +20,8 @@ export const KIND_NAMES: Record<Obj['kind'], string> = texts({
 /** Как назвать объект человеку: печать остаётся печатью, а не «вырезкой» */
 export const titleOf = (o: Obj): string => (o.kind === 'shape' && o.measure && WHAT[o.measure.what]) || ((o.kind === 'image' || o.kind === 'pdf') && pictureOf(o.asset)?.title) || KIND_NAMES[o.kind];
 
-/** Объект на странице. Тот же вид, что получится в файле. z — пикселей в пункте. */
-export const ObjectView = memo(function ObjectView({ o, z, editing, doc, quiet }: { o: Obj; z: number; editing?: boolean; doc: string; quiet?: boolean }) {
+/** Объект на странице. Тот же вид, что получится в файле. z — пикселей в пункте. drawn — его буквы уже видны на самом снимке, а рамка остаётся. */
+export const ObjectView = memo(function ObjectView({ o, z, editing, doc, quiet, drawn }: { o: Obj; z: number; editing?: boolean; doc: string; quiet?: boolean; drawn?: boolean }) {
   if (o.hidden) return null;
   const flip = o.flipX || o.flipY ? ` scale(${o.flipX ? -1 : 1}, ${o.flipY ? -1 : 1})` : '';
   const style: CSSProperties = {
@@ -28,7 +29,7 @@ export const ObjectView = memo(function ObjectView({ o, z, editing, doc, quiet }
     transform: o.angle || flip ? `rotate(${o.angle ?? 0}deg)${flip}` : undefined,
   };
   return (
-    <div className={`o o-${o.kind}${quiet ? ' quiet' : ''}`} data-id={o.id} style={style}>
+    <div className={`o o-${o.kind}${quiet ? ' quiet' : ''}${drawn ? ' drawn' : ''}`} data-id={o.id} style={style}>
       <Body o={o} z={z} editing={editing} doc={doc} />
     </div>
   );
@@ -98,6 +99,7 @@ function Typing({ o, z, doc, css }: { o: TextObj; z: number; doc: string; css: C
     t.focus({ preventScroll: true });
     t.setSelectionRange(t.value.length, t.value.length);
   }, []);
+  useEffect(() => () => void tellLost(doc, o.id).catch(() => {}), [doc, o.id]);
   const type = (text: string) => {
     change(doc, (x) => ({ objects: x.objects.map((q) => (q.id === o.id && q.kind === 'text' ? fit({ ...q, text }, roomFor(doc, q)) : q)) }), `type:${o.id}`);
   };

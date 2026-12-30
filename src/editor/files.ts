@@ -14,6 +14,7 @@ import { toast, toastError } from '@/app/toast';
 import { colon, quoted, t } from '@/i18n';
 import { call } from '@/worker/client';
 import type { View } from '@/worker/views';
+import { settled } from './ink';
 import { keep, pictureOf, type Picture } from './pictures';
 import { resume } from './reading';
 import { docOf, isDirty, isEdited, patch, snapOf, useEditor, type Doc, type Snap } from './state';
@@ -138,9 +139,10 @@ export async function closeTab(id: string): Promise<void> {
 export async function build(s: Snap & { id?: string }, flatten = false, signal?: AbortSignal): Promise<Uint8Array> {
   let file = toPdfFile(s.source);
   if (Object.keys(s.values).length) file = { name: file.name, bytes: (await call('fillForm', [file, { values: s.values, flatten: false }], { signal }))[0].bytes };
-  if (!flatten && !s.objects.length && !Object.keys(s.erase).length) return file.bytes;
-  const assets = Object.fromEntries(usedPictures(s.objects).map((p) => [p.id, p.bytes]));
-  return call('bake', [file, { objects: s.objects, erase: s.erase, assets, flatten, author: useSettings.getState().author || undefined }], { signal });
+  const { objects, erase } = await settled(s, signal);
+  if (!flatten && !objects.length && !Object.keys(erase).length) return file.bytes;
+  const assets = Object.fromEntries(usedPictures(objects).map((p) => [p.id, p.bytes]));
+  return call('bake', [file, { objects, erase, assets, flatten, author: useSettings.getState().author || undefined }], { signal });
 }
 
 /** Собранный документ ложится на стол. disk — его же записали и на диск */
