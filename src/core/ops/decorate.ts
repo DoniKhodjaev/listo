@@ -1219,7 +1219,7 @@ export async function redact(file: PdfFile, o: RedactOptions, ctx: OpCtx): Promi
       if (d.annotCount(at)) d.flatten(at);
       if (d.redact(at, hidden.get(i)!, { black: o.black })) risky.set(i, hidden.get(i)!);
       return true;
-    }, { annots: true });
+    }, { annots: true, paint: true });
     if (risky.size && !o.paranoid) {
       await burn(doc, { name: file.name, bytes: await savePdf(doc) }, risky, o.black);
       burned.push(...[...risky.keys()].map((i) => i + 1));

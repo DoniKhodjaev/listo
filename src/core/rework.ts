@@ -1,46 +1,20 @@
-import { decodePDFRawStream, PDFArray, PDFContext, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, PDFString, PDFWriter, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+import { decodePDFRawStream, PDFArray, PDFContext, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, PDFWriter, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
 import { prefixed } from './content';
 import { loadPdf } from './doc';
-import { isPage, walk } from './graph';
+import { equal, isPage, links, same, walk } from './graph';
 import { IDENTITY, inverse, type Mat } from './matrix';
 import { withPdfium, type PdfiumDoc } from './pdfium';
-import { lossless, type Renewed } from './scan/mend';
+import { ownPictures } from './scan/own';
+import { anew, dotsIn, joined, split, splitFrom, veilOf } from './scan/split';
 
 const N = (s: string) => PDFName.of(s);
 /** Сколько листов PDFium получает за раз */
 const PORTION = 32;
+/** А если он будет закрашивать снимки, то и сколько точек в них: закрашенный снимок лежит в памяти несжатым */
+const HEAVY = 40_000_000;
 /** Эти свойства лист может получить от папки, в которой лежит */
 const INHERITED = ['Resources', 'MediaBox', 'CropBox', 'Rotate'];
 const OWN = ['Contents', 'Group', 'UserUnit'];
-
-/** Все ссылки внутри объекта, без перехода по ним */
-function links(o: PDFObject | undefined, see: (ref: PDFRef) => void): void {
-  const queue = [o];
-  while (queue.length) {
-    const x = queue.pop();
-    if (x instanceof PDFRef) see(x);
-    else if (x instanceof PDFStream) queue.push(x.dict);
-    else if (x instanceof PDFArray) queue.push(...x.asArray());
-    else if (x instanceof PDFDict) queue.push(...x.values());
-  }
-}
-
-const bytesOf = (o: PDFObject) => (o instanceof PDFString || o instanceof PDFHexString ? o.asBytes() : undefined);
-const equal = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
-
-/** Тот же ли это объект. PDFium переставляет ключи и округляет числа, но содержание от этого не меняется. */
-function same(a: PDFObject | undefined, b: PDFObject | undefined): boolean {
-  if (a instanceof PDFStream && b instanceof PDFStream) return same(a.dict, b.dict) && equal(a.getContents(), b.getContents());
-  if (a instanceof PDFDict && b instanceof PDFDict) {
-    const keys = (d: PDFDict) => d.keys().filter((k) => k !== N('Length'));
-    return keys(a).length === keys(b).length && keys(a).every((k) => same(a.get(k), b.get(k)));
-  }
-  if (a instanceof PDFArray && b instanceof PDFArray) return a.size() === b.size() && a.asArray().every((x, i) => same(x, b.get(i)));
-  if (a instanceof PDFRef && b instanceof PDFRef) return a.objectNumber === b.objectNumber;
-  if (a instanceof PDFNumber && b instanceof PDFNumber) return Math.abs(a.asNumber() - b.asNumber()) <= 1e-4 * Math.max(1, Math.abs(a.asNumber()));
-  const [x, y] = [a && bytesOf(a), b && bytesOf(b)];
-  return x && y ? equal(x, y) : a === b;
-}
 
 /** Содержимое прежнее, изменилось только описание */
 const kept = (a: PDFObject, b: PDFObject) => a instanceof PDFStream && b instanceof PDFStream && equal(a.getContents(), b.getContents());
@@ -90,34 +64,6 @@ function swapped(context: PDFContext, res: PDFDict, [name, ...rest]: PDFName[], 
   return out;
 }
 
-/** Тот же снимок с правкой: меняются байты и то, как они сжаты, а профиль цвета, маска и прочее остаются */
-function anew(context: PDFContext, old: PDFStream, { jpeg, dots }: Renewed): PDFStream {
-  const dict = old.dict.clone(context);
-  // Другие варианты того же снимка показали бы прежние слова
-  for (const k of ['Length', 'Alternates', 'OPI']) dict.delete(N(k));
-  if (jpeg) {
-    const [filter, params] = ['Filter', 'DecodeParms'].map((k) => dict.lookup(N(k)));
-    if (filter instanceof PDFArray) {
-      dict.set(N('Filter'), N('DCTDecode'));
-      const last = params instanceof PDFArray ? params.lookup(filter.size() - 1) : undefined;
-      if (last instanceof PDFDict) dict.set(N('DecodeParms'), last);
-      else dict.delete(N('DecodeParms'));
-    }
-    return PDFRawStream.of(dict, jpeg);
-  }
-  const { bytes, bits, colors, two } = lossless(dots!);
-  dict.set(N('Filter'), N('FlateDecode'));
-  dict.set(N('DecodeParms'), context.obj({ Predictor: 15, Colors: colors, BitsPerComponent: bits, Columns: dots!.width }));
-  dict.set(N('BitsPerComponent'), PDFNumber.of(bits));
-  if (!dots!.same) {
-    dict.delete(N('Decode'));
-    const plain = !two || (two[0].every((v) => v === 0) && two[1].every((v) => v === 255));
-    const hex = (list: number[]) => list.map((v) => v.toString(16).padStart(2, '0')).join('');
-    dict.set(N('ColorSpace'), plain ? N(colors === 3 ? 'DeviceRGB' : 'DeviceGray') : context.obj([N('Indexed'), N('DeviceRGB'), 1, PDFHexString.of(hex(two.flat()))]));
-  }
-  return PDFRawStream.of(dict, bytes);
-}
-
 /**
  * Записывая форму заново, движок переводит её содержимое в меры, которые даёт её матрица, а саму матрицу оставляет в описании.
  * Форма повернулась бы и сжалась дважды, поэтому возвращаем содержимое в прежние меры.
@@ -136,22 +82,44 @@ function upright(context: PDFContext, x: PDFObject): PDFObject {
  * Всё, что к содержимому страниц не относится, при этом остаётся нетронутым.
  *
  * edit получает номер листа в порции и номер страницы в документе и говорит, изменил ли он её.
+ * paint — он будет закрашивать снимки.
  */
 export async function rework(
   doc: PDFDocument, pages: Iterable<number>,
   edit: (d: PdfiumDoc, at: number, page: number) => boolean | Promise<boolean>,
-  o: { annots?: boolean } = {},
+  o: { annots?: boolean; paint?: boolean } = {},
 ): Promise<void> {
   await doc.flush();
   const { context, catalog } = doc;
   const list = [...pages];
+  /** Сколько точек во всех картинках листа */
+  const weigh = (i: number): number => {
+    let sum = 0;
+    const seen = new Set<PDFRef>();
+    walk(context, [doc.getPage(i).node.Resources()], (ref, x) => {
+      if (isPage(x) || seen.has(ref)) return false;
+      seen.add(ref);
+      sum += dotsIn(x);
+      return true;
+    });
+    return sum;
+  };
+  /** Где кончается порция, которая начинается с этого листа */
+  const reach = (from: number): number => {
+    let to = from + 1;
+    if (!o.paint) return from + PORTION;
+    for (let sum = weigh(list[from]); to < Math.min(list.length, from + PORTION); to++) if ((sum += weigh(list[to])) > HEAVY) break;
+    return to;
+  };
+  const unite = o.paint ? ownPictures(doc, list) : null;
   const [root, tree, note] = [context.nextRef(), context.nextRef(), context.nextRef()];
   // Кто на что ссылается. Общее для нескольких листов PDFium обязан копировать, а не править на месте.
   const users = new Map<PDFRef, number>();
   for (const [, x] of context.enumerateIndirectObjects()) links(x, (ref) => users.set(ref, (users.get(ref) ?? 0) + 1));
 
-  for (let from = 0; from < list.length; from += PORTION) {
-    const part = list.slice(from, from + PORTION).map((i) => doc.getPage(i));
+  for (let from = 0, to = 0; from < list.length; from = to) {
+    to = reach(from);
+    const part = list.slice(from, to).map((i) => doc.getPage(i));
     const light = PDFContext.create();
     light.largestObjectNumber = context.largestObjectNumber;
     const inside = new Map<PDFRef, number>();
@@ -192,6 +160,10 @@ export async function rework(
     // На эти объекты смотрят и другие листы документа. Лишние ссылки скажут об этом PDFium,
     // но только из отдельного объекта: те, что лежат прямо в каталоге, он не считает.
     const shared = [...sent.values()].map((x) => x.ref).filter((ref) => (users.get(ref) ?? 0) > (inside.get(ref) ?? 0));
+    if (o.paint) for (const { ref, was } of sent.values()) {
+      const veil = veilOf(was);
+      if (veil) shared.push(ref, ...split(light, ref, was as PDFStream, veil, () => context.nextRef()));
+    }
     light.assign(note, light.obj([...shared, ...shared] as never));
     top.set(N('ListoShared'), note);
     light.assign(tree, light.obj({ Type: 'Pages', Kids: part.map((p) => p.ref), Count: part.length } as never));
@@ -256,8 +228,11 @@ export async function rework(
       const now = out.context.lookup(ref);
       if (!now) continue;
       const old = sent.get(ref.objectNumber);
-      if (old && same(old.was, now)) links(now, place);
-      else context.assign(old?.ref ?? fresh.get(ref.objectNumber)!, bring(old && kept(old.was, now) ? now : upright(out.context, now)));
+      const home = old?.ref ?? fresh.get(ref.objectNumber)!;
+      const whole = sent.get(splitFrom(now) ?? -1);
+      if (whole) context.assign(home, joined(doc, now as PDFStream, whole.was as PDFStream) ?? context.stream('', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 1, 1] } as never));
+      else if (old && same(old.was, now)) links(now, place);
+      else context.assign(home, bring(old && kept(old.was, now) ? now : upright(out.context, now)));
     }
     for (const { page, raw, ...now } of renewed) {
       const { node } = part[page];
@@ -265,4 +240,5 @@ export async function rework(
       node.set(N('Resources'), swapped(context, res, path, (old) => anew(context, old, now)));
     }
   }
+  unite?.();
 }

@@ -784,11 +784,13 @@ export class PdfiumDoc {
       whole.set(obj, whole.get(obj) !== false && boxes.some((r) => overlaps(cell, r)));
     }
     const left: Box[] = [];
-    const visit = (list: number[], outer: Mat, depth: number) => {
+    /** Формы, которые движок запишет заново прямо во время стирания */
+    const busy = new Set<number>();
+    const visit = (list: number[], outer: Mat, inside: number[]) => {
       const gone: Box[] = [];
       for (const obj of list) {
         const type = m.FPDFPageObj_GetType(obj);
-        if (type === 5 && depth < 8) visit(Array.from({ length: m.FPDFFormObj_CountObjects(obj) }, (_, i) => m.FPDFFormObj_GetObject(obj, i)), mul(this.matrix(obj), outer), depth + 1);
+        if (type === 5 && inside.length < 8) visit(Array.from({ length: m.FPDFFormObj_CountObjects(obj) }, (_, i) => m.FPDFFormObj_GetObject(obj, i)), mul(this.matrix(obj), outer), [...inside, obj]);
         if (type !== 1) continue;
         const box = this.objBox(obj, g, outer);
         if (!boxes.some((r) => overlaps(box, r))) continue;
@@ -796,12 +798,27 @@ export class PdfiumDoc {
         if (whole.get(obj) ?? gone.some((b) => same(b, box))) {
           gone.push(box);
           this.park(obj, outer, g);
-        } else if (!this.hidden(obj, type)) left.push(box);
+        } else if (!this.hidden(obj, type)) {
+          left.push(box);
+          for (const f of inside) busy.add(f);
+        }
       }
     };
-    visit(this.objects(page), IDENTITY, 0);
-    this.eraseRects(page, g, boxes.filter((r) => left.some((b) => overlaps(b, r))), false);
+    visit(this.objects(page), IDENTITY, []);
+    const rest = boxes.filter((r) => left.some((b) => overlaps(b, r)));
+    // На это время уезжают за край листа и картинки из остальных форм. Из тех, что сейчас запишутся, нельзя: там осталось бы временное место.
+    const places = rest.length ? this.imageObjects(page).filter((x) => x.parent && !busy.has(x.parent)).map(({ obj, mat }) => ({ obj, mat, own: this.matrix(obj) })) : [];
+    for (const { obj, mat, own } of places) this.move(obj, mul(own, mul(mul(mat, translate(FAR * 3, 0)), inverse(mat))));
+    this.eraseRects(page, g, rest, false);
+    for (const { obj, own } of places) this.move(obj, own);
     this.eraseFar(page, g);
+  }
+
+  private move(obj: number, mat: Mat): void {
+    const p = this.mem.malloc(24);
+    this.heap.HEAPF32.set(mat, p >> 2);
+    this.m.FPDFPageObj_SetMatrix(obj, p);
+    this.mem.free(p);
   }
 
   /** Стереть то, что унесли за край листа */

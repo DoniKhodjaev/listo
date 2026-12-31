@@ -581,7 +581,7 @@ export async function crop(file: PdfFile, o: CropOptions): Promise<OutFile[]> {
         { x: r.x + r.w, y: 0, w: W - r.x - r.w, h: H },
       ].filter((b) => b.w > 0.5 && b.h > 0.5));
       return true;
-    });
+    }, { paint: true });
   }
   for (const [i, r] of rects) {
     const p = doc.getPage(i);

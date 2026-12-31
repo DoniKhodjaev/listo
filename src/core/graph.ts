@@ -1,6 +1,35 @@
-import { PDFArray, PDFDict, PDFInvalidObject, PDFName, PDFPageLeaf, PDFPageTree, PDFRef, PDFStream, type PDFContext, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFHexString, PDFInvalidObject, PDFName, PDFNumber, PDFPageLeaf, PDFPageTree, PDFRef, PDFStream, PDFString, type PDFContext, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
 
 /** Ссылки внутри документа: до чего можно дойти, сколько это весит и что уже никому не нужно */
+
+/** Все ссылки внутри объекта, без перехода по ним */
+export function links(o: PDFObject | undefined, see: (ref: PDFRef) => void): void {
+  const queue = [o];
+  while (queue.length) {
+    const x = queue.pop();
+    if (x instanceof PDFRef) see(x);
+    else if (x instanceof PDFStream) queue.push(x.dict);
+    else if (x instanceof PDFArray) queue.push(...x.asArray());
+    else if (x instanceof PDFDict) queue.push(...x.values());
+  }
+}
+
+const bytesOf = (o: PDFObject) => (o instanceof PDFString || o instanceof PDFHexString ? o.asBytes() : undefined);
+export const equal = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+/** Тот же ли это объект. PDFium переставляет ключи и округляет числа, но содержание от этого не меняется. */
+export function same(a: PDFObject | undefined, b: PDFObject | undefined): boolean {
+  if (a instanceof PDFStream && b instanceof PDFStream) return same(a.dict, b.dict) && equal(a.getContents(), b.getContents());
+  if (a instanceof PDFDict && b instanceof PDFDict) {
+    const keys = (d: PDFDict) => d.keys().filter((k) => k !== PDFName.of('Length'));
+    return keys(a).length === keys(b).length && keys(a).every((k) => same(a.get(k), b.get(k)));
+  }
+  if (a instanceof PDFArray && b instanceof PDFArray) return a.size() === b.size() && a.asArray().every((x, i) => same(x, b.get(i)));
+  if (a instanceof PDFRef && b instanceof PDFRef) return a.objectNumber === b.objectNumber;
+  if (a instanceof PDFNumber && b instanceof PDFNumber) return Math.abs(a.asNumber() - b.asNumber()) <= 1e-4 * Math.max(1, Math.abs(a.asNumber()));
+  const [x, y] = [a && bytesOf(a), b && bytesOf(b)];
+  return x && y ? equal(x, y) : a === b;
+}
 
 /** Пройти по всему, на что ведут ссылки. Очередь вместо рекурсии: цепочки закладок и полей бывают в тысячи звеньев. */
 export function walk(context: PDFContext, from: (PDFObject | undefined)[], enter: (ref: PDFRef, o: PDFObject) => boolean, skip: PDFName[] = []): void {
