@@ -13,6 +13,8 @@ files:
   - '!dist/{index,404,help,security,privacy,terms}.html'
   - '!dist/{de,es,fr,pt,ru}/**'
   - '!dist/assets/*.webp'
+  - '!dist/img/**'
+  - '!dist/{robots.txt,sitemap.xml}'
   - '!dist/_headers'
   - '!dist/og.*.jpg'
   - '!dist/film/**'

@@ -98,6 +98,10 @@ test('собранная программа открывает файл, раб�
     const answer = await fetch(link!.split('#')[0]);
     expect(answer.status).toBe(200);
     expect(await answer.text()).toContain('/assets/phone-');
+    // Движок и модели, которые читают сканы: без них программа молча взялась бы за прежний способ
+    const nets = ['ort/ort-wasm-simd-threaded.wasm', 'ocr/lines.onnx', ...['cyrillic', 'latin', 'han'].flatMap((n) => [`ocr/${n}.onnx`, `ocr/${n}.txt`])];
+    const found = await a.page.evaluate((files) => Promise.all(files.map(async (f) => (await fetch(`vendor/${f}`)).status)), [...nets, 'ocr/none.onnx']);
+    expect(found).toEqual([...nets.map(() => 200), 404]);
     await a.close();
     const b = await run();
     await expect(b.page.locator('.fsheet')).toHaveCount(2);
