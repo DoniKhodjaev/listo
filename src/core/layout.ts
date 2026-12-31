@@ -505,9 +505,14 @@ function findGutter(lines: Line[], x0: number, width: number): number | null {
   // Короче бывают номера и отдельные слова, а строки колонок длиннее, даже когда колонок шесть
   const long = (l: Line) => l.w > width * 0.12;
   if (lines.filter(long).length < 6) return null;
+  const strips = groupRows(lines);
   let best: { x: number; to: number; score: number } | null = null;
   for (let x = x0 + width * 0.3; x <= x0 + width * 0.7; x += 4) {
-    const parts = lines.flatMap((l) => cut(l, x)).filter(long);
+    // Спрашиваем только соседей просвета: дальняя ячейка таблицы о нём ничего не говорит
+    const parts = strips.flatMap((r) => {
+      const own = r.flatMap((l) => cut(l, x));
+      return [...own.filter((l) => crosses(l, x)), ...own.filter((l) => l.x + l.w <= x + 3).slice(-1), ...own.filter((l) => l.x >= x - 3).slice(0, 1)];
+    }).filter(long);
     const cross = parts.filter((l) => crosses(l, x)).length;
     const left = parts.filter((l) => l.x + l.w <= x + 3).length;
     const right = parts.filter((l) => l.x >= x - 3).length;
@@ -530,9 +535,14 @@ const listed = ({ text }: Line) => NUMBER.test(text) || BULLET.test(text) || /^\
  * а остальные такие строки пока под вопросом: с заглавной пишут и новую запись, и немецкое существительное. Но если несомненных
  * среди них хотя бы шестая часть или до края доходят почти все строки, это сплошной текст, и вопросов нет.
  */
-function carried(side: Line[]): { on: Set<Line>; maybe: Set<Line> } {
+function carried(side: Line[], alone = true): { on: Set<Line>; maybe: Set<Line>; solid: boolean } {
   const [on, full] = [new Set<Line>(), new Set<Line>()];
-  const small = (l: Line) => !/^[^\p{L}\d(]*\p{Lu}/u.test(l.text);
+  // Время, дата или номер в первой ячейке — не продолжение предложения, хотя начинается строка и не с заглавной
+  const cell = (l: Line) => {
+    const i = l.words.findIndex((w, n) => n > 0 && w.x - l.words[n - 1].x - l.words[n - 1].w > l.size * 1.6);
+    return i > 0 && !l.words.slice(0, i).some((w) => /\p{L}/u.test(w.text));
+  };
+  const small = (l: Line) => !/^[^\p{L}\d(]*\p{Lu}/u.test(l.text) && !cell(l);
   let free = 0;
   side.forEach((l, i) => {
     const above = side[i - 1];
@@ -551,8 +561,8 @@ function carried(side: Line[]): { on: Set<Line>; maybe: Set<Line> } {
   if (said) sure.forEach((l) => on.add(l));
   // Подписи с заглавной буквы бывают одной длины и десять раз подряд, а на пяти строках совпадает всякое
   const solid = side.length > 5 && full.size > side.length * (side.some((l) => /\p{Ll}/u.test(l.text)) ? 0.9 : 0.65);
-  if (solid || (said && sure.length > full.size * 0.15)) full.forEach((l) => on.add(l));
-  return { on, maybe: new Set([...full].filter((l) => !on.has(l))) };
+  if ((solid && alone) || (said && sure.length > full.size * 0.15)) full.forEach((l) => on.add(l));
+  return { on, maybe: new Set([...full].filter((l) => !on.has(l))), solid };
 }
 
 /** При выключке по ширине строка колонки рассыпается на куски: здесь она нужна целиком */
@@ -568,7 +578,10 @@ function together(rows: Line[][], at: number, some = rows): boolean {
     const own = r.filter((l) => !crosses(l, at));
     return [r, [own.filter((l) => center(l) < at), own.filter((l) => center(l) >= at)].map((side) => (side.length ? oneLine(side) : null))];
   }));
-  const flow = [0, 1].map((i) => carried([...sides.values()].flatMap((s) => s[i] ?? [])));
+  const halves = [0, 1].map((i) => [...sides.values()].flatMap((s) => s[i] ?? []));
+  // Имена в столбце таблицы тоже бывают одной длины. За сплошной текст принимаем такое, только когда оно с обеих сторон
+  const same = halves.every((side) => carried(side).solid);
+  const flow = halves.map((side) => carried(side, same));
   const on = (l: Line | null) => flow.some((f) => f.on.has(l!));
   const both = some.map((r) => sides.get(r)!).filter((s) => s.every(Boolean)) as Line[][];
   // Если текст нигде на другую строку не перешёл, то и сомневаться не в чем: каждая строка сама по себе

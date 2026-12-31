@@ -112,6 +112,20 @@ describe('колонки и таблицы на целом листе', () => {
     const rows = [['Фамилия, имя, отчество заявителя', 'Каримов Рустам Анварович'], ['Дата и место рождения', '12 апреля 1985 года, город Самарканд'], ['Гражданство', 'Республика Узбекистан'], ['Кем и когда выдан документ', 'ОВД Мирабадского района, 14.05.2015'], ['Адрес регистрации', 'город Ташкент, улица Навои, дом 12, квартира 45'], ['Адрес проживания', 'город Ташкент, улица Навои, дом 14, квартира 5'], ['Телефон и почта', '+998 90 123-45-67, rustam@example.uz'], ['Место работы и занимаемая должность', 'главный бухгалтер в магазине мебели «Восток»'], ['Общий трудовой стаж', 'двенадцать лет и четыре месяца']];
     expect(texts(put(rows.flatMap(([a, b], i): Parameters<typeof put>[0] => [[a, 50, 100 + i * 18], [b, 270, 100 + i * 18]])))).toEqual([rows]);
   });
+  /** Строки таблицы: ячейки начинаются в местах xs, шаг строк step */
+  const grid = (rows: string[][], xs: number[], step: number) => put(rows.flatMap((r, i) => r.map((c, k): Parameters<typeof put>[0][number] => [c, xs[k], 100 + i * step, 10])));
+  const NAMES = ['Абдуллаев Рустам Анварович', 'Белова Елена Сергеевна', 'Васильев Пётр Иванович', 'Григорьева Анна Олеговна', 'Давыдов Тимур Андреевич', 'Ермакова Нина Васильевна', 'Жуков Олег Павлович', 'Захарова Мария Ильинична', 'Каримов Шавкат Рустамович', 'Лебедева Ольга Николаевна', 'Морозов Даниил Сергеевич', 'Орлова Вера Михайловна'];
+  const JOBS = ['директор', 'главный бухгалтер', 'менеджер по продажам', 'юрист', 'начальник склада', 'офис-менеджер', 'инженер', 'дизайнер', 'водитель', 'редактор', 'кладовщик', 'секретарь'];
+  const TALKS = ['Opening words from the city council', 'How the bridge was built in one year', 'Paper, light and water in one house', 'Coffee and a walk along the river', 'What visitors ask us most of all', 'A short film about the old harbour', 'Lunch in the garden behind the hall', 'New rooms for the children’s library', 'Questions from the people in the hall', 'Maps of the town from 1850 to 1950', 'Music by the school string quartet', 'Closing words and a group picture'];
+  const SPEAKERS = ['Anna Baker', 'Boris Carter', 'Clara Davidson', 'Daniel Edwards', 'Elena Fletcher', 'George Grant', 'Helen Harrison', 'Ivan Jackson', 'Julia Lopez', 'Karim Mitchell', 'Laura Osborne', 'Martin Petrov'];
+  it.each([13, 15, 17])('список людей и расписание остаются таблицами целиком, шаг строк %s', (step) => {
+    const staff = [['Фамилия, имя, отчество', 'Должность', 'Телефон'], ...NAMES.map((n, i) => [n, JOBS[i], `+998 9${i % 10} 123-45-${10 + i * 7}`])];
+    for (const xs of [[50, 230, 420], [50, 220, 380], [60, 250, 400]]) expect(texts(grid(staff, xs, step)), `список, ячейки с ${xs}`).toEqual([staff]);
+    const numbered = [['№', 'Фамилия, имя, отчество', 'Должность', 'Телефон'], ...staff.slice(1).map((r, i) => [`${i + 1}`, ...r])];
+    expect(texts(grid(numbered, [50, 90, 250, 420], step)), 'список с номерами').toEqual([numbered]);
+    const programme = [['Time', 'Event', 'Speaker'], ...TALKS.map((t, i) => [`${9 + Math.floor(i / 2)}:${i % 2 ? '30' : '00'}`, t, SPEAKERS[i]])];
+    for (const xs of [[50, 110, 400], [60, 130, 380]]) expect(texts(grid(programme, xs, step)), `расписание, ячейки с ${xs}`).toEqual([programme]);
+  });
   it('таблица под колонками не делится пополам', () => {
     const goods = [['Товар', 'Штук', 'Цена', 'Сумма'], ['Стол письменный угловой', '12', '450 000', '5 400 000'], ['Кресло с подголовником', '24', '890 000', '21 360 000'], ['Шкаф для документов', '6', '100 000', '600 000']];
     const got = texts(put([...[0, 1].flatMap((i) => fill(part(i, 2), 50 + i * 260, 100, 45)), ...goods.flatMap((r, i) => r.map((c, k): Parameters<typeof put>[0][number] => [c, k ? [0, 230, 400, 535][k] - c.length * 5.5 : 50, 300 + i * 18]))]));
