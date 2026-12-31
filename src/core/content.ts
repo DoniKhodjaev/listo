@@ -93,6 +93,25 @@ export function* operators(s: Uint8Array): Generator<Op> {
   }
 }
 
+/** Имя, которое взяла команда: рисунок (Do), узор (scn) или настройки, где бывает маска (gs) */
+export type Call = [name: string, by: 'Do' | 'scn' | 'gs'];
+const CALLS = (['Do', 'scn', 'SCN', 'gs'] as const).map((word) => [Array.from(word, (c) => c.charCodeAt(0)), word === 'SCN' ? 'scn' : word] as const);
+
+/**
+ * Что вызывают команды. Полный разбор большого чертежа долгий, поэтому ищем сами имена: изредка найдётся лишнее,
+ * внутри строки или снимка, зато пропустить ничего нельзя.
+ */
+export function calls(s: Uint8Array): Call[] {
+  const out: Call[] = [];
+  for (let i = s.indexOf(0x2f); i >= 0; i = s.indexOf(0x2f, i + 1)) {
+    const end = after(s, i);
+    const at = gap(s, end);
+    const by = CALLS.find(([word]) => word.every((c, k) => s[at + k] === c) && (at + word.length >= s.length || SPACE[s[at + word.length]] || DELIM[s[at + word.length]]));
+    if (by) out.push([latin(s, i + 1, end), by[1]]);
+  }
+  return out;
+}
+
 /**
  * Собрать содержимое заново. fn смотрит на команду и отвечает, чем её заменить: '' убирает, null оставляет как есть.
  * Если менять нечего, вернёт null.
@@ -139,15 +158,14 @@ export function withoutKeys(dict: string, keys: string[]): string | null {
 }
 
 const N = (s: string) => PDFName.of(s);
-const decode = (o: PDFObject | undefined) => (o instanceof PDFRawStream ? decodePDFRawStream(o).decode() : o instanceof PDFStream ? o.getContents() : new Uint8Array());
+export const decode = (o: PDFObject | undefined) => (o instanceof PDFRawStream ? decodePDFRawStream(o).decode() : o instanceof PDFStream ? o.getContents() : new Uint8Array());
 const dictOf = (o: PDFObject | undefined) => (o instanceof PDFDict ? o : undefined);
 
 type Fix = (content: Uint8Array, resources: PDFDict | undefined) => Uint8Array | null;
 
-/** Исправить содержимое страницы. В файле оно бывает разрезано на куски в любом месте, поэтому читаем его целиком. */
-export function fixPage(page: PDFPage, fn: Fix): void {
-  const { context } = page.doc;
-  const c = page.node.lookup(N('Contents'));
+/** Команды страницы. В файле они бывают разрезаны на куски в любом месте, поэтому читаем их целиком. */
+export function contentOf({ node, doc: { context } }: PDFPage): Uint8Array {
+  const c = node.lookup(N('Contents'));
   const parts = (c instanceof PDFArray ? c.asArray().map((r) => context.lookup(r)) : [c]).map(decode);
   const whole = new Uint8Array(parts.reduce((n, p) => n + p.length + 1, 0)).fill(10);
   let at = 0;
@@ -155,7 +173,13 @@ export function fixPage(page: PDFPage, fn: Fix): void {
     whole.set(p, at);
     at += p.length + 1;
   }
-  const next = fn(whole, page.node.Resources());
+  return whole;
+}
+
+/** Исправить содержимое страницы */
+export function fixPage(page: PDFPage, fn: Fix): void {
+  const { context } = page.doc;
+  const next = fn(contentOf(page), page.node.Resources());
   if (next) page.node.set(N('Contents'), context.register(context.flateStream(next)));
 }
 

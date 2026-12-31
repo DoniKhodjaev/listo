@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFStream, PDFString, type PDFDocument, type PDFObject, type PDFPage } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFPageTree, PDFStream, PDFString, type PDFDocument, type PDFObject, type PDFPage } from '@cantoo/pdf-lib';
 import { fixForms, fixPage, markLists, rewrite, withoutKeys } from './content';
 import { geometry, visualRect } from './doc';
 import { visibility } from './layers';
@@ -219,10 +219,11 @@ export function tidyForm(doc: PDFDocument): void {
   }
 }
 
-/** Оставить от документа одни страницы: ни свойств, ни закладок, ни вложений */
+/** Оставить от документа одни страницы: ни свойств, ни закладок, ни вложений. Шрифты и снимки у каждой свои, и общие для папки не нужны. */
 export function bare(doc: PDFDocument): void {
   const keep = ['Type', 'Pages', 'PageLayout', 'ViewerPreferences', 'Lang'];
   for (const [k] of doc.catalog.entries()) if (!keep.includes(k.decodeText())) doc.catalog.delete(k);
+  for (const [, x] of doc.context.enumerateIndirectObjects()) if (x instanceof PDFPageTree) x.delete(N('Resources'));
   doc.context.trailerInfo.Info = undefined;
 }
 

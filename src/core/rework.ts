@@ -6,6 +6,7 @@ import { IDENTITY, inverse, type Mat } from './matrix';
 import { withPdfium, type PdfiumDoc } from './pdfium';
 import { ownPictures } from './scan/own';
 import { anew, dotsIn, joined, split, splitFrom, veilOf } from './scan/split';
+import { sight } from './shown';
 
 const N = (s: string) => PDFName.of(s);
 /** Сколько листов PDFium получает за раз */
@@ -33,19 +34,38 @@ function holed({ dict }: PDFStream): boolean {
   }
 }
 
-/** Где на листе лежит снимок с такими байтами: его имя, а если он внутри форм, то перед ним и их имена */
-function pathTo(res: PDFDict | undefined, raw: Uint8Array, depth = 0): PDFName[] | null {
-  const list = res?.lookup(N('XObject'));
-  if (!(list instanceof PDFDict)) return null;
-  for (const name of list.keys()) {
-    const x = list.lookup(name);
-    if (!(x instanceof PDFStream)) continue;
-    if (kindOf(x) === N('Image') && equal(x.getContents(), raw) && !holed(x)) return [name];
-    const inner = kindOf(x) === N('Form') && depth < 8 && x.dict.lookup(N('Resources'));
-    const rest = inner instanceof PDFDict && pathTo(inner, raw, depth + 1);
-    if (rest) return [name, ...rest];
+/**
+ * Где на листе лежит снимок с такими байтами: его имя, а если он внутри форм, то перед ним и их имена.
+ * Дорога к нему должна быть одна: формы берут снимки из общих списков и бывают вложены в самих себя,
+ * и тогда неизвестно, какой из дорог он попал на лист.
+ */
+function pathTo(top: PDFDict | undefined, raw: Uint8Array): PDFName[] | null {
+  if (!top) return null;
+  type Place = { res: PDFDict; name: PDFName };
+  /** Через какую форму впервые пришли к этому описанию */
+  const from = new Map<PDFDict, Place | null>([[top, null]]);
+  const again = new Set<PDFDict>();
+  const found: Place[] = [];
+  for (const res of from.keys()) {
+    const list = res.lookup(N('XObject'));
+    if (!(list instanceof PDFDict)) continue;
+    for (const name of list.keys()) {
+      const x = list.lookup(name);
+      if (!(x instanceof PDFStream)) continue;
+      if (kindOf(x) === N('Image') && equal(x.getContents(), raw) && !holed(x)) found.push({ res, name });
+      const inner = kindOf(x) === N('Form') ? x.dict.lookup(N('Resources')) : undefined;
+      if (!(inner instanceof PDFDict)) continue;
+      if (from.has(inner)) again.add(inner);
+      else from.set(inner, { res, name });
+    }
   }
-  return null;
+  if (found.length !== 1) return null;
+  const path: PDFName[] = [];
+  for (let at: Place | null = found[0]; at; at = from.get(at.res)!) {
+    if (again.has(at.res)) return null;
+    path.unshift(at.name);
+  }
+  return path;
 }
 
 /** Описание листа, в котором вместо снимка стоит другой. Прежнее не трогаем: на него могут смотреть и другие листы. */
@@ -92,16 +112,15 @@ export async function rework(
   await doc.flush();
   const { context, catalog } = doc;
   const list = [...pages];
-  /** Сколько точек во всех картинках листа */
+  const notes = o.annots ? ['Annots'] : [];
+  const look = sight(doc);
+  /** Сколько точек в картинках листа. Считаем те, что он показывает: в списке могут стоять снимки всего документа. */
   const weigh = (i: number): number => {
     let sum = 0;
-    const seen = new Set<PDFRef>();
-    walk(context, [doc.getPage(i).node.Resources()], (ref, x) => {
-      if (isPage(x) || seen.has(ref)) return false;
-      seen.add(ref);
-      sum += dotsIn(x);
-      return true;
-    });
+    for (const ref of look(doc.getPage(i), notes).refs) {
+      const x = context.lookup(ref, PDFStream);
+      for (const y of [x, x.dict.lookup(N('SMask')), x.dict.lookup(N('Mask'))]) if (y) sum += dotsIn(y);
+    }
     return sum;
   };
   /** Где кончается порция, которая начинается с этого листа */
@@ -111,7 +130,7 @@ export async function rework(
     for (let sum = weigh(list[from]); to < Math.min(list.length, from + PORTION); to++) if ((sum += weigh(list[to])) > HEAVY) break;
     return to;
   };
-  const unite = o.paint ? ownPictures(doc, list) : null;
+  const unite = o.paint ? ownPictures(doc, list, notes) : null;
   const [root, tree, note] = [context.nextRef(), context.nextRef(), context.nextRef()];
   // Кто на что ссылается. Общее для нескольких листов PDFium обязан копировать, а не править на месте.
   const users = new Map<PDFRef, number>();

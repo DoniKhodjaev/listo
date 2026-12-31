@@ -20,6 +20,7 @@ import { embedBits } from '../ccitt';
 import { rework } from '../rework';
 import { retype, spread } from '../scan/retype';
 import { scanned, type Scan } from '../scanned';
+import { sight, watch } from '../shown';
 import { flattened, openFlat, pdfOut, plain } from './organize';
 
 export type Anchor = 'tl' | 'tc' | 'tr' | 'ml' | 'mc' | 'mr' | 'bl' | 'bc' | 'br';
@@ -1209,18 +1210,22 @@ export async function redact(file: PdfFile, o: RedactOptions, ctx: OpCtx): Promi
   });
 
   let doc = await loadPdf(src);
+  const forget = watch(doc, hidden.keys());
   const burned: number[] = [];
   if (hidden.size) {
     setAside(doc, hidden);
+    const look = sight(doc);
     const risky = new Map<number, Box[]>();
     let done = 0;
     await rework(doc, hidden.keys(), (d, at, i) => {
       ctx.progress(0.4 + (done++ / hidden.size) * 0.4, t`Стираю на странице ${i + 1}`);
       if (d.annotCount(at)) d.flatten(at);
-      if (d.redact(at, hidden.get(i)!, { black: o.black })) risky.set(i, hidden.get(i)!);
+      if (d.redact(at, hidden.get(i)!, { black: o.black, veils: look(doc.getPage(i), ['Annots']).veils })) risky.set(i, hidden.get(i)!);
       return true;
     }, { annots: true, paint: true });
     if (risky.size && !o.paranoid) {
+      // Пометки уже впечатаны, и на снимок листа легли бы второй раз
+      for (const i of risky.keys()) doc.getPage(i).node.delete(PDFName.of('Annots'));
       await burn(doc, { name: file.name, bytes: await savePdf(doc) }, risky, o.black);
       burned.push(...[...risky.keys()].map((i) => i + 1));
     }
@@ -1249,6 +1254,7 @@ export async function redact(file: PdfFile, o: RedactOptions, ctx: OpCtx): Promi
     await repaint(doc, now, { dpi: 200, look: 'color', quality: 0.85, keepText: false }, ctx);
     bare(doc);
   }
+  forget(doc);
   const note = [
     t`удалено фрагментов: ${count}`, strings && t`в закладках, полях и свойствах: ${strings}`, files && t`убрано вложений: ${files}`,
     burned.length && t`страницы картинкой: ${burned.join(', ')}`,

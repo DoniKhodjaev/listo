@@ -25,11 +25,13 @@ const contentOf = (x: PDFStream) => (x instanceof PDFRawStream ? decodePDFRawStr
 /** Сколько точек в картинке */
 export const dotsIn = (x: PDFObject): number => (isImage(x) ? sizeOf(x)[0] * sizeOf(x)[1] : 0);
 
+/** Другие варианты того же снимка: они показали бы прежние слова */
+const OTHERS = ['Alternates', 'OPI'];
+
 /** Тот же снимок с правкой: меняются байты и то, как они сжаты, а профиль цвета, маска и прочее остаются */
 export function anew(context: PDFContext, old: PDFStream, { jpeg, dots }: Renewed): PDFStream {
   const dict = old.dict.clone(context);
-  // Другие варианты того же снимка показали бы прежние слова
-  for (const k of ['Length', 'Alternates', 'OPI']) dict.delete(N(k));
+  for (const k of ['Length', ...OTHERS]) dict.delete(N(k));
   if (jpeg) {
     const [filter, params] = ['Filter', 'DecodeParms'].map((k) => dict.lookup(N(k)));
     if (filter instanceof PDFArray) {
@@ -148,15 +150,17 @@ export function joined(doc: PDFDocument, form: PDFStream, was: PDFStream): PDFSt
   const [color, shape] = [painted(parts[1]), painted(parts[3])];
   if (!color && !shape) return was;
   const veil = veilOf(was)!;
+  const soft = was.dict.lookup(N('SMask')) === veil;
   let out: PDFStream = PDFRawStream.of(was.dict.clone(context), was.getContents());
   if (color) {
     const p = pointsOf(parts[0]);
     if (p.width * 2 < sizeOf(veil)[0]) spread(p, color);
     out = anew(context, was, { dots: { width: p.width, height: p.height, gray: p.step < 3, data: p.data } });
   }
+  // Прежние слова остались бы и в другом варианте снимка, и во второй маске: там, где есть первая, её не показывают
+  for (const k of [...OTHERS, ...(soft ? ['Mask'] : [])]) out.dict.delete(N(k));
   if (!shape) return out;
   const { width, height, step, data } = pointsOf(parts[2]);
-  const soft = was.dict.lookup(N('SMask')) === veil;
   const now = new Uint8Array(width * height);
   for (let i = 0; i < now.length; i++) if (!shape[i]) now[i] = soft ? data[i * step] : +(data[i * step] < GRAY);
   if (!soft) out.dict.set(N('Mask'), bitsStream(doc, now, width, height, true));

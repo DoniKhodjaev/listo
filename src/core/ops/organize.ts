@@ -1,7 +1,7 @@
 import { PDFArray, PDFDict, PDFName, PDFNumber, degrees, type PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
 import { t } from '@/i18n';
 import { UserError, type OpCtx, type OutFile, type PdfFile } from '../env';
-import { assemble, decrypt, looksEncrypted, splitEvery } from '../qpdf';
+import { assemble, compact, decrypt, looksEncrypted, splitEvery } from '../qpdf';
 import { openPdfium, withPdfium, type PdfiumDoc } from '../pdfium';
 import { flawed, ownPage, geometry, loadPdf, newPdf, num, pagesToForms, placeForm, savePdf, sound, userToVisual, visualRect, visualToUser } from '../doc';
 import { Painter } from '../painter';
@@ -13,6 +13,8 @@ import { dropTags, tidyTags } from '../tags';
 import { contentBounds, distance, fingerprint, inkRatio, skewAngle } from '../pixels';
 import { press } from '../press';
 import { rework } from '../rework';
+import { dropCopies } from '../scrub';
+import { watch } from '../shown';
 import { chain, rotate, scale, translate, type Mat } from '../matrix';
 
 export const pdfOut = (name: string, bytes: Uint8Array, note?: string): OutFile => ({ name, bytes, mime: 'application/pdf', note });
@@ -571,6 +573,7 @@ export async function crop(file: PdfFile, o: CropOptions): Promise<OutFile[]> {
   }
   const doc = await loadPdf(src);
   if (o.erase) {
+    const forget = watch(doc, rects.keys());
     await rework(doc, rects.keys(), (page, at, i) => {
       const { width: W, height: H } = page.page(at);
       const r = rects.get(i)!;
@@ -582,12 +585,15 @@ export async function crop(file: PdfFile, o: CropOptions): Promise<OutFile[]> {
       ].filter((b) => b.w > 0.5 && b.h > 0.5));
       return true;
     }, { paint: true });
+    forget();
+    dropCopies(doc);
   }
   for (const [i, r] of rects) {
     const p = doc.getPage(i);
     setBox(p, visualRect(geometry(p), r.x, r.y, r.w, r.h));
   }
-  return [pdfOut(file.name, await savePdf(doc))];
+  const out = await savePdf(doc);
+  return [pdfOut(file.name, o.erase ? await compact(out) : out)];
 }
 
 /**

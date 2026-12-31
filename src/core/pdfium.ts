@@ -162,6 +162,9 @@ export interface Box {
   h: number;
 }
 
+/** Сквозь что виден снимок: узор, узор с отдельно заданным цветом или маска */
+export type Veil = 'pattern' | 'tint' | 'mask';
+
 /** Слово, нарисованное на снимке. Вместо букв там появляется такая же бумага, а из слоя распознавания слово уходит. */
 export interface Patch extends Box {
   /** Где слово лежит в невидимом слое */
@@ -692,8 +695,9 @@ export class PdfiumDoc {
    * Удалить содержимое под прямоугольниками. Текст и пиксели картинок исчезают из файла.
    * Векторную графику целиком под меткой тоже убираем. Если сложная фигура попала под метку
    * лишь частично, вырезать кусок нельзя — возвращаем true: страницу надо превратить в картинку.
+   * veils — сквозь что на листе видны снимки. До таких движок не достаёт, и фигура, залитая ими, тоже сложная.
    */
-  redact(index: number, boxes: Box[], opts: { black?: boolean } = {}): boolean {
+  redact(index: number, boxes: Box[], opts: { black?: boolean; veils?: Set<Veil> } = {}): boolean {
     const { m } = this;
     return this.withPage(index, (page, g) => {
       this.eraseRects(page, g, boxes, !!opts.black);
@@ -701,7 +705,8 @@ export class PdfiumDoc {
       for (let i = m.FPDFPage_CountObjects(page) - 1; i >= 0; i--) {
         const obj = m.FPDFPage_GetObject(page, i);
         const type = m.FPDFPageObj_GetType(obj);
-        if (type !== 2 && type !== 4 && type !== 5) continue;
+        const veil = !!opts.veils?.size && this.isVeil(obj, type, opts.veils);
+        if (type !== 2 && type !== 4 && type !== 5 && !veil) continue;
         const b = this.objBox(obj, g);
         const hit = boxes.filter((r) => overlaps(b, r));
         if (!hit.length) continue;
@@ -709,7 +714,7 @@ export class PdfiumDoc {
           // Чёрную плашку, которую только что поставили, не трогаем
           if (opts.black && type === 2 && hit.some((r) => same(r, b))) continue;
           if (m.FPDFPage_RemoveObject(page, obj)) m.FPDFPageObj_Destroy(obj);
-        } else if (this.isComplex(obj, type)) leftovers = true;
+        } else if (veil || this.isComplex(obj, type)) leftovers = true;
       }
       m.FPDFPage_GenerateContent(page);
       return leftovers;
@@ -1251,6 +1256,21 @@ export class PdfiumDoc {
     const corners = [[l, b], [r, b], [l, t], [r, t]].map(([x, y]) => apply(outer, x, y));
     const [xs, ys] = [0, 1].map((i) => corners.map((c) => c[i]));
     return this.boxVisual(g, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys));
+  }
+
+  /** Может ли сквозь эту фигуру быть виден снимок. Цветной узор движок выдаёт за заливку, всегда одну и ту же серую. */
+  private isVeil(obj: number, type: number, veils: Set<Veil>): boolean {
+    const { m, mem } = this;
+    if (type === 1) return false;
+    if (veils.has('mask') && m.FPDFPageObj_HasTransparency(obj)) return true;
+    if (type === 5) return Array.from({ length: m.FPDFFormObj_CountObjects(obj) }, (_, i) => m.FPDFFormObj_GetObject(obj, i)).some((x) => this.isVeil(x, m.FPDFPageObj_GetType(x), veils));
+    if (type !== 2) return false;
+    const p = mem.malloc(16);
+    const read = (n: number) => Array.from(this.heap.HEAPU32.subarray(p >> 2, (p >> 2) + n));
+    const filled = !!m.FPDFPath_GetDrawMode(obj, p, p + 4) && read(1)[0] !== 0;
+    const gray = !!m.FPDFPageObj_GetFillColor(obj, p, p + 4, p + 8, p + 12) && read(3).every((v) => v === 191);
+    mem.free(p);
+    return filled && (veils.has('tint') || (gray && veils.has('pattern')));
   }
 
   /** Прямоугольники и прямые ничего не выдают, а вот кривые могут оказаться буквами или подписью */

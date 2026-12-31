@@ -138,6 +138,35 @@ describe('новое слово пишется в сам снимок', () => {
     expect(pictures(await loadPdf({ name: 'x', bytes: out }))).toHaveLength(2);
   });
 
+  /** Список картинок у листа и у рисунков один. Рисунки стоят в нём раньше снимка, а показывает его первый из них. */
+  const looped = (n: number, scan: Put | null = null): Put => async (doc, page, r) => {
+    const res = doc.context.nextRef();
+    const forms = Array.from({ length: n }, (_, i) => [`F${i}`, doc.context.register(doc.context.stream(i ? 'q Q' : 'q /Im Do Q', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 1, 1], Resources: res } as never))]);
+    doc.context.assign(res, doc.context.obj({ XObject: { ...Object.fromEntries(forms), ...(!scan && { Im: await KINDS['серый JPEG'](doc, r) }) } } as never));
+    page.node.set(N('Resources'), res);
+    if (scan) return scan(doc, page, r);
+    page.node.addContentStream(doc.context.register(doc.context.stream(`q ${W} 0 0 ${H} 0 0 cm /F0 Do Q`)));
+  };
+  /** Два листа берут снимки из одного списка, и сами снимки одинаковы */
+  const alike: Put = async (doc, page, r) => {
+    const [one, two] = [await KINDS['серый JPEG'](doc, r), await KINDS['серый JPEG'](doc, r)];
+    const res = doc.context.register(doc.context.obj({ XObject: { I2: two, I1: one } } as never));
+    for (const [i, sheet] of [page, doc.addPage([W, H])].entries()) {
+      sheet.node.set(N('Resources'), res);
+      sheet.node.addContentStream(doc.context.register(doc.context.stream(`q ${W} 0 0 ${H} 0 0 cm /I${i + 1} Do Q`)));
+    }
+  };
+  it.each<[string, Put]>([
+    ['рисунок берёт снимок из того же списка, в котором лежит сам', looped(3)],
+    ['в таком списке много рисунков, а снимок записан среди команд листа', looped(12, ODD['снимок записан прямо среди команд листа'])],
+    ['в общем списке два одинаковых снимка', alike],
+  ])('новое слово видно на листе, даже если к снимку ведёт не одна дорога: %s', async (_, way) => {
+    const file = await snap(sheetOf('Кравцов'), { put: way });
+    const out = await swap(file, 'Кравцов', 'Орловский');
+    only(await shoot(file.bytes), await shoot(out));
+    await like(file, out, way);
+  }, 20_000);
+
   it('старых букв в файле больше нет, а профиль цвета, подсказки и пометки снимка остаются', async () => {
     const own: Put = async (doc, page, r) => {
       const profile = doc.context.register(PDFRawStream.of(doc.context.obj({ N: 3, Alternate: 'DeviceRGB' } as never) as unknown as PDFDict, new Uint8Array(200)));

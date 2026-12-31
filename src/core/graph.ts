@@ -64,15 +64,21 @@ export function pairs(context: PDFContext, tree: PDFObject | undefined, leaf: 'N
   return out;
 }
 
+/** До каких объектов можно дойти от каталога */
+export function reachable({ context }: PDFDocument): Set<PDFRef> {
+  const live = new Set<PDFRef>();
+  const { Root, Info, Encrypt, ID } = context.trailerInfo;
+  walk(context, [Root, Info, Encrypt, ID], (ref) => !live.has(ref) && !!live.add(ref));
+  return live;
+}
+
 /** Выбросить объекты, до которых не дойти от каталога: убранные страницы, прошлые версии, следы правок */
 export function sweep(doc: PDFDocument): void {
   const { context } = doc;
   const all = context.enumerateIndirectObjects();
   // Часть файла не разобрана, и на что она ссылается, неизвестно
   if (all.some(([, o]) => o instanceof PDFInvalidObject)) return;
-  const live = new Set<PDFRef>();
-  const { Root, Info, Encrypt, ID } = context.trailerInfo;
-  walk(context, [Root, Info, Encrypt, ID], (ref) => !live.has(ref) && !!live.add(ref));
+  const live = reachable(doc);
   for (const [ref] of all) if (!live.has(ref)) context.delete(ref);
 }
 
