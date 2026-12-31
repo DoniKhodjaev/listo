@@ -21,7 +21,8 @@ const scan = async (page: Page, url: string) => {
   // Открыть программу заново надо до примера: положив его, она сама уходит на главный экран, а Safari из-за этого бросает перезагрузку
   await page.goto(`${url}app.html`);
   await page.goto(`${url}app.html#/sample`);
-  await expect(page.locator('.fsheet')).toContainText('Договор поставки № 18.pdf');
+  // Старый Mac на Intel, занятый соседними проверками, собирает пример дольше пяти секунд
+  await expect(page.locator('.fsheet')).toContainText('Договор поставки № 18.pdf', { timeout: 20_000 });
   await page.goto(`${url}app.html#/t/scan-effect`);
   await page.locator('.run .btn.main, .btn.main').last().click();
   await expect(page.locator('.results h2')).toBeVisible({ timeout: 20_000 });

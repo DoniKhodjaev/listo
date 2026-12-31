@@ -733,6 +733,8 @@ test('на телефоне языки лежат в меню, а на стра�
   await expect(list.getByRole('link')).toHaveText(LANGS.map(([, title]) => title));
   await list.getByRole('link', { name: 'Español' }).click();
   await expect(page).toHaveURL(/\/es\/$/);
+  // Пока страница открывается, её высота меняется, и щелчок у самого низа попадает мимо ссылки
+  await page.waitForLoadState();
   await page.getByRole('contentinfo').getByRole('link', { name: 'Tus datos' }).click();
   await expect(page).toHaveURL(/\/es\/privacy\.html$/);
   await page.locator('#tongue summary').click();
