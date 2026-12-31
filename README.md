@@ -269,7 +269,7 @@ You can host your own copy of the site for free, on GitHub Pages or anywhere els
 | --- | --- |
 | You open Listo in the browser for the first time | the app itself |
 | You convert from Word, Excel or PowerPoint in the browser for the first time | LibreOffice, 74 MB. The desktop app already has it inside |
-| You recognize text in the browser for the first time | the models that read scans, 13 to 41 MB depending on the languages. The desktop app already has them inside |
+| You recognize text in the browser for the first time | the models that read scans, 5 to 41 MB depending on the languages. The desktop app already has them inside |
 | You choose a new recognition language | its dictionary, from `cdn.jsdelivr.net` |
 | You choose a new pair of languages for translation | its dictionary, 12 to 75 MB, from the same place |
 | You open a file from a link | the file, straight from its site |

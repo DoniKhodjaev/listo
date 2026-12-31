@@ -118,7 +118,7 @@ export const ES: Record<string, string> = {
   'Converting from Word, Excel or PowerPoint for the first time': 'Convertir desde Word, Excel o PowerPoint por primera vez',
   'LibreOffice downloads, 74 MB': 'se descarga LibreOffice, 74 MB',
   'Recognizing text for the first time': 'Reconocer texto por primera vez',
-  'the models that read scans download, 13 to 41 MB': 'se descargan los modelos que leen escaneos, de 13 a 41 MB',
+  'the models that read scans download, 5 to 41 MB': 'se descargan los modelos que leen escaneos, de 5 a 41 MB',
   'A new recognition language': 'Un idioma nuevo para reconocer texto',
   'its dictionary downloads': 'se descarga su diccionario',
   'A new pair of languages for translation': 'Un par de idiomas nuevo para traducir',
