@@ -2,25 +2,25 @@
  {
   "name": "Scan, Liefervertrag Nr. 18.pdf",
   "before": 900745,
-  "after": 71008,
+  "after": 71444,
   "pages": 2,
-  "words": 246,
-  "ms": 9239
+  "words": 248,
+  "ms": 7742
  },
  {
   "name": "Scan, Vollmacht.pdf",
   "before": 415921,
-  "after": 32433,
+  "after": 32597,
   "pages": 1,
   "words": 75,
-  "ms": 4853
+  "ms": 5240
  },
  {
   "name": "Scan, Lieferschein.pdf",
-  "before": 431816,
-  "after": 34587,
+  "before": 431817,
+  "after": 34790,
   "pages": 1,
   "words": 87,
-  "ms": 4895
+  "ms": 4831
  }
 ]

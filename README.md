@@ -85,7 +85,7 @@ Set up the steps once and run them on any number of files. The ready workflow â€
 | --- | --- | --- | --- |
 | **Agreement, 2 pages** | 861 KB | 68 KB | 282 |
 | **Letter of authority** | 400 KB | 30 KB | 84 |
-| **Delivery note** | 410 KB | 32 KB | 97 |
+| **Delivery note** | 410 KB | 32 KB | 98 |
 
 <p><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/workflow-en-dark.webp"><img alt="A workflow of four steps: straighten the scan, remove blank pages, recognize text, compress. Next to it, a page after the workflow" src="docs/img/workflow-en-light.webp"></picture></p>
 

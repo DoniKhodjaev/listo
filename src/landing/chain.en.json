@@ -1,26 +1,26 @@
 [
  {
-  "name": "Scan, supply Agreement No. 18.pdf",
-  "before": 881997,
-  "after": 69342,
+  "name": "Scan, Supply Agreement No. 18.pdf",
+  "before": 882010,
+  "after": 70097,
   "pages": 2,
   "words": 282,
-  "ms": 6091
+  "ms": 9196
  },
  {
-  "name": "Scan, letter of Authority.pdf",
-  "before": 409428,
-  "after": 30695,
+  "name": "Scan, Letter of Authority.pdf",
+  "before": 409390,
+  "after": 30940,
   "pages": 1,
   "words": 84,
-  "ms": 3288
+  "ms": 5895
  },
  {
-  "name": "Scan, delivery Note.pdf",
-  "before": 419667,
-  "after": 32403,
+  "name": "Scan, Delivery Note.pdf",
+  "before": 419592,
+  "after": 32754,
   "pages": 1,
-  "words": 97,
-  "ms": 4178
+  "words": 98,
+  "ms": 5345
  }
 ]
