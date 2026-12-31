@@ -18,8 +18,9 @@ const filled = async (page: Page, url: string) => {
 
 /** Положить на стол скан: договор из примера, снятый как будто сканером */
 const scan = async (page: Page, url: string) => {
+  // Открыть программу заново надо до примера: положив его, она сама уходит на главный экран, а Safari из-за этого бросает перезагрузку
+  await page.goto(`${url}app.html`);
   await page.goto(`${url}app.html#/sample`);
-  await page.reload();
   await expect(page.locator('.fsheet')).toContainText('Договор поставки № 18.pdf');
   await page.goto(`${url}app.html#/t/scan-effect`);
   await page.locator('.run .btn.main, .btn.main').last().click();
