@@ -193,7 +193,7 @@ How to turn it on and write commands: [Listo in the terminal](COMMAND-LINE.md).
 | **Layers** | Shows and hides the layers of a drawing, map or mockup and deletes the ones you don't need. | what's visible, delete hidden layers from the file |
 | **Remove annotations** | Removes comments, highlights, links and fields. | comments and highlights, links, form fields |
 | **Remove pictures or text** | Keeps only what you need on the pages: no pictures, no text or no lines. | what to remove, apply to pages |
-| **Find and replace** | Changes text right in the PDF: the old word is deleted from the file and the line shifts to fit the new one. | find, replace with, match case, whole word only, apply to pages |
+| **Find and replace** | Changes text right in the PDF: the new word takes the place of the old one, and the line shifts to fit it. | find, replace with, match case, whole word only, apply to pages |
 | **Bookmarks** | Creates bookmarks from the document's headings or from your list. | source, list of bookmarks |
 | **Table of contents** | Builds a table of contents from bookmarks or headings and inserts it at the beginning. The lines are working links. | title, font, font size, page numbers |
 | **Links** | Makes website and email addresses clickable, removes links or collects them in a table. | what to do |
@@ -351,6 +351,7 @@ The translator runs on your computer. Each pair of languages is downloaded once,
 - **Repeat the layout in Word exactly.** Text, tables, pictures and links carry over, complex columns need fixing by hand.
 - **Translate like a person.** The translator gets the meaning across but makes mistakes in names and terms. Check important papers against the original.
 - **Read handwriting.** Text recognition is made for printed letters.
+- **Delete words from a scan by correcting them.** In some scans the old letters stay in the file under the new ones. To delete words for good, cover them with “Redact” right away.
 - **Guess passwords.** An encrypted file opens only with its password. Old DOC, XLS and PPT files with a password won’t open: save them without it in Word or Excel first.
 - **Vouch for someone else’s signature.** Listo sees whether the document changed after signing. Whether to trust the issuer of the certificate is up to you.
 - **Certify PDF/A.** Listo prepares the file and checks it against the requirements itself. We have not confirmed the result with an official validator such as veraPDF.

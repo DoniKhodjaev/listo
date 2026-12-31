@@ -1936,7 +1936,7 @@ export const DE: Record<string, string> = {
   'Линии и заливки': 'Linien und Füllungen',
   'Найти и заменить': 'Suchen und ersetzen',
   'Заменить': 'Ersetzen',
-  'Меняет текст прямо в PDF: старое слово удаляется из файла, строка подвигается под новое.': 'Ändert Text direkt im PDF: Das alte Wort wird aus der Datei gelöscht, und die Zeile passt sich dem neuen an.',
+  'Меняет текст прямо в PDF: новое слово встаёт на место старого, а строка подвигается под него.': 'Ändert Text direkt im PDF: Das neue Wort tritt an die Stelle des alten, und die Zeile passt sich ihm an.',
   'замена текста исправить слово replace опечатка': 'text ersetzen korrigieren wort tippfehler bearbeiten suchen austauschen',
   'Заменить на': 'Ersetzen durch',
   'Пусто: просто удалить': 'Leer: einfach löschen',

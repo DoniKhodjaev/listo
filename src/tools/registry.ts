@@ -357,7 +357,7 @@ export const TOOLS: Tool[] = texts([
   },
   {
     id: 'find-replace', title: 'Найти и заменить', group: 'edit', takes: PDF, mode: 'each', action: 'Заменить', pipe: true, preview: 'page',
-    lead: 'Меняет текст прямо в PDF: старое слово удаляется из файла, строка подвигается под новое.', words: 'замена текста исправить слово replace опечатка',
+    lead: 'Меняет текст прямо в PDF: новое слово встаёт на место старого, а строка подвигается под него.', words: 'замена текста исправить слово replace опечатка',
     fields: [{ k: 'find', t: 'text', label: 'Найти' }, { k: 'replace', t: 'text', label: 'Заменить на', placeholder: 'Пусто: просто удалить' }, { k: 'matchCase', t: 'check', label: 'Различать большие и маленькие буквы' }, { k: 'wholeWord', t: 'check', label: 'Только слово целиком' }, pages],
     defaults: { find: '', replace: '', matchCase: false, wholeWord: false, pages: '' }, run: op('findReplace'),
   },
