@@ -6,6 +6,8 @@ import { already, tongue } from '@/core/tongue';
 import type { ModelFiles } from '@/core/bergamot';
 import { call, stopped } from '@/worker/client';
 import type { MtAsk, MtReply } from '@/worker/mt';
+import mtUrl from '@/worker/mt.ts?worker&url';
+import { own } from '@/worker/thread';
 import { ocrLangs, useSettings } from '@/app/settings';
 import { locale, t } from '@/i18n';
 import { Gate, inTurns } from './gate';
@@ -132,7 +134,7 @@ export async function dropPairs(): Promise<void> {
 /* ---------- Потоки ---------- */
 
 class Hand {
-  private w = new Worker(new URL('../worker/mt.ts', import.meta.url), { type: 'module', name: 'listo-mt' });
+  private w = new Worker(own(mtUrl), { type: 'module', name: 'listo-mt' });
   private wait = new Map<number, { ok: (v: string[] | null) => void; no: (e: Error) => void }>();
   private pairs = new Set<string>();
   private seq = 0;

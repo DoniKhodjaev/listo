@@ -184,7 +184,13 @@ export default defineConfig({
   css: { postcss: mouseOnly },
   server: { headers: isolation, port: 5173 },
   preview: { headers: isolation, port: 4173 },
-  worker: { format: 'es', plugins: () => [oneEngine] },
+  worker: {
+    format: 'es',
+    plugins: () => [oneEngine],
+    // Первый файл потока программа открывает по адресу с номером, см. own в src/worker/thread.ts. Остальной код лежит отдельно:
+    // проси его части у первого файла, они завели бы в том же потоке вторую копию, в которой ничего не настроено
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: (id, graph) => (graph.getModuleInfo(id)?.isEntry ? null : 'thread'), debugName: 'thread', tags: ['$initial'] }] } } },
+  },
   optimizeDeps: {
     exclude: ['@embedpdf/pdfium'],
     // Библиотеки из воркеров Vite сам заранее не видит: найдя такую на ходу, он перезагружает страницу посреди работы

@@ -10,7 +10,7 @@ class Engine {
   asked: Call[] = [];
   gone = false;
   onmessage: (e: { data: FromWorker }) => void = () => {};
-  constructor() { Engine.all.push(this); }
+  constructor(readonly at: string | URL) { Engine.all.push(this); }
   postMessage(m: ToWorker) { if (m.t === 'call') this.asked.push(m); }
   terminate() { this.gone = true; }
   done(held = 0) { this.onmessage({ data: { t: 'done', id: this.asked.at(-1)!.id, result: undefined, held } }); }
@@ -33,6 +33,22 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 const ask = (p: InstanceType<typeof Pool>, signal?: AbortSignal) => p.call('viewClose', ['a'], { signal });
 
 describe('Потоки', () => {
+  // Safari даёт двум потокам, открытым разом по одному адресу, один ответ на двоих, и сохранённые файлы видит только первый
+  it('открытые разом стоят по разным адресам, но код у них один', () => {
+    vi.stubGlobal('navigator', { serviceWorker: { controller: {} } });
+    const p = new Pool(3);
+    for (let i = 0; i < 3; i++) void ask(p);
+    const at = Engine.all.map((e) => new URL(e.at));
+    expect(new Set(at.map(String)).size).toBe(3);
+    expect(new Set(at.map((u) => u.pathname)).size).toBe(1);
+  });
+
+  it('пока файлы не сохранены, адрес у потоков общий: иначе каждый скачивал бы код заново', () => {
+    const p = new Pool(3);
+    for (let i = 0; i < 3; i++) void ask(p);
+    expect(new Set(Engine.all.map((e) => String(e.at))).size).toBe(1);
+  });
+
   it('без срока живут, сколько живёт программа: следующая работа начнётся сразу', async () => {
     const p = new Pool(2);
     void ask(p);

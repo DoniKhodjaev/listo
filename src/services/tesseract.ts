@@ -5,6 +5,7 @@ import { TALL, type Strip } from '@/core/ocr/strips';
 import { useSettings } from '@/app/settings';
 import { t } from '@/i18n';
 import { tight } from '@/worker/client';
+import { own } from '@/worker/thread';
 import { OCR_LANGS } from './langs';
 import { openShelf } from './shelf';
 
@@ -147,7 +148,7 @@ class Readers {
     // О сбое при запуске tesseract.js сообщает только обработчику ошибок, а обещание оставляет висеть
     const r = await new Promise<Reader>((ok, no) => {
       createWorker(langs, 1, {
-        workerPath: new URL('./ocr-worker.js', document.baseURI).href,
+        workerPath: own('./ocr-worker.js'),
         corePath: base().replace(/\/$/, ''),
         langPath: `${base()}lang`,
         workerBlobURL: false,

@@ -2,7 +2,9 @@ import { notLoaded, PasswordError, saysNotLoaded, UserError, type Raster } from 
 import { lang, t } from '@/i18n';
 import { system, touch } from '@/ui/system';
 import type { FromWorker, OpArgs, OpName, OpResult, ToWorker } from './ops';
+import { own } from './thread';
 import { weight } from './weight';
+import workerUrl from './worker.ts?worker&url';
 
 export interface CallOptions {
   onProgress?: (done: number, label?: string) => void;
@@ -119,7 +121,7 @@ export class Pool {
 }
 
 export function createWorker(): Worker {
-  const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'listo' });
+  const w = new Worker(own(workerUrl), { type: 'module', name: 'listo' });
   send(w, { t: 'init', base: base() });
   return w;
 }

@@ -1,12 +1,12 @@
 import { getEventListeners } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/** Распознаватель понарошку: помнит, закрыли ли его */
-const made = vi.hoisted(() => [] as { gone: boolean }[]);
+/** Распознаватель понарошку: помнит, где он и закрыли ли его */
+const made = vi.hoisted(() => [] as { at: string; gone: boolean }[]);
 vi.mock('tesseract.js', () => ({
   PSM: {},
-  createWorker: async () => {
-    const r = { gone: false, setParameters: async () => {}, terminate: async () => { r.gone = true; } };
+  createWorker: async (_langs: string[], _oem: number, { workerPath }: { workerPath: string }) => {
+    const r = { at: workerPath, gone: false, setParameters: async () => {}, terminate: async () => { r.gone = true; } };
     made.push(r);
     return r;
   },
@@ -51,6 +51,13 @@ describe('Распознаватели', () => {
     await vi.advanceTimersByTimeAsync(2_000);
     expect(made.filter((r) => r.gone)).toHaveLength(2);
     expect(made).toHaveLength(2);
+  });
+
+  it('открытые разом стоят по разным адресам: в Safari второй с того же адреса не видит сохранённых файлов', async () => {
+    vi.stubGlobal('navigator', { ...navigator, serviceWorker: { controller: {} } });
+    for (const free of [await busy(), await busy()]) await free();
+    expect(made.map((r) => new URL(r.at).pathname)).toEqual(['/ocr-worker.js', '/ocr-worker.js']);
+    expect(made[0].at).not.toBe(made[1].at);
   });
 
   it('на телефоне уходят, как только дочитали: память нужна следующей части работы', async () => {
