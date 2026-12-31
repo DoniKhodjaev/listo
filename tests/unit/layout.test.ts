@@ -113,7 +113,7 @@ describe('колонки и таблицы на целом листе', () => {
     expect(texts(put(rows.flatMap(([a, b], i): Parameters<typeof put>[0] => [[a, 50, 100 + i * 18], [b, 270, 100 + i * 18]])))).toEqual([rows]);
   });
   /** Строки таблицы: ячейки начинаются в местах xs, шаг строк step */
-  const grid = (rows: string[][], xs: number[], step: number) => put(rows.flatMap((r, i) => r.map((c, k): Parameters<typeof put>[0][number] => [c, xs[k], 100 + i * step, 10])));
+  const grid = (rows: string[][], xs: number[], step: number, size = 10) => put(rows.flatMap((r, i) => r.map((c, k): Parameters<typeof put>[0][number] => [c, xs[k], 100 + i * step, size])));
   const NAMES = ['Абдуллаев Рустам Анварович', 'Белова Елена Сергеевна', 'Васильев Пётр Иванович', 'Григорьева Анна Олеговна', 'Давыдов Тимур Андреевич', 'Ермакова Нина Васильевна', 'Жуков Олег Павлович', 'Захарова Мария Ильинична', 'Каримов Шавкат Рустамович', 'Лебедева Ольга Николаевна', 'Морозов Даниил Сергеевич', 'Орлова Вера Михайловна'];
   const JOBS = ['директор', 'главный бухгалтер', 'менеджер по продажам', 'юрист', 'начальник склада', 'офис-менеджер', 'инженер', 'дизайнер', 'водитель', 'редактор', 'кладовщик', 'секретарь'];
   const TALKS = ['Opening words from the city council', 'How the bridge was built in one year', 'Paper, light and water in one house', 'Coffee and a walk along the river', 'What visitors ask us most of all', 'A short film about the old harbour', 'Lunch in the garden behind the hall', 'New rooms for the children’s library', 'Questions from the people in the hall', 'Maps of the town from 1850 to 1950', 'Music by the school string quartet', 'Closing words and a group picture'];
@@ -125,6 +125,17 @@ describe('колонки и таблицы на целом листе', () => {
     expect(texts(grid(numbered, [50, 90, 250, 420], step)), 'список с номерами').toEqual([numbered]);
     const programme = [['Time', 'Event', 'Speaker'], ...TALKS.map((t, i) => [`${9 + Math.floor(i / 2)}:${i % 2 ? '30' : '00'}`, t, SPEAKERS[i]])];
     for (const xs of [[50, 110, 400], [60, 130, 380]]) expect(texts(grid(programme, xs, step)), `расписание, ячейки с ${xs}`).toEqual([programme]);
+  });
+  const PEOPLE = ['Смирнов Алексей', 'Петрова Ольга Николаевна', 'Рахимов Тимур', 'Соколова Мария Андреевна', 'Белов Игорь Олегович', 'Каримова Дилноза', 'Орлов Денис Игоревич', 'Юсупова Нигора', 'Ким Анна', 'Иванов Пётр Сергеевич', 'Мирзаев Акмал', 'Ли Виктор'];
+  const STREETS = ['ул. Навои, 12', 'пр. Амира Темура, 45-а', 'ул. Садовая, 118, кв. 7', 'пер. Тихий, 9', 'ул. Ленина, 3', 'пл. Мира, 1', 'ул. Шота Руставели, 27', 'пр. Мира, 140, кв. 52', 'ул. Садовая, 5', 'ул. Навои, 88, кв. 14', 'пер. Речной, 2', 'ул. Гагарина, 61'];
+  const POSTS = ['главный бухгалтер', 'инженер', 'менеджер по продажам', 'начальник отдела кадров', 'специалист по закупкам', 'водитель', 'юрист', 'технолог производства', 'кассир', 'менеджер по закупкам', 'секретарь', 'аналитик'];
+  it.each([
+    ['ФИО, адрес и телефон', ['ФИО', 'Адрес', 'Телефон'], STREETS, (i: number) => `+998 ${71 + i} 200 ${10 + i} ${20 + i}`],
+    ['ФИО, должность и оклад', ['ФИО', 'Должность', 'Оклад'], POSTS, (i: number) => `${8 + i} ${100 + i * 37} 000`],
+    ['ФИО, должность и день выхода', ['ФИО', 'Должность', 'С какого дня'], POSTS, (i: number) => `${10 + i}.0${1 + (i % 9)}.2026`],
+  ] as [string, string[], string[], (i: number) => string][])('%s: имена не отрываются от списка, хотя средний столбец начинается со строчной буквы', (_, head, middle, last) => {
+    const rows = [head, ...PEOPLE.map((n, i) => [n, middle[i], last(i)])];
+    for (const size of [9, 10, 11]) for (const xs of [[57, 230, 430], [50, 220, 400]]) for (const step of [15, 18]) expect(texts(grid(rows, xs, step, size)), `кегль ${size}, шаг ${step}, ячейки с ${xs}`).toEqual([rows]);
   });
   it('таблица под колонками не делится пополам', () => {
     const goods = [['Товар', 'Штук', 'Цена', 'Сумма'], ['Стол письменный угловой', '12', '450 000', '5 400 000'], ['Кресло с подголовником', '24', '890 000', '21 360 000'], ['Шкаф для документов', '6', '100 000', '600 000']];

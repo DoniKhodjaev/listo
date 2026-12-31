@@ -542,7 +542,8 @@ function carried(side: Line[], alone = true): { on: Set<Line>; maybe: Set<Line>;
     const i = l.words.findIndex((w, n) => n > 0 && w.x - l.words[n - 1].x - l.words[n - 1].w > l.size * 1.6);
     return i > 0 && !l.words.slice(0, i).some((w) => /\p{L}/u.test(w.text));
   };
-  const small = (l: Line) => !/^[^\p{L}\d(]*\p{Lu}/u.test(l.text) && !cell(l);
+  // Номер телефона или сумма без единого слова — тоже ячейка
+  const small = (l: Line) => /\p{L}/u.test(l.text) && !/^[^\p{L}\d(]*\p{Lu}/u.test(l.text) && !cell(l);
   let free = 0;
   side.forEach((l, i) => {
     const above = side[i - 1];
@@ -568,20 +569,36 @@ function carried(side: Line[], alone = true): { on: Set<Line>; maybe: Set<Line>;
 /** При выключке по ширине строка колонки рассыпается на куски: здесь она нужна целиком */
 const oneLine = (row: Line[]) => toLine(row.flatMap((l) => l.words));
 
+/** Где в этой половине листа ещё один просвет: на том же месте почти в каждой строке. Если их несколько, нужен ближний к середине. */
+function inner(side: Line[][], right: boolean): number | null {
+  const rows = side.filter((r) => r.length);
+  const gaps = rows.flatMap((r) => r.slice(1).map((l, i) => [r[i].x + r[i].w, l.x]));
+  const at = [...new Set(gaps.map(([, to]) => to - 1))].filter((x) => gaps.filter(([from, to]) => from < x && to > x).length > rows.length * 0.6);
+  return at.length ? (right ? Math.min(...at) : Math.max(...at)) : null;
+}
+
 /**
  * Строка таблицы или анкеты начинается сразу по обе стороны просвета. Соседние колонки текста друг о друге не знают:
  * когда в одной предложение начинается, в другой оно часто продолжается. А номера по обе стороны — это список в две колонки.
  * some — о каких строках спрашивают: как идёт текст, видно только по всем.
  */
 function together(rows: Line[][], at: number, some = rows): boolean {
-  const sides = new Map(rows.map((r) => {
-    const own = r.filter((l) => !crosses(l, at));
-    return [r, [own.filter((l) => center(l) < at), own.filter((l) => center(l) >= at)].map((side) => (side.length ? oneLine(side) : null))];
+  const own = rows.map((r) => r.filter((l) => !crosses(l, at)));
+  const parts = [own.map((r) => r.filter((l) => center(l) < at)), own.map((r) => r.filter((l) => center(l) >= at))];
+  // Половина бывает сама из столбцов. Склеенные вместе, они похожи на строку во всю ширину, и спрашиваем только тот, что у просвета
+  const edges = parts.map((side, k) => inner(side, !!k));
+  const near = parts.map((side, k) => side.map((r) => {
+    const edge = edges[k];
+    const list = edge === null ? r : r.filter((l) => (k ? center(l) < edge : center(l) > edge));
+    return list.length ? oneLine(list) : null;
   }));
+  const sides = new Map(rows.map((r, i) => [r, near.map((side) => side[i])]));
   const halves = [0, 1].map((i) => [...sides.values()].flatMap((s) => s[i] ?? []));
   // Имена в столбце таблицы тоже бывают одной длины. За сплошной текст принимаем такое, только когда оно с обеих сторон
   const same = halves.every((side) => carried(side).solid);
   const flow = halves.map((side) => carried(side, same));
+  // Рядом со столбцами и сомнений меньше: хватит, чтобы текст не шёл со строки на строку хотя бы с одной стороны
+  if (edges.some((x) => x !== null) && flow.some((f, i) => f.on.size < halves[i].length * 0.3)) return true;
   const on = (l: Line | null) => flow.some((f) => f.on.has(l!));
   const both = some.map((r) => sides.get(r)!).filter((s) => s.every(Boolean)) as Line[][];
   // Если текст нигде на другую строку не перешёл, то и сомневаться не в чем: каждая строка сама по себе
