@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 type File = [path: string, rev: string, size: number, group: string];
 type Said = { offline: boolean; busy: boolean; full: boolean; done: number; total: number; rest: { office: number; nets: number }; office: boolean };
@@ -127,5 +127,59 @@ describe('копия для работы без интернета', () => {
     const w = worker(all, kept(main));
     expect(await w.fill('main')).toMatchObject({ office: false });
     expect(await w.fill('office')).toMatchObject({ office: true });
+  });
+});
+
+describe('просьба докачать файлы', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+  /** Открытая страница, у которой работник уже есть. asked — кого она просила. */
+  const open = async (connection = {}) => {
+    vi.useFakeTimers();
+    vi.stubEnv('PROD', true);
+    const asked: string[] = [];
+    const worker = (name: string) => ({ postMessage: () => { asked.push(name); } });
+    const site = Object.assign(new EventTarget(), { controller: worker('прежний'), register: async () => ({ active: worker('прежний') }) });
+    vi.stubGlobal('navigator', { serviceWorker: site, connection });
+    vi.stubGlobal('addEventListener', () => {});
+    vi.stubGlobal('crossOriginIsolated', true);
+    const { startOffline } = await import('@/app/offline');
+    await startOffline(Promise.resolve());
+    const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+    const change = () => {
+      site.controller = worker('новый');
+      site.dispatchEvent(new Event('controllerchange'));
+    };
+    return { asked, wait, change };
+  };
+
+  it('доходит и до новой версии работника, которая сменила прежнюю позже', async () => {
+    const { asked, wait, change } = await open();
+    await wait(3000);
+    expect(asked).toEqual(['прежний']);
+    await wait(20_000);
+    change();
+    await wait(3000);
+    expect(asked).toEqual(['прежний', 'новый']);
+  });
+
+  it('если работник сменился сразу, просит один раз', async () => {
+    const { asked, wait, change } = await open();
+    await wait(1000);
+    change();
+    await wait(10_000);
+    expect(asked).toEqual(['новый']);
+  });
+
+  it('когда человек бережёт трафик, сама ничего не качает', async () => {
+    const { asked, wait, change } = await open({ saveData: true });
+    await wait(5000);
+    change();
+    await wait(5000);
+    expect(asked).toEqual([]);
   });
 });

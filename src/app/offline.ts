@@ -64,7 +64,15 @@ export async function startOffline(desk: Promise<unknown>): Promise<void> {
       return;
     }
     const saver = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-    if (!saver) setTimeout(ask, 2500);
+    if (saver) return;
+    let soon: ReturnType<typeof setTimeout> | undefined;
+    const later = () => {
+      clearTimeout(soon);
+      soon = setTimeout(ask, 2500);
+    };
+    later();
+    // Новая версия сайта сменяет работника, когда успеет: просьба, с которой обратились к прежнему, до него не дошла
+    navigator.serviceWorker.addEventListener('controllerchange', later);
   };
   if (navigator.serviceWorker.controller) return void ready();
   navigator.serviceWorker.addEventListener('controllerchange', () => void ready(), { once: true });
