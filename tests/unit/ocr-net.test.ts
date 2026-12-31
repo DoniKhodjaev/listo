@@ -1,7 +1,7 @@
-import { degrees } from '@cantoo/pdf-lib';
+import { degrees, rgb } from '@cantoo/pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { withPdfium } from '@/core/pdfium';
-import { toGray } from '@/core/pixels';
+import { eraseRules, scanLook, toGray, whiten } from '@/core/pixels';
 import { decode, type Letter } from '@/core/ocr/letters';
 import { findStrips, readLetters } from '@/core/ocr/net';
 import { toPage } from '@/core/ocr/strips';
@@ -71,6 +71,32 @@ describe('Поиск и чтение строк', () => {
     expect(await lying([['ОТЧЁТ', 220, 120, 28], ['за 2026 год', 230, 160, 18], ['Не подлежит копированию и передаче третьим лицам без согласия общества', 40, 700, 10, 90]])).toBe(false);
   });
 
+  it('слова в серых шапках таблиц находит целиком и после того, как линейки стёрты', async () => {
+    const tables: [heads: string[], walls: number[]][] = [
+      [['Наименование', 'Количество', 'Состояние'], [58, 284.6, 402, 537]], [['Item', 'Quantity', 'Condition'], [58, 246.6, 366, 537]],
+      [['Name', 'Cantidad', 'Estado'], [58, 255, 372, 537]], [['Bezeichnung', 'Menge', 'Zustand'], [58, 250, 360, 537]],
+      [['Quantité', 'Quantity', 'Number'], [58, 246, 362, 537]], [['Наименование', 'Количество'], [58, 350, 537]],
+    ];
+    const file = await makePdf({ pages: 1, text: () => [], draw: async (doc, book) => {
+      const [bold, font] = [await book.file('LiberationSerif-Bold.ttf'), await book.file('LiberationSerif-Regular.ttf')];
+      const [page, high] = [doc.getPage(0), 26.6];
+      tables.forEach(([heads, walls], n) => [heads, ['Бумага А4, 80 г/м²', '120 пачек', 'упаковка целая'], ['Бумага А4, 80 г/м²', '120 пачек', 'упаковка целая']].forEach((row, k) => heads.forEach((_, i) => {
+        const y = 790 - n * 125 - high * (k + 1);
+        page.drawRectangle({ x: walls[i], y, width: walls[i + 1] - walls[i], height: high, borderColor: rgb(0.7, 0.7, 0.7), borderWidth: 1.4, ...(k ? {} : { color: rgb(0.93, 0.93, 0.93) }) });
+        page.drawText(row[i], { x: walls[i] + 7.6, y: y + 9.2, size: 11, font: k ? font : bold });
+      })));
+    } });
+    const plain = await withPdfium(file, (d) => d.render(0, 200 / 72));
+    const bare = (t: string) => t.normalize('NFD').replace(/[^\p{L}]/gu, '');
+    for (const seed of [990, 1967]) {
+      const r = whiten(scanLook(plain, { angle: 1.2, noise: 15.9, gray: true, blur: 0.55, contrast: 1.08, seed }));
+      eraseRules(r, 200, true);
+      const { strips } = await findStrips({ data: toGray(r), width: r.width, height: r.height });
+      const read = (await readLetters(strips.map((s) => ({ data: s.lum, width: s.w, height: s.h })), 'cyrillic')).map((l) => bare(said(l))).join(' ');
+      const lost = [...new Set(tables.flatMap(([heads]) => heads))].filter((h) => read.split(bare(h)).length - 1 < tables.filter(([heads]) => heads.includes(h)).length);
+      expect(lost, `зерно ${seed}`).toEqual([]);
+    }
+  });
   it('на пустом листе строк не находит', async () => {
     expect(await findStrips({ data: new Uint8Array(800 * 1100).fill(250), width: 800, height: 1100 })).toEqual({ strips: [], side: false });
   });

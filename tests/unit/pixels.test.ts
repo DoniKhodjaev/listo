@@ -131,6 +131,29 @@ describe('подготовка к распознаванию', () => {
       expect(lost, `наклон ${deg}`).toEqual({ rules: 0, letters: 0 });
     }
   });
+  it('на серой шапке таблицы закрашивает линейки серым: белая полоса сама похожа на черту', () => {
+    // Лист белый, шапка серая и в крапинку, под ней ещё одна строка. Одна перегородка идёт через обе, другая только под шапкой
+    const grain = (x: number, y: number) => ((x * 7 + y * 13) % 9) - 4;
+    const paper = (x: number, y: number) => (x >= 60 && x < 660 && y >= 60 && y < 160 ? 228 + grain(x, y) : 255);
+    const rule = (x: number, y: number) => x >= 60 && x < 664 && y >= 60 && y < 264 && (x < 64 || x >= 660 || (x >= 360 && x < 364) || (x >= 500 && x < 504 && y >= 160) || y < 64 || (y >= 160 && y < 164) || y >= 260);
+    const letter = (x: number, y: number) => y >= 90 && y < 124 && ((x >= 100 && x < 300) || (x >= 400 && x < 600)) && x % 24 < 6;
+    const r = paint(720, 320, (x, y) => (letter(x, y) ? [20, 20, 20] : rule(x, y) ? [150, 150, 150] : [paper(x, y), paper(x, y), paper(x, y)]));
+    eraseRules(r, 300);
+    const tone = (x0: number, y0: number, w: number, h: number) => {
+      let sum = 0;
+      for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) sum += at(r, x, y)[0];
+      return sum / (w * h);
+    };
+    expect(tone(360, 70, 4, 80), 'перегородка внутри шапки').toBeCloseTo(228, -1);
+    expect(tone(360, 170, 4, 80), 'она же под шапкой').toBeCloseTo(255, 0);
+    // Там, где по одну сторону серое, а по другую белое, цвет меняется постепенно
+    expect(tone(100, 59, 200, 1)).toBeGreaterThan(tone(100, 64, 200, 1) + 5);
+    // За концами линеек и на перекрестьях пятен не остаётся
+    for (const [x, y] of [[358, 50], [498, 266], [658, 50], [50, 158]]) expect(tone(x, y, 8, 6), `пятно у ${x}, ${y}`).toBeGreaterThan(250);
+    let marks = 0;
+    for (let y = 0; y < 320; y++) for (let x = 0; x < 720; x++) if (!letter(x, y) && at(r, x, y)[0] < 215) marks++;
+    expect(marks).toBe(0);
+  });
   it('клеточки для букв тоже уходят, а единица внутри остаётся', () => {
     const box = (x: number, y: number) => x >= 40 && x < 644 && y >= 40 && y < 114 && ((x - 40) % 60 < 3 || y < 43 || y >= 111);
     expect(wiped(700, 160, box, (x, y) => x >= 128 && x < 133 && y >= 60 && y < 95)).toEqual({ rules: 0, letters: 0 });

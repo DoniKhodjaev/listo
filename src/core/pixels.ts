@@ -348,20 +348,42 @@ export function eraseRules(r: Raster, dpi: number, keep = false): void {
     rules[k].push(...all.filter((t) => !long(t) && size(t) > dpi * 0.1 && meets(t.from, -1, (t.cuts[1] + t.cuts[2]) >> 1) && meets(t.last, 1, (t.a + t.b) >> 1)));
   });
 
-  const wipe = (p: number) => {
-    dark[p] = 0;
-    data.fill(255, p * 4, p * 4 + 3);
+  /**
+   * Закрасить поперёк линейки от a до b тем цветом, который у бумаги по обе стороны от неё. На серой шапке таблицы белая
+   * полоса сама похожа на черту, и рядом с ней поиск строк теряет буквы.
+   */
+  const wipe = ({ along, across, at }: (typeof ways)[0], i: number, a: number, b: number) => {
+    const [left, right] = [a - 4, b].map((from) => {
+      let [sum, n] = [0, 0];
+      for (let k = Math.max(0, i - 3); k <= Math.min(along - 1, i + 3); k += 2) for (let j = Math.max(0, from); j < Math.min(across, from + 4); j++) {
+        const p = at(k, j);
+        if (dark[p]) continue;
+        sum += data[p * 4] * 0.299 + data[p * 4 + 1] * 0.587 + data[p * 4 + 2] * 0.114;
+        n++;
+      }
+      return n ? sum / n : null;
+    });
+    const [one, two] = [left ?? right ?? 255, right ?? left ?? 255];
+    for (let j = a; j < b; j++) {
+      const p = at(i, j);
+      dark[p] = 0;
+      data.fill(one + ((two - one) * (j - a + 0.5)) / (b - a), p * 4, p * 4 + 3);
+    }
   };
   // Вместе с серой каймой, иначе от линии останется её контур
-  ways.forEach(({ across, at }, k) => {
-    for (const { cuts: c } of rules[k]) for (let q = 0; q < c.length; q += 3) for (let j = Math.max(0, c[q + 1] - 2); j < Math.min(across, c[q + 2] + 2); j++) wipe(at(c[q], j));
+  const band = (way: (typeof ways)[0], from: number, to: number) => [Math.max(0, from - 2), Math.min(way.across, to + 2)];
+  ways.forEach((way, k) => {
+    for (const { cuts: c } of rules[k]) for (let q = 0; q < c.length; q += 3) {
+      const [a, b] = band(way, c[q + 1], c[q + 2]);
+      wipe(way, c[q], a, b);
+    }
   });
   // Перекрестья: то, что в пропуске не выходит за толщину линейки. Буква выходит, её не трогаем
-  ways.forEach(({ along, across, at }, k) => {
-    for (const t of rules[k]) for (const [i, from, to] of holes(t, along)) {
-      const [a, b] = [Math.max(0, from - 2), Math.min(across, to + 2)];
-      if ((a > 0 && dark[at(i, a - 1)]) || (b < across && dark[at(i, b)])) continue;
-      for (let j = a; j < b; j++) wipe(at(i, j));
+  ways.forEach((way, k) => {
+    for (const t of rules[k]) for (const [i, from, to] of holes(t, way.along)) {
+      const [a, b] = band(way, from, to);
+      if ((a > 0 && dark[way.at(i, a - 1)]) || (b < way.across && dark[way.at(i, b)])) continue;
+      wipe(way, i, a, b);
     }
   });
 }
