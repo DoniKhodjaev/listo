@@ -73,6 +73,16 @@ describe('Распознаватели', () => {
     expect(made.map((r) => r.gone)).toEqual([true, true]);
   });
 
+  it('если работы больше не будет, свободные уходят сразу, а занятый дочитывает', async () => {
+    const [a, b] = [await busy(), await busy()];
+    await a();
+    readers.rest();
+    expect(made.map((r) => r.gone)).toEqual([true, false]);
+    await b();
+    readers.rest();
+    expect(made.map((r) => r.gone)).toEqual([true, true]);
+  });
+
   it('прочитанную страницу сигнал больше не держит, даже если она ждала своей очереди', async () => {
     const { signal } = new AbortController();
     const free: (() => void)[] = [];

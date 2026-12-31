@@ -36,7 +36,7 @@ export class Pool {
   private idle: Worker[] = [];
   private busy = new Map<Worker, Task>();
   private queue: Task[] = [];
-  private rest: ReturnType<typeof setTimeout> | undefined;
+  private timer: ReturnType<typeof setTimeout> | undefined;
 
   /** linger — через сколько мс без работы закрыть все потоки. Без него они остаются: следующая работа начнётся сразу */
   constructor(private size: number, private linger = 0) {}
@@ -78,9 +78,12 @@ export class Pool {
 
   private pump(): void {
     this.feed();
-    clearTimeout(this.rest);
-    if (this.linger && !this.busy.size) this.rest = setTimeout(() => { for (const w of this.idle.splice(0)) w.terminate(); }, this.linger);
+    clearTimeout(this.timer);
+    if (this.linger && !this.busy.size) this.timer = setTimeout(this.rest, this.linger);
   }
+
+  /** Закрыть свободные потоки сейчас, не дожидаясь срока */
+  rest = (): void => { for (const w of this.idle.splice(0)) w.terminate(); };
 
   private feed(): void {
     while (this.queue.length) {

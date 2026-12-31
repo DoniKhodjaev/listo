@@ -102,6 +102,18 @@ describe('Потоки', () => {
     expect(live()).toHaveLength(0);
   });
 
+  it('если работы больше не будет, свободные уходят сразу, а занятый доделывает своё', () => {
+    const p = new Pool(2, 20_000);
+    void ask(p);
+    void ask(p);
+    Engine.all[0].done();
+    p.rest();
+    expect(Engine.all.map((e) => e.gone)).toEqual([true, false]);
+    Engine.all[1].done();
+    vi.advanceTimersByTime(20_000);
+    expect(live()).toHaveLength(0);
+  });
+
   it('после остановки срок считают тоже', async () => {
     const p = new Pool(2, 20_000);
     const stop = new AbortController();

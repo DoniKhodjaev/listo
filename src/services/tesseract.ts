@@ -103,7 +103,7 @@ class Readers {
   }
 
   /** Каждый распознаватель держит сотню мегабайт: без работы отпускаем через минуту, а где памяти мало, сразу */
-  private rest = () => this.free.splice(0).forEach((r) => this.drop(r));
+  rest = (): void => this.free.splice(0).forEach((r) => this.drop(r));
 
   /** Сколько распознавателей заняты или запускаются */
   busy = (): number => this.all.size - this.free.length + this.making;

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { allow, within } from './bench';
 
 const HARNESS = '/tests/e2e/harness.ts';
@@ -38,10 +38,11 @@ test('два файла на разных языках распознаются 
   for (const [i, s] of pages[1].entries()) expect.soft(russian(s), `страница ${i + 1}`).toBe(0);
 });
 
-test('на телефоне листы распознаются по одному, и каждая часть работы отдаёт память следующей', async ({ browser }) => {
-  allow(60);
-  const context = await browser.newContext({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', viewport: { width: 390, height: 800 }, locale: 'ru-RU' });
-  // Строки ищет один поток, читают их Tesseract и вторая нейросеть в других. Записываем, когда каждый начался и закрылся
+/**
+ * Распознать файл из двух листов. Строки ищет один поток, читают их Tesseract и вторая нейросеть в других. В ответе — когда каждый начался
+ * и закрылся, по порядку
+ */
+async function threads(context: BrowserContext): Promise<[number, string][]> {
   await context.addInitScript(() => {
     const log: [number, string][] = (window as unknown as { log: [number, string][] }).log = [];
     const parts: Record<string, string> = { findStrips: 'строки', readLetters: 'нейросеть' };
@@ -69,7 +70,13 @@ test('на телефоне листы распознаются по одном�
   await page.getByLabel('Заменить имеющийся текст').check();
   await page.getByRole('button', { name: 'Распознать', exact: true }).click();
   await expect(page.locator('.results')).toContainText('Распознано: 2 страницы', within(40));
-  const log = await page.evaluate(() => (window as unknown as { log: [number, string][] }).log);
+  return page.evaluate(() => (window as unknown as { log: [number, string][] }).log);
+}
+
+test('на телефоне листы распознаются по одному, и каждая часть работы отдаёт память следующей', async ({ browser }) => {
+  allow(60);
+  const context = await browser.newContext({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', viewport: { width: 390, height: 800 }, locale: 'ru-RU' });
+  const log = await threads(context);
   const parts = log.map(([, s]) => s);
   expect(parts.filter((s) => s === '+строки')).toHaveLength(2);
   expect(parts).toContain('+нейросеть');
@@ -85,6 +92,17 @@ test('на телефоне листы распознаются по одном�
   }
   expect(live).toEqual([]);
   await context.close();
+});
+
+test('на компьютере потоки служат обоим листам, а за последним закрываются сразу', async ({ context }) => {
+  allow(60);
+  const parts = (await threads(context)).map(([, s]) => s);
+  expect(parts.filter((s) => s === '+строки')).toHaveLength(1);
+  for (const part of ['строки', 'Tesseract', 'нейросеть']) {
+    const [opened, closed] = ['+', '-'].map((sign) => parts.filter((s) => s === sign + part).length);
+    expect(opened, parts.join(' ')).toBeGreaterThan(0);
+    expect(closed, parts.join(' ')).toBe(opened);
+  }
 });
 
 test('«Заменить имеющийся текст» не удваивает слова обычного документа', async ({ page }) => {

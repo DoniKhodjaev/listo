@@ -109,7 +109,7 @@ Recognition takes five steps, see `src/core/ocr/sheet.ts`:
 
 Chinese and Japanese have a model of their own. Tesseract alone reads the lines written in other alphabets, such as Greek or Arabic. If the models can't start, it reads the whole page: `src/services/whole-page.ts`.
 
-A browser on a phone closes a page that takes too much memory. So on phones and tablets the sheets are read one at a time, and each step closes its threads before the next one gets going, see `tight` in `src/worker/client.ts`.
+A browser on a phone closes a page that takes too much memory. So on phones and tablets the sheets are read one at a time, and each step closes its threads before the next one gets going, see `tight` in `src/worker/client.ts`. On a computer the sheets go together, and the threads of a step close when the last sheet has passed it, see `steps` in `src/services/ocr.ts`.
 
 PaddlePaddle made the models. Exact copies are in this repository, in a commit of their own under `refs/dict/ocr`: `git clone` does not download them. During installation `scripts/vendor.mjs` takes them from jsDelivr and checks them against the list in `scripts/ocr-models.json`. `node scripts/ocr-models.mjs` updates the list.
 

@@ -10,9 +10,9 @@ import { load } from '@/worker/load';
 /** Без работы потоки с моделями закрываем, мс: память им нужна большая, а назад её отдаёт только конец потока. Где её мало, не ждём */
 const LINGER = tight ? 1 : 20_000;
 /** Поиск строк держит до 270 МБ, зато идёт быстро: один поток успевает за четырьмя, которые читают */
-const finder = new Pool(1, LINGER);
+export const finder = new Pool(1, LINGER);
 /** Чтение букв — около 60 МБ */
-const readers = new Pool(1, LINGER);
+export const letters = new Pool(1, LINGER);
 /** Столько точек по ширине полос отдаём одному потоку за раз: одну страницу тогда читают сразу несколько */
 const PORTION = 6000;
 
@@ -99,7 +99,7 @@ export async function findStrips(page: Gray, w: Wait): Promise<{ strips: Strip[]
 /** Прочитать куски полос */
 export async function readLetters(parts: Gray[], kind: Model, w: Wait): Promise<Letter[][]> {
   await ready(kind, w);
-  readers.resize(useSettings.getState().workers);
+  letters.resize(useSettings.getState().workers);
   const lots: Gray[][] = [];
   let wide = Infinity;
   for (const p of parts) {
@@ -110,5 +110,5 @@ export async function readLetters(parts: Gray[], kind: Model, w: Wait): Promise<
     lots[lots.length - 1].push(p);
     wide += p.width;
   }
-  return (await Promise.all(lots.map((lot) => readers.call('readLetters', [lot, kind], { signal: w.signal })))).flat();
+  return (await Promise.all(lots.map((lot) => letters.call('readLetters', [lot, kind], { signal: w.signal })))).flat();
 }

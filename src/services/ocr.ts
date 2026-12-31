@@ -11,8 +11,8 @@ import { View } from '@/worker/views';
 import { ocrLangs } from '@/app/settings';
 import { t } from '@/i18n';
 import { Gate, inTurns } from './gate';
-import { findStrips, readLetters, type Wait } from './nets';
-import { readersCount, readStrips } from './tesseract';
+import { finder, findStrips, letters, readLetters, type Wait } from './nets';
+import { readers, readersCount, readStrips } from './tesseract';
 import { readWhole, readWholePart } from './whole-page';
 
 /**
@@ -26,16 +26,39 @@ const files = new Gate(() => (tight ? 1 : readersCount()));
 /** Нейросети не запустились: нет связи, не хватило памяти или браузер слишком старый. Это не повод оставить человека без текста */
 class Blind extends Error {}
 
+/**
+ * Лист проходит три шага, и потоки каждого держат сотни мегабайт. Пока листы идут, они нужны следующему, а за последним закрываем их
+ * сразу: память понадобится следующему шагу. Листы считаем по всем файлам вместе. left — сколько ещё не прошло этот шаг
+ */
+const steps = [{ by: finder, left: 0 }, { by: readers, left: 0 }, { by: letters, left: 0 }];
+const [FOUND, HEARD, READ] = [1, 2, 3];
+
+/** Впереди новый лист. В ответе — чем отметить, сколько шагов он прошёл */
+function sheet(): (count: number) => void {
+  let done = 0;
+  for (const s of steps) s.left++;
+  return (count) => {
+    for (; done < count; done++) if (!--steps[done].left) steps[done].by.rest();
+  };
+}
+
 /** Кто читает снимок: строки и сомнительные места достаются нейросетям, всё остальное — Tesseract */
-function hands(w: Wait): Hands {
+function hands(w: Wait, passed: (count: number) => void = () => {}): Hands {
   const net = <T>(work: Promise<T>) => work.catch((e: Error) => {
     w.signal?.throwIfAborted();
     throw new Blind(e.message);
   });
   return {
-    find: (page) => net(findStrips(page, w)),
+    find: (page) => net(findStrips(page, w)).then((found) => {
+      passed(FOUND);
+      return found;
+    }),
     hear: (strips, langs) => readStrips(strips, langs, w.signal),
-    see: (parts, kind) => net(readLetters(parts, kind, w)),
+    see: (parts, kind) => {
+      // Иероглифы читают вперемежку с Tesseract, остальные сомнительные места — после него
+      if (kind !== 'han') passed(HEARD);
+      return net(readLetters(parts, kind, w));
+    },
   };
 }
 
@@ -58,15 +81,17 @@ export interface Ctx {
 
 export async function ocr(input: PdfFile, o: OcrOptions, ctx: Ctx): Promise<OutFile[]> {
   if (!o.langs.length) throw new UserError(t('Выберите хотя бы один язык распознавания'));
-  return files.pass(() => readFile(input, o, ctx), ctx.signal);
+  // Сколько в файле листов, узнаем позже, а один считаем уже сейчас: файл может ещё ждать своей очереди
+  const sheets = [sheet()];
+  return files.pass(() => readFile(input, o, ctx, sheets), ctx.signal).finally(() => { for (const passed of sheets) passed(READ); });
 }
 
 /** blind помнит на весь файл, что нейросетей нет: незачем ждать их на каждой странице */
-async function readOne(view: View, page: { index: number; width: number }, o: OcrOptions, blind: { yes: boolean }, w: Wait): Promise<Sheet> {
+async function readOne(view: View, page: { index: number; width: number }, o: OcrOptions, blind: { yes: boolean }, w: Wait, passed: (count: number) => void): Promise<Sheet> {
   if (!blind.yes) try {
     const { gray, leaders } = await view.scan(page.index, o.dpi, o.clean, w.signal, { gray: true, under: leastOf(o.langs) < 1 });
     const scale = gray!.width / page.width;
-    const r = await readSheet(gray!, o.langs, scale, hands(w), o);
+    const r = await readSheet(gray!, o.langs, scale, hands(w, passed), o);
     return r.turn ? r : { ...r, words: dotted(r.words, leaders, scale) };
   } catch (e) {
     if (!(e instanceof Blind)) throw e;
@@ -75,7 +100,7 @@ async function readOne(view: View, page: { index: number; width: number }, o: Oc
   return readWhole(view, page, o, w.signal);
 }
 
-async function readFile(input: PdfFile, o: OcrOptions, ctx: Ctx): Promise<OutFile[]> {
+async function readFile(input: PdfFile, o: OcrOptions, ctx: Ctx, sheets: ReturnType<typeof sheet>[]): Promise<OutFile[]> {
   let file = input;
   if (o.deskew) {
     ctx.progress(0.01, t('Выравниваю страницы'));
@@ -88,6 +113,8 @@ async function readFile(input: PdfFile, o: OcrOptions, ctx: Ctx): Promise<OutFil
   let redrawn = 0;
   const blind = { yes: false };
   if (plan.pages.length) {
+    while (sheets.length < plan.pages.length) sheets.push(sheet());
+    let begun = 0;
     const view = await View.open(file);
     try {
       const turns = new Map<number, number>();
@@ -96,7 +123,8 @@ async function readFile(input: PdfFile, o: OcrOptions, ctx: Ctx): Promise<OutFil
       const say = (label: string) => ctx.progress(0.04 + (done / total) * 0.9, label);
       ctx.progress(0.03, t('Готовлю распознавание'));
       const readPage = async (page: (typeof plan.pages)[number]): Promise<OcrPageResult> => {
-        const r = await readOne(view, page, o, blind, { signal: ctx.signal, say });
+        const passed = sheets[begun++];
+        const r = await readOne(view, page, o, blind, { signal: ctx.signal, say }, passed).finally(() => passed(READ));
         if (r.turn) turns.set(page.index, r.turn);
         trust += r.trust / total;
         done++;
