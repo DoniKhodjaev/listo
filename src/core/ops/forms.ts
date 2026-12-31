@@ -200,6 +200,7 @@ export async function mailMerge(file: PdfFile, o: MailMergeOptions, ctx: OpCtx):
     : [];
 
   const out: OutFile[] = [];
+  const missed = (n: number) => (n ? t`не удалось вписать: ${n}` : undefined);
   let left = 0;
   const taken = new Map<string, number>();
   for (const [n, row] of rows.entries()) {
@@ -207,9 +208,11 @@ export async function mailMerge(file: PdfFile, o: MailMergeOptions, ctx: OpCtx):
     const values = Object.fromEntries(cols.map((c, i) => [c, String(row[i] ?? '')]));
     const lookup = new Map(cols.map((c, i) => [low(c), String(row[i] ?? '')]));
     let { bytes } = base;
+    let lost = 0;
     if (found.length) {
       const now = await Promise.all(found.map((put) => put((h) => lookup.get(low(holeName(h.text))) ?? '')));
-      left += now.reduce((s, r) => s + r.left, 0);
+      lost = now.reduce((s, r) => s + r.left, 0);
+      left += lost;
       bytes = await applyTextEdits({ name: file.name, bytes }, now.flatMap((r) => r.edits));
     }
     if (names.length) bytes = (await fillForm({ name: file.name, bytes }, { values, flatten: o.flatten || o.output === 'single' }))[0].bytes;
@@ -224,13 +227,13 @@ export async function mailMerge(file: PdfFile, o: MailMergeOptions, ctx: OpCtx):
     const times = (taken.get(name) ?? 0) + 1;
     taken.set(name, times);
     if (times > 1) name += ` (${times})`;
-    out.push(pdfOut(`${name}.pdf`, bytes));
+    out.push({ ...pdfOut(`${name}.pdf`, bytes), warn: missed(lost) });
   }
   const skipped = cols.filter((c) => c && !known.has(low(c)));
-  const note = [...(skipped.length ? [t`не нашлось места для колонок: ${skipped.slice(0, 4).join(', ')}`] : []), ...(left ? [t`не удалось вписать: ${left}`] : [])].join(', ') || undefined;
+  const note = skipped.length ? t`не нашлось места для колонок: ${skipped.slice(0, 4).join(', ')}` : undefined;
   if (o.output === 'single') {
     const [m] = await merge(out, { bookmarks: true, padOdd: false, name: `${baseName(file.name)} — ${out.length} ${plural(out.length, 'документ', 'документа', 'документов')}.pdf` }, ctx);
-    return [{ ...m, note }];
+    return [{ ...m, note, warn: missed(left) }];
   }
   if (note) out[0].note = note;
   return out;

@@ -61,7 +61,8 @@ describe('вместо слова поставили целый абзац', () 
     const file = await snap(lines('Кравцов'));
     const long = part.repeat(9).trim();
     const [left] = await findReplace(file, { find: 'Кравцов', replace: long, matchCase: true, wholeWord: true });
-    expect(left.note).toBe('замен: 0, не удалось вписать: 1');
+    // Пометка в сценарии теряется, а предупреждение доходит до конца
+    expect([left.note, left.warn]).toEqual(['замен: 0', 'не удалось вписать: 1']);
     expect((await text(left.bytes)).map((w) => w.text)).toContain('Кравцов');
     // Рассылке деваться некуда: лишнее уходит за край листа, но всё остальное на месте
     const edits = await withPdfium(file, async (d) => (await replacer(d, 0, d.find(0, 'Кравцов'), true))(() => long));

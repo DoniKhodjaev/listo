@@ -318,6 +318,15 @@ describe('текст на снимке', () => {
         expect(now).toBeLessThan(was / 3);
       }
     });
+
+    it('рассылка говорит о невписанном у того документа, где это случилось', async () => {
+      const file = await scan(await makePdf({ pages: 1, text: () => ['Кому: {{ФИО}}, город {{Город}}'] }));
+      const table = { name: 'д.csv', bytes: new TextEncoder().encode(toCsv([['ФИО', 'Город', 'Лишнее'], ['Орлова Анна', 'Тверь', 'x'], ['王伟', 'Самара', 'y']])) };
+      const all = (output: 'files' | 'single') => mailMerge(file, { table, fileName: '', output, flatten: false }, ctx);
+      const skipped = 'не нашлось места для колонок: Лишнее';
+      expect((await all('files')).map((x) => [x.note, x.warn])).toEqual([[skipped, undefined], [undefined, 'не удалось вписать: 1']]);
+      expect((await all('single')).map((x) => [x.note, x.warn])).toEqual([[skipped, 'не удалось вписать: 1']]);
+    });
   });
 
   it('жирный заголовок узнаётся и на мутном снимке, а слово из одних заглавных жирным не становится', async () => {

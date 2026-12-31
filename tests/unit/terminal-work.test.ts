@@ -142,6 +142,10 @@ describe('результат', () => {
     const x = make({ 'a.pdf': pdf('a'), 'b.pdf': pdf('b') });
     expect(await work(parse(['compress', 'a.pdf', 'b.pdf', '-q']), x.io)).toBe(0);
     expect(x.err.sort()).toEqual(['a2.pdf: подпись стала недействительной', 'b.pdf: результата нет']);
+    // Файл забирает следующая программа, а предупреждение всё равно видит человек
+    const y = make({ 'a.pdf': pdf('a') });
+    expect(await work(parse(['compress', 'a.pdf', '-o', '-']), y.io)).toBe(0);
+    expect([y.out.map((b) => text(b as Uint8Array)), y.err]).toEqual([['x'], ['a2.pdf: подпись стала недействительной']]);
   });
 });
 

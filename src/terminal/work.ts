@@ -192,8 +192,11 @@ class Results {
   async put(r: RunResult, from: Source[] = []): Promise<void> {
     if (!r.files.length && !r.errors.length) await this.io.complain(colon(from.length === 1 ? from[0].name : t('Готово'), t('результата нет')));
     for (const [i, f] of r.files.entries()) {
-      if (this.c.out === '-') this.pipe.push(f);
-      else await this.save(f, i, r.files.length, from);
+      if (this.c.out !== '-') await this.save(f, i, r.files.length, from);
+      else {
+        if (f.warn) await this.io.complain(colon(f.name, f.warn));
+        this.pipe.push(f);
+      }
     }
   }
 

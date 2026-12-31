@@ -854,8 +854,8 @@ export async function findReplace(file: PdfFile, o: FindReplaceOptions): Promise
     }
   });
   if (!count) return [pdfOut(file.name, bytes, t`«${o.find}» не найдено`)];
-  const note = [t`замен: ${count - left}`, ...(left ? [t`не удалось вписать: ${left}`] : [])].join(', ');
-  return [pdfOut(file.name, edits.length ? await applyTextEdits({ name: file.name, bytes }, edits) : bytes, note)];
+  const done = edits.length ? await applyTextEdits({ name: file.name, bytes }, edits) : bytes;
+  return [{ ...pdfOut(file.name, done, t`замен: ${count - left}`), warn: left ? t`не удалось вписать: ${left}` : undefined }];
 }
 
 /** Правки и сколько находок осталось как было: на снимке бывает некуда или нечем вписать новое */
