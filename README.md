@@ -137,9 +137,9 @@ Checked against the official pages of these apps on December 28, 2026.
 ### What you need
 
 - **In the browser:** Chrome, Edge, Firefox or Safari, on a computer or a phone. The oldest versions that will do are Chrome and Edge 111, Firefox 121 and Safari 16.4.
-- **On Windows:** Windows 10 or 11, 64-bit, and about 430 MB of disk space.
-- **On a Mac:** macOS 13 or later, an Apple chip or an Intel processor, and about 400 MB of disk space.
-- **On Linux:** Ubuntu 22.04, Debian 12 or another 64-bit system that is not older, and about 400 MB of disk space.
+- **On Windows:** Windows 10 or 11, 64-bit, and about 490 MB of disk space. During installation it needs 1.3 GB free.
+- **On a Mac:** macOS 13 or later, an Apple chip or an Intel processor, and about 460 MB of disk space.
+- **On Linux:** Ubuntu 22.04, Debian 12 or another 64-bit system that is not older, and about 470 MB of disk space.
 - **To run from source:** [Node.js](https://nodejs.org/) 22 or newer.
 
 ### Choose how to run it
@@ -276,7 +276,7 @@ You can host your own copy of the site for free, on GitHub Pages or anywhere els
 | You turn a web page into PDF by its address | that page |
 | You add a timestamp to a signature | the answer of the time server. It sees only a fingerprint of the signature |
 | Once a day in the desktop app | the number of the latest version, from GitHub. You can turn this off in Settings |
-| You click “Update” | the new version, from GitHub, about 200 MB |
+| You click “Update” | the new version, from GitHub, about 250 MB |
 
 Files between a phone and the app on your computer travel over your Wi-Fi, encrypted and with no server in between. A language model, if you want one, runs in [Ollama](https://ollama.com/) on the same computer. All of this in one place: [What Listo knows about you](https://openlisto.com/privacy.html).
 

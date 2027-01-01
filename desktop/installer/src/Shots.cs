@@ -74,7 +74,7 @@ namespace Listo.Setup
                 foreach (bool dark in new[] { false, true })
                     foreach (var s in all)
                     {
-                        var given = new Given(new[] { s.Remove ? "remove" : "install", "--name", "Listo", "--version", version, "--size", "441516", "--site", "https://example.com", "--folder", s.Remove ? was("", false).Folder : "", s.Update ? "--update" : "" });
+                        var given = new Given(new[] { s.Remove ? "remove" : "install", "--name", "Listo", "--version", version, "--size", "501700", "--site", "https://example.com", "--folder", s.Remove ? was("", false).Folder : "", s.Update ? "--update" : "" });
                         var face = new Face(given, new Look(dark), lang, s.Before);
                         face.Pose(s.Page, s.Part, s.Title == null ? "" : s.Title(face.Words), s.Why == null ? "" : s.Why(face.Words), s.On);
                         if (s.Languages) face.Languages();
