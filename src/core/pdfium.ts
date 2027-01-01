@@ -646,6 +646,36 @@ export class PdfiumDoc {
     return kept;
   }
 
+  /**
+   * Где написаны найденные слова. Слово с мягкой тенью браузер пишет ещё раз на месте каждой тени, невидимо, а в тексте листа остаётся
+   * лишь первая из этих строк, и метка на ней само слово не закрыла бы. Поэтому рамка находки растягивается на все такие строки.
+   */
+  written(index: number, hits: { boxes: Box[]; start: number }[]): Box[] {
+    if (!hits.length) return [];
+    const { m } = this;
+    return this.withPage(index, (page, g) => {
+      const tp = m.FPDFText_LoadPage(page);
+      const lines: { obj: number; box: Box }[] = [];
+      const visit = (list: number[], outer: Mat, depth = 0) => {
+        for (const obj of list) {
+          const type = m.FPDFPageObj_GetType(obj);
+          if (type === 1) lines.push({ obj, box: this.objBox(obj, g, outer) });
+          else if (type === 5 && depth < 8) visit(this.insideOf(obj), mul(this.matrix(obj), outer), depth + 1);
+        }
+      };
+      visit(this.objects(page), IDENTITY);
+      const out = hits.flatMap(({ boxes, start }) => {
+        const first = m.FPDFText_GetTextObject(tp, start);
+        const at = lines.find(({ obj }) => obj === first)?.box;
+        const moves = at ? lines.map(({ box: b }) => ({ x: b.x - at.x, y: b.y - at.y, w: b.w - at.w, h: b.h - at.h }))
+          .filter((d) => Math.abs(d.w) + Math.abs(d.h) < 0.1 && Math.abs(d.x) < at.w / 2 && Math.abs(d.y) < at.h) : [];
+        return boxes.map((b) => frame([b, ...moves.map((d) => ({ ...b, x: b.x + d.x, y: b.y + d.y }))]));
+      });
+      m.FPDFText_ClosePage(tp);
+      return out;
+    });
+  }
+
   /** Текст страницы, где у каждого знака тот же номер, что у PDFium */
   private chars(tp: number): string {
     const { m } = this;
@@ -674,7 +704,7 @@ export class PdfiumDoc {
   }
 
   /** Поиск по регулярному выражению: телефоны, почта, ИНН и так далее */
-  findRegex(index: number, re: RegExp): { text: string; boxes: Box[] }[] {
+  findRegex(index: number, re: RegExp): { text: string; boxes: Box[]; start: number }[] {
     const { m } = this;
     return this.withPage(index, (page, g) => {
       const tp = m.FPDFText_LoadPage(page);
@@ -722,7 +752,7 @@ export class PdfiumDoc {
   private legible(index: number, boxes: Box[], veils: Set<Veil>): boolean {
     const { m } = this;
     return this.withPage(index, (page, g) => {
-      const found: { obj: number; box: Box }[] = [];
+      const found: { obj: number; type: number; box: Box }[] = [];
       const visit = (list: number[], outer: Mat, through: boolean, depth = 0) => {
         for (const obj of list) {
           const type = m.FPDFPageObj_GetType(obj);
@@ -734,22 +764,27 @@ export class PdfiumDoc {
           m.FPDFPageObj_SetIsActive(obj, false);
           if (type === 1 || !(veil || this.isVeil(obj, type, veils))) continue;
           const box = this.objBox(obj, g, outer);
-          if (boxes.some((r) => overlaps(box, r))) found.push({ obj, box });
+          if (boxes.some((r) => overlaps(box, r))) found.push({ obj, type, box });
         }
       };
       visit(this.objects(page), IDENTITY, false);
       // Столько их бывает на чертежах, и смотреть по одной слишком долго
       if (found.length > 200) return true;
       const draw = (area: Box) => this.paint(g, area, 2, 0, (bmp, ...place) => m.FPDF_RenderPageBitmap(bmp, page, ...place, 0, RENDER_REVERSE_BYTES));
-      return found.some(({ obj, box }) => {
+      const [dark, lit]: (typeof found)[] = [[], []];
+      for (const shape of found) {
+        const { obj, box } = shape;
         m.FPDFPageObj_SetIsActive(obj, true);
         // У самого края метки видно то, что осталось рядом с ней
         const seen = boxes.map((r) => crop(box, { x: r.x + 1, y: r.y + 1, w: r.w - 2, h: r.h - 2 }, 0)).filter((a) => a.w > 0.5 && a.h > 0.5).map(draw);
-        // Фигуры не видно нигде: она может лежать в выключенном слое
-        const told = seen.some(telling) || (seen.every(blank) && blank(draw(box)));
+        const told = seen.some(telling);
+        (!told && seen.every(blank) && blank(draw(box)) ? dark : lit).push(shape);
         m.FPDFPageObj_SetIsActive(obj, false);
-        return told;
-      });
+        if (told) return true;
+      }
+      // Фигуры не видно нигде: она может лежать в выключенном слое. Но лист с мягким краем Chrome рисует дважды, и вторую копию видно.
+      const size = ({ obj, type }: (typeof found)[0]) => (type === 2 ? m.FPDFPath_CountSegments(obj) : 0);
+      return dark.some((a) => !lit.some((b) => a.type === b.type && size(a) === size(b) && Math.abs(a.box.x - b.box.x) + Math.abs(a.box.y - b.box.y) + Math.abs(a.box.w - b.box.w) + Math.abs(a.box.h - b.box.h) < 0.1));
     });
   }
 

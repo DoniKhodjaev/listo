@@ -125,7 +125,9 @@ export function rewrite(s: Uint8Array, fn: (op: Op, arg: (i: number) => string) 
       return a ? latin(s, a[0], a[1]) : '';
     });
     if (next === null) continue;
-    parts.push(s.subarray(kept, op.start), Uint8Array.from(next, (c) => c.charCodeAt(0)));
+    // Команды бывают записаны вплотную: «gs/G8 gs». Новая без пробела приклеилась бы к прошлой.
+    const close = next && op.start && !SPACE[s[op.start - 1]] ? ' ' : '';
+    parts.push(s.subarray(kept, op.start), Uint8Array.from(close + next, (c) => c.charCodeAt(0)));
     kept = op.end;
   }
   if (!parts.length) return null;

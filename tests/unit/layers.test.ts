@@ -26,6 +26,12 @@ describe('команды страницы', () => {
     expect(string(rewrite(bytes('q (a) Tj Q'), ({ name }) => (name === 'Tj' ? '' : null)))).toBe('q  Q');
   });
 
+  it('новая команда не слипается с прошлой, даже если между ними не было пробела', () => {
+    const given = (code: string) => string(rewrite(bytes(code), ({ name }) => (name === 'gs' ? '2 w' : null)));
+    expect(given('RG/G1 gs/G2 gs 0 0 1 1 re')).toBe('RG 2 w 2 w 0 0 1 1 re');
+    expect(given('RG /G1 gs\n/G2 gs')).toBe('RG 2 w\n2 w');
+  });
+
   it('ключ убирается из словаря, остальные на месте', () => {
     expect(withoutKeys('<</MCID 3 /ActualText (a >> b) /Lang (ru)>>', ['ActualText'])).toBe('<</MCID 3 /Lang (ru)>>');
     expect(withoutKeys('<< /Alt <FEFF> >>', ['Alt'])).toBe('<< >>');

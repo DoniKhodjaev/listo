@@ -1201,9 +1201,7 @@ export async function redact(file: PdfFile, o: RedactOptions, ctx: OpCtx): Promi
     for (const i of set) {
       ctx.progress((i / d.pageCount) * 0.4, t`Ищу на странице ${i + 1}`);
       const { width, height } = d.page(i);
-      const boxes: Box[] = [];
-      for (const w of words) for (const h of d.find(i, w)) boxes.push(...h.boxes.map(pad));
-      for (const re of patterns) for (const h of d.findRegex(i, re)) boxes.push(...h.boxes.map(pad));
+      const boxes = d.written(i, [...words.flatMap((w) => d.find(i, w)), ...patterns.flatMap((re) => d.findRegex(i, re))]).map(pad);
       for (const a of o.areas ?? []) if (o.everywhere || a.page === i) boxes.push({ x: a.x * width, y: a.y * height, w: a.w * width, h: a.h * height });
       if (boxes.length) hidden.set(i, boxes);
     }
