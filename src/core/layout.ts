@@ -470,17 +470,36 @@ function columnsOf(lines: Line[], x: number, w: number): Line[][] {
   const sorted = [...lines].sort((a, b) => a.by - b.by || a.x - b.x);
   // Половину листа режем так же: колонок бывает и три, и четыре
   const halves = (list: Line[], at: number) => [...columnsOf(list.filter((l) => center(l) < at), x, at - x), ...columnsOf(list.filter((l) => center(l) >= at), at, x + w - at)];
+  const cards = findCards(groupRows(sorted), x, w);
+  if (cards) return [...columnsOf(cards.above, x, w), ...halves(cards.both, cards.at), ...columnsOf(cards.below, x, w)];
   const gutter = findGutter(sorted, x, w);
   if (gutter === null) {
     const part = findColumns(sorted, x, w);
     return part ? [...columnsOf(part.above, x, w), ...halves([...part.left, ...part.right], part.at), ...columnsOf(part.below, x, w)] : [sorted];
   }
-  const rows = groupRows(sorted.flatMap((l) => cut(l, gutter)));
+  const own = sorted.flatMap((l) => cut(l, gutter));
+  const sides = [own.filter((l) => !crosses(l, gutter) && center(l) < gutter), own.filter((l) => !crosses(l, gutter) && center(l) >= gutter)];
+  const rows = groupRows([...own.filter((l) => crosses(l, gutter)), ...sides.flatMap((side) => (side.length ? joinStretched(side) : side))]);
   const whole = rows.map((r) => r.some((l) => crosses(l, gutter)));
-  // Под колонками бывает таблица. Пополам её не делим, а узнаём по строкам из трёх и более частей
-  for (let i = 0, j = 0; i < rows.length; i = ++j) {
-    while (rows[j]?.length > 2) j++;
-    if (j - i > 2 && together(rows, gutter, rows.slice(i, j))) whole.fill(true, i, j);
+  // Под колонками бывает таблица. Пополам её не делим, а узнаём по строкам из трёх и более частей. Между ними стоят строки покороче:
+  // длинная ячейка продолжается, пустая молчит. Но куски и там начинаются под кусками строк выше
+  for (let i = 0; i < rows.length; i++) {
+    const known: number[] = [];
+    const fits = (r: Line[] | undefined, top: Line, far: number) => !!r && r[0].by - top.by < r[0].size * far && (r.length > 2 || r.every((l) => known.some((x) => Math.abs(l.x - x) < l.size * 0.3)));
+    let [full, end] = [0, i];
+    for (let j = i; rows[j].length > 2 || full; j++) {
+      if (rows[j].length > 2) {
+        full++;
+        end = j + 1;
+        known.push(...rows[j].map((l) => l.x));
+      }
+      if (!fits(rows[j + 1], rows[j][0], 3.6)) break;
+    }
+    if (full < 3) continue;
+    // Последняя ячейка тоже бывает в несколько строк
+    while (fits(rows[end], rows[end - 1][0], 1.5)) end++;
+    if (together(rows, gutter, rows.slice(i, end))) whole.fill(true, i, end);
+    i = end - 1;
   }
   const out: Line[][] = [];
   for (let i = 0, j = 0; i < rows.length; i = j) {
@@ -489,6 +508,71 @@ function columnsOf(lines: Line[], x: number, w: number): Line[][] {
     out.push(...(whole[i] ? [band] : halves(band, gutter)));
   }
   return out;
+}
+
+/** Из чего сложена строка: почта или адрес сайта, число, слова — и набраны ли они жирным. Одно и то же несколько раз подряд — это одно */
+function look(row: Line[]): string {
+  const kinds = row.map(({ text, bold }) => {
+    const [digits, letters] = [/\d/g, /\p{L}/gu].map((r) => text.match(r)?.length ?? 0);
+    return (bold ? 'b' : '') + (/@|www\.|:\/\//.test(text) ? '@' : digits > letters ? '0' : 'a');
+  });
+  const unit = kinds.findIndex((_, n) => n > 0 && kinds.every((k, i) => k === kinds[i % n]));
+  return kinds.slice(0, unit < 0 ? undefined : unit).join(' ');
+}
+
+/**
+ * Карточки в две колонки и больше: визитки, меню, реквизиты сторон. По строке в них одно и то же — имя против имени, телефон против
+ * телефона, — а вниз по колонке разное. В таблице наоборот: вниз по столбцу одно и то же, а соседние столбцы о разном.
+ */
+function findCards(rows: Line[][], x0: number, width: number): { at: number; above: Line[]; both: Line[]; below: Line[] } | null {
+  let best: { score: number; at: number; from: number; to: number } | null = null;
+  const starts = new Map<number, number>();
+  for (const l of rows.flatMap((r) => r.slice(1))) starts.set(Math.round(l.x), (starts.get(Math.round(l.x)) ?? 0) + 1);
+  for (const [start, times] of starts) {
+    const at = start - 1;
+    if (times < 3 || at < x0 + width * 0.28 || at > x0 + width * 0.72) continue;
+    let [score, from, more, last] = [0, 0, Infinity, ['', '']];
+    let [both, changes] = [0, 0];
+    rows.forEach((r, i) => {
+      const { left, right, over } = apart(r, at);
+      if (!over && !(left.length && right.length)) return;
+      if (score <= 0) [score, from, more, last, both, changes] = [0, i, Infinity, ['', ''], 0, 0];
+      const looks = [look(left), look(right)];
+      // Шапка таблицы под карточками тоже из одних слов, но стоят они на своих местах, а не там же, где в соседней колонке
+      const same = !over && looks[0] === looks[1] && right[0].x < start + right[0].size * 0.5 && right.length <= left.length * more
+        && left.every((l, n) => !right[n] || [0, 1].some((k) => Math.abs(l.x + l.w * k - left[0].x - right[n].x - right[n].w * k + right[0].x) < l.size));
+      if (!same) {
+        score -= 4;
+        return;
+      }
+      score++;
+      both++;
+      if (both > 1 && looks.every((t, k) => t !== last[k])) changes++;
+      [more, last] = [right.length / left.length, looks];
+      if (score > 4 && score > (best?.score ?? 0) && changes > 2 && changes >= (both - 1) * 0.4) best = { score, at, from, to: i };
+    });
+  }
+  if (!best) return null;
+  const { at, from, to } = best as { at: number; from: number; to: number };
+  const found = rows.slice(from, to + 1).map((r) => apart(r, at));
+  // Одна колонка бывает длиннее, а карточки — из разного числа строк. Всё, что стоит в тех же колонках и не дальше обычного, тоже их
+  const far = Math.max(...found.slice(1).map((_, i) => rows[from + i + 1][0].by - rows[from + i][0].by)) * 1.1;
+  const edges = [0, 1].map((k) => median(found.flatMap((s) => [s.left, s.right][k].slice(0, 1).map((l) => l.x))));
+  const most = Math.max(...found.map((s) => s.left.length + s.right.length));
+  const ours = (r: Line[]) => {
+    const { left, right, over } = apart(r, at);
+    return !over && left.length + right.length <= most && [left, right].every((side, k) => !side.length || Math.abs(side[0].x - edges[k]) < side[0].size * 0.5);
+  };
+  let [top, end] = [from, to + 1];
+  while (top > 0 && rows[top][0].by - rows[top - 1][0].by < far && ours(rows[top - 1])) top--;
+  while (end < rows.length && rows[end][0].by - rows[end - 1][0].by < far && ours(rows[end])) end++;
+  return { at, above: rows.slice(0, top).flat(), both: rows.slice(top, end).flat().flatMap((l) => cut(l, at)), below: rows.slice(end).flat() };
+}
+
+/** Что стоит в строке слева от просвета, что справа и нет ли куска прямо поперёк него */
+function apart(row: Line[], x: number): { left: Line[]; right: Line[]; over: boolean } {
+  const own = row.flatMap((l) => cut(l, x));
+  return { left: own.filter((l) => center(l) < x), right: own.filter((l) => center(l) >= x), over: own.some((l) => crosses(l, x)) };
 }
 
 const center = (l: Line) => l.x + l.w / 2;
@@ -508,11 +592,11 @@ function findGutter(lines: Line[], x0: number, width: number): number | null {
   const strips = groupRows(lines);
   let best: { x: number; to: number; score: number } | null = null;
   for (let x = x0 + width * 0.3; x <= x0 + width * 0.7; x += 4) {
-    // Спрашиваем только соседей просвета: дальняя ячейка таблицы о нём ничего не говорит
+    // Спрашиваем только соседей просвета: дальняя ячейка таблицы о нём ничего не говорит. А поперёк него не стоит ничего, даже цена или дата
     const parts = strips.flatMap((r) => {
       const own = r.flatMap((l) => cut(l, x));
-      return [...own.filter((l) => crosses(l, x)), ...own.filter((l) => l.x + l.w <= x + 3).slice(-1), ...own.filter((l) => l.x >= x - 3).slice(0, 1)];
-    }).filter(long);
+      return [...own.filter((l) => crosses(l, x)), ...[...own.filter((l) => l.x + l.w <= x + 3).slice(-1), ...own.filter((l) => l.x >= x - 3).slice(0, 1)].filter(long)];
+    });
     const cross = parts.filter((l) => crosses(l, x)).length;
     const left = parts.filter((l) => l.x + l.w <= x + 3).length;
     const right = parts.filter((l) => l.x >= x - 3).length;
@@ -527,8 +611,10 @@ function findGutter(lines: Line[], x0: number, width: number): number | null {
   return together(groupRows(lines.flatMap((l) => cut(l, at))), at) ? null : at;
 }
 
+/** С заглавной пишут и новую запись, и немецкое существительное, а со строчной — почти всегда продолжение */
+const capital = ({ text }: Line) => /^[^\p{L}(]*\p{Lu}/u.test(text);
 /** Пункт списка: «1.», «•», «[12]» */
-const listed = ({ text }: Line) => NUMBER.test(text) || BULLET.test(text) || /^\[\d{1,3}\]/.test(text);
+const listed = ({ text }: Pick<Line, 'text'>) => NUMBER.test(text) || BULLET.test(text) || /^\[\d{1,3}\]/.test(text);
 
 /**
  * Продолжает ли строка предыдущую: первому слову там уже не хватило места. Верим этому, когда строка начинается не с заглавной,
@@ -539,11 +625,11 @@ function carried(side: Line[], alone = true): { on: Set<Line>; maybe: Set<Line>;
   const [on, full] = [new Set<Line>(), new Set<Line>()];
   // Время, дата или номер в первой ячейке — не продолжение предложения, хотя начинается строка и не с заглавной
   const cell = (l: Line) => {
-    const i = l.words.findIndex((w, n) => n > 0 && w.x - l.words[n - 1].x - l.words[n - 1].w > l.size * 1.6);
+    const i = l.words.findIndex((w, n) => n > 0 && w.x - l.words[n - 1].x - l.words[n - 1].w > l.size * 0.7);
     return i > 0 && !l.words.slice(0, i).some((w) => /\p{L}/u.test(w.text));
   };
-  // Номер телефона или сумма без единого слова — тоже ячейка
-  const small = (l: Line) => /\p{L}/u.test(l.text) && !/^[^\p{L}\d(]*\p{Lu}/u.test(l.text) && !cell(l);
+  // Номер телефона или сумма без единого слова — тоже ячейка, а «12 Ручка» — строка с номером
+  const small = (l: Line) => /\p{L}/u.test(l.text) && !capital(l) && !cell(l);
   let free = 0;
   side.forEach((l, i) => {
     const above = side[i - 1];
@@ -569,12 +655,26 @@ function carried(side: Line[], alone = true): { on: Set<Line>; maybe: Set<Line>;
 /** При выключке по ширине строка колонки рассыпается на куски: здесь она нужна целиком */
 const oneLine = (row: Line[]) => toLine(row.flatMap((l) => l.words));
 
-/** Где в этой половине листа ещё один просвет: на том же месте почти в каждой строке. Если их несколько, нужен ближний к середине. */
+/**
+ * Где в этой половине листа ещё один просвет: на том же месте почти в каждой строке, которой есть что о нём сказать. Пустая ячейка
+ * и вторая строка длинной ячейки молчат. Если просветов несколько, нужен ближний к середине.
+ */
 function inner(side: Line[][], right: boolean): number | null {
   const rows = side.filter((r) => r.length);
-  const gaps = rows.flatMap((r) => r.slice(1).map((l, i) => [r[i].x + r[i].w, l.x]));
-  const at = [...new Set(gaps.map(([, to]) => to - 1))].filter((x) => gaps.filter(([from, to]) => from < x && to > x).length > rows.length * 0.6);
-  return at.length ? (right ? Math.min(...at) : Math.max(...at)) : null;
+  const at = [...new Set(rows.flatMap((r) => r.slice(1).map((l) => Math.round(l.x) - 1)))].sort((a, b) => (right ? a - b : b - a));
+  return at.find((x) => {
+    let [yes, no, marks] = [0, 0, 0];
+    for (const r of rows) {
+      const s = apart(r, x);
+      if (s.over) no++;
+      else if (s.left.length && s.right.length) {
+        yes++;
+        if (s.left.every((l) => listed({ text: `${l.text} ` }))) marks++;
+      }
+    }
+    // «1.» с отступом — это номер пункта, а не столбец
+    return yes > 2 && yes > (yes + no) * 0.6 && marks < yes * 0.6;
+  }) ?? null;
 }
 
 /**
@@ -586,10 +686,11 @@ function together(rows: Line[][], at: number, some = rows): boolean {
   const own = rows.map((r) => r.filter((l) => !crosses(l, at)));
   const parts = [own.map((r) => r.filter((l) => center(l) < at)), own.map((r) => r.filter((l) => center(l) >= at))];
   // Половина бывает сама из столбцов. Склеенные вместе, они похожи на строку во всю ширину, и спрашиваем только тот, что у просвета
-  const edges = parts.map((side, k) => inner(side, !!k));
+  const asked = new Set(some);
+  const edges = parts.map((side, k) => inner(side, !!k) ?? inner(side.filter((_, i) => asked.has(rows[i])), !!k));
   const near = parts.map((side, k) => side.map((r) => {
     const edge = edges[k];
-    const list = edge === null ? r : r.filter((l) => (k ? center(l) < edge : center(l) > edge));
+    const list = edge === null ? r : apart(r, edge)[k ? 'left' : 'right'];
     return list.length ? oneLine(list) : null;
   }));
   const sides = new Map(rows.map((r, i) => [r, near.map((side) => side[i])]));
@@ -597,15 +698,31 @@ function together(rows: Line[][], at: number, some = rows): boolean {
   // Имена в столбце таблицы тоже бывают одной длины. За сплошной текст принимаем такое, только когда оно с обеих сторон
   const same = halves.every((side) => carried(side).solid);
   const flow = halves.map((side) => carried(side, same));
+  if (edges.every((x) => x === null) && mixed(near)) return false;
   // Рядом со столбцами и сомнений меньше: хватит, чтобы текст не шёл со строки на строку хотя бы с одной стороны
   if (edges.some((x) => x !== null) && flow.some((f, i) => f.on.size < halves[i].length * 0.3)) return true;
   const on = (l: Line | null) => flow.some((f) => f.on.has(l!));
+  // Номер или дата в крайнем столбце стоят там, где строка таблицы начинается сразу во всех ячейках, даже если в каждой по три строки
+  if (parts.some((side, k) => {
+    const edge = edges[k] === null ? null : inner(side, !k);
+    const outer = edge === null ? [] : side.map((r) => apart(r, edge)[k ? 'right' : 'left']);
+    const own = outer.flatMap((list, i) => (list.length && near.every((n) => n[i]) ? [i] : []));
+    return own.length > 3 && carried(own.map((i) => oneLine(outer[i]))).on.size < own.length * 0.3 && own.filter((i) => !near.some((n) => on(n[i]) && !capital(n[i]!))).length > own.length * 0.8;
+  })) return true;
   const both = some.map((r) => sides.get(r)!).filter((s) => s.every(Boolean)) as Line[][];
   // Если текст нигде на другую строку не перешёл, то и сомневаться не в чем: каждая строка сама по себе
   const sure = flow.some((f) => f.on.size) ? both.filter((s) => !s.some((l) => flow.some((f) => f.maybe.has(l)))) : both;
   const starts = sure.filter((s) => !s.some(on) && !s.every(listed)).length;
   // Понятных строк бывает мало, поэтому считаем и от всех
-  return starts > sure.length * 0.6 && starts > both.length * 0.34;
+  return starts > 2 && starts > sure.length * 0.6 && starts > both.length * 0.34;
+}
+
+/** Карточки из разного числа строк: против имени стоит телефон, но сложены обе колонки из одного и того же, и вниз по каждой оно сменяется */
+function mixed(near: (Line | null)[][]): boolean {
+  const looks = near.map((side) => side.flatMap((l) => (l ? [look([l])] : [])));
+  const share = (list: string[], t: string) => list.filter((x) => x === t).length / list.length;
+  return looks.every((list) => list.length > 4 && list.filter((t, i) => i && t !== list[i - 1]).length > (list.length - 1) * 0.5)
+    && [...new Set(looks[0])].reduce((sum, t) => sum + Math.min(...looks.map((list) => share(list, t))), 0) > 0.7;
 }
 
 const median = (list: number[]) => [...list].sort((a, b) => a - b)[list.length >> 1] ?? 0;
