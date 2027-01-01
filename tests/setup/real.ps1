@@ -61,7 +61,7 @@ function Assert-Closed($Process, [string] $What) {
 }
 
 # Ждёт страницу с такой строкой. Круг в слове Listo по дороге идёт только вперёд, а при удалении только назад
-function Watch-Work([string] $Until, [string] $Shot = '', [switch] $Down, [int] $Seconds = 240) {
+function Watch-Work([string] $Until, [string] $Shot = '', [switch] $Down, [switch] $Leaves, [int] $Seconds = 240) {
   $time = [Diagnostics.Stopwatch]::StartNew()
   $last = if ($Down) { 100 } else { 0 }
   $wrong = 0
@@ -71,6 +71,8 @@ function Watch-Work([string] $Until, [string] $Shot = '', [switch] $Down, [int] 
     Start-Sleep -Milliseconds 80
     try {
       $w = Find-Window ListoSetup
+      # При обновлении окно уходит, как только открылась программа, и последнюю страницу можно не успеть прочитать
+      if (-not $w -and $Leaves -and $last -ge 97) { break }
       if (-not $w) { throw "окно закрылось, не дойдя до «$Until»" }
       $part = Get-Part ListoSetup
       if ($null -ne $part) {
@@ -92,7 +94,7 @@ function Update-Listo([string] $Folder, [string] $Done, [string] $Shot) {
   node "$PSScriptRoot/app.mjs" update "$Folder\Listo.exe" $New | Out-Host
   if ($LASTEXITCODE) { throw 'Listo не начал обновляться' }
   $null = Wait-Until { Find-Window ListoSetup } 60 'окно обновления'
-  Watch-Work $Done $Shot
+  Watch-Work $Done $Shot -Leaves
   $null = Wait-Until { Find-Window Listo } 60 'Listo открылся сам'
   $null = Wait-Until { -not (Get-Process ListoSetup -ErrorAction SilentlyContinue) } 30 'окно обновления закрылось само'
   Assert-Gone 'файлы прежней версии убраны' "$Folder\old.txt"
