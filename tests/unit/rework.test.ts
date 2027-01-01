@@ -89,7 +89,7 @@ describe('правка длинного документа порциями', ()
     }
   });
 
-  it('бланк со своей матрицей после правки стоит на прежнем месте', async () => {
+  it.each(['на нём', 'рядом с ним'])('бланк со своей матрицей после правки %s стоит на прежнем месте', async (where) => {
     const f = await makePdf({
       pages: 1, size: [300, 400], text: () => [],
       draw: async (doc, book) => {
@@ -99,12 +99,15 @@ describe('правка длинного документа порциями', ()
         const blank = doc.context.register(doc.context.stream(`0.2 0.5 0.3 rg 0 0 200 24 re f 0 g BT /A 11 Tf 20 8 Td ${a.encodeText('Общий')} Tj 60 0 Td ${a.encodeText('секрет')} Tj ET`, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 200, 24], Matrix: [0, 1, -1, 0, right, 30], Resources: { Font: { A: a.ref } } } as never));
         const page = doc.getPage(0);
         page.node.normalizedEntries().XObject.set(N('Blank'), blank);
-        page.node.set(N('Contents'), doc.context.register(doc.context.stream('q 1.2 0 0 1.2 20 30 cm /Blank Do Q')));
+        page.node.set(N('Contents'), doc.context.register(doc.context.stream(`BT /B 11 Tf 200 40 Td ${a.encodeText('рядом')} Tj ET q 1.2 0 0 1.2 20 30 cm /Blank Do Q`)));
+        page.node.normalizedEntries().Font.set(N('B'), a.ref);
       },
     });
     const place = (file: PdfFile, find: string) => withPdfium(file, (d) => d.find(0, find)[0]?.boxes[0]);
-    const [r] = await redact(f, { words: 'секрет', black: false }, ctx);
-    expect(await place(r, 'секрет')).toBeUndefined();
+    const word = where === 'на нём' ? 'секрет' : 'рядом';
+    expect(await place(f, word)).toBeDefined();
+    const [r] = await redact(f, { words: word, black: false }, ctx);
+    expect(await place(r, word)).toBeUndefined();
     const [was, now] = [(await place(f, 'Общий'))!, (await place(r, 'Общий'))!];
     for (const k of ['x', 'y', 'w', 'h'] as const) expect(now[k]).toBeCloseTo(was[k], 1);
   });

@@ -1,8 +1,9 @@
-import { decodePDFRawStream, PDFArray, PDFContext, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, PDFWriter, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
-import { prefixed } from './content';
+import { decodePDFRawStream, PDFArray, PDFContext, PDFDict, PDFName, PDFRawStream, PDFRef, PDFStream, PDFWriter, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+import { contentOf, decode, prefixed, refilled } from './content';
 import { loadPdf } from './doc';
 import { equal, isPage, links, same, walk } from './graph';
-import { IDENTITY, inverse, type Mat } from './matrix';
+import { axes, levelled, matrixOf } from './masks';
+import { IDENTITY, inverse } from './matrix';
 import { withPdfium, type PdfiumDoc } from './pdfium';
 import { ownPictures } from './scan/own';
 import { anew, dotsIn, joined, split, splitFrom, veilOf } from './scan/split';
@@ -17,10 +18,10 @@ const HEAVY = 40_000_000;
 const INHERITED = ['Resources', 'MediaBox', 'CropBox', 'Rotate'];
 const OWN = ['Contents', 'Group', 'UserUnit'];
 
-/** Содержимое прежнее, изменилось только описание */
-const kept = (a: PDFObject, b: PDFObject) => a instanceof PDFStream && b instanceof PDFStream && equal(a.getContents(), b.getContents());
-
 const kindOf = (x: PDFStream) => x.dict.lookup(N('Subtype'));
+
+/** Команды рисунка прежние, изменилось только описание. Несжатое движок по дороге сжимает. */
+const kept = (a: PDFObject, b: PDFObject) => a instanceof PDFStream && b instanceof PDFStream && (equal(a.getContents(), b.getContents()) || (kindOf(b) === N('Form') && equal(decode(a), decode(b))));
 
 /** Есть ли у снимка прозрачные места: новых букв на них не было бы видно. Маску пишут и там, где она ничего не прячет. */
 function holed({ dict }: PDFStream): boolean {
@@ -90,10 +91,8 @@ function swapped(context: PDFContext, res: PDFDict, [name, ...rest]: PDFName[], 
  */
 function upright(context: PDFContext, x: PDFObject): PDFObject {
   if (!(x instanceof PDFStream) || kindOf(x) !== N('Form')) return x;
-  const mat = x.dict.lookup(N('Matrix'));
-  if (!(mat instanceof PDFArray) || mat.size() !== 6) return x;
-  const back = inverse(mat.asArray().map((_, i) => mat.lookup(i)).map((v) => (v instanceof PDFNumber ? v.asNumber() : 0)) as Mat);
-  return back.every((v, i) => v === IDENTITY[i]) ? x : prefixed(context, x, `${back.map((v) => PDFNumber.of(v)).join(' ')} cm\n`);
+  const back = inverse(matrixOf(x));
+  return back.every((v, i) => v === IDENTITY[i]) ? x : prefixed(context, x, `${axes(back)}\n`);
 }
 
 /**
@@ -149,13 +148,27 @@ export async function rework(
       to.set(N(key), value);
       start.push(value);
     };
+    /** was — объект документа, given — каким его получит движок */
+    const sent = new Map<number, { ref: PDFRef; was: PDFObject; given: PDFObject }>();
+    const put = (x: PDFObject): PDFRef => {
+      const ref = context.nextRef();
+      sent.set(ref.objectNumber, { ref, was: x, given: x });
+      light.assign(ref, x);
+      return ref;
+    };
     let fields = false;
-    for (const { node, ref } of part) {
+    for (const page of part) {
+      const { node, ref } = page;
       const sheet = PDFDict.withContext(light);
       sheet.set(N('Type'), N('Page'));
       sheet.set(N('Parent'), tree);
       for (const k of INHERITED) add(sheet, k, node.getInheritableAttribute(N(k)));
       for (const k of OWN) add(sheet, k, node.get(N(k)));
+      const level = levelled(context, node.Resources(), () => contentOf(page), IDENTITY, put);
+      if (level) {
+        sheet.set(N('Contents'), put(context.flateStream(level.content)));
+        sheet.set(N('Resources'), level.res);
+      }
       if (o.annots && node.Annots()?.size()) {
         add(sheet, 'Annots', node.get(N('Annots')));
         fields = true;
@@ -168,11 +181,19 @@ export async function rework(
     top.set(N('Pages'), tree);
     for (const k of fields ? ['OCProperties', 'AcroForm'] : ['OCProperties']) add(top, k, catalog.get(N(k)));
 
-    const sent = new Map<number, { ref: PDFRef; was: PDFObject }>();
     walk(context, start, (ref, was) => {
       if (isPage(was) || sent.has(ref.objectNumber)) return false;
-      sent.set(ref.objectNumber, { ref, was });
-      light.assign(ref, was);
+      let given = was;
+      if (was instanceof PDFStream && kindOf(was) === N('Form')) {
+        const res = was.dict.lookup(N('Resources'));
+        const level = levelled(context, res instanceof PDFDict ? res : undefined, () => decode(was), matrixOf(was), put);
+        if (level) {
+          given = refilled(context, was, level.content);
+          (given as PDFStream).dict.set(N('Resources'), level.res);
+        }
+      }
+      sent.set(ref.objectNumber, { ref, was, given });
+      light.assign(ref, given);
       links(was, seen);
       return true;
     });
@@ -250,8 +271,11 @@ export async function rework(
       const home = old?.ref ?? fresh.get(ref.objectNumber)!;
       const whole = sent.get(splitFrom(now) ?? -1);
       if (whole) context.assign(home, joined(doc, now as PDFStream, whole.was as PDFStream) ?? context.stream('', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 1, 1] } as never));
-      else if (old && same(old.was, now)) links(now, place);
-      else context.assign(home, bring(old && kept(old.was, now) ? now : upright(out.context, now)));
+      else if (old && same(old.given, now)) {
+        // Маски в осях листа документ ещё не видел
+        context.assign(home, old.was);
+        links(old.was, place);
+      } else context.assign(home, bring(old && kept(old.given, now) ? now : upright(out.context, now)));
     }
     for (const { page, raw, ...now } of renewed) {
       const { node } = part[page];

@@ -30,7 +30,7 @@ export function ownPictures(doc: PDFDocument, pages: number[], notes: string[] =
       if ([...(on.get(ref) ?? [])].some((p) => p !== page)) return true;
       const { value: next, done } = rest.next();
       if (done) return false;
-      for (const x of look(next).refs) {
+      for (const x of look(next).deep) {
         const at = on.get(x) ?? on.set(x, new Set()).get(x)!;
         if (at.size < 2) at.add(next);
       }
@@ -59,7 +59,7 @@ export function ownPictures(doc: PDFDocument, pages: number[], notes: string[] =
     const { node } = page;
     const { refs: shown } = look(page, notes);
     /** На пометках, которые останутся на листе */
-    const { refs: kept } = look(page, NOTES.filter((k) => !notes.includes(k)), false);
+    const { deep: kept } = look(page, NOTES.filter((k) => !notes.includes(k)), false);
     /** Каким снимкам нужен свой экземпляр и в каких описаниях они стоят */
     const taken = new Set<PDFRef>();
     const need = new Set<PDFDict>();

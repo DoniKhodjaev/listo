@@ -184,7 +184,7 @@ export function fixPage(page: PDFPage, fn: Fix): void {
 }
 
 /** Тот же рисунок с другими командами внутри */
-function refilled(context: PDFContext, old: PDFStream, content: Uint8Array): PDFStream {
+export function refilled(context: PDFContext, old: PDFStream, content: Uint8Array): PDFStream {
   const fresh = context.flateStream(content);
   for (const [k, v] of old.dict.entries()) if (!['Filter', 'DecodeParms', 'Length'].includes(k.decodeText())) fresh.dict.set(k, v);
   return fresh;

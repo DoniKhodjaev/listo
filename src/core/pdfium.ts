@@ -695,29 +695,61 @@ export class PdfiumDoc {
    * Удалить содержимое под прямоугольниками. Текст и пиксели картинок исчезают из файла.
    * Векторную графику целиком под меткой тоже убираем. Если сложная фигура попала под метку
    * лишь частично, вырезать кусок нельзя — возвращаем true: страницу надо превратить в картинку.
-   * veils — сквозь что на листе видны снимки. До таких движок не достаёт, и фигура, залитая ими, тоже сложная.
+   * veils — сквозь что на листе видны снимки и буквы. До таких движок не достаёт, и тогда смотрим, можно ли под меткой что-то прочесть.
    */
   redact(index: number, boxes: Box[], opts: { black?: boolean; veils?: Set<Veil> } = {}): boolean {
     const { m } = this;
-    return this.withPage(index, (page, g) => {
-      this.eraseRects(page, g, boxes, !!opts.black);
-      let leftovers = false;
-      for (let i = m.FPDFPage_CountObjects(page) - 1; i >= 0; i--) {
-        const obj = m.FPDFPage_GetObject(page, i);
+    const veils = opts.veils ?? new Set<Veil>();
+    const complex = this.withPage(index, (page, g) => {
+      const shapes = () => this.objects(page).flatMap((obj) => {
         const type = m.FPDFPageObj_GetType(obj);
-        const veil = !!opts.veils?.size && this.isVeil(obj, type, opts.veils);
-        if (type !== 2 && type !== 4 && type !== 5 && !veil) continue;
-        const b = this.objBox(obj, g);
-        const hit = boxes.filter((r) => overlaps(b, r));
-        if (!hit.length) continue;
-        if (hit.some((r) => contains(r, b))) {
-          // Чёрную плашку, которую только что поставили, не трогаем
-          if (opts.black && type === 2 && hit.some((r) => same(r, b))) continue;
-          if (m.FPDFPage_RemoveObject(page, obj)) m.FPDFPageObj_Destroy(obj);
-        } else if (veil || this.isComplex(obj, type)) leftovers = true;
-      }
+        return type === 2 || type === 4 || type === 5 || this.isVeil(obj, type, veils) ? [{ obj, type, box: this.objBox(obj, g) }] : [];
+      });
+      // До движка: плашку, которую он поставит на место слова, от фигуры того же размера уже не отличить
+      for (const { obj, box } of shapes()) if (boxes.some((r) => contains(r, box)) && m.FPDFPage_RemoveObject(page, obj)) m.FPDFPageObj_Destroy(obj);
+      this.eraseRects(page, g, boxes, !!opts.black);
+      const found = shapes().some(({ obj, type, box }) => boxes.some((r) => overlaps(box, r)) && this.isComplex(obj, type));
       m.FPDFPage_GenerateContent(page);
-      return leftovers;
+      return found;
+    });
+    return complex || (!!veils.size && this.legible(index, boxes, veils));
+  }
+
+  /**
+   * Видно ли под метками что-то сквозь маски и узоры. Каждую такую фигуру рисуем одну, без остального листа:
+   * ровная заливка и край мягкой тени ничего не выдают, а буквы и снимки заметны сразу.
+   */
+  private legible(index: number, boxes: Box[], veils: Set<Veil>): boolean {
+    const { m } = this;
+    return this.withPage(index, (page, g) => {
+      const found: { obj: number; box: Box }[] = [];
+      const visit = (list: number[], outer: Mat, through: boolean, depth = 0) => {
+        for (const obj of list) {
+          const type = m.FPDFPageObj_GetType(obj);
+          const veil = through || (veils.has('mask') && m.FPDFPageObj_HasTransparency(obj));
+          if (type === 5 && depth < 8) {
+            visit(this.insideOf(obj), mul(this.matrix(obj), outer), veil, depth + 1);
+            continue;
+          }
+          m.FPDFPageObj_SetIsActive(obj, false);
+          if (type === 1 || !(veil || this.isVeil(obj, type, veils))) continue;
+          const box = this.objBox(obj, g, outer);
+          if (boxes.some((r) => overlaps(box, r))) found.push({ obj, box });
+        }
+      };
+      visit(this.objects(page), IDENTITY, false);
+      // Столько их бывает на чертежах, и смотреть по одной слишком долго
+      if (found.length > 200) return true;
+      const draw = (area: Box) => this.paint(g, area, 2, 0, (bmp, ...place) => m.FPDF_RenderPageBitmap(bmp, page, ...place, 0, RENDER_REVERSE_BYTES));
+      return found.some(({ obj, box }) => {
+        m.FPDFPageObj_SetIsActive(obj, true);
+        // У самого края метки видно то, что осталось рядом с ней
+        const seen = boxes.map((r) => crop(box, { x: r.x + 1, y: r.y + 1, w: r.w - 2, h: r.h - 2 }, 0)).filter((a) => a.w > 0.5 && a.h > 0.5).map(draw);
+        // Фигуры не видно нигде: она может лежать в выключенном слое
+        const told = seen.some(telling) || (seen.every(blank) && blank(draw(box)));
+        m.FPDFPageObj_SetIsActive(obj, false);
+        return told;
+      });
     });
   }
 
@@ -795,7 +827,7 @@ export class PdfiumDoc {
       const gone: Box[] = [];
       for (const obj of list) {
         const type = m.FPDFPageObj_GetType(obj);
-        if (type === 5 && inside.length < 8) visit(Array.from({ length: m.FPDFFormObj_CountObjects(obj) }, (_, i) => m.FPDFFormObj_GetObject(obj, i)), mul(this.matrix(obj), outer), [...inside, obj]);
+        if (type === 5 && inside.length < 8) visit(this.insideOf(obj), mul(this.matrix(obj), outer), [...inside, obj]);
         if (type !== 1) continue;
         const box = this.objBox(obj, g, outer);
         if (!boxes.some((r) => overlaps(box, r))) continue;
@@ -843,7 +875,7 @@ export class PdfiumDoc {
       const gone: Box[] = [];
       for (const obj of list) {
         const type = m.FPDFPageObj_GetType(obj);
-        if (type === 5 && depth < 8) visit(Array.from({ length: m.FPDFFormObj_CountObjects(obj) }, (_, i) => m.FPDFFormObj_GetObject(obj, i)), mul(this.matrix(obj), outer), depth + 1);
+        if (type === 5 && depth < 8) visit(this.insideOf(obj), mul(this.matrix(obj), outer), depth + 1);
         if (!this.hidden(obj, type)) continue;
         const box = this.objBox(obj, g);
         // Повтор надписи на том же месте движок в тексте не показывает. Останься он в файле, в нём нашлось бы прежнее слово.
@@ -904,6 +936,10 @@ export class PdfiumDoc {
 
   private objects(page: number): number[] {
     return Array.from({ length: this.m.FPDFPage_CountObjects(page) }, (_, i) => this.m.FPDFPage_GetObject(page, i));
+  }
+
+  private insideOf(form: number): number[] {
+    return Array.from({ length: this.m.FPDFFormObj_CountObjects(form) }, (_, i) => this.m.FPDFFormObj_GetObject(form, i));
   }
 
   /** Сделать дело, пока часть объектов снята со страницы, и вернуть их на прежние места */
@@ -1263,7 +1299,7 @@ export class PdfiumDoc {
     const { m, mem } = this;
     if (type === 1) return false;
     if (veils.has('mask') && m.FPDFPageObj_HasTransparency(obj)) return true;
-    if (type === 5) return Array.from({ length: m.FPDFFormObj_CountObjects(obj) }, (_, i) => m.FPDFFormObj_GetObject(obj, i)).some((x) => this.isVeil(x, m.FPDFPageObj_GetType(x), veils));
+    if (type === 5) return this.insideOf(obj).some((x) => this.isVeil(x, m.FPDFPageObj_GetType(x), veils));
     if (type !== 2) return false;
     const p = mem.malloc(16);
     const read = (n: number) => Array.from(this.heap.HEAPU32.subarray(p >> 2, (p >> 2) + n));
@@ -1638,6 +1674,38 @@ async function packed(r: Raster): Promise<Uint8Array | undefined> {
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const contains = (out: Box, inn: Box) => inn.x >= out.x - 1 && inn.y >= out.y - 1 && inn.x + inn.w <= out.x + out.w + 1 && inn.y + inn.h <= out.y + out.h + 1;
 const same = (a: Box, b: Box) => Math.abs(a.x - b.x) < 1.5 && Math.abs(a.y - b.y) < 1.5 && Math.abs(a.w - b.w) < 3 && Math.abs(a.h - b.h) < 3;
+
+const blank = ({ data }: Raster) => data.every((v, i) => i % 4 < 3 || !v);
+
+/**
+ * Можно ли что-то прочесть в рисунке с прозрачным фоном. Края фигур и тени меняют яркость плавно или один раз за строку,
+ * а буквы и снимки — туда и обратно. Белое видно только на чёрном, а чёрное на белом.
+ */
+function telling({ width, height, data }: Raster): boolean {
+  const shade = (i: number, c: number, back: number) => back + ((data[i * 4 + c] - back) * data[i * 4 + 3]) / 255;
+  return [0, 255].some((back) => [0, 1, 2].some((c) => {
+    /** Сколько раз на этом пути яркость повернула обратно. Разницу в три ступени глаз не видит. */
+    const turns = (from: number, step: number, n: number) => {
+      let [count, way] = [0, 0];
+      let [low, high] = [Infinity, -Infinity];
+      for (let k = 0; k < n; k++) {
+        const v = shade(from + k * step, c, back);
+        low = Math.min(low, v);
+        high = Math.max(high, v);
+        const now = way <= 0 && v > low + 3 ? 1 : way >= 0 && v < high - 3 ? -1 : 0;
+        if (!now) continue;
+        if (way) count++;
+        way = now;
+        low = high = v;
+      }
+      return count;
+    };
+    let [rows, columns] = [0, 0];
+    for (let y = 0; y < height && rows < 2; y++) rows = Math.max(rows, turns(y * width, 1, width));
+    for (let x = 0; x < width && columns < 2; x++) columns = Math.max(columns, turns(x, width, height));
+    return rows > 1 || columns > 1 || (rows > 0 && columns > 0);
+  }));
+}
 
 /** Открыть, поработать, закрыть */
 export async function withPdfium<T>(file: PdfFile, fn: (doc: PdfiumDoc) => T | Promise<T>): Promise<T> {

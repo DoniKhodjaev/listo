@@ -20,11 +20,15 @@ export const NOTES = ['Annots', PARKED[0]];
 const LISTS = { Do: 'XObject', scn: 'Pattern', gs: 'ExtGState' } as const;
 /** С какого числа точек картинка внутри узора уже снимок, а не зернистый фон */
 const SCAN = 10_000;
+/** Команды, которые пишут буквы */
+const WORDS = ['Tj', 'TJ'].map((word) => Array.from(word, (c) => c.charCodeAt(0)));
 
 export interface Sight {
   /** Снимки и рисунки */
   refs: Set<PDFRef>;
-  /** Сквозь что видны снимки, которые движок сам не закрасит */
+  /** То же и всё остальное, из чего складывается вид листа: узоры, маски, прозрачность снимков */
+  deep: Set<PDFRef>;
+  /** Сквозь что видны снимки и буквы, которые движок сам не закрасит */
   veils: Set<Veil>;
 }
 
@@ -41,39 +45,46 @@ export function* faces(note: PDFDict | undefined): Generator<PDFObject> {
 /** Вернёт функцию, которая смотрит на лист. notes — какие его пометки считать, sheet — считать ли сам лист. */
 export function sight({ context }: PDFDocument): (page: PDFPage, notes?: string[], sheet?: boolean) => Sight {
   /** Бланк у всех листов один, и его команды достаточно прочитать один раз. null — прочитать их не удалось. */
-  const known = new Map<PDFStream, Call[] | null>();
-  const read = (code: () => Uint8Array): Call[] | null => {
+  const known = new Map<PDFStream, { taken: Call[] | null; words: boolean }>();
+  const read = (code: () => Uint8Array): { taken: Call[] | null; words: boolean } => {
     try {
-      return calls(code());
+      const s = code();
+      return { taken: calls(s), words: WORDS.some(([a, b]) => s.some((c, i) => c === a && s[i + 1] === b)) };
     } catch {
-      return null;
+      return { taken: null, words: true };
     }
   };
 
   return (page, notes = NOTES, sheet = true) => {
     const { node } = page;
     const refs = new Set<PDFRef>();
+    const deep = new Set<PDFRef>();
     const veils = new Set<Veil>();
     const queue: { taken: Call[] | null; res: PDFDict | undefined; veil?: Veil }[] = [];
     const passed = new Map<PDFStream, [PDFDict | undefined, Veil | undefined][]>();
-    const open = (x: PDFObject | undefined, outer: PDFDict | undefined, veil?: Veil) => {
+    const keep = (...list: (PDFObject | undefined)[]) => list.forEach((at) => at instanceof PDFRef && deep.add(at));
+    const open = (at: PDFObject | undefined, outer: PDFDict | undefined, veil?: Veil) => {
+      const x = context.lookup(at);
       if (!(x instanceof PDFStream)) return;
+      keep(at);
       const res = dictOf(x.dict.lookup(N('Resources'))) ?? outer;
       const was = passed.get(x) ?? passed.set(x, []).get(x)!;
       if (was.some(([r, v]) => r === res && v === veil)) return;
       was.push([res, veil]);
-      if (!known.has(x)) known.set(x, read(() => decode(x)));
-      queue.push({ taken: known.get(x)!, res, veil });
+      const { taken, words } = known.get(x) ?? known.set(x, read(() => decode(x))).get(x)!;
+      if (veil && words) veils.add(veil);
+      queue.push({ taken, res, veil });
     };
     const enter = (ref: PDFObject | undefined, outer?: PDFDict, veil?: Veil) => {
       const x = context.lookup(ref);
       if (!(ref instanceof PDFRef) || !(x instanceof PDFStream)) return;
       refs.add(ref);
-      if (x.dict.lookup(N('Subtype')) === N('Form')) open(x, outer, veil);
-      else if (veil && dotsIn(x) > SCAN) veils.add(veil);
+      if (x.dict.lookup(N('Subtype')) === N('Form')) return open(ref, outer, veil);
+      keep(ref, x.dict.get(N('SMask')), x.dict.get(N('Mask')), ...items(x.dict.lookup(N('Alternates'))).map((a) => dictOf(context.lookup(a))?.get(N('Image'))));
+      if (veil && dotsIn(x) > SCAN) veils.add(veil);
     };
 
-    if (sheet) queue.push({ taken: read(() => contentOf(page)), res: node.Resources() });
+    if (sheet) queue.push({ taken: read(() => contentOf(page)).taken, res: node.Resources() });
     for (const key of notes) for (const a of items(node.lookup(N(key)))) for (const ref of faces(dictOf(context.lookup(a)))) enter(ref);
     while (queue.length) {
       const { taken, res, veil } = queue.pop()!;
@@ -83,19 +94,25 @@ export function sight({ context }: PDFDocument): (page: PDFPage, notes?: string[
         if (!list) continue;
         for (const name of taken ? new Set(taken.flatMap(([n, how]) => (how === by ? [N(n)] : []))) : list.keys()) {
           const at = list.get(name);
-          const x = context.lookup(at);
+          const x = dictOf(context.lookup(at));
           if (by === 'Do') enter(at, res, veil);
-          else if (by === 'scn') open(x, res, veil ?? (String(dictOf(x)?.lookup(N('PaintType'))) === '2' ? 'tint' : 'pattern'));
-          else open(dictOf(dictOf(x)?.lookup(N('SMask')))?.lookup(N('G')), res, veil ?? 'mask');
+          else if (by === 'scn') open(at, res, veil ?? (String(x?.lookup(N('PaintType'))) === '2' ? 'tint' : 'pattern'));
+          else {
+            const soft = dictOf(x?.lookup(N('SMask')))?.get(N('G'));
+            if (!soft) continue;
+            // Маска бывает и самой тенью слова, и мягким краем карточки. Что в ней, видно только на рисунке.
+            veils.add(veil ?? 'mask');
+            open(soft, res, veil ?? 'mask');
+          }
         }
       }
       // Буквы, которые сами нарисованы картинками. Какие из них стоят на листе, не разбираем.
       for (const at of part('Font')?.values() ?? []) {
         const font = dictOf(context.lookup(at));
-        for (const x of dictOf(font?.lookup(N('CharProcs')))?.values() ?? []) open(context.lookup(x), dictOf(font!.lookup(N('Resources'))) ?? res, veil);
+        for (const x of dictOf(font?.lookup(N('CharProcs')))?.values() ?? []) open(x, dictOf(font!.lookup(N('Resources'))) ?? res, veil);
       }
     }
-    return { refs, veils };
+    return { refs, deep, veils };
   };
 }
 
@@ -106,14 +123,14 @@ export function sight({ context }: PDFDocument): (page: PDFPage, notes?: string[
 export function watch(doc: PDFDocument, pages: Iterable<number>): (now?: PDFDocument) => void {
   const list = [...pages];
   const look = sight(doc);
-  const before = new Set(list.flatMap((i) => [...look(doc.getPage(i)).refs]));
+  const before = new Set(list.flatMap((i) => [...look(doc.getPage(i)).deep]));
   return (now = doc) => {
     const live = reachable(now);
     const left = new Set([...before].filter((ref) => live.has(ref)));
     const again = sight(now);
     for (const i of new Set([...list, ...now.getPageIndices()])) {
       if (!left.size) return;
-      for (const ref of again(now.getPage(i)).refs) left.delete(ref);
+      for (const ref of again(now.getPage(i)).deep) left.delete(ref);
     }
     for (const ref of left) now.context.delete(ref);
   };
